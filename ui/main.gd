@@ -120,6 +120,7 @@ func _hint() -> void:
 	var l := _text(page, "↑ ↓ اختار     ← → غيّر     Enter تمام     Tab القايمة التانية     Esc رجوع", 23, Color(1, 1, 1, 0.75), true); l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); l.offset_top = -52 * _k(); l.offset_bottom = -14 * _k(); l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); l.add_theme_constant_override("outline_size", 6)
 func _rules(v: Node) -> void:
 	_step(v, "المنافسين", func(): return str(Prefs.d.rivals), func(k): Prefs.d.rivals = clampi(Prefs.d.rivals + k, 0, 7)); _step(v, "الزحمة", func(): return ["خفيفة", "عادية", "ساعة ذروة"][Prefs.d.traffic], func(k): Prefs.d.traffic = posmod(Prefs.d.traffic + k, 3)); _step(v, "مستواهم", func(): return ["سهل", "متوسط", "صعب"][Prefs.d.level], func(k): Prefs.d.level = posmod(Prefs.d.level + k, 3))
+	_step(v, "تكسير العربيات", func(): return "شغال" if Prefs.d.damage else "مقفول", func(_k): Prefs.d.damage = not Prefs.d.damage)
 	_step(v, "راكب كمبيوتر بيرمي معاك", func(): return "أيوه" if Prefs.d.mate else "لأ", func(_k): Prefs.d.mate = not Prefs.d.mate)
 func _setup(mode: String) -> void:
 	_page(); var v := _box(1.0); _text(v, "لاعب %d" % (who + 1), 40, GOLD, true); _text(v, "W A S D والمسافة وShift" if who == 0 else "الأسهم وEnter و/", 25, Color(1, 1, 1, 0.7), true); _text(v, "أو دراع لكل لاعب", 22, Color(1, 1, 1, 0.5), true); _preview()
@@ -171,7 +172,7 @@ func _lost(w: String) -> void:
 	lobby = true; _lobby(); var l := _text(page, w, 34, Color(1, 0.4, 0.3), true); l.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); l.position.y = 40 * _k()
 # ---------- race ----------
 func _go(mode: String, auto := false) -> void:
-	var da := OS.get_cmdline_user_args(); var cfg := {"mode": mode, "seed": randi() % 100000, "traffic": Prefs.CROWD[Prefs.d.traffic], "level": Prefs.d.level, "auto": auto, "from": float(da[da.find("--from") + 1]) if da.has("--from") else Race.START, "fps": Prefs.d.fps or auto}; var bots := []; var ids := Garage.SPECS.keys(); ids.shuffle(); var names := ["حودة", "كيمو", "الأسطى عبده", "بوجي", "زيزو", "شيكا", "تامر", "ميدو"]; names.shuffle(); var top: int = Garage.SPECS[Prefs.d.car].price
+	var da := OS.get_cmdline_user_args(); var cfg := {"mode": mode, "seed": randi() % 100000, "traffic": Prefs.CROWD[Prefs.d.traffic], "level": Prefs.d.level, "damage": Prefs.d.damage, "auto": auto, "from": float(da[da.find("--from") + 1]) if da.has("--from") else Race.START, "fps": Prefs.d.fps or auto}; var bots := []; var ids := Garage.SPECS.keys(); ids.shuffle(); var names := ["حودة", "كيمو", "الأسطى عبده", "بوجي", "زيزو", "شيكا", "تامر", "ميدو"]; names.shuffle(); var top: int = Garage.SPECS[Prefs.d.car].price
 	ids.sort_custom(func(a, b): return absi(Garage.SPECS[a].price - top) < absi(Garage.SPECS[b].price - top))
 	for i in Prefs.d.rivals: bots.append({"name": names[i], "car": ids[i % 5], "paint": randi() % Garage.PAINTS.size(), "human": false, "mate": true})
 	if mode == "net": net.begin(cfg, bots); return

@@ -6,7 +6,7 @@ signal launch(cfg: Dictionary, list: Array)
 signal lost(why: String)
 const PORT := 26026
 const SHOUT := 26027
-const VERSION := 3
+const VERSION := 4
 var on := false
 var host := false
 var id := 1
@@ -109,8 +109,12 @@ func _left(p: int) -> void:
 @rpc("any_peer", "reliable") func hello(me: Dictionary, v: int) -> void:
 	var p := multiplayer.get_remote_sender_id()
 	if not host: return
-	if v != VERSION or race != null: multiplayer.multiplayer_peer.disconnect_peer(p); return
+	if v != VERSION or race != null:
+		refused.rpc_id(p, "محتاجين كلكم نفس النسخة من اللعبة" if v != VERSION else "السباق بدأ. ادخل لما يخلص"); await get_tree().create_timer(0.6).timeout
+		if on and multiplayer.get_peers().has(p): multiplayer.multiplayer_peer.disconnect_peer(p)
+		return
 	people[p] = {"name": str(me.get("name", "لاعب")).left(16), "car": me.car if Garage.SPECS.has(me.get("car")) else "evo9", "paint": clampi(int(me.get("paint", 0)), 0, 8), "ride": int(me.get("ride", 0)), "look": me.look if Person.LOOKS.has(me.get("look")) else "sport"}; _tell()
+@rpc("authority", "reliable") func refused(why: String) -> void: stop(); lost.emit(why)
 func update() -> void:   # our own choice changed
 	if not on: return
 	if host: people[1] = _me(); _tell()

@@ -1,8 +1,7 @@
 extends Node3D
 # What a racer throws must touch the others and never the thrower.
 func _ready() -> void:
-	var w: Node3D = load("res://world/corridor.tscn").instantiate(); w.game = true; add_child(w); await w.built
-	while w.get_child_count() < 200: await w.built
+	var w: Node3D = load("res://world/corridor.tscn").instantiate(); w.game = true; add_child(w); while await w.built < 1.0: pass
 	var ids := Garage.SPECS.keys(); var list := []
 	for i in 2: list.append({"name": "R%d" % i, "human": i == 0, "car": ids[i], "paint": i})
 	AudioServer.add_bus(); AudioServer.set_bus_name(1, "Cars"); var r := Race.new(); add_child(r); r.setup(w, {"seed": 7, "traffic": 0, "auto": true}, list); r.start(); var bad := 0

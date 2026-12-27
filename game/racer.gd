@@ -22,6 +22,8 @@ var wait := 0.0                 # until the next throw
 var immune := 0.0
 var fx := {}                    # effect -> seconds left
 var stuck := 0.0
+var away := 0.0                 # seconds off the road or against the traffic
+var why := ""
 var resets := 0
 var crashes := 0
 var aim := Vector3.ZERO         # where the passenger aims, zero = straight ahead

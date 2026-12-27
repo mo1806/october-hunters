@@ -50,6 +50,7 @@ var wheels: Array[Wheel] = []
 var ray := PhysicsRayQueryParameters3D.new()
 var skid := 0.0              # loudest tyre slip, for sound and smoke
 var health := 1.0
+var tough := false              # no dents and no loss of power, only the push
 var pull := 0.0              # bent steering
 var grip := 1.0              # changed by oil, water, nails
 var drag_extra := 0.0
@@ -297,7 +298,9 @@ func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 
 func hit(at: Vector3, dv: Vector3, who: Object = null) -> void:
 	if dv.dot(to_global(center_of_mass) - at) < 0: dv = -dv
-	var s := dv.length(); var into := global_basis.inverse() * dv; add_dent(skin(to_local(at), into, size) if absf(into.y) < s * 0.7 else to_local(at), into)
+	var s := dv.length(); var into := global_basis.inverse() * dv
+	if tough: crashed.emit(s, at, who, dv); return
+	add_dent(skin(to_local(at), into, size) if absf(into.y) < s * 0.7 else to_local(at), into)
 	health = maxf(0.0, health - maxf(0.0, s - 1.5) * 0.020)
 	var l := to_local(at)
 	if l.z < -size.z * 0.25 and s > 3.0: pull = clampf(pull + signf(l.x) * s * 0.0011, -0.035, 0.035)

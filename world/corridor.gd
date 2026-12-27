@@ -39,8 +39,8 @@ func _ready() -> void:
 	_sky()
 	for n in get_children():
 		if n is WorldEnvironment: n.environment.fog_sun_scatter = 0.06; n.environment.fog_density = 0.0006
-	for f in ["_ground", "_streets", "_line", "_furniture", "_green", "_houses", "_town", "_landmarks", "_boards"]:
-		if game: built.emit({"_ground": 0.02, "_streets": 0.08, "_line": 0.18, "_furniture": 0.28, "_green": 0.38, "_houses": 0.55, "_town": 0.70, "_landmarks": 0.80, "_boards": 0.88}[f]); await get_tree().process_frame; await get_tree().process_frame
+	for f in ["_ground", "_streets", "_line", "_furniture", "_rails", "_green", "_houses", "_town", "_landmarks", "_boards"]:
+		if game: built.emit({"_ground": 0.02, "_streets": 0.08, "_line": 0.18, "_furniture": 0.28, "_rails": 0.33, "_green": 0.38, "_houses": 0.55, "_town": 0.70, "_landmarks": 0.80, "_boards": 0.88}[f]); await get_tree().process_frame; await get_tree().process_frame
 		var t := Time.get_ticks_msec(); call(f); print(f, " ", Time.get_ticks_msec() - t, " ms")
 	if game:
 		built.emit(0.90); await get_tree().process_frame; await get_tree().process_frame
@@ -305,6 +305,26 @@ func _furniture() -> void:
 	_gantry(3500, [["الشيخ زايد - مدخل ٢", "Sheikh Zayed Gate 2", 0], ["ميدان لبنان", "Lebanon Sq.", 1], ["القاهرة", "Cairo", 1]])
 	_gantry(5180, [["الشيخ زايد - مدخل ١", "Sheikh Zayed Gate 1", 0], ["طريق إسكندرية الصحراوي", "Alexandria Desert Rd.", 1], ["القاهرة", "Cairo", 1]])
 
+# concrete barriers along both edges of the race road, one light piece every three metres
+const RAIL := 7.86              # metres from the middle of the road to the inner foot of the barrier
+func _rails() -> void:
+	var prof := [Vector2(0, 0), Vector2(0.03, 0.08), Vector2(0.17, 0.30), Vector2(0.22, 0.86), Vector2(0.38, 0.86), Vector2(0.43, 0.30), Vector2(0.57, 0.08), Vector2(0.60, 0)]; var st := start(); var z := 1.47; var v := 0.0
+	for i in prof.size() - 1:
+		var a: Vector2 = prof[i]; var b: Vector2 = prof[i + 1]; var l := a.distance_to(b)
+		Build.quad(st, Vector3(a.x, a.y, z), Vector3(b.x, b.y, z), Vector3(b.x, b.y, -z), Vector3(a.x, a.y, -z), Vector2(0, v), Vector2(0, v + l), Vector2(z * 2, v + l), Vector2(z * 2, v)); v += l
+	for k in [1.0, -1.0]:   # the ends
+		for i in 3:
+			var a: Vector2 = prof[i]; var b: Vector2 = prof[i + 1]; var c: Vector2 = prof[6 - i]; var d: Vector2 = prof[7 - i]
+			if k > 0: Build.quad(st, Vector3(d.x, d.y, z), Vector3(c.x, c.y, z), Vector3(b.x, b.y, z), Vector3(a.x, a.y, z), d, c, b, a)
+			else: Build.quad(st, Vector3(a.x, a.y, -z), Vector3(b.x, b.y, -z), Vector3(c.x, c.y, -z), Vector3(d.x, d.y, -z), a, b, c, d)
+	st.generate_tangents(); var mesh := st.commit(); var plain: Array[Transform3D] = []; var mark: Array[Transform3D] = []; var length: float = 0.0; var L := Lane.make(Array(rt), 4, 0.0); length = L.length; var s := 30.0
+	while s < length - 2.0:
+		for side in [1.0, -1.0]:   # x of the piece points away from the road
+			var f := L.frame(s, RAIL * side); f.basis = f.basis * Basis(Vector3.UP, PI if side > 0 else 0.0); f.basis = Basis(f.basis.x, Vector3.UP, f.basis.z); f.origin.y = 0.09; plain.append(f)
+			if int(s / 3.0) % 4 == 0: mark.append(f * Transform3D(Basis.IDENTITY, Vector3(0.195, 0.66, 0)))
+		s += 3.0
+	spread(mesh, Build.pbr("concrete_wall_008", 1.7, Color(0.92, 0.89, 0.84)), plain, 0, 760, 195)
+	var rb := BoxMesh.new(); rb.size = Vector3(0.03, 0.10, 0.16); var rm := Build.flat(Color(0.85, 0.42, 0.02), 0.25); rm.emission_enabled = true; rm.emission = Color(0.9, 0.38, 0.02); rm.emission_energy_multiplier = 0.5; spread(rb, rm, mark, 0, 170, 195, false)
 func _gantry(s: float, panels: Array) -> void:
 	# arched lattice truss on ladder legs, as on the real road; it faces drivers coming along the route
 	var t := face(s, 0, 0, -PI / 2); var st := start(); var L := 8.9

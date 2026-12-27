@@ -11,6 +11,27 @@ var s := 0.0
 var off := 0.0
 var lane := 0
 var from_off := 0.0
+const MOVE := 3.4                # seconds to cross into the next lane
+static var tough := false       # race rule: nothing gets dented
+var blink := 0                  # -1 right, 1 left: the way it is about to go
+var blink_t := 0.0              # until it starts to move over
+var amber: Array[MeshInstance3D] = []
+static var amber_mat: StandardMaterial3D
+static var amber_mesh := {}
+static func side_lamps(z: Vector3) -> Array[MeshInstance3D]:   # [right, left], front and back corner
+	if not amber_mat: amber_mat = glow_mat.duplicate(); var g: GradientTexture2D = glow_mat.albedo_texture.duplicate(true); g.gradient = Gradient.new(); g.gradient.set_color(0, Color(1, 0.62, 0.12)); g.gradient.set_color(1, Color(0, 0, 0)); g.gradient.add_point(0.3, Color(0.8, 0.28, 0.01)); amber_mat.albedo_texture = g; amber_mat.albedo_color = Color(2.6, 2.6, 2.6); amber_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var out: Array[MeshInstance3D] = []
+	for x in [1.0, -1.0]:
+		var k := [z, x]
+		if not amber_mesh.has(k):
+			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for f in [1.0, -1.0]:
+				var c := Vector3(x * z.x * 0.44, minf(z.y * 0.50, 0.95), f * (z.z * 0.5 + 0.04))
+				for q: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1)]: st.set_uv(q * 0.5 + Vector2(0.5, 0.5)); st.set_normal(Vector3.BACK * f); st.add_vertex(c + Vector3(q.x * 0.24, q.y * 0.17, 0))
+			amber_mesh[k] = st.commit()
+		var m := MeshInstance3D.new(); m.mesh = amber_mesh[k]; m.material_override = amber_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; m.visibility_range_end = 260.0; m.visible = false; out.append(m)
+	return out
+func signal_to(way: int, wait := 2.0) -> void: blink = way; blink_t = wait
 var move_t := 1.0               # 0..1 progress of a lane change
 var v := 0.0
 var want := 20.0
@@ -65,7 +86,8 @@ func setup(kind_: String, paint: Color, i: int) -> void:
 	for a: PackedVector3Array in [low, top]:
 		if a.size() < 8: continue
 		var sh := ConvexPolygonShape3D.new(); sh.points = a; sh.margin = 0.02; var cs := CollisionShape3D.new(); cs.shape = sh; add_child(cs)
-	red = tail_lamps(size); add_child(red); red.visible = false
+	red = tail_lamps(size); add_child(red); red.visible = false; amber = side_lamps(size)
+	for m in amber: add_child(m)
 	body_entered.connect(func(o):
 		if loose and o is Npc and not o.loose and linear_velocity.length() > 3.0: o.knock(linear_velocity.normalized() * minf(6.0, linear_velocity.distance_to(o.linear_velocity) * 0.5) * minf(1.5, mass / o.mass), (global_position + o.global_position) * 0.5))
 	rest()
@@ -85,7 +107,7 @@ static func tail_lamps(z: Vector3) -> MeshInstance3D:
 func rest() -> void:   # waiting to be used again
 	live = false; loose = false; visible = false; freeze = true; process_mode = PROCESS_MODE_DISABLED; position = Vector3(0, -40 - index * 4, 0)
 func enter(p: Lane, st: int, l: int, s_: float) -> void:
-	path = p; stream = st; lane = l; s = s_; off = p.lane_off(l); from_off = off; move_t = 1.0; live = true; visible = true; freeze = false; process_mode = PROCESS_MODE_INHERIT; was.clear(); loose = false; loose_t = 0.0; stop_for = 0.0; horn_wait = 0.0
+	path = p; stream = st; lane = l; s = s_; off = p.lane_off(l); from_off = off; move_t = 1.0; blink = 0; blink_t = 0.0; live = true; visible = true; freeze = false; process_mode = PROCESS_MODE_INHERIT; was.clear(); loose = false; loose_t = 0.0; stop_for = 0.0; horn_wait = 0.0
 	want = info.v * randf_range(0.82, 1.22) * (1.0 + 0.06 * l); v = want; stop_in = randf_range(8.0, 40.0) if info.get("stops", false) and l == 0 else 1e9
 	if dents.size(): dents.clear(); _send()
 	if smoke: smoke.emitting = false
@@ -95,8 +117,9 @@ func _rail(on: bool) -> void:   # on rails it needs no ground
 
 func drive(d: float) -> void:   # called by Traffic about 30 times a second
 	v = maxf(0.0, v + acc * d); s += v * d; red.visible = acc < -1.2 or stop_for > 0.0
-	if move_t < 1.0: move_t = minf(1.0, move_t + d / 2.4); off = lerpf(from_off, path.lane_off(lane), smoothstep(0, 1, move_t))
-	var t := path.frame(s + v * d, off); var side := (path.lane_off(lane) - from_off) / 2.4 * 6.0 * move_t * (1.0 - move_t) if move_t < 1.0 else 0.0
+	if move_t >= 0.8 and move_t < 1.0: blink = 0
+	if move_t < 1.0: move_t = minf(1.0, move_t + d / MOVE); off = lerpf(from_off, path.lane_off(lane), smoothstep(0, 1, move_t))
+	var t := path.frame(s + v * d, off); var side := (path.lane_off(lane) - from_off) / MOVE * 6.0 * move_t * (1.0 - move_t) if move_t < 1.0 else 0.0
 	_chase(t.rotated_local(Vector3.UP, clampf(side / maxf(v, 6.0), -0.2, 0.2)), d)
 func _chase(t: Transform3D, d: float) -> void:
 	linear_velocity = (t.origin - global_position) / d; angular_velocity = Vector3(0, wrapf(t.basis.get_euler().y - global_rotation.y, -PI, PI) / d * 0.6, 0)
@@ -111,7 +134,10 @@ func _process(d: float) -> void:
 		for m in body.get_children():
 			if m.name != &"Far": m.visible = whole
 		for h in get_children():
-			if h is MeshInstance3D and h != red: h.visible = whole
+			if h is MeshInstance3D and h != red and not amber.has(h): h.visible = whole
+	var lit := blink != 0 and not loose and fmod(Time.get_ticks_msec() / 1000.0 + index * 0.13, 0.72) < 0.40
+	if amber[0].visible != (lit and blink < 0): amber[0].visible = lit and blink < 0
+	if amber[1].visible != (lit and blink > 0): amber[1].visible = lit and blink > 0
 	if loose: return
 	turn = fmod(turn - v / radius * d, TAU)
 	if near < 2500.0:
@@ -122,9 +148,10 @@ func knock(dv: Vector3, at: Vector3) -> void:   # dv = change of this car's spee
 		loose = true; loose_t = 0.0; _rail(false); linear_velocity = -global_basis.z * v
 	loose_t = 0.0; linear_velocity += dv + Vector3.UP * minf(0.6, dv.length() * 0.05); var arm := at - global_position; arm.y = clampf(arm.y, -0.1, 0.35); var twist := global_basis.inverse() * arm.cross(dv); angular_velocity += global_basis * Vector3(clampf(twist.x * 0.05, -0.5, 0.5), clampf(twist.y * 0.42, -4.5, 4.5), clampf(twist.z * 0.10, -1.2, 1.2))   # mostly spins, rolls only when hit hard from the side
 	angular_velocity = angular_velocity.limit_length(5.5); red.visible = (global_basis.inverse() * dv).z > -2.0; dent(at, dv)
-	if dv.length() > 5.5 and not smoke and size.y < 3.5: smoke = Fx.engine_smoke(); smoke.position = Vector3(0, 0.95, -size.z * 0.33); add_child(smoke)
+	if dv.length() > 5.5 and not smoke and size.y < 3.5 and not tough: smoke = Fx.engine_smoke(); smoke.position = Vector3(0, 0.95, -size.z * 0.33); add_child(smoke)
 	if smoke and dv.length() > 5.5: smoke.emitting = true
 func dent(at: Vector3, dv: Vector3) -> void:
+	if tough: return
 	if mats.is_empty():   # from now on it needs materials of its own
 		var mine := {}
 		for m: MeshInstance3D in body.get_children():

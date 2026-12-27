@@ -21,14 +21,15 @@ var views: Control
 var ghost := {}                 # racer -> seconds without collisions after a reset
 var rng := RandomNumberGenerator.new()
 var send_t := 0
+var tough := false               # the host chose that cars do not break
 var ending := false
 
 func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	world = w; cfg = cfg_; net = net_; rng.seed = cfg.get("seed", 1); lane = Lane.make(Array(world.rt), 4, 0.10); add_child(traffic); traffic.remote = net != null and not net.host; traffic.setup(world, cfg.get("traffic", 70), rng.randi())
-	add_child(items); items.race = self; items.setup(rng.randi()); var me := 0
+	tough = not cfg.get("damage", true); Npc.tough = tough; add_child(items); items.race = self; items.setup(rng.randi()); var me := 0
 	for i in list.size():
 		var q: Dictionary = list[i]; var r := Racer.new(); racers.append(r); r.name = q.name; r.human = q.human; r.peer = q.get("peer", 1); r.local = net == null or (r.peer == net.id if r.human else net.host); r.bot_mate = q.get("mate", false); r.info = q; var looks := Person.LOOKS; var mine: String = q.get("look", looks[(i * 2 + cfg.get("seed", 1)) % 5]); var his: String = q.get("mate_look", looks[(i * 2 + 1 + cfg.get("seed", 1)) % 5]) if r.bot_mate or q.has("mate_look") else ""
-		var c := Car.make(q.car, Garage.PAINTS[q.paint], 0.12 if r.human else 0.3); c.name = "racer%d" % i; r.car = c; add_child(c); c.crew(mine if looks.has(mine) else looks[0], his if looks.has(his) or his == "" else looks[1]); c.remote = not r.local; r.off = lane.lane_off(1 + i % 2) if list.size() > 1 else -1.8; r.s = cfg.get("from", START) - (i / 2) * 7.5 - (i % 2) * 3.0; r.place = i + 1
+		var c := Car.make(q.car, Garage.PAINTS[q.paint], 0.12 if r.human else 0.3); c.name = "racer%d" % i; c.tough = tough; r.car = c; add_child(c); c.crew(mine if looks.has(mine) else looks[0], his if looks.has(his) or his == "" else looks[1]); c.remote = not r.local; r.off = lane.lane_off(1 + i % 2) if list.size() > 1 else -1.8; r.s = cfg.get("from", START) - (i / 2) * 7.5 - (i % 2) * 3.0; r.place = i + 1
 		c.put(lane.frame(r.s, r.off)); c.position.y = 0.12; c.crashed.connect(_crash.bind(r)); traffic.racers.append(c); traffic.place[c] = [r.s, r.off]
 		if r.human: traffic.humans.append(c)
 		var lamp := Npc.tail_lamps(c.size); c.add_child(lamp); c.set_meta("red", lamp)
@@ -55,7 +56,7 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	traffic.passed.connect(_near); traffic.begin(); _arch(START + 5.0, "البداية", "مول العرب"); _arch(FINISH, "النهاية", "هايبر وان")
 func _arch(s: float, big: String, small: String) -> void:   # inflatable-looking gate and a chequered line on the asphalt
 	var f := lane.frame(s); var g := Node3D.new(); add_child(g); g.global_transform = f; g.position.y = 0.0; var red := Build.flat(Color(0.45, 0.01, 0.012), 0.45); var dark := Build.flat(Color(0.02, 0.02, 0.024), 0.5)
-	for q in [[Vector3(-8.4, 3.3, 0), Vector3(1.0, 6.6, 1.0), red], [Vector3(8.4, 3.3, 0), Vector3(1.0, 6.6, 1.0), red], [Vector3(0, 7.2, 0), Vector3(17.8, 1.9, 1.0), dark]]:
+	for q in [[Vector3(-9.1, 3.3, 0), Vector3(1.0, 6.6, 1.0), red], [Vector3(9.1, 3.3, 0), Vector3(1.0, 6.6, 1.0), red], [Vector3(0, 7.2, 0), Vector3(19.2, 1.9, 1.0), dark]]:
 		var b := BoxMesh.new(); b.size = q[1]; var m := MeshInstance3D.new(); m.mesh = b; m.material_override = q[2]; m.position = q[0]; g.add_child(m)
 	for k in [1.0, -1.0]:
 		var l := Label3D.new(); l.text = big + "   " + small; l.font = world.font; l.font_size = 128; l.pixel_size = 0.0095; l.position = Vector3(0, 7.2, 0.52 * k); l.rotation.y = 0.0 if k > 0 else PI; l.modulate = Color(1.0, 0.78, 0.25); g.add_child(l)
@@ -63,7 +64,7 @@ func _arch(s: float, big: String, small: String) -> void:   # inflatable-looking
 	for x in 32:
 		for y in 4: im.set_pixel(x, y, Color(0.8, 0.8, 0.8) if (x + y) % 2 else Color(0.02, 0.02, 0.02))
 	var p := PlaneMesh.new(); p.size = Vector2(14.4, 1.8); var line := MeshInstance3D.new(); line.mesh = p; var mt := StandardMaterial3D.new(); mt.albedo_texture = ImageTexture.create_from_image(im); mt.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST; mt.roughness = 0.8; line.material_override = mt; line.position.y = 0.118; g.add_child(line)
-	for x in [-8.4, 8.4]:
+	for x in [-9.1, 9.1]:
 		var c := StaticBody3D.new(); c.collision_layer = 1; var h := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = Vector3(1, 6.6, 1); h.shape = b; h.position = Vector3(x, 3.3, 0); c.add_child(h); g.add_child(c)
 func _dress(r: Racer) -> void:   # smoke and flames
 	var c := r.car; var out := {}
@@ -105,6 +106,7 @@ func _physics_process(d: float) -> void:
 	if state == "go": clock += d
 	for r in racers:
 		var f := lane.find(r.car.global_position, r.s); r.s = f.x; r.off = f.y; var c := r.car
+		_astray(r, d)
 		if not r.local: continue
 		if c.trip: c.trip.edge = signf(r.off) if absf(r.off) > 3.6 else 0.0
 		if c.global_position.y < -0.45 and c.global_position.y > -4.0:   # slipped under the road: back on top, same speed
@@ -133,6 +135,13 @@ func _physics_process(d: float) -> void:
 	if net:
 		send_t += 1
 		if send_t % 2 == 0: net.send(self, send_t / 2)
+# off the road or driving against the traffic: three seconds to put it right, then back on the road
+const PATIENCE := 3.0
+func _astray(r: Racer, d: float) -> void:
+	var c := r.car; var along := c.linear_velocity.dot(lane.dir(r.s)); var out := absf(r.off) > 8.2; var against := along < -3.0
+	if state != "go" or r.time > 0 or not (out or against): r.away = 0.0; r.why = ""; return
+	r.away += d; r.why = "out" if out else "against"
+	if r.away > PATIENCE and r.local: r.away = 0.0; reset(r)
 var sunk := 0                    # how often a car had to be lifted back onto the road
 func _crowded(c: Car) -> bool:
 	for n in traffic.cars:
@@ -228,7 +237,7 @@ func _near(car: Car, _n: Npc, gap: float, fast: float) -> void:
 		if randf() < 0.45: snd("horn_bus" if _n.size.y > 2.3 else "horn" if randf() < 0.6 else "horn_small", null, _n.global_position)
 		if r.combo % 5 == 0 and r.item == "": items.give(r)
 func reset(r: Racer) -> void:
-	r.stuck = 0.0; r.resets += 1; r.combo = 0; r.fx.clear(); var best := lane.lane_off(1); var room := -1.0
+	r.stuck = 0.0; r.away = 0.0; r.resets += 1; r.combo = 0; r.fx.clear(); var best := lane.lane_off(1); var room := -1.0
 	for i in 4:   # the emptiest lane
 		var o := lane.lane_off(i); var free := 99.0
 		for n in traffic.cars:
@@ -240,7 +249,7 @@ func reset(r: Racer) -> void:
 func horn(r: Racer) -> void:
 	snd("horn", null, r.car.global_position + r.car.global_basis.z * -2)
 	for n in traffic.cars:   # some drivers do move over
-		if n.live and not n.loose and n.stream == 0 and n.lane > 0 and n.s > r.s and n.s < r.s + 35 and absf(n.off - r.off) < 2 and n.move_t >= 1 and randf() < 0.5: n.from_off = n.off; n.lane -= 1; n.move_t = 0.0
+		if n.live and not n.loose and n.stream == 0 and n.lane > 0 and n.s > r.s and n.s < r.s + 35 and absf(n.off - r.off) < 2 and n.move_t >= 1 and n.blink == 0 and randf() < 0.5: n.signal_to(-1, 0.7)
 func say(r: Racer, t: String, c: Color, long := 1.6) -> void:
 	if huds.has(r): huds[r].say(t, c, long)
 func stain_screen(r: Racer, kind: String) -> void:

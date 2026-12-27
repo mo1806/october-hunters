@@ -31,6 +31,6 @@ func _ready() -> void:
 			for q in r.traffic.cars: live += int(q.live); loose += int(q.loose)
 			print("t %3.0f  live %d loose %d  " % [r.clock, live, loose], r.racers.map(func(q): return "%s s%.0f o%.1f %.0fkm/h h%.2f r%d%s" % [q.name, q.s, q.off, q.car.speed * 3.6, q.car.health, q.resets, " T%.1f" % q.time if q.time > 0 else ""]))
 	var ms := Time.get_ticks_msec() - t0; var fr := Engine.get_physics_frames() - f0
-	print("lifted %d" % r.sunk); print("END knocks %d  %.2f ms per physics step" % [knocks[0], float(ms) / fr])
+	print("lifted %d" % r.sunk); print("lane changes %d" % r.traffic.moves); print("END knocks %d  %.2f ms per physics step" % [knocks[0], float(ms) / fr])
 	for q in r.racers: print("%s %s place %d time %.1f s %.0f crashes %d resets %d best combo %d score %d" % [q.name, q.info.car, q.place, q.time, q.s, q.crashes, q.resets, q.best, q.score])
 	get_tree().quit()

@@ -146,7 +146,9 @@ func _draw() -> void:
 		var n := ceili(race.count); t(str(n) if n <= 3 else "استعد", Vector2(0, H * 0.55), int((230 if n <= 3 else 120) * k), Color(1, 0.8, 0.25), HORIZONTAL_ALIGNMENT_CENTER, W)
 	elif race.state == "wait": t("مستنيين الباقي...", Vector2(0, H * 0.5), int(60 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, W)
 	elif race.clock < 1.2: t("يلا!", Vector2(0, H * 0.55), int(230 * k), Color(0.4, 1, 0.45, 1.2 - race.clock), HORIZONTAL_ALIGNMENT_CENTER, W)
-	if c.speed > 5 and c.global_basis.z.dot(race.lane.dir(r.s)) > 0.4: t("ارجع! الاتجاه غلط", Vector2(0, H * 0.45), int(70 * k), Color(1, 0.25, 0.15), HORIZONTAL_ALIGNMENT_CENTER, W)
+	if r.away > 0.35:
+		t("ارجع! الاتجاه غلط" if r.why == "against" else "ارجع للطريق", Vector2(0, H * 0.40), int(64 * k), Color(1, 0.25, 0.15), HORIZONTAL_ALIGNMENT_CENTER, W)
+		t(str(maxi(1, ceili(Race.PATIENCE - r.away))), Vector2(0, H * 0.40 + 150 * k), int(150 * k), Color(1, 0.8, 0.25), HORIZONTAL_ALIGNMENT_CENTER, W)
 	if race.mate_seat == r:
 		var m := size / 2 + aim; draw_arc(m, 20 * k, 0, TAU, 24, Color(1, 1, 1, 0.9), 3 * k, true); draw_circle(m, 3.5 * k, Color(1, 0.3, 0.2))
 	if race.cfg.get("fps", false): t("%d fps" % Engine.get_frames_per_second(), Vector2(50 * k, H - 24 * k), int(22 * k), Color(0.7, 1, 0.7))

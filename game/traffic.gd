@@ -10,6 +10,7 @@ var racers: Array[Car] = []     # traffic sees all of these
 var place := {}                 # racer -> [s, off] on stream 0
 var tick := 0
 var wrecks: Array[Npc] = []
+var moves := 0                   # lane changes so far
 var remote := false
 var fill := 1.0                 # density setting
 var rng := RandomNumberGenerator.new()
@@ -117,13 +118,18 @@ func _think(n: Npc, row: Array, i: int, d: float) -> void:
 		return
 	var star := 2.2 + maxf(0.0, n.v * 1.05 + n.v * (n.v - lv) / (2.0 * sqrt(1.7 * 2.6)))
 	n.acc = clampf(1.7 * (1.0 - pow(n.v / v0, 4) - pow(star / maxf(gap, 0.3), 2)), -8.5, 1.7)
-	if n.move_t >= 1.0 and n.s > 40 and (n.index + tick / 2) % 10 == 0:
-		var why := gap < 34.0 and lv < v0 * 0.88
-		if why and rng.randf() < 0.5 or rng.randf() < 0.004:
-			for side in ([1, -1] if rng.randf() < 0.7 else [-1, 1]):
-				var l: int = n.lane + side
-				if l < 0 or l >= n.path.lanes or (n.size.y > 2.3 and l > 1): continue
-				if _free(n, l, row): n.from_off = n.off; n.lane = l; n.move_t = 0.0; break
+	if n.move_t < 1.0: return
+	if n.blink != 0:   # has been signalling: goes once the time is up and the lane is still free
+		n.blink_t -= d
+		if n.blink_t <= 0.0:
+			var l: int = clampi(n.lane + n.blink, 0, n.path.lanes - 1)
+			if l != n.lane and _free(n, l, row): n.from_off = n.off; n.lane = l; n.move_t = 0.0; moves += 1
+			elif n.blink_t < -3.0: n.blink = 0
+	elif n.s > 40 and (n.index + tick / 2) % 30 == 0 and gap < 30.0 and lv < v0 * 0.6 and rng.randf() < 0.22:   # stays in its lane unless the one in front crawls
+		for side in ([1, -1] if rng.randf() < 0.7 else [-1, 1]):
+			var l: int = n.lane + side
+			if l < 0 or l >= n.path.lanes or (n.size.y > 2.3 and l > 1): continue
+			if _free(n, l, row): n.signal_to(side); break
 func _free(n: Npc, l: int, row: Array) -> bool:
 	var o0 := n.path.lane_off(l)
 	for o: Npc in row:
@@ -154,7 +160,7 @@ func pack(part: int) -> PackedByteArray:   # a share of the cars each time, so t
 	var b := StreamPeerBuffer.new()
 	for n in cars:
 		if n.index % of != part: continue
-		b.put_u8(n.index); b.put_u8((1 if n.live else 0) | (2 if n.loose else 0) | (4 if n.red.visible else 0))
+		b.put_u8(n.index); b.put_u8((1 if n.live else 0) | (2 if n.loose else 0) | (4 if n.red.visible else 0) | (8 if n.blink < 0 else 16 if n.blink > 0 else 0))
 		if not n.live: continue
 		var p := n.global_position; b.put_float(p.x); b.put_half(p.y); b.put_float(p.z); var q := n.global_basis.get_rotation_quaternion(); var v := n.linear_velocity
 		for x in [q.x, q.y, q.z, q.w, v.x, v.y, v.z]: b.put_half(x)
@@ -168,7 +174,7 @@ func unpack(a: PackedByteArray) -> void:
 			continue
 		var p := Vector3(b.get_float(), b.get_half(), b.get_float()); var q := Quaternion(b.get_half(), b.get_half(), b.get_half(), b.get_half()).normalized(); var v := Vector3(b.get_half(), b.get_half(), b.get_half())
 		if not n.live: n.enter(streams[0], 0, 0, 100.0); n.global_transform = Transform3D(Basis(q), p); n.v = v.length(); n.reset_physics_interpolation()
-		n.net = [0, p, q, v, f & 2 != 0, f & 4 != 0]
+		n.net = [0, p, q, v, f & 2 != 0, f & 4 != 0]; n.blink = -1 if f & 8 else 1 if f & 16 else 0
 func _follow(d: float) -> void:
 	for n in cars:
 		if not n.live or n.net.is_empty(): continue

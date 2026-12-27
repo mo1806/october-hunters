@@ -35,6 +35,15 @@ func ribbon(f: PackedVector3Array, p: PackedVector3Array, prof: PackedVector2Arr
 		if i > 0:
 			for k in prof.size() - 1: f.append_array([prev[k], row[k], row[k + 1], prev[k], row[k + 1], prev[k + 1]])
 		prev = row
+func _rails() -> void:   # smooth thick walls behind the barriers, high enough that nobody flies over
+	var L := Lane.make(Array(w.rt), 4, 0.0); var s := 26.0; var b: StaticBody3D; var n := 0; var long := 6.0
+	while s < L.length - 1.0:
+		if n % 40 == 0:
+			b = _static(0.8, "rail"); b.physics_material_override = PhysicsMaterial.new(); b.physics_material_override.friction = 0.06; b.physics_material_override.bounce = 0.05
+		for side in [1.0, -1.0]:
+			var a: Vector3 = L.at(s, (w.RAIL + 1.0) * side); var c: Vector3 = L.at(minf(s + long, L.length), (w.RAIL + 1.0) * side); var d := c - a; var h := BoxShape3D.new(); h.size = Vector3(2.0, 14.0, d.length() + 0.3); var o := CollisionShape3D.new(); o.shape = h; o.transform = Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), (a + c) * 0.5 + Vector3.UP * 6.6); b.add_child(o)
+		s += long; n += 1
+	var f := L.frame(22.0); box(Transform3D(f.basis, f.origin + Vector3.UP * 2.0), Vector3(20, 4.6, 1.0))   # nobody drives off behind the start
 func _all() -> void:
 	var g := _static(0.62, "sand"); var gs := BoxShape3D.new(); gs.size = Vector3(9000, 20, 8000); var gc := CollisionShape3D.new(); gc.shape = gs; gc.position = Vector3(-200, -10.03, 200); g.add_child(gc)
 	for r: Dictionary in D.roads:
@@ -63,6 +72,7 @@ func _all() -> void:
 					f.append_array([c[0], c[2], m1, c[0], m1, m0, m0, m1, c[3], m0, c[3], c[1]])
 				else: f.append_array([c[0], c[2], c[3], c[0], c[3], c[1]])
 			mesh(f, 0.55 if wide else 0.9, "sand" if wide else "kerb")
+	_rails()
 	for q: Array in D.piers: post(q[0], q[1], 1.0, q[4])
 	for q: Array in D.fly: post(q[0], q[1], 0.9, q[3])
 	for q: Array in D.lamps: post(q[0], q[1], 0.14, 8.0)
