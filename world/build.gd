@@ -80,7 +80,7 @@ static func scatter(parent: Node3D, path: String, variant: int, xf: Array[Transf
 		for x in xf: all.append(x * local)
 		many(parent, m.mesh, null, all, far)
 	s.free()
-static func palm(seed_v: int, height: float) -> Array[ArrayMesh]:
+static func palm(seed_v: int, height: float, light := 1) -> Array[ArrayMesh]:
 	var r := RandomNumberGenerator.new(); r.seed = seed_v
 	var t := SurfaceTool.new(); t.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rings := int(height / 0.16); var bend := Vector2(r.randf_range(-0.5, 0.5), r.randf_range(-0.5, 0.5))
@@ -104,12 +104,12 @@ static func palm(seed_v: int, height: float) -> Array[ArrayMesh]:
 			if up.y < 0: up = -up
 			var q: Vector3 = p + dir * ln / 26.0
 			quad(f, p - side * 0.018, q - side * 0.016, q + side * 0.016, p + side * 0.018, Vector2.ZERO, Vector2.ZERO, Vector2.ONE, Vector2.ONE)
-			if j > 3:
+			if j > 3 and j % light == 0:
 				for sg: float in [-1.0, 1.0]:
-					for h in 3:
+					for h in (3 if light == 1 else 1):
 						var b: Vector3 = p.lerp(q, h / 3.0); var ll := 0.52 * sin(clampf(j / 26.0, 0.12, 0.97) * PI) + 0.12
 						var tip: Vector3 = b + (side * sg * 0.80 + dir * 0.55 + up * 0.34 + Vector3(r.randf() - 0.5, r.randf() - 0.5, r.randf() - 0.5) * 0.2) * ll
-						var n: Vector3 = (up + Vector3.UP * 0.4).normalized(); var w := dir * 0.027
+						var n: Vector3 = (up + Vector3.UP * 0.4).normalized(); var w := dir * 0.027 * (1.0 if light == 1 else light * 1.9)
 						for v in [[b - w, 0.0], [tip, 1.0], [b + w, 0.0]]:
 							f.set_normal(n); f.set_uv(Vector2(v[1], age)); f.add_vertex(v[0])
 			p = q
@@ -143,3 +143,52 @@ static func tree(seed_v: int, trunk: float, crown: Vector3, blobs: int, leaves: 
 			for v in [q - a * 0.5, q + b, q + a * 0.5, q - a * 0.5, q + a * 0.5, q - b]:
 				f.set_normal(n); f.set_uv(Vector2(shade, r.randf() * 0.7)); f.add_vertex(v)
 	return [t.commit(), f.commit()]
+
+# Plain saloon (0) or minibus (1) for car parks and distant traffic. Front is +z. Returns [paint, glass, black, lamps].
+static func filler_car(kind: int) -> Array[ArrayMesh]:
+	var paint := SurfaceTool.new(); var glass := SurfaceTool.new(); var black := SurfaceTool.new(); var lamp := SurfaceTool.new()
+	for s in [paint, glass, black, lamp]: s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# [z, half width, shoulder height, top height at the middle]
+	var low := [[-2.24, 0.70, 0.62, 0.66], [-2.16, 0.80, 0.88, 0.93], [-1.95, 0.85, 0.96, 1.01], [-1.3, 0.88, 0.95, 1.0], [0.0, 0.89, 0.92, 0.97], [0.95, 0.88, 0.89, 0.97], [1.6, 0.86, 0.80, 0.88], [2.02, 0.81, 0.68, 0.76], [2.22, 0.70, 0.56, 0.60]]
+	var cab := [[-1.72, 0.74, 0.98, 0.99], [-1.05, 0.62, 1.38, 1.42], [-0.3, 0.61, 1.44, 1.48], [0.25, 0.61, 1.42, 1.46], [1.12, 0.74, 0.94, 0.96]]
+	var wz := [-1.33, 1.36]; var ht := 0.80
+	if kind == 1:
+		low = [[-2.36, 0.78, 1.05, 1.06], [-2.30, 0.84, 1.08, 1.10], [0.0, 0.85, 1.08, 1.1], [1.6, 0.85, 1.05, 1.08], [2.1, 0.82, 0.96, 1.0], [2.36, 0.74, 0.80, 0.86]]
+		cab = [[-2.34, 0.80, 1.06, 1.07], [-2.20, 0.74, 1.84, 1.93], [-1.0, 0.74, 1.88, 1.97], [0.9, 0.74, 1.86, 1.95], [2.02, 0.79, 1.02, 1.04]]
+		wz = [-1.45, 1.55]; ht = 0.9
+	var ring := func(q: Array, b: float, skirt: float) -> Array:
+		return [Vector3(-q[1] * b, skirt, q[0]), Vector3(-q[1], lerpf(skirt, q[2], 0.45), q[0]), Vector3(-q[1] * 0.985, q[2], q[0]), Vector3(-q[1] * 0.80, q[3] - 0.012, q[0]), Vector3(0, q[3], q[0]), Vector3(q[1] * 0.80, q[3] - 0.012, q[0]), Vector3(q[1] * 0.985, q[2], q[0]), Vector3(q[1], lerpf(skirt, q[2], 0.45), q[0]), Vector3(q[1] * b, skirt, q[0])]
+	var skin := func(st: SurfaceTool, a: Array, b: Array, from: int, to: int) -> void:
+		for k in range(from, to): quad(st, a[k], a[k + 1], b[k + 1], b[k], Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
+	for i in low.size() - 1: skin.call(paint, ring.call(low[i], 0.93, 0.24), ring.call(low[i + 1], 0.93, 0.24), 0, 8)
+	for e in [0, low.size() - 1]:
+		var r: Array = ring.call(low[e], 0.93, 0.24)
+		for k in range(1, 8):
+			if e == 0: quad(paint, r[0], r[k], r[k + 1], r[k + 1], Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
+			else: quad(paint, r[0], r[k + 1], r[k], r[k], Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
+	for i in cab.size() - 1:
+		var a: Array = ring.call(cab[i], 1.08, 0.90 if kind == 0 else 1.05); var b: Array = ring.call(cab[i + 1], 1.08, 0.90 if kind == 0 else 1.05)
+		var roof := i > 0 and i < cab.size() - 2
+		skin.call(glass, a, b, 0, 2); skin.call(glass, a, b, 6, 8); skin.call(paint if roof else glass, a, b, 2, 6)
+		if roof or i == 0:   # pillars
+			for x in [2, 6]:
+				var p: Vector3 = b[x]; var q: Vector3 = b[x - 2] if x == 2 else b[x + 2]; var d := Vector3(signf(p.x) * 0.012, 0, 0); var w := Vector3(0, 0, 0.05)
+				for f in [0, 1]: quad(paint, p + d - w * (1 if f else -1), q + d - w * (1 if f else -1), q + d + w * (1 if f else -1), p + d + w * (1 if f else -1), Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
+	for z: float in wz:
+		for sx: float in [-1.0, 1.0]:
+			for k in 18:
+				var a0 := TAU * k / 18.0; var a1 := TAU * (k + 1) / 18.0; var r := 0.325; var o := Vector3(sx * 0.80, r, z)
+				var u := Vector3(0, sin(a0), cos(a0)); var v := Vector3(0, sin(a1), cos(a1)); var n := Vector3(sx * 0.115, 0, 0)
+				# arch shadow, tyre side, rim
+				for l: Array in [[0.0, 1.0, 0.0, black], [0.0, 0.62, 0.006, lamp]]:
+					var c := o + n + Vector3(sx * l[2], 0, 0); var q := [c, c + u * r * l[1], c + v * r * l[1]]
+					if sx < 0: q.reverse()
+					(l[3] as SurfaceTool).set_normal(Vector3(sx, 0, 0)); (l[3] as SurfaceTool).set_uv(Vector2.ZERO)
+					for w: Vector3 in q: l[3].set_normal(Vector3(sx, 0, 0)); l[3].set_uv(Vector2.ZERO); l[3].add_vertex(w)
+				quad(black, o + n + u * r, o - n + u * r, o - n + v * r, o + n + v * r, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
+				quad(black, o + n + v * r, o - n + v * r, o - n + u * r, o + n + u * r, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
+	var under := BoxMesh.new(); under.size = Vector3(1.55, 0.22, 4.1); black.append_from(under, 0, Transform3D(Basis.IDENTITY, Vector3(0, 0.27, 0)))
+	var hl := BoxMesh.new(); hl.size = Vector3(0.34, 0.13, 0.12)
+	for sx: float in [-1.0, 1.0]: lamp.append_from(hl, 0, Transform3D(Basis(Vector3.UP, sx * 0.35), Vector3(sx * 0.58, ht * 0.80, low[-1][0] - 0.05)))
+	var out: Array[ArrayMesh] = [paint.commit(), glass.commit(), black.commit(), lamp.commit()]
+	return out

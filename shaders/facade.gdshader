@@ -16,7 +16,7 @@ void fragment() {
 	vec2 fr = 1.0 - smoothstep(w - 0.03 - e, w - 0.03 + e, abs(f)); float pane = fr.x * fr.y * (1.0 - (1.0 - smoothstep(0.008, 0.008 + e.x, abs(f.x))) * (1.0 - glass));
 	float r = fract(sin(dot(id, vec2(41.3, 17.7))) * 4375.5);
 	float grime = texture(noise, UV / vec2(9.0, 23.0)).r;
-	vec3 c = texture(wall, UV / 3.0).rgb * tint * 1.5 * mix(0.72, 1.08, grime);
+	vec3 c = texture(wall, UV / 3.0).rgb * tint * COLOR.rgb * 1.5 * mix(0.72, 1.08, grime);
 	c *= 1.0 - 0.28 * smoothstep(0.42, 0.5, abs(f.y)) * (1.0 - glass);
 	c = mix(c, vec3(0.30, 0.29, 0.27), inw);
 	vec3 gl = mix(vec3(0.018, 0.026, 0.034), vec3(0.16, 0.14, 0.11), step(0.72, r) * (1.0 - glass));

@@ -2,8 +2,8 @@
 import json, os, sys, urllib.request, hashlib, concurrent.futures as c
 R = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets')
 H = {'User-Agent': 'generic-asset-client/1.0'}
-TEX = {'asphalt_pit_lane': '4k', 'aerial_asphalt_01': '2k', 'dense_sand': '4k', 'concrete_wall_008': '4k', 'concrete_wall_009': '2k', 'concrete_pavement': '2k'}
-MOD = {'concrete_road_barrier': '2k', 'tree_small_02': '1k', 'jacaranda_tree': '1k', 'wild_rooibos_bush': '1k', 'shrub_04': '1k', 'sand_rocks_small_01': '1k'}
+TEX = {'asphalt_pit_lane': '4k', 'aerial_asphalt_01': '2k', 'dense_sand': '4k', 'concrete_wall_008': '4k', 'concrete_wall_009': '2k', 'concrete_pavement': '2k', 'grass_ground': '2k'}
+MOD = {'concrete_road_barrier': '2k'}
 HDR = {'qwantani_late_afternoon_puresky': '4k'}
 def get(u): return urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=80).read()
 def save(job):

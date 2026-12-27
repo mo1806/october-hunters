@@ -8,6 +8,8 @@ uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform float half_width = 7.2;
 uniform int lanes = 4;
 uniform float tile = 2.6;
+uniform float yellow = 0.0;
+uniform float painted = 1.0;
 uniform vec3 tint : source_color = vec3(0.80, 0.79, 0.77);
 float band(float d, float w) { float a = fwidth(d) + 0.004; return 1.0 - smoothstep(w - a, w + a, abs(d)); }
 void fragment() {
@@ -44,8 +46,8 @@ void fragment() {
 	float dash = step(fract(m.y / 12.0), 0.34) * inside * step(abs(m.x), half_width - 1.0);
 	float paint = max(edge, band(dl, 0.075) * dash);
 	float wear = smoothstep(0.30, 0.62, n3 * 0.55 + n1 * 0.35 + a.r * 0.25 - 0.10 * track);
-	paint *= mix(0.25, 0.92, wear);
-	vec3 pc = mix(vec3(0.74, 0.73, 0.69), vec3(0.72, 0.52, 0.12), step(m.x, 0.0) * edge);
+	paint *= mix(0.25, 0.92, wear) * painted;
+	vec3 pc = mix(vec3(0.74, 0.73, 0.69), vec3(0.72, 0.52, 0.12), yellow * step(m.x, 0.0) * edge);
 	c = mix(c, pc * (0.72 + 0.35 * n3), paint);
 	rough = mix(rough, 0.58, paint);
 	// wind-blown sand gathers at the kerbs

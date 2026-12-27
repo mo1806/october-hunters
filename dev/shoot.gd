@@ -4,11 +4,11 @@ func _ready() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	get_viewport().use_taa = true
 	var t0 := Time.get_ticks_msec()
-	var w: Node3D = load("res://world/stretch.tscn").instantiate()
+	var w: Node3D = load("res://world/corridor.tscn").instantiate()
 	add_child(w)
 	print("built in ", Time.get_ticks_msec() - t0, " ms")
 	var names := OS.get_cmdline_user_args()
-	if names.is_empty(): names = PackedStringArray(w.shots.keys())
+	if names.is_empty(): names = PackedStringArray(w.views.keys())
 	for i in 60: await get_tree().process_frame
 	for n in names:
 		w._view(n)
