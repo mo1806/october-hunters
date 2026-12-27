@@ -1,0 +1,53 @@
+"""Makes every sound of the game from mathematics: no recordings, no licences. Writes assets/sound/*.wav"""
+import numpy as np, wave, os
+R = 44100; O = os.path.join(os.path.dirname(__file__), '../assets/sound'); os.makedirs(O, exist_ok=True); rg = np.random.default_rng(26)
+def save(n, x, loop=False, peak=.85):
+    x = np.nan_to_num(x); x = x / max(1e-9, np.abs(x).max()) * peak; d = (x * 32767).astype('<i2').tobytes(); w = wave.open(f'{O}/{n}.wav', 'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(R); w.writeframes(d); w.close()
+    if loop: loops.append(n)
+loops = []
+def band(x, lo, hi, s=.25):   # smooth band filter, circular so loops stay seamless
+    f = np.fft.rfft(x); q = np.fft.rfftfreq(len(x), 1 / R) + 1e-9; g = 1 / (1 + (lo / q) ** (2 / s)) / (1 + (q / hi) ** (2 / s)); return np.fft.irfft(f * g, len(x))
+def noise(t): return rg.standard_normal(int(R * t))
+def res(x, peaks):            # exhaust and body resonances
+    f = np.fft.rfft(x); q = np.fft.rfftfreq(len(x), 1 / R); g = np.full(len(q), .12)
+    for c, w, a in peaks: g += a / (1 + ((q - c) / w) ** 2)
+    return np.fft.irfft(f * g, len(x))
+def engine(name, rpm, cyl, peaks, rough, bright, whine=0):
+    cyc = rpm / 120; n = int(round(R * 20 / cyc)); t = np.arange(n) / R; x = np.zeros(n); per = n / 20 / cyl; amp = 1 + rough * rg.standard_normal(cyl); jit = rough * .10 * rg.standard_normal(20 * cyl); tail = np.arange(int(per * 3.2)) / per
+    for k in range(20 * cyl):
+        a = amp[k % cyl] * (1 + .05 * rg.standard_normal()); p = int((k + jit[k]) * per) % n; m = len(tail); pulse = a * (np.exp(-tail * 5.0) * np.sin(2 * np.pi * tail * 1.0) + .45 * np.exp(-tail * 9) * rg.standard_normal(m) * bright)
+        idx = (p + np.arange(m)) % n; np.add.at(x, idx, pulse)
+    x = res(x, peaks); x = np.tanh(x / np.abs(x).max() * (1.6 + bright)); x += .10 * band(rg.standard_normal(n), 300, 5000) / 3
+    if whine:
+        f = round(whine * n / R) * R / n; x += .05 * np.sin(2 * np.pi * f * t) + .03 * band(rg.standard_normal(n), 3000, 9000)
+    save(name, band(x, 38, 9500), True)
+for n, c, p, b in (('four', 4, [(95, 30, 1.2), (210, 70, .8), (520, 160, .5), (1400, 500, .22)], .30), ('six', 6, [(120, 40, 1.1), (300, 90, .9), (700, 200, .55), (2100, 700, .28)], .38), ('turbo', 4, [(80, 26, 1.4), (170, 60, 1.0), (430, 120, .7), (1800, 600, .30)], .50)):
+    engine(f'eng_{n}_low', 2200, c, p, .16 if n != 'six' else .08, b); engine(f'eng_{n}_high', 5200, c, [(q * 1.35, w * 1.4, a) for q, w, a in p], .09, b * 1.5, 6100 if n == 'turbo' else 0)
+t = np.arange(R * 2) / R
+x = band(noise(2), 700, 2600, .2); vib = np.sin(2 * np.pi * 950 * t + 6 * np.sin(2 * np.pi * 7 * t)) + .6 * np.sin(2 * np.pi * 1430 * t + 5 * np.sin(2 * np.pi * 9.5 * t)); save('skid', .6 * vib * (1 + .6 * band(noise(2), 5, 60) / .05 * .05) + x * .7, True)
+save('wind', band(noise(4), 90, 900, .6) + .3 * band(noise(4), 1000, 5000, .6), True, .7); save('nitro', band(noise(2), 1500, 9000, .5) + .5 * band(noise(2), 60, 200), True, .7)
+def env(n, a, d): t = np.arange(n) / R; return np.minimum(1, t / a) * np.exp(-t / d)
+for i, (l, s) in enumerate(((.7, .10), (1.1, .20), (1.8, .34))):
+    n = int(R * l); m = np.zeros(n); tt = np.arange(n) / R
+    for f in rg.uniform(180, 3800, 26 + i * 14): m += np.sin(2 * np.pi * f * tt + rg.uniform(0, 6)) * np.exp(-tt / rg.uniform(.02, s)) * rg.uniform(.2, 1)
+    boom = np.sin(2 * np.pi * (75 - 25 * tt) * tt) * np.exp(-tt / (s * .6)) * (6 + 3 * i); g = np.zeros(n)
+    for _ in range(12 * i * i + 2): p = rg.integers(int(.03 * R), n - 3000); g[p:p + 2500] += np.sin(2 * np.pi * rg.uniform(3500, 9000) * tt[:2500]) * np.exp(-tt[:2500] / .012) * rg.uniform(.5, 2)
+    save(f'crash{i}', np.tanh((m + boom + band(noise(l)[:n], 200, 6000) * env(n, .001, s) * 14 + g * i) / 9))
+def horn(name, fs, l=.55): n = int(R * l); tt = np.arange(n) / R; x = sum(np.tanh(3 * np.sin(2 * np.pi * f * tt)) for f in fs); save(name, band(x * np.minimum(1, np.minimum(tt / .01, (l - tt) / .03)), 250, 5500), peak=.7)
+horn('horn', (420, 512)); horn('horn_bus', (185, 233, 311), .9); horn('horn_small', (560, 660), .3)
+def blip(name, fs, d, l): n = int(R * l); tt = np.arange(n) / R; save(name, sum(np.sin(2 * np.pi * f * tt) * np.exp(-np.maximum(0, tt - i * d) / (d * 1.6)) * (tt >= i * d) for i, f in enumerate(fs)), peak=.6)
+blip('pick', (660, 880, 1320), .06, .5); blip('beep', (440,), .16, .4); blip('go', (880, 1320), .02, .9); blip('near', (980, 1470), .05, .35); blip('click', (1200,), .012, .08); blip('win', (523, 659, 784, 1047), .14, 1.6)
+n = int(R * .45); tt = np.arange(n) / R; save('whoosh', band(noise(.45)[:n], 300, 2500, .5) * np.sin(np.pi * tt / .45) ** 2); save('throw', band(noise(.25), 500, 3500, .5) * np.sin(np.pi * np.arange(int(R * .25)) / (R * .25)) ** 2, peak=.6); save('splat', band(noise(.4), 150, 2200, .5) * env(int(R * .4), .004, .06) + .4 * band(noise(.4), 60, 220) * env(int(R * .4), .004, .1)); save('hiss', band(noise(3), 1500, 8000, .5) * env(R * 3, .1, 1.2), peak=.7)
+save('city', band(noise(8), 60, 420, .7) + .12 * band(noise(8), 800, 3000, .6), True, .5)
+# menu / race beat, original: low drum, clap and a hijaz bass line
+B = 60 / 104; L = int(R * B * 16); m = np.zeros(L); sc = [0, 1, 4, 5, 7, 8, 10]
+def add(x, at, g): i = int(at * B * R); idx = (i + np.arange(len(x))) % L; np.add.at(m, idx, x * g)
+def dum(): tt = np.arange(int(R * .35)) / R; return np.sin(2 * np.pi * (58 * tt + 22 * np.exp(-tt * 30) / -30)) * np.exp(-tt / .11)
+def tek(): return band(noise(.12), 900, 5200, .4) * env(int(R * .12), .001, .025) * 5
+def pluck(f, l): tt = np.arange(int(R * l)) / R; return sum(np.sin(2 * np.pi * f * k * tt) / k ** 1.3 for k in range(1, 9)) * np.exp(-tt / (l * .4)) * np.minimum(1, tt / .004)
+for bar in range(4):
+    for b, k in ((0, 'd'), (.5, 't'), (1.5, 't'), (2, 'd'), (3, 't'), (3.5, 't')): add(dum() if k == 'd' else tek(), bar * 4 + b, 1.0 if k == 'd' else .32)
+    for e in range(8): add(pluck(55 * 2 ** ((sc[[0, 0, 1, 0, 2, 1, 0, 6][e]] - (12 if [0, 0, 1, 0, 2, 1, 0, 6][e] == 6 else 0)) / 12), .42), bar * 4 + e * .5, .30)
+for i, (at, d) in enumerate(((0, 4), (1, 3), (1.5, 2), (2, 1), (4, 2), (5, 1), (6, 0), (8, 5), (9, 4), (9.5, 3), (10, 2), (12, 1), (13, 2), (14, 0))): add(pluck(220 * 2 ** (sc[d] / 12), .7), at, .16)
+save('music', np.tanh(m * 1.2), True, .7)
+open(f'{O}/loops.txt', 'w').write('\n'.join(loops)); print(len(os.listdir(O)) - 1, 'sounds, loops:', loops)

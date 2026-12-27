@@ -1,0 +1,90 @@
+class_name Colliders
+# Invisible crash shapes for the corridor, made from the same data as the picture. Layer 1. Meta "grip": 1 asphalt, less on sand and grass.
+const CELL := 250.0
+var w: Node3D
+var D: Dictionary
+var cells := {}
+static func build(world: Node3D) -> void:
+	var c := Colliders.new(); c.w = world; c.D = world.W; c._all()
+func _near(x: float, z: float, d: float) -> bool:   # is a place close enough to the race road to matter
+	var p := Vector2(x, z)
+	for i in range(0, w.rt.size(), 12):
+		if w.rt[i].distance_squared_to(p) < d * d: return true
+	return false
+func body(x: float, z: float) -> StaticBody3D:
+	var k := Vector2i(floori(x / CELL), floori(z / CELL))
+	if not cells.has(k): cells[k] = _static(0.6, "solid")
+	return cells[k]
+func _static(grip: float, kind: String) -> StaticBody3D:
+	var b := StaticBody3D.new(); b.collision_layer = 1; b.collision_mask = 0; b.set_meta("grip", grip); b.set_meta("kind", kind)
+	var m := PhysicsMaterial.new(); m.friction = 0.5; b.physics_material_override = m; w.add_child(b); return b
+func put(sh: Shape3D, t: Transform3D) -> void:
+	var c := CollisionShape3D.new(); c.shape = sh; c.transform = t; body(t.origin.x, t.origin.z).add_child(c)
+func post(x: float, z: float, r: float, h: float) -> void:
+	var s := CylinderShape3D.new(); s.radius = r; s.height = h; put(s, Transform3D(Basis.IDENTITY, Vector3(x, h / 2, z)))
+func box(t: Transform3D, s: Vector3) -> void:
+	var b := BoxShape3D.new(); b.size = s; put(b, t)
+func mesh(f: PackedVector3Array, grip: float, kind: String) -> void:
+	if f.is_empty(): return
+	var s := ConcavePolygonShape3D.new(); s.backface_collision = true; s.set_faces(f); var b := _static(grip, kind); var c := CollisionShape3D.new(); c.shape = s; b.add_child(c)
+func ribbon(f: PackedVector3Array, p: PackedVector3Array, prof: PackedVector2Array) -> void:
+	var prev := []
+	for i in p.size():
+		var t := p[mini(i + 1, p.size() - 1)] - p[maxi(i - 1, 0)]; var r := Vector3(-t.z, 0, t.x).normalized(); var row := []
+		for q in prof: row.append(p[i] + r * q.x + Vector3.UP * q.y)
+		if i > 0:
+			for k in prof.size() - 1: f.append_array([prev[k], row[k], row[k + 1], prev[k], row[k + 1], prev[k + 1]])
+		prev = row
+func _all() -> void:
+	var g := _static(0.62, "sand"); var gs := BoxShape3D.new(); gs.size = Vector3(9000, 20, 8000); var gc := CollisionShape3D.new(); gc.shape = gs; gc.position = Vector3(-200, -10.03, 200); g.add_child(gc)
+	for r: Dictionary in D.roads:
+		var mid: Array = r.p[r.p.size() / 2]
+		if not (_near(mid[0], mid[1], 420) or r.k == "trunk" or r.half >= 5): continue
+		var p: PackedVector3Array = w.line(r.p, r.y); var e: float = r.half + r.sh; var y: float = r.y
+		if r.bridge:
+			for i in p.size(): p[i].y = y + r.h[i]
+			for a in range(0, p.size() - 1, 80):
+				var f := PackedVector3Array(); ribbon(f, p.slice(a, a + 81), PackedVector2Array([Vector2(-e - 0.28, -1), Vector2(-e - 0.28, 0.85), Vector2(-e, 0.85), Vector2(-e, 0), Vector2(e, 0), Vector2(e, 0.85), Vector2(e + 0.28, 0.85), Vector2(e + 0.28, -1)])); mesh(f, 1.0, "road")
+		else:
+			for a in range(0, p.size() - 1, 80):
+				var f := PackedVector3Array(); ribbon(f, p.slice(a, a + 81), PackedVector2Array([Vector2(-e - 0.6, -y - 0.05), Vector2(-e, 0), Vector2(e, 0), Vector2(e + 0.6, -y - 0.05)])); mesh(f, 1.0, "road")
+	for k: Array in D.kerbs:   # sloped edges: a car can climb them, with a jolt
+		var p: PackedVector3Array = w.line(k, 0.03)
+		for a in range(0, p.size() - 1, 100):
+			var f := PackedVector3Array(); ribbon(f, p.slice(a, a + 101), PackedVector2Array([Vector2(-0.30, -0.02), Vector2(-0.13, 0.22), Vector2(0.13, 0.22), Vector2(0.30, -0.02)])); mesh(f, 0.9, "kerb")
+	for q: Dictionary in D.strips:
+		var n: int = q.a.size(); var wide: bool = q.w > 9
+		for a in range(0, n - 1, 100):
+			var f := PackedVector3Array()
+			for i in range(a, mini(a + 100, n - 1)):
+				var c := [w.v3(q.a[i], 0.20), w.v3(q.b[i], 0.20), w.v3(q.a[i + 1], 0.20), w.v3(q.b[i + 1], 0.20)]
+				if wide:   # the sand under the monorail is heaped in the middle
+					var m0: Vector3 = (c[0] + c[1]) * 0.5 + Vector3(0, 0.15, 0); var m1: Vector3 = (c[2] + c[3]) * 0.5 + Vector3(0, 0.15, 0)
+					f.append_array([c[0], c[2], m1, c[0], m1, m0, m0, m1, c[3], m0, c[3], c[1]])
+				else: f.append_array([c[0], c[2], c[3], c[0], c[3], c[1]])
+			mesh(f, 0.55 if wide else 0.9, "sand" if wide else "kerb")
+	for q: Array in D.piers: post(q[0], q[1], 1.0, q[4])
+	for q: Array in D.fly: post(q[0], q[1], 0.9, q[3])
+	for q: Array in D.lamps: post(q[0], q[1], 0.14, 8.0)
+	for q: Array in D.boards: post(q[0], q[1], 0.62, 9.0)
+	for q: Array in D.mupi: box(Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], 1.8, q[1])), Vector3(1.25, 3.6, 0.2))
+	for q: Array in D.trees + D.palms:
+		if _near(q[0], q[1], 110): post(q[0], q[1], 0.17, 3.0)
+	for q: Array in D.ball:
+		if _near(q[0], q[1], 110): post(q[0], q[1], 0.12, 1.6)
+	for s in [620.0, 2560.0, 3500.0, 5180.0]:
+		var t: Transform3D = w.face(s, 0, 0, -PI / 2)
+		for x in [-8.9, 8.9]: box(t * Transform3D(Basis.IDENTITY, Vector3(x, 4, 0)), Vector3(0.3, 8, 1.1))
+	for s: Dictionary in D.stations:
+		var c := Vector3.ZERO; var n: int = s.p.size() - 1; var ax := Vector3.ZERO
+		for i in n:
+			c += w.v3(s.p[i]) / n; var e: Vector3 = w.v3(s.p[i + 1]) - w.v3(s.p[i])
+			if e.length() > ax.length(): ax = e
+		for x in [-42.0, -14.0, 14.0, 42.0]: box(Transform3D(Basis(Vector3.UP, atan2(-ax.z, ax.x)), c) * Transform3D(Basis.IDENTITY, Vector3(x, 3, 0)), Vector3(2.4, 6, 5.5))
+	for b: Dictionary in D.buildings + D.infill:
+		if not _near(b.p[0][0], b.p[0][1], 170): continue
+		var f := PackedVector3Array()
+		for i in b.p.size():
+			var a: Vector3 = w.v3(b.p[i], -0.3); var c: Vector3 = w.v3(b.p[(i + 1) % b.p.size()], -0.3); var u := Vector3.UP * 7.0
+			f.append_array([a, c, c + u, a, c + u, a + u])
+		mesh(f, 0.6, "solid")

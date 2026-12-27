@@ -1,0 +1,222 @@
+class_name Race extends Node3D
+# One race on the corridor: grid, countdown, rules, scoring, results. `setup` gives the world and who takes part.
+signal over
+const START := 135.0
+const FINISH := 5790.0
+var world: Node3D
+var lane: Lane
+var traffic := Traffic.new()
+var items := Items.new()
+var racers: Array[Racer] = []
+var state := "wait"             # wait, count, go, done
+var clock := 0.0
+var count := 4.0
+var net: Node                   # null when offline
+var huds := {}                  # racer -> Hud
+var cams := {}
+var voices := {}
+var cfg := {}
+var mate_seat: Racer            # the racer whose passenger is played on this computer
+var views: Control
+var ghost := {}                 # racer -> seconds without collisions after a reset
+var rng := RandomNumberGenerator.new()
+var send_t := 0
+var ending := false
+
+func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
+	world = w; cfg = cfg_; net = net_; rng.seed = cfg.get("seed", 1); lane = Lane.make(Array(world.rt), 4, 0.10); add_child(traffic); traffic.remote = net != null and not net.host; traffic.setup(world, cfg.get("traffic", 70), rng.randi())
+	add_child(items); items.race = self; items.setup(rng.randi()); var me := 0
+	for i in list.size():
+		var q: Dictionary = list[i]; var r := Racer.new(); racers.append(r); r.name = q.name; r.human = q.human; r.peer = q.get("peer", 1); r.local = net == null or (r.peer == net.id if r.human else net.host); r.bot_mate = q.get("mate", false); r.info = q
+		var c := Car.make(q.car, Garage.PAINTS[q.paint], 0.12 if r.human else 0.3); c.name = "racer%d" % i; r.car = c; add_child(c); c.remote = not r.local; r.off = lane.lane_off(1 + i % 2) if list.size() > 1 else -1.8; r.s = START - (i / 2) * 7.5 - (i % 2) * 3.0; r.place = i + 1
+		c.put(lane.frame(r.s, r.off)); c.position.y = 0.12; c.crashed.connect(_crash.bind(r)); traffic.racers.append(c); traffic.place[c] = [r.s, r.off]
+		if r.human: traffic.humans.append(c)
+		var lamp := Npc.tail_lamps(c.size); c.add_child(lamp); c.set_meta("red", lamp)
+		if r.local:
+			if r.human:
+				var d := Driver.new(); d.race = self; d.r = r; r.seat = me; d.pad = me; d.alone = cfg.get("mode") != "split"; r.brain = d; me += 1
+			else:
+				var b := Rival.new(); b.race = self; b.r = r; b.skill = rng.randf_range(0.86, 1.0) * [0.90, 1.0, 1.08][cfg.get("level", 1)]; r.brain = b
+			add_child(r.brain)
+	var shown := []
+	for r in racers:
+		if r.human and r.local: shown.append(r)
+	if net and shown.is_empty():   # a passenger in somebody else's car
+		for r in racers:
+			if r.human and r.peer == net.ride: shown = [r]; mate_seat = r
+	if cfg.get("mode") == "crew": mate_seat = shown[0]
+	if cfg.get("auto", false):
+		for r in shown:
+			if not r.brain: continue
+			r.brain.queue_free(); var b := Rival.new(); b.race = self; b.r = r; r.brain = b; add_child(b)
+	_views(shown)
+	for r in racers:
+		var v := Voice.new(); v.car = r.car; v.mine = shown.has(r); r.car.add_child(v); voices[r] = v; _dress(r)
+	traffic.passed.connect(_near); traffic.begin()
+func _dress(r: Racer) -> void:   # smoke and flames
+	var c := r.car; var out := {}
+	for i in [2, 3]:
+		for k in ["smoke", "dust"]:
+			var p: GPUParticles3D = Fx.tyre_smoke() if k == "smoke" else Fx.dust(); c.add_child(p); p.position = c.wheels[i].at - Vector3(0, c.wheels[i].r * 0.8, 0); out[k + str(i)] = p
+	var f := Fx.flame(); c.add_child(f); f.position = Vector3(c.size.x * 0.28, 0.32, c.size.z * 0.5); out.fire = f; var e := Fx.engine_smoke(); c.add_child(e); e.position = Vector3(0, 0.95, -c.size.z * 0.34); out.hot = e; c.set_meta("fx", out)
+	if not (r.human and r.local):
+		var l := Label3D.new(); l.text = r.name; l.font = world.font; l.font_size = 48; l.pixel_size = 0.006; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.position = Vector3(0, c.size.y + 0.55, 0); l.modulate = Color(1, 0.9, 0.6) if r.human else Color(1, 1, 1, 0.8); l.outline_size = 10; l.visibility_range_end = 130; c.add_child(l)
+func _views(shown: Array) -> void:
+	views = Control.new(); views.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); views.mouse_filter = Control.MOUSE_FILTER_IGNORE; var layer := CanvasLayer.new(); add_child(layer); layer.add_child(views); var root := get_viewport()
+	for i in shown.size():
+		var r: Racer = shown[i]; var cam := Chase.new(); cam.target = r.car; cam.driver = r.brain if r.brain is Driver else null; cams[r] = cam; var hud := Hud.new(); hud.race = self; hud.r = r; huds[r] = hud
+		if shown.size() == 1: add_child(cam); cam.make_current(); views.add_child(hud); hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		else:
+			var box := SubViewportContainer.new(); box.stretch = true; box.anchor_right = 1; box.anchor_top = i * 0.5; box.anchor_bottom = i * 0.5 + 0.5; box.offset_top = 1 if i else 0; box.offset_bottom = 0 if i else -1; views.add_child(box); var sv := SubViewport.new(); box.add_child(sv); sv.world_3d = root.world_3d; sv.scaling_3d_mode = root.scaling_3d_mode; sv.scaling_3d_scale = root.scaling_3d_scale; sv.use_taa = root.use_taa; sv.positional_shadow_atlas_size = 0; sv.audio_listener_enable_3d = i == 0; sv.mesh_lod_threshold = 2.0
+			sv.add_child(cam); cam.make_current(); sv.add_child(hud); hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); hud.small = true
+	if shown.size() > 1: root.disable_3d = true
+func _exit_tree() -> void: get_viewport().disable_3d = false
+func start() -> void: state = "count"; count = 4.0
+
+func of(c: Object) -> Racer:
+	for r in racers:
+		if r.car == c: return r
+	return null
+func first_human() -> Racer:
+	var best: Racer
+	for r in racers:
+		if r.human and r.time == 0 and (best == null or r.s > best.s): best = r
+	return best
+func set_boost(r: Racer, k: float) -> void: r.car.set_meta("boost", k)
+
+func _physics_process(d: float) -> void:
+	if state == "count":
+		var a := ceili(count); count -= d
+		if ceili(count) != a and count > 0 and a <= 4: snd("beep", null)
+		if count <= 0: state = "go"; snd("go", null)
+	if state == "go": clock += d
+	for r in racers:
+		var f := lane.find(r.car.global_position, r.s); r.s = f.x; r.off = f.y; var c := r.car
+		if not r.local: continue
+		for k in r.fx.keys():
+			r.fx[k] -= d
+			if r.fx[k] <= 0: r.fx.erase(k)
+		c.grip = 0.30 if r.fx.has("oil") else 0.62 if r.fx.has("wet") else 0.84 if r.fx.has("flat") else 1.0; c.power_cut = c.get_meta("boost", 1.0) * (0.45 if r.fx.has("flat") else 1.0); c.drag_extra = 0.9 if r.fx.has("flat") else 0.0
+		if ghost.has(r):
+			ghost[r] -= d
+			if ghost[r] < 0 and not _crowded(c): ghost.erase(r); c.collision_mask = 7; c.collision_layer = 2
+		if r.combo_t > 0:
+			r.combo_t -= d
+			if r.combo_t <= 0: r.combo = 0
+		if state == "go" and r.time == 0:
+			if r.s >= FINISH: _finish(r, clock)
+			if c.global_position.y < -4 or c.global_position.y > 30 or absf(r.off) > 260: reset(r)
+			if c.global_basis.y.y < 0.3 and c.linear_velocity.length() < 2.5: r.stuck += d * 2
+			elif r.human and c.speed > 3: r.stuck = 0.0
+			if r.human and r.stuck > 5: reset(r)
+	_order()
+	if net:
+		send_t += 1
+		if send_t % 2 == 0: net.send(self, send_t / 2)
+func _crowded(c: Car) -> bool:
+	for n in traffic.cars:
+		if n.live and n.global_position.distance_to(c.global_position) < 5.5: return true
+	for r in racers:
+		if r.car != c and r.car.global_position.distance_to(c.global_position) < 5: return true
+	return false
+func _order() -> void:
+	var a := racers.duplicate(); a.sort_custom(func(x, y): return x.time < y.time if x.time > 0 and y.time > 0 else x.time > 0 if x.time > 0 or y.time > 0 else x.s > y.s)
+	for i in a.size(): a[i].place = i + 1
+func _finish(r: Racer, t: float) -> void:
+	r.time = t; _order()
+	if net: net.finished(racers.find(r), t)
+	if r.human and r.local: snd("win", null); say(r, "وصلت! المركز %d" % r.place, Color(1, 0.85, 0.3), 4.0)
+	_check_over()
+func _check_over() -> void:
+	for r in racers:
+		if r.human and r.time == 0: return
+	if state != "done": state = "go"; _end_soon()
+func _end_soon() -> void:
+	if ending: return
+	ending = true; var e := create_tween(); e.tween_interval(3.0); e.tween_callback(func(): state = "done"; _guess(); over.emit())
+func _guess() -> void:   # those still driving get the time they would need
+	for r in racers:
+		if r.time == 0: r.time = clock + (FINISH - r.s) / clampf(r.s / maxf(clock, 1), 15, 60)
+	_order()
+
+func _process(_d: float) -> void:
+	for r in racers:
+		var c := r.car; var fx: Dictionary = c.get_meta("fx"); var red: Node3D = c.get_meta("red"); red.visible = c.braking
+		for i in [2, 3]:
+			var w: Car.Wheel = c.wheels[i]; var soft: bool = w.surf < 0.8; fx["smoke%d" % i].emitting = w.ground and not soft and w.loud > 0.35; fx["dust%d" % i].emitting = w.ground and soft and absf(c.speed) > 5
+		fx.fire.emitting = c.nitro_on; fx.hot.emitting = c.health < 0.45
+		if r.local and r.human or r == mate_seat: _skids(r)
+# ---------- tyre marks ----------
+var marks: MultiMesh
+var mark_i := 0
+var last := {}
+func _skids(r: Racer) -> void:
+	if not marks:
+		marks = MultiMesh.new(); marks.transform_format = MultiMesh.TRANSFORM_3D; var p := PlaneMesh.new(); p.size = Vector2(0.20, 1.0); marks.mesh = p; marks.instance_count = 1400
+		for i in 1400: marks.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3(0, -50, 0)))
+		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.008, 0.008, 0.008, 0.55); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.8; var n := MultiMeshInstance3D.new(); n.multimesh = marks; n.material_override = m; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.custom_aabb = AABB(Vector3(-4000, -5, -4000), Vector3(8000, 20, 8000)); n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(n)
+	for i in 4:
+		var w: Car.Wheel = r.car.wheels[i]; var k := [r, i]; var key := str(racers.find(r)) + str(i)
+		if w.ground and w.loud > 0.25 and w.surf > 0.8:
+			var p: Vector3 = w.pos + Vector3.UP * 0.012
+			if last.has(key) and last[key].distance_to(p) > 0.25:
+				var o: Vector3 = last[key]; var e := p - o
+				if e.length() < 3.0: marks.set_instance_transform(mark_i, Transform3D(Basis.looking_at(e.normalized(), Vector3.UP) * Basis.from_scale(Vector3(1, 1, e.length())), (o + p) * 0.5)); mark_i = (mark_i + 1) % 1400
+				last[key] = p
+			elif not last.has(key): last[key] = p
+		else: last.erase(key)
+# ---------- events ----------
+func _crash(strength: float, at: Vector3, other: Object, dv: Vector3, r: Racer) -> void:
+	if strength > 1.0: snd("crash%d" % (0 if strength < 3 else 1 if strength < 8 else 2), null, at, clampf(strength / 8.0, 0.25, 1.0)); Fx.crash(self, at, strength)
+	if other is Npc and r.local and strength > 0.9:
+		traffic.hit(r.car, other, dv, at); other.net_hold = 0.5
+		if net and not net.host: net.bump(other.index, (-dv * r.car.mass / other.mass).limit_length(22.0), at)
+	if strength > 2.5:
+		r.crashes += 1
+		if r.combo > 1 and r.human: say(r, "الغرزة اتكسرت", Color(1, 0.4, 0.3))
+		r.combo = 0
+func _near(car: Car, _n: Npc, gap: float, fast: float) -> void:
+	var r := of(car)
+	if not r or not r.local or state != "go" or r.time > 0: return
+	var close := gap < 1.15
+	if close: r.combo += 1; r.combo_t = 4.5; r.best = maxi(r.best, r.combo)
+	var p := int((40 + (180 * (1.2 - gap) if close else 0.0)) * maxi(1, r.combo) * clampf(fast / 20.0, 0.5, 2.0)); r.score += p; r.car.nitro = minf(1.0, r.car.nitro + (0.07 + 0.07 * (1.15 - gap) if close else 0.015))
+	if close:
+		snd("near", r, Vector3.INF, 0.5); snd("whoosh", null, _n.global_position)
+		say(r, ("غرزة" if gap > 0.55 else "غرزة على الشعرة") + ("  ×%d" % r.combo if r.combo > 1 else "") + "   +%d" % p, Color(1, 0.8, 0.25))
+		if randf() < 0.45: snd("horn_bus" if _n.size.y > 2.3 else "horn" if randf() < 0.6 else "horn_small", null, _n.global_position)
+		if r.combo % 5 == 0 and r.item == "": items.give(r)
+func reset(r: Racer) -> void:
+	r.stuck = 0.0; r.resets += 1; r.combo = 0; r.fx.clear(); var best := lane.lane_off(1); var room := -1.0
+	for i in 4:   # the emptiest lane
+		var o := lane.lane_off(i); var free := 99.0
+		for n in traffic.cars:
+			if n.live:
+				var d := n.global_position.distance_to(lane.at(r.s, o)); free = minf(free, d)
+		if free > room + 0.5: room = free; best = o
+	var c := r.car; c.put(lane.frame(clampf(r.s, 20, 5880), best), 9.0); c.position.y = 0.16; c.collision_mask = 1; c.collision_layer = 0; ghost[r] = 1.5
+	if c.health < 0.7: c.repair(); c.health = 0.75
+func horn(r: Racer) -> void:
+	snd("horn", null, r.car.global_position + r.car.global_basis.z * -2)
+	for n in traffic.cars:   # some drivers do move over
+		if n.live and not n.loose and n.stream == 0 and n.lane > 0 and n.s > r.s and n.s < r.s + 35 and absf(n.off - r.off) < 2 and n.move_t >= 1 and randf() < 0.5: n.from_off = n.off; n.lane -= 1; n.move_t = 0.0
+func say(r: Racer, t: String, c: Color, long := 1.6) -> void:
+	if huds.has(r): huds[r].say(t, c, long)
+func stain_screen(r: Racer, kind: String) -> void:
+	if huds.has(r) and kind in ["egg", "tomato"]: huds[r].stain(kind)
+func snd(n: String, r: Racer = null, at := Vector3.INF, loud := 1.0) -> void:
+	if r and not huds.has(r) and at == Vector3.INF: return
+	var s := Voice.sound(n)
+	if not s: return
+	if at == Vector3.INF:
+		var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = linear_to_db(loud * 0.7); add_child(p); p.play(); p.finished.connect(p.queue_free)
+	else:
+		var p := AudioStreamPlayer3D.new(); p.stream = s; p.volume_db = linear_to_db(loud); p.unit_size = 12; p.max_distance = 260; p.pitch_scale = randf_range(0.92, 1.08); add_child(p); p.global_position = at; p.play(); p.finished.connect(p.queue_free)
+func net_item(r: Racer) -> void:
+	if net: net.item(racers.find(r), r.item, r.left)
+func net_throw(r: Racer, k: String, from: Vector3, v: Vector3) -> void:
+	if net: net.throw(racers.find(r), k, from, v)
+func net_box(i: int) -> void:
+	if net: net.box(i)
+func net_scored(by: Racer, r: Racer) -> void:
+	if net and not by.local: net.scored(racers.find(by), racers.find(r))

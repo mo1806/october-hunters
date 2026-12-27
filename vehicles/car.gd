@@ -1,0 +1,303 @@
+class_name Car extends RigidBody3D
+# Simulated car: four sprung wheels, slip based tyres with a friction circle, engine + gearbox + differentials,
+# anti-roll bars, aerodynamics, and damage that bends the body and hurts the handling.
+# Input: throttle, brake, steer (-1 left .. 1 right), handbrake, nitro. Nose is -z.
+
+class Wheel extends RefCounted:
+	var at: Vector3
+	var r := 0.31
+	var front := false
+	var k := 0.0
+	var c := 0.0
+	var rest := 0.0
+	var node: Node3D
+	var spin := 0.0
+	var turn := 0.0
+	var press := 0.0
+	var load := 0.0
+	var ground := false
+	var slip := 0.0
+	var pos := Vector3.ZERO
+	var nrm := Vector3.UP
+	var surf := 1.0
+	var ratio := 0.0
+	var side := 0.0
+	var torque := 0.0
+	var braking := 0.0
+	var loud := 0.0
+signal crashed(strength: float, at: Vector3, other: Node, dv: Vector3)
+signal shifted
+
+var spec: Dictionary
+var id := ""
+var throttle := 0.0
+var brake := 0.0
+var steer := 0.0
+var handbrake := false
+var nitro_on := false
+var nitro := 0.35            # 0..1
+var engine_on := true
+var remote := false          # driven by another computer: only follows received states
+var assist := 1.0            # 1 = helps a keyboard player keep the car straight
+
+var gear := 1                # -1 reverse, 0 neutral
+var rpm := 900.0
+var shift_wait := 0.0
+var speed := 0.0             # m/s forwards
+var steer_now := 0.0
+var wheels: Array[Wheel] = []
+var ray := PhysicsRayQueryParameters3D.new()
+var skid := 0.0              # loudest tyre slip, for sound and smoke
+var health := 1.0
+var pull := 0.0              # bent steering
+var grip := 1.0              # changed by oil, water, nails
+var drag_extra := 0.0
+var power_cut := 1.0
+var dents: Array = []        # [place, radius, push, scrape]
+var mats: Array[ShaderMaterial] = []
+var body: Node3D
+var lamps: Array[ShaderMaterial] = []
+var size := Vector3(1.8, 1.4, 4.4)
+var hit_wait := 0.0
+var last_v := Vector3.ZERO
+var touching := 0
+var net_pos: Transform3D
+var net_v := Vector3.ZERO
+var braking := false
+
+static func make(id_: String, colour: Color, dirt := 0.2) -> Car:
+	var c := Car.new(); c.id = id_; c.spec = Garage.SPECS[id_]; c.name = id_
+	c._build(colour, dirt); return c
+
+static func model(id_: String, colour: Color, dirt := 0.2, own := true) -> Dictionary:
+	# the picture part only, also used by traffic and the menu
+	var n: Node3D = (load("res://assets/cars/%s.scn" % id_) as PackedScene).instantiate(); var ms: Array[ShaderMaterial] = []; var br: Array[ShaderMaterial] = []; var seen := {}
+	for m: MeshInstance3D in n.get_children():
+		m.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
+		for i in m.mesh.get_surface_count():
+			var a := m.mesh.surface_get_material(i) as ShaderMaterial
+			if not a: continue
+			if own:
+				if not seen.has(a): seen[a] = a.duplicate(); ms.append(seen[a])
+				a = seen[a]; m.set_surface_override_material(i, a)
+			var k: String = a.get_meta("kind", ""); a.set_shader_parameter("dirt", dirt)
+			if k == "paint": a.set_shader_parameter("paint", colour)
+			if k == "brake" and not br.has(a): br.append(a)
+	return {"node": n, "mats": ms, "brake": br}
+
+func _build(colour: Color, dirt: float) -> void:
+	var m := model(id, colour, dirt); body = m.node; mats = m.mats; lamps = m.brake; add_child(body)
+	size = body.get_meta("size"); var W: Array = body.get_meta("wheels")
+	mass = spec.mass; center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = Vector3(0, spec.get("cg", 0.48), lerpf(W[0][0].z, W[2][0].z, 1.0 - spec.get("front", 0.56)))
+	var I := Vector3(size.z * size.z + 1.3, size.z * size.z + size.x * size.x, size.x * size.x + 1.6) * mass / 12.0
+	inertia = Vector3(I.x * 1.0, I.y * 1.08, I.z * 1.1)
+	continuous_cd = true; contact_monitor = true; max_contacts_reported = 8; can_sleep = false; linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE; angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE; linear_damp = 0.0; angular_damp = 0.12
+	collision_layer = 2; collision_mask = 1 | 2 | 4
+	var pm := PhysicsMaterial.new(); pm.friction = 0.35; pm.bounce = 0.12; physics_material_override = pm
+	var hull: PackedVector3Array = body.get_meta("hull"); var low := PackedVector3Array(); var top := PackedVector3Array(); var belt := size.y * 0.66
+	for p in hull:
+		if p.y <= belt: low.append(Vector3(p.x, maxf(p.y, 0.28), p.z))
+		if p.y >= belt - 0.3: top.append(p)
+	for s: PackedVector3Array in [low, top]:
+		if s.size() < 8: continue
+		var sh := ConvexPolygonShape3D.new(); sh.points = s; sh.margin = 0.02; var cs := CollisionShape3D.new(); cs.shape = sh; add_child(cs)
+	mu_ = spec.mu; peak_ = deg_to_rad(spec.get("peak", 7.5)); tc_ = spec.get("tc", 0.6); roll_ = spec.get("roll", 0.16)
+	var g := 9.81 * mass; var fr: float = spec.get("front", 0.56)
+	for i in 4:
+		var w: Array = W[i]; var front := i < 2; var load_ := g * (fr if front else 1.0 - fr) * 0.5
+		var hz: float = spec.get("hz", 1.65) * (1.0 if front else 1.08); var k := pow(TAU * hz, 2) * load_ / 9.81
+		var n: Node3D = body.get_node_or_null(["FL", "FR", "RL", "RR"][i])
+		var x := Wheel.new(); x.at = Vector3(signf(w[0].x) * (absf(W[i][0].x) + absf(W[i ^ 1][0].x)) * 0.5, w[0].y, (W[i][0].z + W[i ^ 1][0].z) * 0.5); x.r = w[1]; x.front = front; x.k = k; x.c = 2.0 * sqrt(k * load_ / 9.81); x.rest = load_ / k; x.node = n; x.load = load_; wheels.append(x)
+	body_entered.connect(_touched); ray.exclude = [get_rid()]; ray.collision_mask = 1
+
+func _physics_process(d: float) -> void:
+	if remote: _follow(d); return
+	hit_wait = maxf(0.0, hit_wait - d); shift_wait = maxf(0.0, shift_wait - d)
+	var b := global_basis; var v := linear_velocity; speed = -v.dot(b.z)
+	_steering(d); _engine(d)
+	var up := b.y; var space := get_world_3d().direct_space_state; skid = 0.0; touching = 0
+	# suspension first: loads must be known before the tyres push
+	var damp_k: float = spec.get("damp", 1.0)
+	for w in wheels:
+		var top: Vector3 = to_global(w.at + Vector3(0, 0.22, 0)); var reach: float = 0.22 + w.r + 0.10
+		ray.from = top; ray.to = top - up * reach
+		var h := space.intersect_ray(ray); var was: float = w.press; w.ground = not h.is_empty() and h.normal.dot(up) > 0.3
+		if not w.ground: w.press = move_toward(was, -0.10, d * 1.5); w.load = 0.0; continue
+		touching += 1
+		w.press = clampf(0.22 + w.r - top.distance_to(h.position), -0.10, 0.20); w.pos = h.position; w.nrm = h.normal; w.surf = h.collider.get_meta("grip", 1.0) if h.collider else 1.0
+		var rate := clampf((w.press - was) / d, -3.0, 3.0)
+		var damp: float = w.c * (0.34 if rate > 0 else 0.50) * damp_k
+		var f: float = w.k * (w.press + w.rest) + damp * rate
+		if w.press > 0.12: f += (w.press - 0.12) * w.k * 6.0   # bump stop
+		w.load = maxf(0.0, f)
+	for a in [0, 2]:   # anti-roll bars
+		var l := wheels[a]; var r := wheels[a + 1]; var f: float = (l.press - r.press) * l.k * spec.get("bar", 0.9)
+		if l.ground: l.load = maxf(0.0, l.load + f)
+		if r.ground: r.load = maxf(0.0, r.load - f)
+	for w in wheels:
+		if not w.ground: _air(w, d); continue
+		var off: Vector3 = w.pos - global_position
+		apply_force(w.nrm * w.load, off); _tyre(w, off, b, d)
+	# air
+	var sp := v.length()
+	apply_central_force(-v * sp * (0.5 * 1.2 * spec.get("cda", 0.68) + drag_extra)); apply_central_force(-up * sp * sp * spec.get("down", 0.25))
+	if assist > 0.0 and touching >= 3 and speed > 7.0:   # stability control: brakes the spin, not the driver's turn
+		var lv := b.inverse() * v; var slide := atan2(lv.x, -lv.z); var yaw := angular_velocity.dot(up); var top_yaw: float = spec.mu * grip * 9.81 / speed
+		var want := clampf(-tan(steer_now) * speed / 2.6, -top_yaw, top_yaw); var free := deg_to_rad(18.0 if handbrake else 5.0)
+		var over := maxf(0.0, absf(slide) - free); var gain := assist * clampf(over * 9.0, 0.0, 1.0) * (0.35 if handbrake else 1.0)
+		apply_torque(up * (want * 0.6 - yaw - signf(slide) * minf(over, 0.6) * 2.2) * inertia.y * 7.0 * gain)
+	if touching == 0 and sp > 2.0: apply_torque(-angular_velocity * mass * 0.35)
+	if throttle < 0.02 and touching >= 3 and sp < 0.6: linear_velocity *= 0.86; angular_velocity *= 0.86   # parked cars do not creep
+	_show(d); last_v = v
+
+func max_steer() -> float:   # radians the driver may ask for at this speed: no more than the tyres can use
+	var v := absf(speed); return minf(deg_to_rad(34.0), atan(2.6 * spec.mu * grip * 9.81 / maxf(v * v, 1.0)) + deg_to_rad(lerpf(6.4, 4.2, clampf(v / 55.0, 0.0, 1.0))))
+func _steering(d: float) -> void:
+	var v := absf(speed); var want := steer * max_steer()
+	if v > 6.0 and assist > 0.0 and speed > 0:   # front wheels lean towards where the car really travels: catches slides
+		var lv := global_basis.inverse() * linear_velocity; var slide := atan2(lv.x, -lv.z)
+		want += clampf(slide * 0.75, -0.5, 0.5) * assist * clampf(absf(slide) * 7.0, 0.0, 1.0)
+	want += pull * clampf(v / 18.0, 0.0, 1.0)
+	steer_now = move_toward(steer_now, clampf(want, -0.62, 0.62), d * lerpf(2.7, 1.25, clampf(v / 45.0, 0, 1)))
+
+func ratio(g: int) -> float: return (-spec.gears[0] if g < 0 else 0.0 if g == 0 else spec.gears[g - 1]) * spec.final
+func _engine(d: float) -> void:
+	var red: float = spec.redline; var front: bool = spec.drive != "rwd"; var rear: bool = spec.drive != "fwd"; var drive := []
+	if front: drive += [wheels[0], wheels[1]]
+	if rear: drive += [wheels[2], wheels[3]]
+	var spin := 0.0
+	for w in drive: spin += w.spin / drive.size()
+	# automatic gearbox; brake at standstill selects reverse
+	if gear > 0:
+		if speed < 0.8 and brake > 0.4 and throttle < 0.1 and shift_wait == 0: gear = -1; shift_wait = 0.25
+	elif gear < 0:
+		if throttle > 0.1 and speed > -1.5 and shift_wait == 0: gear = 1; shift_wait = 0.2
+	var back := gear < 0; var gas := brake if back else throttle; var stop := throttle if back else brake
+	if not engine_on: gas = 0.0
+	var r := ratio(gear); var road := absf(spin * r) * 60.0 / TAU
+	if gear > 0 and shift_wait == 0:
+		var est: float = maxf(speed, 0.0) / wheels[2].r
+		if est * ratio(gear) * 60 / TAU > red * 0.955 and gear < spec.gears.size() and road > red * 0.9: gear += 1; shift_wait = spec.get("shift", 0.22); shifted.emit()
+		elif gear > 1 and est * ratio(gear - 1) * 60 / TAU < red * lerpf(0.50, 0.80, gas): gear -= 1; shift_wait = 0.14; shifted.emit()
+	var clutch := clampf(road / 1600.0, 0.0, 1.0); var target := maxf(lerpf(900.0 + gas * 2300.0, road, clutch), 900.0)
+	rpm = lerpf(rpm, clampf(target, 850.0, red * 1.03), 1.0 - exp(-d * 16.0))
+	var x := rpm / red; var tq: float = spec.torque * (0.62 + 1.42 * x * 1.05 - 1.12 * x * x) * (1.0 if x < 1.0 else 0.0)
+	var n := 1.0
+	if nitro_on and nitro > 0.0 and gas > 0.3 and not back: n = 1.55; nitro = maxf(0.0, nitro - d * 0.17)
+	else: nitro_on = false
+	var out = (tq * gas * n * lerpf(0.45, 1.0, health) * power_cut - spec.torque * 0.16 * x * (1.0 - gas)) * r * 0.88 if shift_wait == 0.0 else 0.0
+	# the slower wheel of a pair gets the larger share (limited slip); all-wheel drive splits front and rear
+	for a in [0, 2]:
+		var on: bool = front if a == 0 else rear; var share := 0.0
+		if on: share = 1.0 if front != rear else (spec.get("split", 0.45) if a == 0 else 1.0 - spec.get("split", 0.45))
+		var L := wheels[a]; var R := wheels[a + 1]; var lock: float = clampf((L.spin - R.spin) * spec.get("lsd", 0.05), -0.42, 0.42)
+		L.torque = out * share * (0.5 - lock); R.torque = out * share * (0.5 + lock)
+	for w in wheels:
+		w.braking = stop * spec.brake * mass * w.r * (0.62 if w.front else 0.38) * 0.5
+		if handbrake and not w.front: w.braking += mass * 9.0 * w.r * 0.5
+	_lamps(stop > 0.05 or handbrake)
+
+var mu_ := 1.0
+var peak_ := 0.13
+var tc_ := 0.6
+var roll_ := 0.16
+func _tyre(w: Wheel, off: Vector3, b: Basis, d: float) -> void:
+	var a: float = -steer_now if w.front else 0.0; var fw: Vector3 = (-b.z).rotated(b.y, a) if w.front else -b.z; fw = (fw - w.nrm * fw.dot(w.nrm)).normalized(); var side: Vector3 = fw.cross(w.nrm).normalized()
+	var arm: Vector3 = off - b * center_of_mass; var vel: Vector3 = linear_velocity + angular_velocity.cross(arm); var vl: float = vel.dot(fw); var vs: float = vel.dot(side); var av: float = absf(vl)
+	var r: float = w.r; var tq: float = w.torque; var I: float = 10.35 * r * r + (0.9 if tq != 0.0 else 0.0); var N: float = w.load
+	var mu: float = mu_ * grip * w.surf * (1.0 - 0.10 * clampf(N / (mass * 2.45) - 1.0, -0.6, 1.4)) * N
+	# wheel turns by engine and brakes, then slips against the road; solved in small steps to stay stable
+	var h: float = d / 5.0; var FL: float = 0.0; var FS: float = 0.0; var s: float = w.spin; var base: float = maxf(av, 2.2); var an: float = atan2(vs, maxf(av, 1.6)) / peak_; var t: float = 0.0; var kap: float = 0.0
+	var abs_: bool = w.braking > 0.0 and not handbrake and av > 3.0; var tc: bool = tc_ > 0.0 and assist > 0.0 and tq > 0.0 and not nitro_on; var bk: float = (w.braking / I + 0.10) * h; var dq: float = tq / I * h; var cap0: float = I / (r * r) / h
+	for i in 5:
+		s = move_toward(s + dq, 0.0, bk); kap = (s * r - vl) / base
+		if abs_ and kap < -0.13: s = lerpf(s, vl / r * 0.90, 0.6); kap = (s * r - vl) / base  # ABS
+		if tc and kap > 0.16: s = lerpf(s, vl / r * 1.10, tc_ * 0.5 * assist); kap = (s * r - vl) / base
+		var kn: float = kap / 0.095; t = sqrt(kn * kn + an * an); var q: float = 1.55 * t; var f: float = mu * sin(1.42 * atan(q - 0.12 * (q - atan(q)))) / maxf(t, 0.0001); var x: float = f * kn
+		if t < 0.5:   # never push harder than what would cancel the slip within this step
+			var cap: float = absf(s * r - vl) * cap0 + absf(tq) / r; x = clampf(x, -cap, cap)
+		s -= x * r / I * h; FL += x * 0.2; FS -= f * an * 0.2
+	w.slip = t; w.ratio = kap
+	if av < 1.2 and tq == 0.0 and w.braking > 0.0: FL = -vl * mass * 0.05 / d
+	var most: float = absf(vs) * mass * 0.1375 / d; FS = clampf(FS, -most, most); w.spin = s
+	# side force acts a little above the ground so arcade cornering does not roll the car over
+	apply_force(fw * (FL - signf(vl) * N * 0.012 * minf(av, 1.0)), off); apply_force(side * FS, off + b.y * roll_)
+	var loud: float = clampf((t - 1.1) * 0.8, 0.0, 1.0) * clampf(vel.length() / 4.0 + absf(s * r - vl) / 5.0, 0.0, 1.0); w.loud = loud; skid = maxf(skid, loud)
+
+func _lamps(on: bool) -> void:
+	if on == braking: return
+	braking = on
+	for l in lamps: l.set_shader_parameter("light", 5.0 if on else 0.25)
+func _air(w: Wheel, d: float) -> void:
+	w.spin += w.torque / 3.0 * d; w.spin = move_toward(w.spin, 0.0, (w.braking / 2.0 + 0.5) * d); w.slip = 0.0; w.loud = 0.0
+
+func _show(d: float) -> void:
+	for w in wheels:
+		if not w.node: continue
+		w.turn = fmod(w.turn - w.spin * d, TAU)
+		w.node.position = w.at + Vector3(0, w.press, 0)
+		w.node.basis = Basis(Vector3.UP, -steer_now if w.front else 0.0) * Basis(Vector3.RIGHT, w.turn)
+
+# ---------- crash ----------
+func _touched(_n: Node) -> void: pass
+func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
+	if remote or hit_wait > 0.0: return
+	var best := 0.0; var at := Vector3.ZERO; var push := Vector3.ZERO; var who: Object = null
+	for i in s.get_contact_count():
+		var j := s.get_contact_impulse(i); var l := j.length()
+		var n := s.get_contact_local_normal(i)
+		if absf(n.dot(global_basis.y)) > 0.85 and s.get_contact_collider_object(i) is StaticBody3D and l < mass * 3.0: continue
+		if l > best: best = l; at = s.get_contact_local_position(i); push = n * l; who = s.get_contact_collider_object(i)
+	var dv := best / mass          # speed lost in the blow, m/s
+	if dv < 0.7: return
+	hit_wait = 0.10; hit.call_deferred(at, push / mass, who)
+
+func hit(at: Vector3, dv: Vector3, who: Object = null) -> void:
+	if dv.dot(to_global(center_of_mass) - at) < 0: dv = -dv
+	var s := dv.length(); add_dent(to_local(at), global_basis.inverse() * dv)
+	health = maxf(0.0, health - maxf(0.0, s - 1.5) * 0.020)
+	var l := to_local(at)
+	if l.z < -size.z * 0.25 and s > 3.0: pull = clampf(pull + signf(l.x) * s * 0.0011, -0.035, 0.035)
+	crashed.emit(s, at, who, dv)
+
+func add_dent(l: Vector3, push: Vector3) -> void:
+	var s := push.length(); var depth := clampf((s - 0.6) * 0.030, 0.0, 0.42); var rad := clampf(0.38 + s * 0.055, 0.38, 1.25)
+	# old dent close by grows instead of using a new place
+	for q in dents:
+		if (q[0] as Vector3).distance_to(l) < rad * 0.5:
+			q[2] = (q[2] + push.normalized() * depth * 0.6).limit_length(0.48); q[3] = minf(1.0, q[3] + s * 0.06); q[1] = maxf(q[1], rad); _send_dents(); return
+	if dents.size() >= 10:
+		dents.sort_custom(func(a, b): return a[2].length() > b[2].length()); dents.pop_back()
+	dents.append([l, rad, push.normalized() * depth, clampf(s * 0.10, 0.12, 1.0)]); _send_dents()
+func _send_dents() -> void:
+	var a := PackedVector4Array(); var b := PackedVector4Array(); a.resize(10); b.resize(10)
+	for i in dents.size():
+		var q: Array = dents[i]; a[i] = Vector4(q[0].x, q[0].y, q[0].z, q[1]); b[i] = Vector4(q[2].x, q[2].y, q[2].z, q[3])
+	for m in mats: m.set_shader_parameter("dent_at", a); m.set_shader_parameter("dent_by", b)
+	for i in 4:   # a wheel close to a deep dent bends too
+		var w := wheels[i]
+		for q in dents:
+			if w.node and (q[0] as Vector3).distance_to(w.at) < 0.75 and q[2].length() > 0.16: w.node.rotation.z = 0.14 * signf(w.at.x)
+func repair() -> void:
+	dents.clear(); health = 1.0; pull = 0.0; grip = 1.0; drag_extra = 0.0; power_cut = 1.0; _send_dents()
+
+func put(t: Transform3D, v := 0.0) -> void:
+	global_transform = t; linear_velocity = -t.basis.z * v; angular_velocity = Vector3.ZERO; last_v = linear_velocity; hit_wait = 0.3; gear = 1; steer_now = 0.0
+	for w in wheels: w.spin = v / w.r; w.press = 0.0
+	reset_physics_interpolation()
+
+# ---------- network ----------
+func pack() -> Array: return [global_position, global_basis.get_rotation_quaternion(), linear_velocity, angular_velocity, steer_now, rpm, skid, brake, nitro_on, health]
+func unpack(a: Array, late := 0.05) -> void:   # late = age of the news in seconds
+	net_v = a[2]; net_pos = Transform3D(Basis(a[1]), a[0] + net_v * late); angular_velocity = a[3]; steer_now = a[4]; rpm = a[5]; skid = a[6]; brake = a[7]; nitro_on = a[8]; health = a[9]
+func _follow(d: float) -> void:
+	net_pos.origin += net_v * d; var gap := net_pos.origin - global_position
+	if gap.length() > 8.0: global_transform = net_pos; reset_physics_interpolation()
+	else:
+		linear_velocity = net_v + gap * 6.0
+		var q := (net_pos.basis * global_basis.inverse()).get_rotation_quaternion(); angular_velocity = q.get_axis() * wrapf(q.get_angle(), -PI, PI) * 8.0 if q.get_angle() > 0.001 else Vector3.ZERO
+	speed = -linear_velocity.dot(global_basis.z)
+	for w in wheels: w.spin = speed / w.r; w.press = 0.0; w.loud = skid; w.ground = true; w.pos = to_global(w.at - Vector3(0, w.r, 0))
+	_lamps(brake > 0.05)
+	_show(d)

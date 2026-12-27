@@ -1,0 +1,178 @@
+class_name Traffic extends Node3D
+# Keeps a moving crowd of ordinary cars around the human players, on four carriageways.
+signal passed(car: Car, npc: Npc, gap: float, fast: float)   # overtaken with this much air in between
+signal knocked(npc: Npc)
+var streams: Array[Lane] = []   # 0 the race road, 1 the other direction, 2 service road with us, 3 service road against us
+var share := [0.62, 0.22, 0.09, 0.07]
+var cars: Array[Npc] = []
+var humans: Array[Car] = []     # traffic lives around these
+var racers: Array[Car] = []     # traffic sees all of these
+var place := {}                 # racer -> [s, off] on stream 0
+var tick := 0
+var remote := false
+var fill := 1.0                 # density setting
+var rng := RandomNumberGenerator.new()
+var finish := 5900.0
+
+func setup(world: Node3D, count: int, seed_: int) -> void:
+	rng.seed = seed_; var R: Array = world.W.roads; streams.append(Lane.make(Array(world.rt), 4, 0.10))
+	var parts := {1: [1], 2: [6, 7, 15], 3: [14, 8, 9]}
+	for k in [1, 2, 3]:
+		var pts := []; var y := 0.1
+		for i in parts[k]:
+			y = R[i].y
+			if k == 1: pts.append_array(R[i].p)
+			else: streams.append(Lane.make(R[i].p, int(R[i].lanes), y))
+		if k == 1: streams.append(Lane.make(pts, 4, y))
+	share = [0.62, 0.22]
+	for i in streams.size() - 2: share.append(0.16 / (streams.size() - 2))
+	var bag := []
+	for k in Garage.TRAFFIC:
+		for i in Garage.TRAFFIC[k].w: bag.append(k)
+	for i in count:
+		var k: String = bag[(i * 7) % bag.size()]; var ps: Array = Garage.TRAFFIC[k].paints; var n := Npc.new(); add_child(n); n.setup(k, ps[i % ps.size()], i); cars.append(n)
+func begin() -> void:
+	for n in cars: n.rest()
+	for n in cars: _enter(n, true)
+func _sees(p: Vector3) -> float:
+	var d := 1e9
+	for h in humans: d = minf(d, h.global_position.distance_to(p))
+	return d
+func _enter(n: Npc, first := false) -> void:
+	if humans.is_empty(): return
+	var h: Car = humans[rng.randi() % humans.size()]
+	for go in 6:
+		var x := rng.randf(); var k := 0
+		while k < share.size() - 1 and x > share[k]: x -= share[k]; k += 1
+		var L := streams[k]; var here := L.find(h.global_position); var with := L.dir(clampf(here.x, 0, L.length)).dot(streams[0].dir(clampf(place.get(h, [130.0])[0], 0, streams[0].length))) > 0
+		if here.y > 90 or here.y < -90: continue
+		var far := rng.randf_range(65, 640) if first else rng.randf_range(420, 680); var s := here.x + (far if with else -far)
+		if first and not with and rng.randf() < 0.3: s = here.x - far * 0.4
+		if s < 6 or s > L.length - 30: continue
+		var l := rng.randi() % L.lanes
+		if n.size.y > 2.3 or n.kind == "hiace" and rng.randf() < 0.6: l = rng.randi() % mini(2, L.lanes)
+		var ok := true
+		for o in cars:
+			if o.live and o.stream == k and absf(o.s - s) < 16.0 + o.size.z and o.lane == l: ok = false; break
+		if ok: n.enter(L, k, l, s); return
+
+func _physics_process(_d: float) -> void:
+	tick += 1; var d := 2.0 / Engine.physics_ticks_per_second
+	if tick % 2 == 0:
+		for r in racers:
+			if not is_instance_valid(r): continue
+			var f := streams[0].find(r.global_position, place[r][0] if place.has(r) else -1.0); place[r] = [f.x, f.y]
+	if remote:
+		if tick % 2 == 0: _follow(d)
+		return
+	if tick % 2 != 0: return
+	var by := []
+	for i in streams.size(): by.append([])
+	for n in cars:
+		if n.live and not n.loose: by[n.stream].append(n)
+	for k in streams.size():
+		var row: Array = by[k]; row.sort_custom(func(a, b): return a.s < b.s)
+		for i in row.size(): _think(row[i], row, i, d)
+	for n in cars:
+		if not n.live:
+			if tick % 12 == (n.index % 6) * 2: _enter(n)
+			continue
+		if n.loose:
+			n.loose_t += d
+			if n.global_position.y < -6 or (n.loose_t > 5.0 and _sees(n.global_position) > 130.0) or n.loose_t > 45.0 and _sees(n.global_position) > 60.0: n.rest()
+			elif n.loose_t > 0.4 and n.global_basis.y.y > 0.8: n.linear_velocity *= 0.992
+			continue
+		n.drive(d); _watch(n)
+		var L := n.path
+		if n.s > L.length - 12 or n.s < 2: n.rest(); continue
+		if n.index % 8 == (tick / 2) % 8:
+			var gone := true
+			for h in humans:
+				var to := n.global_position - h.global_position; var a := to.dot(streams[0].dir(clampf(place.get(h, [130.0])[0], 0, 5900)))
+				if a > -110 and a < 720: gone = false
+			if gone: n.rest()
+
+func _think(n: Npc, row: Array, i: int, d: float) -> void:
+	var gap := 200.0; var lv := n.v; var my := n.path.lane_off(n.lane)
+	for j in range(i + 1, mini(i + 14, row.size())):
+		var o: Npc = row[j]
+		if o.s - n.s > 130: break
+		if o.lane == n.lane or absf(o.off - n.off) < 1.9: gap = o.s - n.s - (o.size.z + n.size.z) * 0.5; lv = o.v; break
+	if n.stream == 0:   # racers and wrecks are obstacles too
+		for r in racers:
+			var q: Array = place.get(r, [0, 99]); var g: float = q[0] - n.s
+			if g > 0 and g - 5 < gap and absf(q[1] - n.off) < 1.8: gap = maxf(0.1, g - 5); lv = maxf(0.0, r.speed)
+		for o in cars:
+			if o.loose:
+				var to := o.global_position - n.global_position; var g := to.dot(n.ahead())
+				if g > 0 and g - 4 < gap and absf(to.dot(n.global_basis.x)) < 2.2: gap = maxf(0.1, g - 4.5); lv = 0.0
+	var v0 := n.want
+	n.stop_in -= d
+	if n.stop_in < 0.0:   # the microbus sees a passenger
+		n.stop_for += d; v0 = 0.01; n.acc = -4.5 if n.v > 0.3 else 0.0; n.v = n.v if n.v > 0.3 else 0.0
+		if n.stop_for > 6.5: n.stop_for = 0.0; n.stop_in = rng.randf_range(15, 50)
+		return
+	var star := 2.2 + maxf(0.0, n.v * 1.05 + n.v * (n.v - lv) / (2.0 * sqrt(1.7 * 2.6)))
+	n.acc = clampf(1.7 * (1.0 - pow(n.v / v0, 4) - pow(star / maxf(gap, 0.3), 2)), -8.5, 1.7)
+	if n.move_t >= 1.0 and n.s > 40 and (n.index + tick / 2) % 10 == 0:
+		var why := gap < 34.0 and lv < v0 * 0.88
+		if why and rng.randf() < 0.5 or rng.randf() < 0.004:
+			for side in ([1, -1] if rng.randf() < 0.7 else [-1, 1]):
+				var l: int = n.lane + side
+				if l < 0 or l >= n.path.lanes or (n.size.y > 2.3 and l > 1): continue
+				if _free(n, l, row): n.from_off = n.off; n.lane = l; n.move_t = 0.0; break
+func _free(n: Npc, l: int, row: Array) -> bool:
+	var o0 := n.path.lane_off(l)
+	for o: Npc in row:
+		if o == n or (o.lane != l and absf(o.off - o0) > 1.9): continue
+		var g := o.s - n.s
+		if g > -(9.0 + maxf(0.0, (o.v - n.v)) * 2.5 + o.size.z * 0.5) and g < 12.0 + maxf(0.0, n.v - o.v) * 3.0 + o.size.z * 0.5: return false
+	if n.stream == 0:
+		for r in racers:   # looks in the mirror, though not very far
+			var q: Array = place.get(r, [0, 99]); var g: float = q[0] - n.s
+			if absf(q[1] - o0) < 2.0 and g > -14.0 - maxf(0.0, r.speed - n.v) * 0.7 and g < 12: return false
+	return true
+func _watch(n: Npc) -> void:
+	for r in humans:
+		var to := r.global_position - n.global_position; var a := to.dot(n.ahead())
+		if absf(a) > 60: n.was.erase(r); continue
+		var b: float = n.was.get(r, a); n.was[r] = a
+		if b < 0.0 and a >= 0.0:
+			var gap := absf(to.dot(n.global_basis.x)) - (n.size.x + r.size.x) * 0.5; var fast := r.speed - n.v
+			if gap < 2.4 and gap > -0.4 and fast > 4.0: passed.emit(r, n, gap, fast)
+
+func hit(car: Car, n: Npc, dv: Vector3, at: Vector3) -> void:   # `dv` = what the racer's own speed changed by
+	n.knock((-dv * car.mass / n.mass).limit_length(22.0), at); knocked.emit(n)
+
+# ---------- network: the host sends, the others follow ----------
+func pack(half: int) -> PackedByteArray:   # every other car each time; about 1 KB
+	var b := StreamPeerBuffer.new()
+	for n in cars:
+		if n.index % 2 != half: continue
+		b.put_u8(n.index); b.put_u8((1 if n.live else 0) | (2 if n.loose else 0) | (4 if n.red.visible else 0))
+		if not n.live: continue
+		var p := n.global_position; b.put_float(p.x); b.put_half(p.y); b.put_float(p.z); var q := n.global_basis.get_rotation_quaternion(); var v := n.linear_velocity
+		for x in [q.x, q.y, q.z, q.w, v.x, v.y, v.z]: b.put_half(x)
+	return b.data_array
+func unpack(a: PackedByteArray) -> void:
+	var b := StreamPeerBuffer.new(); b.data_array = a
+	while b.get_available_bytes() >= 2:
+		var n := cars[b.get_u8()]; var f := b.get_u8()
+		if f & 1 == 0:
+			if n.live: n.rest()
+			continue
+		var p := Vector3(b.get_float(), b.get_half(), b.get_float()); var q := Quaternion(b.get_half(), b.get_half(), b.get_half(), b.get_half()).normalized(); var v := Vector3(b.get_half(), b.get_half(), b.get_half())
+		if not n.live: n.enter(streams[0], 0, 0, 100.0); n.global_transform = Transform3D(Basis(q), p); n.v = v.length(); n.reset_physics_interpolation()
+		n.net = [0, p, q, v, f & 2 != 0, f & 4 != 0]
+func _follow(d: float) -> void:
+	for n in cars:
+		if not n.live or n.net.is_empty(): continue
+		n.net_hold -= d
+		if n.net_hold > 0: continue
+		var q: Array = n.net; q[1] += q[3] * d; n.red.visible = q[5]; n.v = q[3].length()
+		if q[4] != n.loose: n.loose = q[4]; n._rail(not n.loose)
+		if n.global_position.distance_to(q[1]) > 10: n.global_transform = Transform3D(Basis(q[2]), q[1]); n.reset_physics_interpolation()
+		n.linear_velocity = q[3] + (q[1] - n.global_position) * 7.0; var e := ((q[2] as Quaternion) * n.global_basis.get_rotation_quaternion().inverse()).normalized()
+		if e.w < 0: e = -e
+		n.angular_velocity = Vector3(e.x, e.y, e.z) * 2.0 * 7.0
+		_watch(n)

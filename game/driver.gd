@@ -1,0 +1,44 @@
+class_name Driver extends Node
+# A person: keyboard or gamepad to car. Player 1: arrows or WASD (WASD only on a split screen); player 2: arrows. Pads: first two.
+var race: Node
+var r: Racer
+var alone := true
+var pad := 0
+var look_back := false
+var view := 0
+var auto_help := 1.0
+const K1 := {"up": [KEY_W], "down": [KEY_S], "left": [KEY_A], "right": [KEY_D], "hand": [KEY_SPACE], "nitro": [KEY_SHIFT], "fwd": [KEY_E], "back": [KEY_Q], "reset": [KEY_R], "cam": [KEY_C], "rear": [KEY_X], "horn": [KEY_H]}
+const K2 := {"up": [KEY_UP], "down": [KEY_DOWN], "left": [KEY_LEFT], "right": [KEY_RIGHT], "hand": [KEY_CTRL, KEY_ENTER], "nitro": [KEY_SLASH, KEY_KP_0], "fwd": [KEY_PERIOD, KEY_KP_1], "back": [KEY_COMMA, KEY_KP_2], "reset": [KEY_BACKSPACE], "cam": [KEY_L], "rear": [KEY_M], "horn": [KEY_K]}
+const PAD := {"hand": JOY_BUTTON_A, "nitro": JOY_BUTTON_B, "fwd": JOY_BUTTON_RIGHT_SHOULDER, "back": JOY_BUTTON_LEFT_SHOULDER, "reset": JOY_BUTTON_Y, "cam": JOY_BUTTON_X, "rear": JOY_BUTTON_LEFT_STICK, "horn": JOY_BUTTON_RIGHT_STICK}
+var held := {}
+static var touch := {}          # filled by the on-screen buttons on phones
+func on(a: String) -> bool:
+	if r.seat == 0 and touch.get(a, 0.0) > 0.1: return true
+	for k in (K1 if r.seat == 0 else K2)[a]:
+		if Input.is_physical_key_pressed(k): return true
+	if alone:
+		for k in K2[a]:
+			if Input.is_physical_key_pressed(k) and k != KEY_CTRL: return true
+	return PAD.has(a) and Input.is_joy_button_pressed(pad, PAD[a])
+func once(a: String) -> bool:
+	var n := on(a); var o: bool = held.get(a, false); held[a] = n; return n and not o
+func _physics_process(_d: float) -> void:
+	var c = r.car
+	if race.state != "go" or r.time > 0:
+		c.throttle = 0.0; c.brake = 0.0; c.steer = 0.0; c.handbrake = race.state != "go"
+		if r.time > 0: c.brake = 0.35 if c.speed > 6 else 0.0; c.handbrake = c.speed < 6
+		elif on("up"): c.rpm = lerpf(c.rpm, c.spec.redline * 0.7, 0.05)
+		return
+	var x := float(on("right")) - float(on("left")); var ax := Input.get_joy_axis(pad, JOY_AXIS_LEFT_X)
+	if absf(ax) > 0.09: x = signf(ax) * pow((absf(ax) - 0.09) / 0.91, 1.6)
+	if r.seat == 0 and absf(touch.get("steer", 0.0)) > 0.02: x = touch.steer
+	c.steer = x; c.throttle = maxf(float(on("up")), Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT)); c.brake = maxf(float(on("down")), Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_LEFT))
+	c.handbrake = on("hand"); c.nitro_on = on("nitro") and c.nitro > 0.02
+func _process(_d: float) -> void:
+	look_back = on("rear")
+	if once("cam"): view = (view + 1) % 4
+	if race.state != "go" or r.time > 0: return
+	if once("reset"): race.reset(r)
+	if once("fwd"): race.items.throw(r, 1.0)
+	if once("back"): race.items.throw(r, -1.0)
+	if once("horn"): race.horn(r)

@@ -28,6 +28,8 @@ func face(s: float, off: float, y := 0.0, turn := 0.0) -> Transform3D:
 	var d := at(s + 2) - at(s - 2)
 	return Transform3D(Basis(Vector3.UP, atan2(-d.z, d.x) + turn), at(s, off, y))
 
+signal built(share: float)
+static var game := false   # the game shows progress while building, and brings its own cars and camera
 func _ready() -> void:
 	rng.seed = 26
 	font = FontVariation.new(); font.base_font = load("res://assets/fonts/Cairo.ttf"); font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 800}
@@ -38,12 +40,20 @@ func _ready() -> void:
 	for n in get_children():
 		if n is WorldEnvironment: n.environment.fog_sun_scatter = 0.06; n.environment.fog_density = 0.0006
 	for f in ["_ground", "_streets", "_line", "_furniture", "_green", "_houses", "_town", "_landmarks", "_boards"]:
+		if game: built.emit({"_ground": 0.02, "_streets": 0.08, "_line": 0.18, "_furniture": 0.28, "_green": 0.38, "_houses": 0.55, "_town": 0.70, "_landmarks": 0.80, "_boards": 0.88}[f]); await get_tree().process_frame; await get_tree().process_frame
 		var t := Time.get_ticks_msec(); call(f); print(f, " ", Time.get_ticks_msec() - t, " ms")
+	if game:
+		built.emit(0.92); await get_tree().process_frame; await get_tree().process_frame
+		var t := Time.get_ticks_msec(); Colliders.build(self); print("colliders ", Time.get_ticks_msec() - t, " ms")
+		var probe := ReflectionProbe.new(); probe.size = Vector3(16000, 60, 16000); probe.position = at(150, 0, 2.2); probe.max_distance = 400; probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.enable_shadows = true; add_child(probe)
+		built.emit(1.0); return
 	_car("res://assets/cars/CarConcept.glb", Vector3.ZERO)
 	put_car(3130.0, -1.8)
 	add_child(cam); cam.far = 6000; cam.near = 0.08; cam.make_current()
 	_view("drive")
 
+func lane_frame(s: float, off: float) -> Transform3D:
+	var d := at(s + 1.5) - at(s - 1.5); return Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), at(s, off))
 func put_car(s: float, off: float) -> void:
 	var c: Node3D = get_node("Car"); var d := at(s + 1.5, off) - at(s - 1.5, off)
 	c.transform = Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z) + PI), at(s, off, 0.10))

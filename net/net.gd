@@ -1,0 +1,189 @@
+class_name Net extends Node
+# Playing together. Every computer drives its own car; the host runs traffic and computer rivals and is the referee.
+# Same Wi-Fi: rooms announce themselves by broadcast. Internet: the host opens a port on its router (UPnP) and shares a room code.
+signal changed
+signal launch(cfg: Dictionary, list: Array)
+signal lost(why: String)
+const PORT := 26026
+const SHOUT := 26027
+const VERSION := 1
+var on := false
+var host := false
+var id := 1
+var ride := 0                   # peer whose passenger we are
+var people := {}                # peer -> {name, car, paint, ride}
+var rooms := {}                 # address -> {name, n, t}
+var code := ""
+var code_note := ""
+var race: Race
+static var lag := 0.0           # tests only: pretend the line is slow and drops packets
+static var loss := 0.0
+var ready_ := {}
+var udp := PacketPeerUDP.new()
+var ear := PacketPeerUDP.new()
+var t := 0.0
+var shouts := []                # broadcast addresses of the networks this computer is on
+var up: Thread
+var upnp: UPNP
+func _ready() -> void:
+	multiplayer.peer_connected.connect(_came); multiplayer.peer_disconnected.connect(_left); multiplayer.connected_to_server.connect(func(): id = multiplayer.get_unique_id(); hello.rpc_id(1, _me(), VERSION))
+	multiplayer.connection_failed.connect(func(): stop(); lost.emit("مش عارف أوصل للأوضة")); multiplayer.server_disconnected.connect(func(): stop(); lost.emit("صاحب الأوضة قفل"))
+func _me() -> Dictionary: return {"name": Prefs.d.name, "car": Prefs.d.car, "paint": Prefs.d.paint, "ride": ride}
+func listen() -> void:
+	if not ear.is_bound(): ear.bind(SHOUT)
+func open() -> bool:
+	stop(); var p := ENetMultiplayerPeer.new()
+	if p.create_server(PORT, 11) != OK: lost.emit("البورت مشغول"); return false
+	multiplayer.multiplayer_peer = p; on = true; host = true; id = 1; ride = 0; people = {1: _me()}; udp.set_broadcast_enabled(true); shouts = []
+	for i in IP.get_local_interfaces():
+		for q in i.addresses:
+			if q.count(".") == 3 and not q.begins_with("127.") and not q.begins_with("169.254."): shouts.append(q.substr(0, q.rfind(".")) + ".255")
+	code = ""; code_note = "بجرب أفتح كود للأونلاين..."; up = Thread.new(); up.start(_router); changed.emit(); return true
+func _router() -> void:
+	var u := UPNP.new(); var ok := u.discover(2500) == UPNP.UPNP_RESULT_SUCCESS and u.get_gateway() and u.get_gateway().is_valid_gateway(); var ip := ""
+	if ok and u.add_port_mapping(PORT, PORT, "October Hunters", "UDP", 0) == UPNP.UPNP_RESULT_SUCCESS: ip = u.query_external_address()
+	_routed.call_deferred(ip, u)
+func _routed(ip: String, u: UPNP) -> void:
+	if up: up.wait_to_finish(); up = null
+	upnp = u if ip != "" else null
+	if ip == "" or ip.begins_with("10.") or ip.begins_with("192.168.") or ip.begins_with("100."): code_note = "النت بتاعك مش سامح بأونلاين مباشر. الواي فاي شغال عادي."
+	else: code = encode(ip); code_note = "كود الأونلاين"
+	changed.emit()
+static func encode(ip: String) -> String:
+	var p := ip.split("."); var n := 0
+	if p.size() != 4: return ""
+	for q in p: n = n * 256 + int(q)
+	n = n ^ 0x5A3C96E1; var a := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; var s := ""
+	for i in 7: s += a[n & 31]; n >>= 5
+	return s
+static func decode(c: String) -> String:
+	c = c.strip_edges().to_upper()
+	if c.count(".") == 3 or c == "LOCALHOST": return c.to_lower()
+	var a := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; var n := 0
+	if c.length() != 7: return ""
+	for i in range(6, -1, -1):
+		var k := a.find(c[i])
+		if k < 0: return ""
+		n = n << 5 | k
+	n = n ^ 0x5A3C96E1; return "%d.%d.%d.%d" % [n >> 24 & 255, n >> 16 & 255, n >> 8 & 255, n & 255]
+func join(where: String) -> bool:
+	stop(); var ip := decode(where)
+	if ip == "": lost.emit("الكود مش مظبوط"); return false
+	var p := ENetMultiplayerPeer.new()
+	if p.create_client(ip, PORT, 0, 0, 0) != OK: lost.emit("العنوان مش مظبوط"); return false
+	multiplayer.multiplayer_peer = p; on = true; host = false; ride = 0; changed.emit(); return true
+func stop() -> void:
+	if upnp: upnp.delete_port_mapping(PORT, "UDP"); upnp = null
+	if on: multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = null; on = false; host = false; people.clear(); race = null; code = ""; ride = 0
+func _exit_tree() -> void:
+	if up: up.wait_to_finish(); up = null
+	stop()
+func _process(d: float) -> void:
+	t += d
+	if on and host and race == null and t > 1.0:
+		t = 0.0; var say := JSON.stringify({"oh": VERSION, "name": Prefs.d.name, "n": people.size()}).to_utf8_buffer()
+		for ip in shouts: udp.set_dest_address(ip, SHOUT); udp.put_packet(say)
+	while ear.is_bound() and ear.get_available_packet_count() > 0:
+		var b := ear.get_packet(); var ip := ear.get_packet_ip()
+		if b.size() > 400: continue
+		var j = JSON.parse_string(b.get_string_from_utf8())
+		if j is Dictionary and j.get("oh") == VERSION: rooms[ip] = {"name": str(j.get("name", "?")).left(20), "n": int(j.get("n", 1)), "t": Time.get_ticks_msec()}
+	for k in rooms.keys():
+		if Time.get_ticks_msec() - rooms[k].t > 4000: rooms.erase(k)
+func _came(_p: int) -> void: pass
+func _left(p: int) -> void:
+	people.erase(p); ready_.erase(p); changed.emit()
+	if race:
+		for i in race.racers.size():
+			var r := race.racers[i]
+			if r.human and r.peer == p and r.time == 0: r.human = false; r.time = 9999.0; r.car.set_physics_process(false); r.car.freeze = true; r.car.visible = false; r.car.collision_layer = 0; race.traffic.humans.erase(r.car); race._check_over()
+		if host: _try_go()
+	if host: _tell()
+@rpc("any_peer", "reliable") func hello(me: Dictionary, v: int) -> void:
+	var p := multiplayer.get_remote_sender_id()
+	if not host: return
+	if v != VERSION or race != null: multiplayer.multiplayer_peer.disconnect_peer(p); return
+	people[p] = {"name": str(me.get("name", "لاعب")).left(16), "car": me.car if Garage.SPECS.has(me.get("car")) else "evo9", "paint": clampi(int(me.get("paint", 0)), 0, 8), "ride": int(me.get("ride", 0))}; _tell()
+func update() -> void:   # our own choice changed
+	if not on: return
+	if host: people[1] = _me(); _tell()
+	elif multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED: hello.rpc_id(1, _me(), VERSION)
+func _tell() -> void:
+	for p in people:   # nobody can ride with a passenger or with someone who left
+		var q: int = people[p].ride
+		if q and (not people.has(q) or people[q].ride != 0 or q == p): people[p].ride = 0
+	roster.rpc(people); changed.emit()
+@rpc("authority", "reliable") func roster(a: Dictionary) -> void:
+	people = a; ride = a.get(id, {"ride": 0}).ride; changed.emit()
+func begin(cfg: Dictionary, bots: Array) -> void:   # host only
+	var list := []
+	for p in people:
+		if people[p].ride == 0: list.append({"name": people[p].name, "car": people[p].car, "paint": people[p].paint, "human": true, "peer": p, "mate": false})
+	list.append_array(bots); ready_.clear(); go_race.rpc(cfg, list); go_race(cfg, list)
+@rpc("authority", "reliable") func go_race(cfg: Dictionary, list: Array) -> void: launch.emit(cfg, list)
+func loaded(r: Race) -> void:
+	race = r
+	if host: ready_[1] = true; _try_go()
+	else: im_ready.rpc_id(1)
+@rpc("any_peer", "reliable") func im_ready() -> void: ready_[multiplayer.get_remote_sender_id()] = true; _try_go()
+func _try_go() -> void:
+	if race and race.state == "wait" and ready_.size() >= people.size(): count.rpc(); count()
+@rpc("authority", "reliable") func count() -> void:
+	if race: race.start()
+@rpc("authority", "reliable") func back() -> void: race = null; launch.emit({}, [])
+# ---------- during the race ----------
+func late(from: int) -> float:   # how old a message from this computer is when it arrives
+	var p := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if not p: return 0.05
+	var q := p.get_peer(from if host else 1); return clampf(lag + 0.02 + (q.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME) * 0.0005 * (1.0 if host or from == 1 else 2.0) if q else 0.0), 0.02, 0.3)
+func send(r: Race, n: int) -> void:
+	var a := []
+	for i in r.racers.size():
+		var q := r.racers[i]
+		if q.local: a.append([i, q.car.pack(), q.score, q.item, q.left])
+	if a.size(): cars.rpc(a)
+	if host and n % 2 == 0: crowd.rpc(r.traffic.pack(n / 2 % 2))
+func _who(i: int) -> Racer: return race.racers[i] if race and i >= 0 and i < race.racers.size() else null
+func _owns(r: Racer) -> bool: var p := multiplayer.get_remote_sender_id(); return r != null and (r.peer == p if r.human else p == 1)
+@rpc("any_peer", "unreliable_ordered", "call_remote", 1) func cars(a: Array) -> void:
+	var from := multiplayer.get_remote_sender_id()
+	if randf() < loss: return
+	if lag > 0: await get_tree().create_timer(lag).timeout
+	for q in a:
+		var r := _who(q[0])
+		if r and not r.local and (r.peer == from if r.human else from == 1): r.car.unpack(q[1], late(from)); r.score = q[2]; r.item = q[3] if Items.ALL.has(q[3]) else ""; r.left = q[4]
+@rpc("authority", "unreliable_ordered", "call_remote", 2) func crowd(b: PackedByteArray) -> void:
+	if randf() < loss: return
+	if lag > 0: await get_tree().create_timer(lag).timeout
+	if race and not host: race.traffic.unpack(b)
+@rpc("any_peer", "reliable") func bumped(i: int, dv: Vector3, at: Vector3) -> void:
+	if host and race and i < race.traffic.cars.size(): race.traffic.cars[i].knock(dv.limit_length(22), at)
+func bump(i: int, dv: Vector3, at: Vector3) -> void: bumped.rpc_id(1, i, dv, at)
+func throw(i: int, k: String, from: Vector3, v: Vector3) -> void: thrown.rpc(i, k, from, v)
+@rpc("any_peer", "reliable") func thrown(i: int, k: String, from: Vector3, v: Vector3) -> void:
+	var r := _who(i)
+	if _owns(r) and Items.ALL.has(k): race.items.launch(r, k, from, v)
+func item(i: int, k: String, n: int) -> void: got.rpc(i, k, n)
+@rpc("any_peer", "reliable") func got(i: int, k: String, n: int) -> void:
+	var r := _who(i)
+	if _owns(r): r.item = k; r.left = n
+func ask_throw(i: int, dir: float, aim: Vector3) -> void:   # a passenger throws from somebody else's car
+	var r := _who(i)
+	if r and r.item != "" and r.wait <= 0: r.wait = 0.4; asked.rpc_id(r.peer, i, dir, aim)
+@rpc("any_peer", "reliable") func asked(i: int, dir: float, aim: Vector3) -> void:
+	var r := _who(i); var p := multiplayer.get_remote_sender_id()
+	if r and r.local and people.get(p, {"ride": 0}).ride == r.peer: race.items.throw(r, dir, aim.limit_length(1.0)); race.net_item(r)
+func box(i: int) -> void: boxed.rpc(i)
+@rpc("any_peer", "reliable") func boxed(i: int) -> void:
+	if race and i >= 0 and i < race.items.boxes.size(): race.items.boxes[i].wait = 7.0
+func scored(by: int, who: int) -> void:
+	var r := _who(by)
+	if r: hit.rpc_id(r.peer, by, who)
+@rpc("any_peer", "reliable") func hit(by: int, who: int) -> void:
+	var a := _who(by); var b := _who(who)
+	if a and b and a.local: a.score += 250; a.car.nitro = minf(1, a.car.nitro + 0.15); race.say(a, "إصابة! " + b.name, Color(0.5, 1, 0.5))
+func finished(i: int, time: float) -> void: done.rpc(i, time)
+@rpc("any_peer", "reliable") func done(i: int, time: float) -> void:
+	var r := _who(i)
+	if _owns(r): r.time = time; race._order(); race._check_over()
