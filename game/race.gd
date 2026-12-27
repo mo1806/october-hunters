@@ -163,11 +163,13 @@ func _guess() -> void:   # those still driving get the time they would need
 	_order()
 
 func _process(_d: float) -> void:
+	Npc.eyes.clear()
+	for k in cams: Npc.eyes.append(cams[k].global_position)
 	for r in racers:
 		var c := r.car; var fx: Dictionary = c.get_meta("fx"); var red: Node3D = c.get_meta("red"); red.visible = c.braking
 		for i in [2, 3]:
-			var w: Car.Wheel = c.wheels[i]; var soft: bool = w.surf < 0.8; fx["smoke%d" % i].emitting = w.ground and not soft and w.loud > 0.35; fx["dust%d" % i].emitting = w.ground and soft and absf(c.speed) > 5
-		_folk(r); fx.fire.emitting = c.nitro_on; fx.hot.emitting = c.health < 0.45
+			var w: Car.Wheel = c.wheels[i]; var soft: bool = w.surf < 0.8; Fx.run(fx["smoke%d" % i], w.ground and not soft and w.loud > 0.35); Fx.run(fx["dust%d" % i], w.ground and soft and absf(c.speed) > 5)
+		_folk(r); Fx.run(fx.fire, c.nitro_on); Fx.run(fx.hot, c.health < 0.45)
 		if r.local and r.human or r == mate_seat: _skids(r)
 func _folk(r: Racer) -> void:   # what the people in the car do
 	var c := r.car

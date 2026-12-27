@@ -6,7 +6,7 @@ static var d := {"quality": 2, "name": "", "car": "evo9", "paint": 0, "car2": "e
 const LEVELS := ["ضعيف", "متوسط", "قوي"]
 const VIEWS := ["كاميرا بعيدة", "كاميرا قريبة", "الكبوت", "من جوه العربية"]
 const UPS := {0: "تلقائي", 6: "DLSS", 7: "FSR 3", 2: "FSR 2"}
-const CROWD := [35, 60, 85]
+const CROWD := [70, 120, 170]
 static func read() -> void:
 	var c := ConfigFile.new()
 	if OS.has_feature("mobile"): d.quality = 1; d.traffic = 0; d.rivals = 3
@@ -47,9 +47,10 @@ static func apply(w: Node3D, vp: Viewport) -> void:
 		if DisplayServer.window_get_mode() != want: DisplayServer.window_set_mode(want)
 	Cabin.mirrors = q > 0 and not phone
 	if desk:
-		var u := ups(); var up: int = d.up if u.has(d.up) and d.up else (6 if u.has(6) else 2)
+		var u := ups(); var up: int = d.up if u.has(d.up) and d.up else (6 if u.has(6) else 2 if q == 2 else 1)   # FSR 1 is about 3 ms cheaper than FSR 2
 		if gen and up != 6: up = 7
-		vp.use_taa = false; vp.scaling_3d_mode = up as Viewport.Scaling3DMode; vp.scaling_3d_scale = [0.50, 0.59, 0.67][q]
+		vp.use_taa = false; vp.scaling_3d_mode = up as Viewport.Scaling3DMode; vp.scaling_3d_scale = ([0.60, 0.74, 0.85] if up == 1 else [0.50, 0.59, 0.67])[q]
+		vp.fsr_sharpness = 0.35; vp.screen_space_aa = (Viewport.SCREEN_SPACE_AA_FXAA if q == 0 else Viewport.SCREEN_SPACE_AA_SMAA) if up == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 		if "frame_generation" in vp: vp.set("frame_generation", gen)
 	else: vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; vp.scaling_3d_scale = [0.55, 0.72, 0.90][q]; vp.use_taa = false; vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X][q]
 	vp.mesh_lod_threshold = ([3.5, 2.0, 1.2] if desk else [6.0, 4.0, 2.5])[q]
@@ -58,7 +59,10 @@ static func apply(w: Node3D, vp: Viewport) -> void:
 	if phone: Engine.max_fps = [30, 45, 60][q]
 	if not w: return
 	for n in w.get_children():
+		if n.has_meta("swap"): n.visibility_range_begin = n.get_meta("swap") * [0.45, 0.65, 1.0][q]
+		# what never ends (all but the skyline, which throws no shadow) stops in the haze on the lighter levels
+		if n is GeometryInstance3D and (n.has_meta("endless") or n.visibility_range_end == 0.0 and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON): n.set_meta("endless", true); n.visibility_range_end = [1400.0, 1900.0, 0.0][q]
 		if n is WorldEnvironment:
-			var e: Environment = n.environment; e.sdfgi_enabled = desk and q == 2 and d.gi; e.sdfgi_cascades = 4; e.ssr_enabled = desk and q == 2; e.ssr_max_steps = 40; e.ssao_enabled = desk and q >= 1; e.ssil_enabled = desk and q == 2 and d.gi; e.glow_enabled = desk or q > 0
+			var e: Environment = n.environment; e.sdfgi_enabled = desk and q == 2 and d.gi; e.sdfgi_cascades = 4; e.ssr_enabled = desk and q == 2; e.ssr_max_steps = 40; e.ssao_enabled = desk and q == 2; e.ssil_enabled = desk and q == 2 and d.gi; e.glow_enabled = desk or q > 0
 			e.ambient_light_energy = 1.0 if e.sdfgi_enabled else 0.85
-		if n is DirectionalLight3D: n.directional_shadow_max_distance = ([80, 120, 180] if desk else [45, 70, 110])[q]; n.directional_shadow_mode = ([0, 1, 2] if desk else [0, 0, 1])[q]; n.shadow_enabled = desk or q > 0
+		if n is DirectionalLight3D: n.directional_shadow_max_distance = ([80, 100, 180] if desk else [45, 70, 110])[q]; n.directional_shadow_mode = ([0, 0, 2] if desk else [0, 0, 1])[q]; n.shadow_enabled = desk or q > 0

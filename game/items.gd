@@ -111,7 +111,7 @@ func _physics_process(d: float) -> void:
 			if is_instance_valid(q.n): q.n.queue_free()
 			continue
 		for r: Racer in race.racers:
-			if absf(r.s - q.s) < 12 and r.local and (r != q.by or q.age > 1.5) and r.car.global_position.distance_to(q.at) < q.r + 0.9: hurt(r, q.kind, q.by)
+			if absf(r.s - q.s) < 12 and r.local and r != q.by and r.car.global_position.distance_to(q.at) < q.r + 0.9: hurt(r, q.kind, q.by)
 		q.age += d
 	for r: Racer in race.racers:
 		r.wait = maxf(0, r.wait - d); r.immune = maxf(0, r.immune - d)
@@ -168,6 +168,7 @@ func lay(kind: String, at: Vector3, f: Vector2, by: Racer) -> void:
 			var p := Fx.smoke_wall(); p.emitting = true; n = p; r = 3.4; life = 9.0; var e := create_tween(); e.bind_node(p); e.tween_interval(4.5); e.tween_callback(p.set_emitting.bind(false))
 	add_child(n); n.global_position = at + Vector3.UP * 0.02; race.snd("splat" if kind != "smoke" else "hiss", null, at); slicks.append({"kind": kind, "at": at, "s": f.x, "off": f.y, "r": r, "t": life, "age": 0.0, "by": by, "n": n})
 func hurt(r: Racer, kind: String, by: Racer) -> void:
+	if r == by: return   # what you throw never comes back to you
 	var e: Array = EFFECT[kind]
 	if r.immune > 0 or r.time > 0: return
 	r.immune = 3.0 + e[1] * 0.5; r.fx[e[0]] = e[1]; var way: float = [-1.0, 1.0][randi() % 2] if absf(r.off) < 1.5 else signf(r.off)   # never thrown off the road

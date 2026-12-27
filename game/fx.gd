@@ -1,5 +1,19 @@
 class_name Fx
 # Small visual effects made from code: smoke, sparks, glass, dust, splashes, tyre marks.
+# Turns a running effect on or off; one that has died out, or is far from every camera, costs nothing.
+static func run(p: GPUParticles3D, on: bool) -> void:
+	var now := Time.get_ticks_msec()
+	if on and not Npc.eyes.is_empty():
+		var near := 1e12
+		for e in Npc.eyes: near = minf(near, e.distance_squared_to(p.global_position))
+		if near > 19600.0: on = false
+	if on:
+		if not p.visible: p.visible = true
+		if not p.emitting: p.emitting = true
+		p.set_meta("end", now + int(p.lifetime * 1000) + 200)
+	else:
+		if p.emitting: p.emitting = false
+		if p.visible and now > int(p.get_meta("end", 0)): p.visible = false
 static var puff: Texture2D
 static func soft() -> Texture2D:
 	if puff: return puff

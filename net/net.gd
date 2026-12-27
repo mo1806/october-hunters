@@ -6,7 +6,7 @@ signal launch(cfg: Dictionary, list: Array)
 signal lost(why: String)
 const PORT := 26026
 const SHOUT := 26027
-const VERSION := 2
+const VERSION := 3
 var on := false
 var host := false
 var id := 1
@@ -46,9 +46,15 @@ func _router() -> void:
 func _routed(ip: String, u: UPNP) -> void:
 	if up: up.wait_to_finish(); up = null
 	upnp = u if ip != "" else null
-	if ip == "" or ip.begins_with("10.") or ip.begins_with("192.168.") or ip.begins_with("100."): code_note = "النت بتاعك مش سامح بأونلاين مباشر. الواي فاي شغال عادي."
+	var vpn := ""   # a shared private network such as Tailscale also reaches friends anywhere
+	for a in IP.get_local_addresses():
+		if a.count(".") == 3 and shared(a): vpn = a
+	if vpn != "": code = encode(vpn); code_note = "كود Tailscale (لأصحابك اللي على نفس الشبكة)"
+	elif ip == "" or inside(ip): code_note = "الراوتر أو شركة النت مش سامحين بأونلاين مباشر. شغّل Tailscale عندك وعند أصحابك وافتح الأوضة تاني."
 	else: code = encode(ip); code_note = "كود الأونلاين"
 	changed.emit()
+static func shared(ip: String) -> bool: return ip.begins_with("100.") and int(ip.get_slice(".", 1)) >= 64 and int(ip.get_slice(".", 1)) < 128
+static func inside(ip: String) -> bool: return shared(ip) or ip.begins_with("10.") or ip.begins_with("192.168.") or ip.begins_with("127.") or ip.begins_with("172.") and int(ip.get_slice(".", 1)) >= 16 and int(ip.get_slice(".", 1)) < 32
 static func encode(ip: String) -> String:
 	var p := ip.split("."); var n := 0
 	if p.size() != 4: return ""
@@ -147,7 +153,10 @@ func send(r: Race, n: int) -> void:
 		var q := r.racers[i]
 		if q.local: a.append([i, q.car.pack(), q.score, q.item, q.left])
 	if a.size(): cars.rpc(a)
-	if host and n % 2 == 0: crowd.rpc(r.traffic.pack(n / 2 % 2))
+	if host:
+		var of := r.traffic.parts()
+		if of > 2: crowd.rpc(r.traffic.pack(n % of))
+		elif n % 2 == 0: crowd.rpc(r.traffic.pack(n / 2 % 2))
 func _who(i: int) -> Racer: return race.racers[i] if race and i >= 0 and i < race.racers.size() else null
 func _owns(r: Racer) -> bool: var p := multiplayer.get_remote_sender_id(); return r != null and (r.peer == p if r.human else p == 1)
 @rpc("any_peer", "unreliable_ordered", "call_remote", 1) func cars(a: Array) -> void:

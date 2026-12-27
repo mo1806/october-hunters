@@ -9,6 +9,7 @@ var humans: Array[Car] = []     # traffic lives around these
 var racers: Array[Car] = []     # traffic sees all of these
 var place := {}                 # racer -> [s, off] on stream 0
 var tick := 0
+var wrecks: Array[Npc] = []
 var remote := false
 var fill := 1.0                 # density setting
 var rng := RandomNumberGenerator.new()
@@ -68,7 +69,9 @@ func _physics_process(_d: float) -> void:
 	if tick % 2 != 0: return
 	var by := []
 	for i in streams.size(): by.append([])
+	wrecks.clear()
 	for n in cars:
+		if n.loose: wrecks.append(n)
 		if n.live and not n.loose: by[n.stream].append(n)
 	for k in streams.size():
 		var row: Array = by[k]; row.sort_custom(func(a, b): return a.s < b.s)
@@ -102,7 +105,7 @@ func _think(n: Npc, row: Array, i: int, d: float) -> void:
 		for r in racers:
 			var q: Array = place.get(r, [0, 99]); var g: float = q[0] - n.s
 			if g > 0 and g - 5 < gap and absf(q[1] - n.off) < 1.8: gap = maxf(0.1, g - 5); lv = maxf(0.0, r.speed)
-		for o in cars:
+		for o in wrecks:
 			if o.loose:
 				var to := o.global_position - n.global_position; var g := to.dot(n.ahead())
 				if g > 0 and g - 4 < gap and absf(to.dot(n.global_basis.x)) < 2.2: gap = maxf(0.1, g - 4.5); lv = 0.0
@@ -145,10 +148,12 @@ func hit(car: Car, n: Npc, dv: Vector3, at: Vector3) -> void:   # `dv` = what th
 	n.knock((-dv * car.mass / n.mass).limit_length(22.0), at); knocked.emit(n)
 
 # ---------- network: the host sends, the others follow ----------
-func pack(half: int) -> PackedByteArray:   # every other car each time; about 1 KB
+func parts() -> int: return maxi(2, ceili(cars.size() / 45.0))
+func pack(part: int) -> PackedByteArray:   # a share of the cars each time, so that a message stays about 1 KB
+	var of := parts()
 	var b := StreamPeerBuffer.new()
 	for n in cars:
-		if n.index % 2 != half: continue
+		if n.index % of != part: continue
 		b.put_u8(n.index); b.put_u8((1 if n.live else 0) | (2 if n.loose else 0) | (4 if n.red.visible else 0))
 		if not n.live: continue
 		var p := n.global_position; b.put_float(p.x); b.put_half(p.y); b.put_float(p.z); var q := n.global_basis.get_rotation_quaternion(); var v := n.linear_velocity

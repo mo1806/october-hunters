@@ -39,7 +39,8 @@ func setup(kind_: String, paint: Color, i: int) -> void:
 	body = (load("res://assets/cars/%s.scn" % kind) as PackedScene).instantiate(); add_child(body); size = body.get_meta("size"); var W: Array = body.get_meta("wheels")
 	var key := kind + str(paint)
 	if not looks.has(key): looks[key] = {}
-	Car.lighten(body, Car.NEAR if info.has("driver") else 32.0)
+	var lvl: int = Prefs.d.quality; Car.lighten(body, [26.0, 34.0, 46.0][lvl] if info.has("driver") else [22.0, 26.0, 32.0][lvl])
+	if body.has_node("Far"): body.get_node("Far").visibility_range_end = [260.0, 380.0, 640.0][lvl] * (1.0 if body.get_meta("size").y < 2.3 else 1.5)   # smaller than a few pixels
 	for m: MeshInstance3D in body.get_children():
 		m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		if not m.name in [&"Body", &"Far", &"Shade"]: wheels.append(m)
@@ -99,14 +100,22 @@ func drive(d: float) -> void:   # called by Traffic about 30 times a second
 	_chase(t.rotated_local(Vector3.UP, clampf(side / maxf(v, 6.0), -0.2, 0.2)), d)
 func _chase(t: Transform3D, d: float) -> void:
 	linear_velocity = (t.origin - global_position) / d; angular_velocity = Vector3(0, wrapf(t.basis.get_euler().y - global_rotation.y, -PI, PI) / d * 0.6, 0)
+static var eyes := PackedVector3Array()   # where the players' cameras are
+var whole := true               # false: too far for wheels and cabin, only the light piece is left
 func _process(d: float) -> void:
+	var near := 1e12
+	for e in eyes: near = minf(near, e.distance_squared_to(global_position))
+	if eyes.is_empty(): near = 0.0
+	if whole != (near < (2700.0 if whole else 2400.0)) and body.has_node("Far"):
+		whole = not whole
+		for m in body.get_children():
+			if m.name != &"Far": m.visible = whole
+		for h in get_children():
+			if h is MeshInstance3D and h != red: h.visible = whole
 	if loose: return
 	turn = fmod(turn - v / radius * d, TAU)
-	if visible_near():
+	if near < 2500.0:
 		for w in wheels: w.rotation.x = turn
-
-func visible_near() -> bool:
-	var c := get_viewport().get_camera_3d(); return c == null or c.global_position.distance_squared_to(global_position) < 2500.0
 func knock(dv: Vector3, at: Vector3) -> void:   # dv = change of this car's speed, m/s
 	if not live: return
 	if not loose:

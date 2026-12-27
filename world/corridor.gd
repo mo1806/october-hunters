@@ -105,10 +105,10 @@ func text(s: String, size: float, t: Transform3D, p: Vector3, col: Color, far :=
 	var l := Label3D.new()
 	l.text = s; l.font = font; l.font_size = 128; l.pixel_size = size / 128.0; l.modulate = col; l.outline_size = 0; l.line_spacing = -45; l.shaded = glow == 0.0; l.double_sided = false
 	l.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS; l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	l.transform = t * Transform3D(Basis.IDENTITY, p); l.visibility_range_end = far; add_child(l); return l
+	l.transform = t * Transform3D(Basis.IDENTITY, p); l.visibility_range_end = minf(far, maxf(120.0, size * 420.0)); add_child(l); return l   # letters under two pixels are not drawn
 # instances split into cells so what is behind the camera or far away costs nothing
-func spread(mesh: Mesh, mat: Material, xf: Array[Transform3D], from := 0.0, far := 0.0, cell := 130.0, shadow := true) -> void:
-	var g := {}
+func spread(mesh: Mesh, mat: Material, xf: Array[Transform3D], from := 0.0, far := 0.0, cell := 130.0, shadow := true) -> Dictionary:
+	var g := {}; var kids := []
 	for x in xf:
 		var k := Vector2i(floori(x.origin.x / cell), floori(x.origin.z / cell))
 		if not g.has(k): g[k] = [] as Array[Transform3D]
@@ -116,8 +116,26 @@ func spread(mesh: Mesh, mat: Material, xf: Array[Transform3D], from := 0.0, far 
 	for k: Vector2i in g:
 		var o := Vector3((k.x + 0.5) * cell, 0, (k.y + 0.5) * cell); var q: Array[Transform3D] = []
 		for x: Transform3D in g[k]: q.append(Transform3D(x.basis, x.origin - o))
-		var n := Build.many(self, mesh, mat, q, far); n.position = o; n.visibility_range_begin = from
+		var n := Build.many(self, mesh, mat, q, far); n.position = o; n.visibility_range_begin = from; g[k] = n
 		if not shadow: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if far >= 800.0 and cell < 200.0: kids.append([k, n])
+	if kids.is_empty(): return g
+	# beyond 480 m nine cells become one: the big cell takes over from its small ones
+	var big := cell * 3.0; var h := {}
+	for x in xf:
+		var k := Vector2i(floori(floorf(x.origin.x / cell) / 3.0), floori(floorf(x.origin.z / cell) / 3.0))
+		if not h.has(k): h[k] = [] as Array[Transform3D]
+		h[k].append(x)
+	for k: Vector2i in h:
+		var o := Vector3((k.x + 0.5) * big, 0, (k.y + 0.5) * big); var q: Array[Transform3D] = []
+		for x: Transform3D in h[k]: q.append(Transform3D(x.basis, x.origin - o))
+		var n := Build.many(self, mesh, mat, q, far + cell); n.position = o; n.visibility_range_begin = 480.0; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; h[k] = n
+	for c in kids: c[1].visibility_parent = c[1].get_path_to(h[Vector2i(floori(c[0].x / 3.0), floori(c[0].y / 3.0))])
+	return g
+# the light cell decides when its four detailed ones show, so a plant is never drawn twice or not at all
+func hand_over(near: Dictionary, light: Dictionary, swap: float) -> void:
+	for k: Vector2i in light: light[k].set_meta("swap", swap)
+	for k: Vector2i in near: near[k].set_meta("near", swap); near[k].visibility_range_end = swap + 150.0; near[k].visibility_parent = near[k].get_path_to(light[Vector2i(floori(k.x / 2.0), floori(k.y / 2.0))])
 func spin(p: Array, y := 0.0, k := 1.0) -> Transform3D: return Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * p[2] * k), v3(p, y))
 func cyl(r0: float, r1: float, h: float, n := 20) -> CylinderMesh:
 	var c := CylinderMesh.new(); c.bottom_radius = r0; c.top_radius = r1; c.height = h; c.radial_segments = n; c.rings = 1; return c
@@ -321,9 +339,9 @@ func _green() -> void:
 		for v in variants:
 			var xf: Array[Transform3D] = []
 			for i in range(v, src.size(), variants): xf.append(spin(src[i], y))
-			var a: Array = near.call(v); spread(a[0], bark if m == palm else wood, xf, 0, swap, 70); spread(a[1], m, xf, 0, swap, 70)
+			var a: Array = near.call(v); var a0 := spread(a[0], bark if m == palm else wood, xf, 0, swap, 70); var a1 := spread(a[1], m, xf, 0, swap, 70)
 			if far_.is_valid():
-				var b: Array = far_.call(v); spread(b[1], m, xf, swap, end, 140, false); spread(b[0], bark if m == palm else wood, xf, swap, end, 140, false)
+				var b: Array = far_.call(v); hand_over(a1, spread(b[1], m, xf, swap, end, 140, false), swap); hand_over(a0, spread(b[0], bark if m == palm else wood, xf, swap, end, 140, false), swap)
 	kind.call(W.palms, 3, func(v): return Build.palm(v + 3, 5.4 + v * 0.9), func(v): return Build.palm(v + 3, 5.4 + v * 0.9, 3), palm, 190.0, 1000.0, -0.05)
 	kind.call(W.trees, 3, func(v): return Build.tree(40 + v, 2.2 + v * 0.3, Vector3(1.9, 1.6, 1.9), 13, 4200, 0.17), func(v): return Build.tree(40 + v, 2.2 + v * 0.3, Vector3(1.9, 1.6, 1.9), 13, 420, 0.52), leaf, 130.0, 900.0, -0.05)
 	kind.call(W.ball, 2, func(v): return Build.tree(60 + v, 1.5, Vector3(1.0, 0.95, 1.0), 16, 3600, 0.10), func(v): return Build.tree(60 + v, 1.5, Vector3(1.0, 0.95, 1.0), 16, 420, 0.30), clip, 120.0, 600.0, 0.0)
