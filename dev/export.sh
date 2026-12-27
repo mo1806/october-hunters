@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Packs the game and makes the Mac app (own release engine + native Vulkan driver).
 set -e; R=${0:A:h:h}; A="$R/build/mac/October Hunters.app/Contents"; mkdir -p "$A/MacOS" "$A/Resources"
-$R/dev/godot_nvk.sh --headless --export-pack Windows "$A/Resources/game.pck" 2>&1 | grep -E "ERROR" | grep -vE "RID|resources still" | head -5 || true
+$R/dev/godot_nvk.sh --headless --export-release Windows $R/build/windows/OctoberHunters.exe </dev/null 2>&1 | grep -E "ERROR" | grep -vE "RID|resources still|leaked" | head -5 || true; cp -c $R/build/windows/OctoberHunters.pck "$A/Resources/game.pck"
 cp -c ~/Games/tools/src/godot-4.8-stable/bin/godot.macos.template_release.x86_64 "$A/MacOS/game" 2>/dev/null || cp ~/Games/tools/src/godot-4.8-stable/bin/godot.macos.template_release.x86_64 "$A/MacOS/game"
 cat > "$A/MacOS/start" <<'S'
 #!/bin/zsh
@@ -11,6 +11,6 @@ S
 chmod +x "$A/MacOS/start"
 cat > "$A/Info.plist" <<'S'
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict><key>CFBundleName</key><string>October Hunters</string><key>CFBundleExecutable</key><string>start</string><key>CFBundleIdentifier</key><string>local.october.hunters</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>0.1</string><key>NSHighResolutionCapable</key><false/><key>LSMinimumSystemVersion</key><string>12.0</string><key>NSLocalNetworkUsageDescription</key><string>عشان تلعب مع أصحابك على نفس الواي فاي</string></dict></plist>
+<plist version="1.0"><dict><key>CFBundleName</key><string>October Hunters</string><key>CFBundleExecutable</key><string>start</string><key>CFBundleIdentifier</key><string>local.october.hunters</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>0.2</string><key>NSHighResolutionCapable</key><false/><key>LSMinimumSystemVersion</key><string>12.0</string><key>NSLocalNetworkUsageDescription</key><string>عشان تلعب مع أصحابك على نفس الواي فاي</string></dict></plist>
 S
 ls -la "$A/Resources"
