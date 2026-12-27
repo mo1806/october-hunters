@@ -33,6 +33,10 @@ static func bits(col: Color, n: int, life: float, size: Vector3, fast: float, gl
 	if glow > 0:
 		t.emission_enabled = true; t.emission = col; t.emission_energy_multiplier = glow; m.particle_flag_align_y = true
 	b.material = t; p.draw_pass_1 = b; return p
+static func spray(col: Color, n: int, life: float, size: float, fast: float) -> GPUParticles3D:   # a running jet of drops
+	var p := bits(col, n, life, Vector3(size, size, size) * 0.7, fast); p.process_material.initial_velocity_min = fast * 0.45; return p
+static func sparks() -> GPUParticles3D:
+	var p := bits(Color(1.0, 0.62, 0.25), 90, 0.5, Vector3(0.012, 0.15, 0.012), 8.0, 9.0); p.process_material.direction = Vector3(0, 0.35, 1); p.process_material.spread = 28; return p
 static func crash(par: Node, at: Vector3, strength: float) -> void:
 	once(par, at, bits(Color(1.0, 0.62, 0.25), int(clampf(strength * 8, 10, 90)), 0.55, Vector3(0.012, 0.16, 0.012), 5 + strength, 9.0), 1.0)
 	if strength > 3.0:

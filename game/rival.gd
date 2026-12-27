@@ -10,15 +10,17 @@ var lead_v := 60.0
 var throw_wait := 4.0
 var mood := 0.0
 var back_t := 0.0
-func _ready() -> void: goal = r.off; tick = randi() % 6
+var slide := 0.0                # sideways speed along the road, for a clean end to a lane change
+var was_off := 0.0
+func _ready() -> void: goal = r.off; was_off = r.off; tick = randi() % 6
 func _physics_process(d: float) -> void:
 	var c := r.car; tick += 1
 	if race.state != "go": c.throttle = 0.0; c.brake = 0.0; c.handbrake = true; return
-	c.handbrake = false; var L: Lane = race.lane; var v := maxf(c.speed, 0.0)
-	if tick % 6 == 0: _look(v)
+	slide = lerpf(slide, clampf((r.off - was_off) / d, -12, 12), 0.35); was_off = r.off; c.handbrake = false; var L: Lane = race.lane; var v := maxf(c.speed, 0.0)
+	if tick % 6 == 0 and not r.fx.has("blind"): _look(v)   # covered glass: holds the last line, sees nothing new
 	if back_t > 0:   # nose against something: reverse out of it
 		back_t -= d; c.throttle = 0.0; c.brake = 1.0; c.steer = -signf(goal - r.off) * -0.8; c.nitro_on = false; return
-	var ahead := maxf(9.0, v * 0.50 + 3.0); var t := L.at(minf(r.s + ahead, L.length - 1), goal); var l := c.to_local(t); var ang := atan2(l.x, -l.z)
+	var ahead := maxf(9.0, v * 0.50 + 3.0); var t := L.at(minf(r.s + ahead, L.length - 1), clampf(goal - slide * 0.30, -6.3, 6.3)); var l := c.to_local(t); var ang := atan2(l.x, -l.z)
 	var want := atan2(2.0 * 2.6 * sin(ang), maxf(Vector2(l.x, l.z).length(), 4.0)); var damp := c.angular_velocity.y * 0.045
 	c.steer = clampf((want * 1.15 + damp) / c.max_steer(), -1.0, 1.0)
 	var top := 90.0
@@ -26,7 +28,7 @@ func _physics_process(d: float) -> void:
 		var k := absf(L.bend(minf(r.s + a, L.length - 60), 30.0))
 		if k > 0.0004: top = minf(top, sqrt(c.spec.mu * c.grip * 0.62 * 9.81 / k + 2.0 * 5.0 * maxf(0.0, a - 20.0)) * skill)
 	top *= 1.0 - mood * 0.12
-	if r.fx.has("blind"): top = minf(top, 21.0)
+	if r.fx.has("blind"): top = minf(top, 18.0)
 	var gap := maxf(0.5, free - 4.0 - v * 0.10); var close := v - lead_v; var need := close * close / (2.0 * gap) if close > 0 else 0.0
 	if v > top + 1.5 or need > 4.0 or (free < 9.0 and close > -1.0): c.throttle = 0.0; c.brake = clampf(maxf((v - top) * 0.18, need / 9.0), 0.15, 1.0) if v > 4 else 0.0
 	elif need > 2.4: c.throttle = 0.0; c.brake = 0.0

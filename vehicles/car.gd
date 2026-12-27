@@ -27,6 +27,7 @@ class Wheel extends RefCounted:
 	var loud := 0.0
 signal crashed(strength: float, at: Vector3, other: Node, dv: Vector3)
 signal shifted
+signal popped                    # backfire
 
 var spec: Dictionary
 var id := ""
@@ -64,18 +65,20 @@ var touching := 0
 var net_pos: Transform3D
 var net_v := Vector3.ZERO
 var braking := false
+var trip: Trip                # hit by oil, nails, water or smoke
+var flat := -1                # the wheel without air
 
 static func make(id_: String, colour: Color, dirt := 0.2) -> Car:
 	var c := Car.new(); c.id = id_; c.spec = Garage.SPECS[id_]; c.name = id_
 	c._build(colour, dirt); return c
 
 const NEAR := 46.0              # beyond this a car is one light piece
-static func lighten(n: Node3D) -> void:
+static func lighten(n: Node3D, near := NEAR) -> void:
 	if not n.has_node("Far"): return
 	for m: MeshInstance3D in n.get_children():
-		if m.name == "Far": m.visibility_range_begin = NEAR; m.visibility_range_begin_margin = 2.0
-		elif m.name == "Shade": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.visibility_range_end = NEAR; m.visibility_range_end_margin = 2.0
-		else: m.visibility_range_end = NEAR; m.visibility_range_end_margin = 2.0; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if m.name == "Far": m.visibility_range_begin = near; m.visibility_range_begin_margin = 2.0
+		elif m.name == "Shade": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.visibility_range_end = near; m.visibility_range_end_margin = 2.0
+		else: m.visibility_range_end = near; m.visibility_range_end_margin = 2.0; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 static func model(id_: String, colour: Color, dirt := 0.2, own := true) -> Dictionary:
 	# the picture part only, also used by traffic and the menu
 	var n: Node3D = (load("res://assets/cars/%s.scn" % id_) as PackedScene).instantiate(); var ms: Array[ShaderMaterial] = []; var br: Array[ShaderMaterial] = []; var seen := {}
@@ -148,6 +151,7 @@ func _physics_process(d: float) -> void:
 	if remote: _follow(d); return
 	hit_wait = maxf(0.0, hit_wait - d); shift_wait = maxf(0.0, shift_wait - d)
 	var b := global_basis; var v := linear_velocity; speed = -v.dot(b.z)
+	if trip and trip.on() and trip.kind != "smoke": steer = clampf(steer * 0.3, -1, 1)   # the wheel turns, the car does not care
 	_steering(d); _engine(d)
 	var up := b.y; var space := get_world_3d().direct_space_state; skid = 0.0; touching = 0
 	# suspension first: loads must be known before the tyres push
@@ -161,7 +165,7 @@ func _physics_process(d: float) -> void:
 		w.press = clampf(0.22 + w.r - top.distance_to(h.position), -0.10, 0.20); w.pos = h.position; w.nrm = h.normal; w.surf = h.collider.get_meta("grip", 1.0) if h.collider else 1.0
 		var rate := clampf((w.press - was) / d, -3.0, 3.0)
 		var damp: float = w.c * (0.34 if rate > 0 else 0.50) * damp_k
-		var f: float = w.k * (w.press + w.rest) + damp * rate
+		var f: float = w.k * (w.press + w.rest - (0.105 if flat >= 0 and wheels[flat] == w else 0.0)) + damp * rate
 		if w.press > 0.12: f += (w.press - 0.12) * w.k * 6.0   # bump stop
 		w.load = maxf(0.0, f)
 	for a in [0, 2]:   # anti-roll bars
@@ -175,7 +179,7 @@ func _physics_process(d: float) -> void:
 	# air
 	var sp := v.length()
 	apply_central_force(-v * sp * (0.5 * 1.2 * spec.get("cda", 0.68) + drag_extra)); apply_central_force(-up * sp * sp * spec.get("down", 0.25))
-	if assist > 0.0 and touching >= 3 and speed > 7.0:   # stability control: brakes the spin, not the driver's turn
+	if assist > 0.0 and touching >= 3 and speed > 7.0 and not (trip and trip.on()):   # stability control: brakes the spin, not the driver's turn
 		var lv := b.inverse() * v; var slide := atan2(lv.x, -lv.z); var yaw := angular_velocity.dot(up); var top_yaw: float = spec.mu * grip * 9.81 / speed
 		var want := clampf(-tan(steer_now) * speed / 2.6, -top_yaw, top_yaw); var free := deg_to_rad(18.0 if handbrake else 5.0)
 		var over := maxf(0.0, absf(slide) - free); var gain := assist * clampf(over * 9.0, 0.0, 1.0) * (0.35 if handbrake else 1.0)
@@ -329,7 +333,8 @@ func repair() -> void:
 func put(t: Transform3D, v := 0.0) -> void:
 	global_transform = t; linear_velocity = -t.basis.z * v; angular_velocity = Vector3.ZERO; last_v = linear_velocity; hit_wait = 0.3; gear = 1; steer_now = 0.0
 	for w in wheels: w.spin = v / w.r; w.press = 0.0
-	reset_physics_interpolation()
+	if trip: trip.stop()
+	flat = -1; reset_physics_interpolation()
 
 # ---------- network ----------
 func pack() -> Array: return [global_position, global_basis.get_rotation_quaternion(), linear_velocity, angular_velocity, steer_now, rpm, skid, brake, nitro_on, health]

@@ -105,10 +105,17 @@ func _physics_process(d: float) -> void:
 	for r in racers:
 		var f := lane.find(r.car.global_position, r.s); r.s = f.x; r.off = f.y; var c := r.car
 		if not r.local: continue
+		if c.trip: c.trip.edge = signf(r.off) if absf(r.off) > 3.6 else 0.0
+		if c.global_position.y < -0.45 and c.global_position.y > -4.0:   # slipped under the road: back on top, same speed
+			var up := c.global_transform; up.origin.y = 0.16; var v0 := c.linear_velocity; var w0 := c.angular_velocity
+			if up.basis.y.y < 0.7: up.basis = lane.frame(r.s, r.off).basis
+			c.put(up); c.linear_velocity = Vector3(v0.x, 0, v0.z); c.angular_velocity = w0 * 0.3; sunk += 1
 		for k in r.fx.keys():
 			r.fx[k] -= d
 			if r.fx[k] <= 0: r.fx.erase(k)
-		c.grip = 0.30 if r.fx.has("oil") else 0.62 if r.fx.has("wet") else 0.84 if r.fx.has("flat") else 1.0; c.power_cut = c.get_meta("boost", 1.0) * (0.45 if r.fx.has("flat") else 1.0); c.drag_extra = 0.9 if r.fx.has("flat") else 0.0
+		c.grip = 0.09 if r.fx.has("oil") else 0.16 if r.fx.has("wet") else 0.84 if r.fx.has("flat") else 1.0; c.power_cut = c.get_meta("boost", 1.0) * (0.45 if r.fx.has("flat") else 0.0 if r.fx.has("wet") or r.fx.has("cough") or r.fx.has("oil") else 1.0)
+		if not r.fx.has("flat"): c.flat = -1
+		c.drag_extra = 0.9 if r.fx.has("flat") else 0.0
 		if ghost.has(r):
 			ghost[r] -= d
 			if ghost[r] < 0 and not _crowded(c): ghost.erase(r); c.collision_mask = 7; c.collision_layer = 2
@@ -125,6 +132,7 @@ func _physics_process(d: float) -> void:
 	if net:
 		send_t += 1
 		if send_t % 2 == 0: net.send(self, send_t / 2)
+var sunk := 0                    # how often a car had to be lifted back onto the road
 func _crowded(c: Car) -> bool:
 	for n in traffic.cars:
 		if n.live and n.global_position.distance_to(c.global_position) < 5.5: return true
@@ -233,7 +241,12 @@ func horn(r: Racer) -> void:
 func say(r: Racer, t: String, c: Color, long := 1.6) -> void:
 	if huds.has(r): huds[r].say(t, c, long)
 func stain_screen(r: Racer, kind: String) -> void:
-	if huds.has(r) and kind in ["egg", "tomato"]: huds[r].stain(kind)
+	if not kind in ["egg", "tomato"]: return
+	if huds.has(r): huds[r].stain(kind)
+	if net and r.local: net.stain(racers.find(r), kind, 0.0)   # a passenger on another computer
+func tripped(r: Racer, kind: String, way: float) -> void:   # sound and, for the other computers, the look of it
+	snd({"oil": "skid", "nails": "burst", "water": "wave", "smoke": "choke"}[kind], null, r.car.global_position + Vector3.UP * 0.5, 1.6)
+	if net and r.local: net.stain(racers.find(r), kind, way)
 func snd(n: String, r: Racer = null, at := Vector3.INF, loud := 1.0) -> void:
 	if r and not huds.has(r) and at == Vector3.INF: return
 	var s := Voice.sound(n)

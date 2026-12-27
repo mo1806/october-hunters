@@ -39,7 +39,7 @@ func setup(kind_: String, paint: Color, i: int) -> void:
 	body = (load("res://assets/cars/%s.scn" % kind) as PackedScene).instantiate(); add_child(body); size = body.get_meta("size"); var W: Array = body.get_meta("wheels")
 	var key := kind + str(paint)
 	if not looks.has(key): looks[key] = {}
-	Car.lighten(body)
+	Car.lighten(body, Car.NEAR if info.has("driver") else 32.0)
 	for m: MeshInstance3D in body.get_children():
 		m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		if not m.name in [&"Body", &"Far", &"Shade"]: wheels.append(m)

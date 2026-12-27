@@ -51,3 +51,10 @@ for bar in range(4):
 for i, (at, d) in enumerate(((0, 4), (1, 3), (1.5, 2), (2, 1), (4, 2), (5, 1), (6, 0), (8, 5), (9, 4), (9.5, 3), (10, 2), (12, 1), (13, 2), (14, 0))): add(pluck(220 * 2 ** (sc[d] / 12), .7), at, .16)
 save('music', np.tanh(m * 1.2), True, .7)
 open(f'{O}/loops.txt', 'w').write('\n'.join(loops)); print(len(os.listdir(O)) - 1, 'sounds, loops:', loops)
+# a tyre bursting, a wave under the floor, an engine choking and firing back
+n = int(R * 1.5); tt = np.arange(n) / R; save('burst', np.tanh((np.sin(2 * np.pi * 70 * tt) * np.exp(-tt / .06) * 2 + band(noise(1.5)[:n], 120, 9000, .6) * env(n, .0008, .05) * 22 + band(noise(1.5)[:n], 60, 900) * np.exp(-tt / .7) * (np.sin(2 * np.pi * 13 * tt) > .2) * 3) / 2))
+save('wave', band(noise(1.5)[:n], 250, 7500, .6) * np.minimum(1, tt / .05) * np.exp(-tt / .55) + .5 * band(noise(1.5)[:n], 60, 300) * np.exp(-tt / .3))
+x = np.zeros(n)
+for a in (.02, .44, .86, 1.25):
+    i = int(a * R); l = min(int(.3 * R), n - i); u = np.arange(l) / R; x[i:i + l] += np.tanh(np.sin(2 * np.pi * 85 * u) * np.exp(-u / .05) * 2 + band(noise(.3)[:l], 150, 5000, .5) * np.exp(-u / .03) * 14)
+save('choke', x + .25 * np.sign(np.sin(2 * np.pi * 21 * tt)) * band(noise(1.5)[:n], 80, 900) * 3 * np.exp(-tt / 1.2))

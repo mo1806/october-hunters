@@ -181,6 +181,12 @@ func ask_throw(i: int, dir: float, aim: Vector3) -> void:   # a passenger throws
 func box(i: int) -> void: boxed.rpc(i)
 @rpc("any_peer", "reliable") func boxed(i: int) -> void:
 	if race and i >= 0 and i < race.items.boxes.size(): race.items.boxes[i].wait = 7.0
+func stain(i: int, k: String, way: float) -> void: stained.rpc(i, k, way)
+@rpc("any_peer", "reliable") func stained(i: int, k: String, way: float) -> void:
+	var r := _who(i)
+	if not _owns(r) or not Items.EFFECT.has(k): return
+	if not k in ["egg", "tomato"]: Trip.hit(r.car, k, way); race.tripped(r, k, way)
+	elif race.huds.has(r): race.huds[r].stain(k)
 func scored(by: int, who: int) -> void:
 	var r := _who(by)
 	if r: hit.rpc_id(r.peer, by, who)

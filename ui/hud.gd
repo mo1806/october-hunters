@@ -13,11 +13,23 @@ func _ready() -> void: font = race.world.font; mouse_filter = MOUSE_FILTER_IGNOR
 func say(t: String, c: Color, long := 1.6) -> void:
 	lines.push_front([t, c, long, long])
 	if lines.size() > 4: lines.pop_back()
+const GOO := {"egg": [Color(0.86, 0.52, 0.05), Color(1.0, 0.80, 0.36), 1.0], "tomato": [Color(0.42, 0.015, 0.01), Color(0.80, 0.10, 0.04), 1.0]}
+const CLEAR := 0.9              # seconds for the cover to run off after the blind time
+var goo: ColorRect
+var goo_t := 99.0
+func _cover(d: float) -> void:
+	if not goo: return
+	goo_t += d; goo.visible = goo_t < Items.BLIND + CLEAR
+	if not goo.visible: return
+	var m: ShaderMaterial = goo.material; m.set_shader_parameter("grow", minf(1.0, goo_t / 0.09)); m.set_shader_parameter("gone", clampf((goo_t - Items.BLIND) / CLEAR, 0, 1)); m.set_shader_parameter("size", size / maxf(1.0, size.y) * 9.0)
 func stain(kind: String) -> void:
+	if not goo: goo = ColorRect.new(); goo.show_behind_parent = true; goo.mouse_filter = MOUSE_FILTER_IGNORE; goo.set_anchors_preset(PRESET_FULL_RECT); var n := ShaderMaterial.new(); n.shader = preload("res://shaders/goo.gdshader"); goo.material = n; add_child(goo)
+	var g: Array = GOO[kind]; var m: ShaderMaterial = goo.material; m.set_shader_parameter("tint", g[0]); m.set_shader_parameter("thick", g[1]); m.set_shader_parameter("shine", g[2]); m.set_shader_parameter("seed", randf()); goo_t = 0.0; _cover(0.0)
 	for i in 5: spots.append([Vector2(randf_range(0.12, 0.88), randf_range(0.08, 0.75)), randf_range(0.28, 0.62), Color(0.95, 0.72, 0.16) if kind == "egg" else Color(0.62, 0.04, 0.02), 3.4 + randf(), kind == "egg"])
 func _process(d: float) -> void:
 	for l in lines: l[2] -= d
 	lines = lines.filter(func(l): return l[2] > 0)
+	_cover(d)
 	for q in spots: q[3] -= d; q[0].y += d * 0.02
 	spots = spots.filter(func(q): return q[3] > 0)
 	if race.mate_seat == r: _passenger(d)
@@ -104,7 +116,7 @@ func _draw() -> void:
 	var o := Vector2(W - 190 * k, H - 175 * k); var R := 128 * k; var a0 := deg_to_rad(140); var a1 := deg_to_rad(400); var x := clampf(c.rpm / c.spec.redline, 0, 1)
 	draw_circle(o, R + 14 * k, Color(0.02, 0.02, 0.025, 0.55)); draw_arc(o, R, a0, a1, 48, Color(1, 1, 1, 0.16), 11 * k, true); draw_arc(o, R, lerpf(a0, a1, 0.88), a1, 12, Color(0.9, 0.1, 0.05, 0.8), 11 * k, true); draw_arc(o, R, a0, lerpf(a0, a1, x), 48, Color(1, 0.72, 0.2) if x < 0.88 else Color(1, 0.2, 0.1), 11 * k, true)
 	draw_arc(o, R - 17 * k, a0, lerpf(a0, a1, clampf(c.nitro, 0, 1)), 40, Color(0.25, 0.7, 1.0) if not c.nitro_on else Color(0.8, 0.95, 1), 7 * k, true)
-	t(str(int(absf(c.speed) * 3.6)), o + Vector2(-100 * k, 26 * k), int(78 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 200 * k); t("كم/س", o + Vector2(-60 * k, 58 * k), int(22 * k), Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, 120 * k)
+	t(str(int((c.linear_velocity.length() if c.trip and c.trip.on() else absf(c.speed)) * 3.6)), o + Vector2(-100 * k, 26 * k), int(78 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 200 * k); t("كم/س", o + Vector2(-60 * k, 58 * k), int(22 * k), Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, 120 * k)
 	t("R" if c.gear < 0 else str(c.gear), o + Vector2(-30 * k, 104 * k), int(38 * k), Color(1, 0.8, 0.4), HORIZONTAL_ALIGNMENT_CENTER, 60 * k)
 	if c.health < 0.97: draw_rect(Rect2(o.x - 80 * k, o.y - R - 32 * k, 160 * k, 7 * k), Color(0, 0, 0, 0.5)); draw_rect(Rect2(o.x - 80 * k, o.y - R - 32 * k, 160 * k * c.health, 7 * k), Color(0.3, 0.9, 0.35) if c.health > 0.55 else Color(1, 0.35, 0.1))
 	# place, distance, progress along the road
@@ -127,7 +139,7 @@ func _draw() -> void:
 		var g := r.s - q.s
 		if q != r and g > 2 and g < ng: near = q; ng = g
 	if near: t("▼ %s  %d م" % [near.name, ng], Vector2(W / 2 + clampf((r.off - near.off) * 70 * k, -W * 0.25, W * 0.25) - 150 * k, H - 40 * k), int(26 * k), Color(1, 0.5, 0.4), HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
-	for e in r.fx: t({"flat": "الكاوتش نايم", "oil": "زيت", "wet": "ميه", "blind": ""}.get(e, ""), Vector2(0, H * 0.80), int(34 * k), Color(1, 0.4, 0.25), HORIZONTAL_ALIGNMENT_CENTER, W)
+	for e in r.fx: t({"flat": "الكاوتش نايم", "oil": "زيت", "wet": "العربية عايمة", "cough": "الموتور بيقطّع", "blind": ""}.get(e, ""), Vector2(0, H * 0.80), int(34 * k), Color(1, 0.4, 0.25), HORIZONTAL_ALIGNMENT_CENTER, W)
 	_lesson(W, H, k)
 	if race.state == "count" and r.brain is Driver and Prefs.d.tips < 2 and not OS.has_feature("mobile"): _strip(W, H, k)
 	if race.state == "count":

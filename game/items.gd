@@ -3,7 +3,8 @@ class_name Items extends Node3D
 const ALL := {
 	"egg": {"title": "بيض", "n": 4, "say": "بيض على الإزاز!"}, "tomato": {"title": "طماطم", "n": 3, "say": "طماطم على الإزاز!"}, "oil": {"title": "زيت", "n": 1, "say": "زيت! العربية بتزحلق"},
 	"nails": {"title": "مسامير", "n": 1, "say": "كاوتش نايم!"}, "water": {"title": "جردل ميه", "n": 2, "say": "الأرض مبلولة!"}, "smoke": {"title": "دخان", "n": 1, "say": "دخان!"}}
-const EFFECT := {"egg": ["blind", 3.2], "tomato": ["blind", 3.8], "oil": ["oil", 1.8], "nails": ["flat", 4.5], "water": ["wet", 2.4], "smoke": ["blind", 0.4]}
+const EFFECT := {"egg": ["blind", 1.5], "tomato": ["blind", 1.5], "oil": ["oil", 1.5], "nails": ["flat", 4.5], "water": ["wet", 1.5], "smoke": ["cough", 1.5]}
+const BLIND := 1.5              # seconds without sight after an egg or a tomato
 var race: Node
 var shots: Array = []           # flying things
 var slicks: Array = []          # things lying on the road
@@ -168,10 +169,9 @@ func lay(kind: String, at: Vector3, f: Vector2, by: Racer) -> void:
 	add_child(n); n.global_position = at + Vector3.UP * 0.02; race.snd("splat" if kind != "smoke" else "hiss", null, at); slicks.append({"kind": kind, "at": at, "s": f.x, "off": f.y, "r": r, "t": life, "age": 0.0, "by": by, "n": n})
 func hurt(r: Racer, kind: String, by: Racer) -> void:
 	var e: Array = EFFECT[kind]
-	if kind == "smoke": r.fx["blind"] = maxf(r.fx.get("blind", 0.0), 0.4) if not r.human else 0.0; return
 	if r.immune > 0 or r.time > 0: return
-	r.immune = 3.0 + e[1] * 0.5; r.fx[e[0]] = e[1]
-	if kind == "oil": r.car.angular_velocity.y += [-1.0, 1.0][randi() % 2] * 1.1
+	r.immune = 3.0 + e[1] * 0.5; r.fx[e[0]] = e[1]; var way: float = [-1.0, 1.0][randi() % 2] if absf(r.off) < 1.5 else signf(r.off)   # never thrown off the road
+	if not kind in ["egg", "tomato"]: Trip.hit(r.car, kind, way); race.tripped(r, kind, way)
 	if r.human: race.say(r, ALL[kind].say, Color(1, 0.55, 0.3)); race.stain_screen(r, kind)
 	if by and by != r:
 		if by.human and by.local: by.score += 250; by.car.cheer(); by.car.nitro = minf(1, by.car.nitro + 0.15); race.say(by, "إصابة! " + r.name, Color(0.5, 1, 0.5))

@@ -23,6 +23,17 @@ const CARS := {
 	"p3008": {"auto": true, "wheel": 0.345, "hollow": 1.04, "turn": 180, "len": 4.447, "paint": "CarPaint", "mode": 1, "glass": "Material.007|Material.012", "brake": "Material.021|Material.lar"},
 	"swift": {"by_normal": true, "hollow": 1.12, "turn": 0, "len": 3.695, "paint": "body_color", "mode": 1, "glass": "^glass", "brake": "chrome2", "drop": "HL_glass", "inner": "^interior|^a_0|speed"},
 	"gclass": {"hollow": 1.05, "turn": 180, "len": 4.66, "paint": "Material.001|Material.007", "mode": 1, "glass": "Material.004|Material.005", "brake": "Material.013|Material.012"},
+	"carens": {"tyres": true, "goal": 60000, "axles": [-1.290, 0.330, 1.375, 0.330, 0.735, 0.16], "hollow": 1.07, "turn": 180, "len": 4.545, "paint": "bodypaint", "mode": 4, "gain": 2.5, "glass": "carglass", "brake": "rearred"},
+	"corolla22": {"goal": 60000, "hollow": 0.99, "turn": 180, "len": 4.63, "paint": "Paint_Color", "mode": 1, "glass": "^Index_0_2$", "brake": "zzz"},
+	"w222": {"drop": "^inner$|chair|screen|light_glass", "turn": 180, "len": 5.12, "paint": "^material$", "mode": 2, "gain": 11.0, "dark": true, "tyres": true, "goal": 14000},
+	"e90": {"turn": 180, "len": 4.52, "paint": "material_0", "mode": 1, "dark": true},
+	"kamaz": {"glass": "^.011$", "brake": "zzz", "axles": [-2.65, 0.52, 2.25, 0.0, 0.98, 0.20], "turn": 180, "len": 7.6, "paint": "^material$", "mode": 1, "dark": true},
+	"dump": {"axles": [-2.6, 0.52, 2.5, 0.0, 0.96, 0.30], "turn": 180, "len": 8.0, "paint": "", "mode": 0, "dark": true},
+	"tanker": {"turn": 180, "goal": 26000, "axles": [-2.35, 0.40, 2.3, 0.0, 0.89, 0.18], "len": 7.4, "paint": "", "mode": 0, "dark": true},
+	"sprinter2": {"turn": 180, "len": 5.9, "paint": "zz", "mode": 1, "dark": true},
+	"amarok": {"drop": "Seats|Interior|Shades|Cutter", "turn": 180, "len": 5.25, "paint": "Silver_paint", "mode": 1, "dark": true, "glass": "Windshield|^Glass$", "brake": "Tail_lights"},
+	"p504": {"drop": "DrivWheel|^bord$", "turn": 90, "len": 4.8, "paint": "^metal$", "mode": 1, "dark": true, "glass": "^glass$", "brake": "backRedLight"},
+	"etalon": {"turn": 0, "goal": 24000, "len": 6.2, "paint": "yellow", "mode": 1, "dark": true, "drop": "Extinguisher|ruchki", "brake": "red_lamp", "cols": {"^metal": [Color(0.10, 0.10, 0.11), 0.6, 0.4], "rubber": [Color(0.03, 0.03, 0.03), 0.9, 0.0], "white": [Color(0.8, 0.8, 0.8), 0.4, 0.0], "material|box": [Color(0.16, 0.16, 0.17), 0.7, 0.0]}},
 	"passatb3": {"turn": 180, "len": 4.57, "paint": "", "mode": 1},
 	"hiace": {"turn": 180, "len": 4.43, "paint": "mat", "mode": 1, "van": true},
 	"hilux": {"turn": 0, "len": 5.26, "paint": "01_-_Default", "mode": 1},
@@ -75,6 +86,8 @@ func build(name_: String, o: Dictionary) -> void:
 		for i in v.size(): v[i] = (v[i] - Vector3(c.x, y0, c.z)) * k
 		p.v = v
 	var W := wheels(parts, o.len)
+	if o.has("axles"):   # [z front, radius, z rear, radius, |x|, half width]: read off the file by hand; radius 0 = stays part of the body
+		for q in 4: var ax: Array = o.axles; var r: float = ax[1] if q < 2 else ax[3]; W[q] = [Vector3((-1.0 if q % 2 == 0 else 1.0) * ax[4], r, ax[0] if q < 2 else ax[2]), r, ax[5]]
 	if o.has("wheel"):
 		var hx: float = minf(absf(W[0][0].x), absf(W[1][0].x))
 		for q in W: q[1] = o.wheel; q[0].y = o.wheel; q[0].x = signf(q[0].x) * maxf(hx, 0.76)
@@ -150,18 +163,19 @@ func far(out: Dictionary, W: Array, o: Dictionary, shade: bool) -> ArrayMesh:
 		if im: im.resize(256, 256)
 		var base := Color(b.albedo_color, 1) if b else Color(0.5, 0.5, 0.5); var tyre: float = W[key[0] - 1][1] * 0.72 if key[0] and not (b and b.albedo_texture) else 9.0
 		for i in e[0].size():
-			var c := base; var uv: Vector2 = e[2][i]
+			var c: Color = Color(0.045, 0.055, 0.06) if o.has("dark") and s.get_shader_parameter("coat") == 1.0 and kind == "solid" else s.get_shader_parameter("col") if not im and kind == "solid" and s.get_shader_parameter("col") else base; var uv: Vector2 = e[2][i]
 			if im: c *= im.get_pixel(posmod(int(uv.x * 256), 256), posmod(int(uv.y * 256), 256))
 			c.a = 0.0
 			if kind == "paint":
-				if o.mode != 2: c.a = 1.0
+				if o.mode == 4: c.a = smoothstep(0.22, 0.45, c.get_luminance()) * (im.get_pixel(posmod(int(uv.x * 256), 256), posmod(int(uv.y * 256), 256)).a if im else 1.0)
+				elif o.mode != 2: c.a = 1.0
 				else: var mx := maxf(c.r, maxf(c.g, c.b)); c.a = smoothstep(0.12, 0.38, (mx - minf(c.r, minf(c.g, c.b))) / maxf(mx, 0.001))
 			if kind == "glass": c = Color(0.02, 0.024, 0.028, 0)
 			var q: Vector3 = e[0][i]
 			if Vector2(q.y, q.z).length() > tyre: c = Color(0.022, 0.022, 0.024, 0)
 			C.append(c.srgb_to_linear() if kind != "glass" else c); V.append(q + off); N.append(e[1][i]); U.append(Vector2(0.3 if kind == "paint" else 0.1 if kind == "glass" else clampf(b.roughness if b else 0.6, 0.25, 1.0), minf(b.metallic, 0.6) if b and kind != "paint" else 0.2 if kind == "paint" else 0.0))
 		for j in e[3]: I.append(j + at)
-	var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = V; ar[Mesh.ARRAY_NORMAL] = N; ar[Mesh.ARRAY_COLOR] = C; ar[Mesh.ARRAY_TEX_UV] = U; ar[Mesh.ARRAY_INDEX] = I; var g := ImporterMesh.new(); g.add_surface(Mesh.PRIMITIVE_TRIANGLES, ar); g.generate_lods(60, 25, []); var goal := 4500 if shade else 9000; var pick := I
+	var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = V; ar[Mesh.ARRAY_NORMAL] = N; ar[Mesh.ARRAY_COLOR] = C; ar[Mesh.ARRAY_TEX_UV] = U; ar[Mesh.ARRAY_INDEX] = I; var g := ImporterMesh.new(); g.add_surface(Mesh.PRIMITIVE_TRIANGLES, ar); g.generate_lods(60, 25, []); var goal: int = 4500 if shade else o.get("goal", 9000); var pick := I
 	for l in g.get_surface_lod_count(0):
 		pick = g.get_surface_lod_indices(0, l)
 		if pick.size() / 3 < goal: break
@@ -229,28 +243,35 @@ func wheels(parts: Array, L: float) -> Array:
 	return out
 func material(m: Material, o: Dictionary, wheel := false) -> ShaderMaterial:
 	var b := m as BaseMaterial3D; var n := (m.resource_name if m else "").to_lower(); var s := ShaderMaterial.new()
+	var lim := 1024 if o.has("dark") else 2048
 	var see := b and b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and b.albedo_color.a < 0.95
 	if o.has("glass"):
-		if not wheel and rx(o.glass).search(n): s.shader = GLASS; s.set_meta("kind", "glass"); return s
+		if not wheel and rx(o.glass).search(n): return pane(o)
 	elif not wheel and (rx("glass|window|windshield|sklo|tinted").search(n) and not rx("headl|front_light|lens").search(n) or (see and not rx("light|lens|lamp").search(n))):
-		s.shader = GLASS; s.set_meta("kind", "glass"); return s
+		return pane(o)
 	s.shader = WHEEL if wheel else SOLID; s.set_meta("kind", "solid")
+	for q in o.get("cols", {}):   # files that come without colours
+		if b and rx(q).search(n): b = StandardMaterial3D.new(); b.albedo_color = o.cols[q][0]; b.roughness = o.cols[q][1]; b.metallic = o.cols[q][2]; break
 	if b:
 		s.set_shader_parameter("col", Color(b.albedo_color, 1)); s.set_shader_parameter("rough", clampf(b.roughness, 0.08, 1.0)); s.set_shader_parameter("metal", b.metallic)
-		if b.albedo_texture: s.set_shader_parameter("alb", tex(b.albedo_texture, false))
-		if b.normal_texture: s.set_shader_parameter("nor", tex(b.normal_texture, true)); s.set_shader_parameter("nor_on", 1.0)
-		if b.roughness_texture: s.set_shader_parameter("orm", tex(b.roughness_texture, false))
-	if wheel and not (b and b.albedo_texture): s.set_shader_parameter("tyre", 1.0)
+		if b.albedo_texture: s.set_shader_parameter("alb", tex(b.albedo_texture, false, lim))
+		if b.normal_texture: s.set_shader_parameter("nor", tex(b.normal_texture, true, lim)); s.set_shader_parameter("nor_on", 1.0)
+		if b.roughness_texture: s.set_shader_parameter("orm", tex(b.roughness_texture, false, lim))
+	if wheel and (o.has("tyres") or not (b and b.albedo_texture)): s.set_shader_parameter("tyre", 1.0)
 	if not wheel and o.paint != "" and rx(o.paint).search(n):
 		s.set_meta("kind", "paint"); s.set_shader_parameter("paint_on", float(o.mode)); s.set_shader_parameter("coat", 1.0); s.set_shader_parameter("gain", o.get("gain", 1.6))
 		if o.mode == 1: s.set_shader_parameter("rough", 0.32); s.set_shader_parameter("metal", 0.25)
 	if rx("mirror_(left|right)|zrcat").search(n): s.set_shader_parameter("col", Color(0.62, 0.64, 0.66)); s.set_shader_parameter("metal", 1.0); s.set_shader_parameter("rough", 0.04)
 	if o.has("van"): s.set_shader_parameter("van", 1.0)
-	if rx(o.get("brake", "brake_light|stoplamp|rearlight|red_brake|headlights_red|backlight")).search(n): s.set_meta("kind", "brake"); s.set_shader_parameter("light_col", Color(1, 0.03, 0.02))
+	if rx(o.get("brake", "brake_light|stoplamp|rearlight|red_brake|headlights_red|backlight")).search(n): s.set_meta("kind", "brake"); s.set_shader_parameter("light_col", Color(1, 0.03, 0.02)); s.set_shader_parameter("lamp_tex", float(o.mode == 4))
 	return s
-func tex(t: Texture2D, normal: bool) -> Texture2D:
+func pane(o: Dictionary) -> ShaderMaterial:   # traffic without a cabin gets dark windows nobody can look through
+	var s := ShaderMaterial.new(); s.shader = SOLID if o.has("dark") else GLASS; s.set_meta("kind", "solid" if o.has("dark") else "glass")
+	if o.has("dark"): s.set_shader_parameter("col", Color(0.045, 0.055, 0.06)); s.set_shader_parameter("rough", 0.05); s.set_shader_parameter("metal", 0.35); s.set_shader_parameter("coat", 1.0)
+	return s
+func tex(t: Texture2D, normal: bool, lim := 2048) -> Texture2D:
 	var i := t.get_image()
 	if i.is_compressed(): i.decompress()
-	if maxi(i.get_width(), i.get_height()) > 2048: i.resize(mini(2048, i.get_width()), mini(2048, i.get_height()))
+	if maxi(i.get_width(), i.get_height()) > lim: i.resize(mini(lim, i.get_width()), mini(lim, i.get_height()))
 	i.generate_mipmaps(normal); i.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_NORMAL if normal else Image.COMPRESS_SOURCE_GENERIC)
 	return ImageTexture.create_from_image(i)

@@ -27,6 +27,16 @@
 | Mercedes G class W463 | Lexyc16 |
 | Chevrolet Aveo 2009 | creativelion |
 | Suzuki Swift | dhawalgaur17 |
+| Toyota Corolla 2020 | ItsDiyor (CC BY) |
+| Kia Carens 2010 (reduced and split into parts by us) | teenlin3 (CC BY) |
+| Mercedes S class W222 | Ryan.Qin (CC BY) |
+| BMW 320i E90 | rifdanzz (CC BY) |
+| Volkswagen Amarok | KrStolorz (Sketchfab Free Standard) |
+| Peugeot 504 estate | medraphc (CC BY) |
+| Mercedes Sprinter, KamAZ tipper | kuwalol93 (CC BY) |
+| Etalon minibus | Vanya Dzhus (CC BY) |
+| Dump truck | ElectroNick (CC BY) |
+| Tanker truck | ezbreneman (CC BY) |
 | Generic Town Bus | own.guest |
 | Civil service vehicles pack (garbage truck, ambulance) | comrade1280 |
 

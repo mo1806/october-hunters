@@ -13,8 +13,10 @@ func _process(d: float) -> void:
 	if not is_instance_valid(target): return
 	t += d; kick = maxf(0.0, kick - d * 2.6 * maxf(kick, 0.25)); var x := target.get_global_transform_interpolated(); var v := target.linear_velocity; var fast := clampf(v.length() / 70.0, 0, 1); var view: int = driver.view if driver else Prefs.d.view; var back: bool = driver.look_back if driver else false
 	var head := atan2(x.basis.z.x, x.basis.z.z); var flat := Vector3(v.x, 0, v.z)
-	if flat.length() > 5.0 and flat.normalized().dot(-x.basis.z) > 0.2: head = lerp_angle(head, atan2(-flat.x, -flat.z), 0.55)
+	if flat.length() > 5.0 and target.trip and target.trip.on(): head = atan2(-flat.x, -flat.z)   # the car spins, the view does not
+	elif flat.length() > 5.0 and flat.normalized().dot(-x.basis.z) > 0.2: head = lerp_angle(head, atan2(-flat.x, -flat.z), 0.55)
 	yaw = lerp_angle(yaw, head, 1.0 - exp(-d * 7.0)) if absf(angle_difference(yaw, head)) < 2.0 else head
+	if target.trip and target.trip.on(): kick = maxf(kick, {"nails": 0.75, "smoke": 0.45, "water": 0.15}.get(target.trip.kind, 0.1))
 	var shake := Vector3(sin(t * 61.0), sin(t * 73.0 + 1.0), sin(t * 53.0 + 2.0)) * (kick * 0.07 + fast * fast * 0.004)
 	if view < 2:
 		var b := Basis(Vector3.UP, yaw + (PI if back else 0.0)); var z: float = [5.7, 4.5][view]; var y: float = [1.85, 1.35][view]
