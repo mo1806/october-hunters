@@ -2,16 +2,23 @@ class_name Prefs
 # Saved choices and picture quality.
 static var save_off := false
 const FILE := "user://settings.cfg"
-static var d := {"quality": 2, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "traffic": 1, "level": 1, "mate": true, "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true}
-const LEVELS := ["خفيف", "متوسط", "عالي", "أقصى حاجة"]
+static var d := {"quality": 2, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "traffic": 1, "level": 1, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "frames": false, "gi": false, "v": 2}
+const LEVELS := ["ضعيف", "متوسط", "قوي"]
+const VIEWS := ["كاميرا بعيدة", "كاميرا قريبة", "الكبوت", "من جوه العربية"]
+const UPS := {0: "تلقائي", 6: "DLSS", 7: "FSR 3", 2: "FSR 2"}
 const CROWD := [35, 60, 85]
 static func read() -> void:
 	var c := ConfigFile.new()
-	if OS.has_feature("mobile"): d.quality = 0; d.traffic = 0; d.rivals = 3
+	if OS.has_feature("mobile"): d.quality = 1; d.traffic = 0; d.rivals = 3
 	if c.load(FILE) == OK:
+		var old: bool = c.get_value("s", "v", 1) < 2
 		for k in d: d[k] = c.get_value("s", k, d[k])
+		if old: d.gi = d.quality == 3; d.v = 2
+	d.quality = clampi(d.quality, 0, 2); d.view = clampi(d.view, 0, 3)
 	if not Garage.SPECS.has(d.car): d.car = "evo9"
 	if not Garage.SPECS.has(d.car2): d.car2 = "e36"
+	if not Person.LOOKS.has(d.look): d.look = "sport"
+	if not Person.LOOKS.has(d.mate_look): d.mate_look = "hoodie"
 static func save() -> void:
 	if save_off: return
 	var c := ConfigFile.new()
@@ -20,16 +27,33 @@ static func save() -> void:
 static func sound() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, d.volume))); var i := AudioServer.get_bus_index("Music")
 	if i > 0: AudioServer.set_bus_volume_db(i, linear_to_db(maxf(0.0001, d.music * 0.5)))
+# what this engine and card can do: our own engine build adds DLSS (6), FSR 3 (7) and made-up in-between frames
+static func ups() -> Array:
+	if RenderingServer.get_current_rendering_method() != "forward_plus": return [0]
+	var o := [0, 2]; var has := ClassDB.class_get_enum_constants("Viewport", "Scaling3DMode")
+	if has.has("SCALING_3D_MODE_FSR3"): o.append(7)
+	if has.has("SCALING_3D_MODE_DLSS") and OS.has_feature("windows") and Engine.has_singleton("Streamline") and "NVIDIA" in RenderingServer.get_video_adapter_name().to_upper(): o.append(6)
+	return o
+static func can_make_frames(vp: Viewport) -> bool: return "frame_generation" in vp and ups().size() > 2
 static func apply(w: Node3D, vp: Viewport) -> void:
-	var q: int = d.quality; var phone := OS.has_feature("mobile"); var desk := RenderingServer.get_current_rendering_method() == "forward_plus"
+	var q: int = d.quality; var phone := OS.has_feature("mobile"); var desk := RenderingServer.get_current_rendering_method() == "forward_plus"; var gen: bool = d.frames and can_make_frames(vp)
 	if not phone and DisplayServer.get_name() != "headless":
-		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if d.vsync else DisplayServer.VSYNC_DISABLED); var want := DisplayServer.WINDOW_MODE_FULLSCREEN if d.full else DisplayServer.WINDOW_MODE_WINDOWED
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if d.vsync or gen else DisplayServer.VSYNC_DISABLED); var want := DisplayServer.WINDOW_MODE_FULLSCREEN if d.full else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want: DisplayServer.window_set_mode(want)
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if desk and q > 0 else Viewport.SCALING_3D_MODE_BILINEAR; vp.scaling_3d_scale = [0.60, 0.59, 0.67, 1.0][q] if desk else [0.62, 0.75, 0.9, 1.0][q]; vp.use_taa = desk and q == 0; vp.mesh_lod_threshold = [4.0, 2.5, 1.5, 1.0][q]
-	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true); RenderingServer.directional_soft_shadow_filter_set_quality([1, 2, 3, 4][q])
+	Cabin.mirrors = q > 0 and not phone
+	if desk:
+		var u := ups(); var up: int = d.up if u.has(d.up) and d.up else (6 if u.has(6) else 2)
+		if gen and up != 6: up = 7
+		vp.use_taa = false; vp.scaling_3d_mode = up as Viewport.Scaling3DMode; vp.scaling_3d_scale = [0.50, 0.59, 0.67][q]
+		if "frame_generation" in vp: vp.set("frame_generation", gen)
+	else: vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; vp.scaling_3d_scale = [0.55, 0.72, 0.90][q]; vp.use_taa = false; vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X][q]
+	vp.mesh_lod_threshold = ([3.5, 2.0, 1.2] if desk else [6.0, 4.0, 2.5])[q]
+	RenderingServer.directional_shadow_atlas_set_size(([2048, 4096, 4096] if desk else [1024, 2048, 2048])[q], true); RenderingServer.directional_soft_shadow_filter_set_quality(([1, 2, 3] if desk else [0, 1, 2])[q])
+	RenderingServer.environment_set_ssao_quality([0, 1, 2][q], true, 0.5, 2, 50, 300)
+	if phone: Engine.max_fps = [30, 45, 60][q]
 	if not w: return
 	for n in w.get_children():
 		if n is WorldEnvironment:
-			var e: Environment = n.environment; e.sdfgi_enabled = desk and q >= 2; e.sdfgi_cascades = 4 if q < 3 else 5; e.ssr_enabled = desk and q >= 2; e.ssr_max_steps = 40 if q < 3 else 96; e.ssao_enabled = desk and q >= 1; e.ssil_enabled = desk and q >= 3; e.glow_enabled = desk or q > 0
-			e.ambient_light_energy = 1.0 if e.sdfgi_enabled else 0.75
-		if n is DirectionalLight3D: n.directional_shadow_max_distance = [90, 150, 200, 260][q]; n.directional_shadow_mode = [1, 2, 2, 2][q]
+			var e: Environment = n.environment; e.sdfgi_enabled = desk and q == 2 and d.gi; e.sdfgi_cascades = 4; e.ssr_enabled = desk and q == 2; e.ssr_max_steps = 40; e.ssao_enabled = desk and q >= 1; e.ssil_enabled = desk and q == 2 and d.gi; e.glow_enabled = desk or q > 0
+			e.ambient_light_energy = 1.0 if e.sdfgi_enabled else 0.85
+		if n is DirectionalLight3D: n.directional_shadow_max_distance = ([80, 120, 180] if desk else [45, 70, 110])[q]; n.directional_shadow_mode = ([0, 1, 2] if desk else [0, 0, 1])[q]; n.shadow_enabled = desk or q > 0

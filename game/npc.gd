@@ -39,19 +39,22 @@ func setup(kind_: String, paint: Color, i: int) -> void:
 	body = (load("res://assets/cars/%s.scn" % kind) as PackedScene).instantiate(); add_child(body); size = body.get_meta("size"); var W: Array = body.get_meta("wheels")
 	var key := kind + str(paint)
 	if not looks.has(key): looks[key] = {}
+	Car.lighten(body)
 	for m: MeshInstance3D in body.get_children():
 		m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		if m.name != "Body": m.visibility_range_end = 170.0; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; wheels.append(m)
+		if not m.name in [&"Body", &"Far", &"Shade"]: wheels.append(m)
 		for k in m.mesh.get_surface_count():
 			var a := m.mesh.surface_get_material(k) as ShaderMaterial
 			if not a: continue
 			if not looks[key].has(a):
 				var c: ShaderMaterial = a.duplicate(); c.set_shader_parameter("dirt", 0.35)
-				if a.get_meta("kind", "") == "paint": c.set_shader_parameter("paint", paint)
+				if a.get_meta("kind", "") in ["paint", "far"]: c.set_shader_parameter("paint", paint)
 				looks[key][a] = c
 			m.set_surface_override_material(k, looks[key][a])
+	if info.has("driver"):   # somebody at the wheel, only drawn when close
+		var h := MeshInstance3D.new(); h.mesh = Person.still(Person.LOOKS[i % 5]); h.position = Car.seat_of(body, kind) * Vector3(-1, 1, 1); h.rotation.y = PI; h.visibility_range_end = 38.0; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; h.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(h)
 	radius = W[0][1]; mass = info.mass; collision_layer = 4; collision_mask = 1 | 2 | 4; can_sleep = false; max_contacts_reported = 4
-	center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM; center_of_mass = Vector3(0, size.y * 0.34, 0)
+	center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM; center_of_mass = Vector3(0, size.y * 0.27, 0)
 	linear_damp_mode = DAMP_MODE_REPLACE; angular_damp_mode = DAMP_MODE_REPLACE; linear_damp = 0.0; angular_damp = 0.0
 	var pm := PhysicsMaterial.new(); pm.friction = 0.42; pm.bounce = 0.05; physics_material_override = pm
 	var hull: PackedVector3Array = body.get_meta("hull"); var belt := size.y * 0.66; var low := PackedVector3Array(); var top := PackedVector3Array()
@@ -66,15 +69,17 @@ func setup(kind_: String, paint: Color, i: int) -> void:
 		if loose and o is Npc and not o.loose and linear_velocity.length() > 3.0: o.knock(linear_velocity.normalized() * minf(6.0, linear_velocity.distance_to(o.linear_velocity) * 0.5) * minf(1.5, mass / o.mass), (global_position + o.global_position) * 0.5))
 	rest()
 
+static var lamp_mesh := {}
 static func tail_lamps(z: Vector3) -> MeshInstance3D:
 	if not glow_mat:
 		glow_mat = StandardMaterial3D.new(); glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; glow_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; glow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		var g := GradientTexture2D.new(); g.fill = GradientTexture2D.FILL_RADIAL; g.fill_from = Vector2(0.5, 0.5); g.fill_to = Vector2(0.5, 0.0); g.gradient = Gradient.new(); g.gradient.set_color(0, Color(1, 0.22, 0.12)); g.gradient.set_color(1, Color(0, 0, 0)); g.gradient.add_point(0.25, Color(0.7, 0.03, 0.015)); glow_mat.albedo_texture = g; glow_mat.albedo_color = Color(2, 2, 2)
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for x in [-1.0, 1.0]:
+	for x in ([] if lamp_mesh.has(z) else [-1.0, 1.0]):
 		var c := Vector3(x * z.x * 0.36, minf(z.y * 0.52, 1.0), z.z * 0.5 + 0.03); var h := 0.15
 		for q: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1)]: st.set_uv(q * 0.5 + Vector2(0.5, 0.5)); st.set_normal(Vector3.BACK); st.add_vertex(c + Vector3(q.x * h * 1.3, q.y * h, 0))
-	var m := MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = glow_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; m.visibility_range_end = 350.0; return m
+	if not lamp_mesh.has(z): lamp_mesh[z] = st.commit()
+	var m := MeshInstance3D.new(); m.mesh = lamp_mesh[z]; m.material_override = glow_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; m.visibility_range_end = 350.0; return m
 
 func rest() -> void:   # waiting to be used again
 	live = false; loose = false; visible = false; freeze = true; process_mode = PROCESS_MODE_DISABLED; position = Vector3(0, -40 - index * 4, 0)
@@ -97,14 +102,17 @@ func _chase(t: Transform3D, d: float) -> void:
 func _process(d: float) -> void:
 	if loose: return
 	turn = fmod(turn - v / radius * d, TAU)
-	for w in wheels: w.rotation.x = turn
+	if visible_near():
+		for w in wheels: w.rotation.x = turn
 
+func visible_near() -> bool:
+	var c := get_viewport().get_camera_3d(); return c == null or c.global_position.distance_squared_to(global_position) < 2500.0
 func knock(dv: Vector3, at: Vector3) -> void:   # dv = change of this car's speed, m/s
 	if not live: return
 	if not loose:
 		loose = true; loose_t = 0.0; _rail(false); linear_velocity = -global_basis.z * v
-	loose_t = 0.0; linear_velocity += dv + Vector3.UP * minf(1.2, dv.length() * 0.10); var arm := at - global_position; arm.y = clampf(arm.y, -0.1, 0.35); angular_velocity += arm.cross(dv) * 0.42
-	angular_velocity = angular_velocity.limit_length(6.0); red.visible = true; dent(at, dv)
+	loose_t = 0.0; linear_velocity += dv + Vector3.UP * minf(0.6, dv.length() * 0.05); var arm := at - global_position; arm.y = clampf(arm.y, -0.1, 0.35); var twist := global_basis.inverse() * arm.cross(dv); angular_velocity += global_basis * Vector3(clampf(twist.x * 0.05, -0.5, 0.5), clampf(twist.y * 0.42, -4.5, 4.5), clampf(twist.z * 0.10, -1.2, 1.2))   # mostly spins, rolls only when hit hard from the side
+	angular_velocity = angular_velocity.limit_length(5.5); red.visible = (global_basis.inverse() * dv).z > -2.0; dent(at, dv)
 	if dv.length() > 5.5 and not smoke and size.y < 3.5: smoke = Fx.engine_smoke(); smoke.position = Vector3(0, 0.95, -size.z * 0.33); add_child(smoke)
 	if smoke and dv.length() > 5.5: smoke.emitting = true
 func dent(at: Vector3, dv: Vector3) -> void:
@@ -117,7 +125,7 @@ func dent(at: Vector3, dv: Vector3) -> void:
 				if not a: continue
 				if not mine.has(a): mine[a] = a.duplicate(); mats.append(mine[a])
 				m.set_surface_override_material(k, mine[a])
-	var n := dv.length(); dents.append([to_local(at), clampf(0.4 + n * 0.07, 0.4, 1.3), global_basis.inverse() * dv.normalized() * clampf(n * 0.035, 0.02, 0.42), clampf(n * 0.12, 0.1, 1.0)])
+	var n := dv.length(); var into := global_basis.inverse() * dv; dents.append([Car.skin(to_local(at), into, size), clampf(0.4 + n * 0.07, 0.4, 1.3), global_basis.inverse() * dv.normalized() * clampf(n * 0.045, 0.03, 0.50), clampf(n * 0.12, 0.1, 1.0)])
 	if dents.size() > 10: dents.pop_front()
 	_send()
 func _send() -> void:

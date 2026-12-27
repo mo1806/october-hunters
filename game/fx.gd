@@ -6,7 +6,7 @@ static func soft() -> Texture2D:
 	var n := 128; var im := Image.create(n, n, false, Image.FORMAT_RGBA8); var f := FastNoiseLite.new(); f.frequency = 0.03; f.fractal_octaves = 4
 	for y in n:
 		for x in n:
-			var d := Vector2(x - 63.5, y - 63.5).length() / 64.0; var a := clampf(1.0 - d, 0, 1); a = a * a * (3 - 2 * a) * clampf(0.75 + f.get_noise_2d(x, y) * 1.3, 0, 1); im.set_pixel(x, y, Color(1, 1, 1, a))
+			var d := Vector2(x - 63.5, y - 63.5).length() / 64.0; var a := clampf(1.0 - d, 0, 1); a = a * a * clampf(0.80 + f.get_noise_2d(x, y) * 0.7, 0, 1); im.set_pixel(x, y, Color(1, 1, 1, a))
 	im.generate_mipmaps(); puff = ImageTexture.create_from_image(im); return puff
 static func ramp(a: float, b: float, peak := 0.12) -> GradientTexture1D:
 	var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 0)); g.set_color(1, Color(1, 1, 1, 0)); g.add_point(peak, Color(1, 1, 1, a)); g.add_point(0.6, Color(1, 1, 1, b)); var t := GradientTexture1D.new(); t.gradient = g; return t

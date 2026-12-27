@@ -43,7 +43,8 @@ func _ready() -> void:
 		if game: built.emit({"_ground": 0.02, "_streets": 0.08, "_line": 0.18, "_furniture": 0.28, "_green": 0.38, "_houses": 0.55, "_town": 0.70, "_landmarks": 0.80, "_boards": 0.88}[f]); await get_tree().process_frame; await get_tree().process_frame
 		var t := Time.get_ticks_msec(); call(f); print(f, " ", Time.get_ticks_msec() - t, " ms")
 	if game:
-		built.emit(0.92); await get_tree().process_frame; await get_tree().process_frame
+		built.emit(0.90); await get_tree().process_frame; await get_tree().process_frame
+		var t1 := Time.get_ticks_msec(); Merge.run(self); print("merge ", Time.get_ticks_msec() - t1, " ms"); built.emit(0.94); await get_tree().process_frame
 		var t := Time.get_ticks_msec(); Colliders.build(self); print("colliders ", Time.get_ticks_msec() - t, " ms")
 		var probe := ReflectionProbe.new(); probe.size = Vector3(16000, 60, 16000); probe.position = at(150, 0, 2.2); probe.max_distance = 400; probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.enable_shadows = true; add_child(probe)
 		built.emit(1.0); return
@@ -322,7 +323,7 @@ func _green() -> void:
 			for i in range(v, src.size(), variants): xf.append(spin(src[i], y))
 			var a: Array = near.call(v); spread(a[0], bark if m == palm else wood, xf, 0, swap, 70); spread(a[1], m, xf, 0, swap, 70)
 			if far_.is_valid():
-				var b: Array = far_.call(v); spread(b[1], m, xf, swap, end, 70, false); spread(b[0], bark if m == palm else wood, xf, swap, end, 70, false)
+				var b: Array = far_.call(v); spread(b[1], m, xf, swap, end, 140, false); spread(b[0], bark if m == palm else wood, xf, swap, end, 140, false)
 	kind.call(W.palms, 3, func(v): return Build.palm(v + 3, 5.4 + v * 0.9), func(v): return Build.palm(v + 3, 5.4 + v * 0.9, 3), palm, 190.0, 1000.0, -0.05)
 	kind.call(W.trees, 3, func(v): return Build.tree(40 + v, 2.2 + v * 0.3, Vector3(1.9, 1.6, 1.9), 13, 4200, 0.17), func(v): return Build.tree(40 + v, 2.2 + v * 0.3, Vector3(1.9, 1.6, 1.9), 13, 420, 0.52), leaf, 130.0, 900.0, -0.05)
 	kind.call(W.ball, 2, func(v): return Build.tree(60 + v, 1.5, Vector3(1.0, 0.95, 1.0), 16, 3600, 0.10), func(v): return Build.tree(60 + v, 1.5, Vector3(1.0, 0.95, 1.0), 16, 420, 0.30), clip, 120.0, 600.0, 0.0)

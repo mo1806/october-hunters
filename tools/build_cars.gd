@@ -3,15 +3,26 @@ extends Node
 # one mesh per part with our own materials and automatic levels of detail. Saves assets/cars/<name>.scn
 # turn: degrees; len: real length; paint: material(s) that carry the body colour; tex 2 = colour lives in the texture
 const CARS := {
-	"evo9": {"turn": 180, "len": 4.49, "paint": "Body_Paint", "mode": 1, "lamp": "Lights"},
-	"lancermid": {"turn": 180, "len": 4.62, "paint": "^Material$", "mode": 1},
-	"e36": {"turn": 180, "len": 4.43, "paint": "CarPaint|MainColor", "mode": 1, "drop": "Scene"},
-	"nexia": {"turn": 180, "len": 4.48, "paint": "Body", "mode": 2, "gain": 2.6},
-	"logan": {"turn": 180, "len": 4.25, "paint": "Kuzov", "mode": 2, "gain": 1.7},
-	"vaz2104": {"turn": 180, "len": 4.12, "paint": "Body", "mode": 2, "gain": 1.7},
-	"lada2107b": {"turn": 180, "len": 4.15, "paint": "car_paint", "mode": 1},
-	"w124": {"turn": 180, "len": 4.66, "paint": "CarPaint", "mode": 1},
-	"corolla80": {"turn": 180, "len": 4.14, "paint": "^body", "mode": 1},
+	"evo9": {"hollow": 0.99, "turn": 180, "len": 4.49, "paint": "Body_Paint", "mode": 1, "lamp": "Lights"},
+	"lancermid": {"hollow": 1.11, "turn": 180, "len": 4.62, "paint": "^Material$", "mode": 1},
+	"e36": {"hollow": 0.99, "turn": 180, "len": 4.43, "paint": "CarPaint|MainColor", "mode": 1, "drop": "Scene"},
+	"nexia": {"hollow": 0.99, "turn": 180, "len": 4.48, "paint": "Body", "mode": 2, "gain": 2.6},
+	"logan": {"hollow": 1.24, "turn": 180, "len": 4.25, "paint": "Kuzov", "mode": 2, "gain": 1.7},
+	"vaz2104": {"hollow": 0.99, "turn": 180, "len": 4.12, "paint": "Body", "mode": 2, "gain": 1.7},
+	"lada2107b": {"hollow": 0.99, "turn": 180, "len": 4.15, "paint": "car_paint", "mode": 1},
+	"w124": {"hollow": 0.99, "turn": 180, "len": 4.66, "paint": "CarPaint", "mode": 1},
+	"corolla80": {"hollow": 0.99, "turn": 180, "len": 4.14, "paint": "^body", "mode": 1},
+	"tucson": {"hollow": 1.03, "turn": 180, "len": 4.475, "paint": "varnish", "mode": 1, "glass": "^glass$", "brake": "brakelights_red", "inner": "sits_leather|interior|^panel$"},
+	"duster": {"hollow": 1.05, "turn": 180, "len": 4.315, "paint": "varnish", "mode": 1, "glass": "^glass$", "brake": "brakelights_red", "inner": "sits_leather|interior|^panel$"},
+	"sportage": {"hollow": 1.13, "turn": 180, "len": 4.44, "paint": "ethihad", "mode": 1, "glass": "window_glass", "brake": "^Translucent_Glass_Gray$", "drop": "edge_color", "inner": "Interior_8"},
+	"sentra": {"hollow": 0.99, "turn": -90, "len": 4.625, "paint": "008008136_3", "mode": 1, "glass": "006134006_10", "brake": "028089177_14"},
+	"x5m": {"flip": true, "inward": true, "hollow": 1.06, "turn": 180, "len": 4.94, "paint": "Marina_Bay", "mode": 1, "glass": "^Windows$", "brake": "Color_A07|Color_A08", "drop": "edge_color|^material$|HeadLights_Glass|^Lights$", "inner": "^Interior|jean_blue"},
+	"fortuner": {"flip": true, "inward": true, "hollow": 1.10, "turn": 180, "len": 4.795, "paint": "frontDoor_L_010|parts16SG", "mode": 1, "glass": "parts10SG", "brake": "polySurface3216", "drop": "edge_color|^material$"},
+	"aveo": {"hollow": 0.99, "turn": 180, "len": 4.31, "paint": "^body$", "mode": 3, "glass": "galss"},
+	"mazda3": {"hollow": 0.99, "turn": 180, "len": 4.58, "paint": "^material$", "mode": 1, "glass": "material_16|Material.001", "brake": "Material.019"},
+	"p3008": {"auto": true, "wheel": 0.345, "hollow": 1.04, "turn": 180, "len": 4.447, "paint": "CarPaint", "mode": 1, "glass": "Material.007|Material.012", "brake": "Material.021|Material.lar"},
+	"swift": {"by_normal": true, "hollow": 1.12, "turn": 0, "len": 3.695, "paint": "body_color", "mode": 1, "glass": "^glass", "brake": "chrome2", "drop": "HL_glass", "inner": "^interior|^a_0|speed"},
+	"gclass": {"hollow": 1.05, "turn": 180, "len": 4.66, "paint": "Material.001|Material.007", "mode": 1, "glass": "Material.004|Material.005", "brake": "Material.013|Material.012"},
 	"passatb3": {"turn": 180, "len": 4.57, "paint": "", "mode": 1},
 	"hiace": {"turn": 180, "len": 4.43, "paint": "mat", "mode": 1, "van": true},
 	"hilux": {"turn": 0, "len": 5.26, "paint": "01_-_Default", "mode": 1},
@@ -40,9 +51,9 @@ func build(name_: String, o: Dictionary) -> void:
 			if m.mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES: continue
 			var ar := m.mesh.surface_get_arrays(s); var x := Transform3D(turn, Vector3.ZERO) * m.global_transform; var v: PackedVector3Array = x * (ar[Mesh.ARRAY_VERTEX] as PackedVector3Array)
 			var nb := x.basis.inverse().transposed(); var nn := PackedVector3Array(); nn.resize(v.size()); var src: PackedVector3Array = ar[Mesh.ARRAY_NORMAL] if ar[Mesh.ARRAY_NORMAL] else PackedVector3Array()
-			for i in v.size(): nn[i] = (nb * src[i]).normalized() if src.size() else Vector3.UP
+			for i in v.size(): nn[i] = (nb * src[i]).normalized() * (-1.0 if o.has("inward") else 1.0) if src.size() else Vector3.UP
 			var idx: PackedInt32Array = ar[Mesh.ARRAY_INDEX] if ar[Mesh.ARRAY_INDEX] else PackedInt32Array(range(v.size()))
-			parts.append({"v": v, "n": nn, "u": ar[Mesh.ARRAY_TEX_UV], "i": idx, "m": mt, "flip": x.basis.determinant() < 0})
+			parts.append({"v": v, "n": nn, "u": ar[Mesh.ARRAY_TEX_UV], "i": idx, "m": mt, "flip": (x.basis.determinant() < 0) != o.get("flip", false)})
 			for q in v: box = AABB(q, Vector3.ZERO) if first else box.expand(q); first = false
 	if o.has("auto"):   # parked at an angle in the file: turn it to the narrowest outline
 		var bw := 1e9; var ba := 0.0
@@ -64,6 +75,10 @@ func build(name_: String, o: Dictionary) -> void:
 		for i in v.size(): v[i] = (v[i] - Vector3(c.x, y0, c.z)) * k
 		p.v = v
 	var W := wheels(parts, o.len)
+	if o.has("wheel"):
+		var hx: float = minf(absf(W[0][0].x), absf(W[1][0].x))
+		for q in W: q[1] = o.wheel; q[0].y = o.wheel; q[0].x = signf(q[0].x) * maxf(hx, 0.76)
+	if o.has("hollow"): hollow(parts, W, box.size.y * k, o.hollow, o)
 	# sort every triangle into the body or one of the wheels
 	var out := {}
 	for p in parts:
@@ -77,7 +92,9 @@ func build(name_: String, o: Dictionary) -> void:
 		for i in range(0, idx.size() - 2, 3):
 			var w := hit[idx[i]]
 			if w != hit[idx[i + 1]] or w != hit[idx[i + 2]]: w = 0
-			if p.flip: g[w].append_array([idx[i], idx[i + 2], idx[i + 1]])
+			var fl: bool = p.flip
+			if o.has("by_normal"): var a := v[idx[i]]; fl = (v[idx[i + 2]] - a).cross(v[idx[i + 1]] - a).dot(p.n[idx[i]]) < 0
+			if fl: g[w].append_array([idx[i], idx[i + 2], idx[i + 1]])
 			else: g[w].append_array([idx[i], idx[i + 1], idx[i + 2]])
 		for w in 5:
 			if g[w].is_empty(): continue
@@ -106,6 +123,9 @@ func build(name_: String, o: Dictionary) -> void:
 		if w:
 			mi.position = W[w - 1][0]; for i in mi.mesh.get_surface_count(): mi.mesh.surface_get_material(i).set_shader_parameter("radius", W[w - 1][1])
 		car.add_child(mi); mi.owner = car
+	for kind in ["Far", "Shade"]:
+		var fm := far(out, W, o, kind == "Shade")
+		var fi := MeshInstance3D.new(); fi.mesh = fm; fi.name = kind; car.add_child(fi); fi.owner = car
 	# widest points along the car make the crash shape
 	var hull := PackedVector3Array(); var bins := {}
 	for key in out:
@@ -119,12 +139,68 @@ func build(name_: String, o: Dictionary) -> void:
 	car.set_meta("wheels", W); car.set_meta("size", box.size * k); car.set_meta("hull", hull)
 	var ps := PackedScene.new(); ps.pack(car); var err := ResourceSaver.save(ps, "res://assets/cars/%s.scn" % name_, ResourceSaver.FLAG_COMPRESS)
 	print("%s size %.2v tris %d mats %d wheels %s save %d  %d ms" % [name_, box.size * k, tris, mats.size(), W.map(func(q): return "%.2v r%.2f w%.2f" % q), err, Time.get_ticks_msec() - t0]); root.queue_free()
+const S6 := [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(0.5, 0.5, 0), Vector3(0, 0.5, 0.5), Vector3(0.5, 0, 0.5), Vector3(0.34, 0.33, 0.33), Vector3(0.6, 0.2, 0.2), Vector3(0.2, 0.6, 0.2), Vector3(0.2, 0.2, 0.6), Vector3(0.75, 0.25, 0), Vector3(0.25, 0.75, 0), Vector3(0, 0.75, 0.25), Vector3(0, 0.25, 0.75), Vector3(0.75, 0, 0.25), Vector3(0.25, 0, 0.75)]
+# the whole car as one light mesh with its colours in the vertices. shade: without the glass, only to throw a shadow
+func far(out: Dictionary, W: Array, o: Dictionary, shade: bool) -> ArrayMesh:
+	var V := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray(); var U := PackedVector2Array(); var I := PackedInt32Array()
+	for key in out:
+		var m: Material = key[1]; var b := m as BaseMaterial3D; var s := material(m, o, key[0] > 0); var kind: String = s.get_meta("kind"); var e: Array = out[key]; var off: Vector3 = W[key[0] - 1][0] if key[0] else Vector3.ZERO; var at := V.size(); var im: Image
+		if kind == "glass" and shade: continue
+		if b and b.albedo_texture: im = b.albedo_texture.get_image().duplicate(); if im and im.is_compressed(): im.decompress()
+		if im: im.resize(256, 256)
+		var base := Color(b.albedo_color, 1) if b else Color(0.5, 0.5, 0.5); var tyre: float = W[key[0] - 1][1] * 0.72 if key[0] and not (b and b.albedo_texture) else 9.0
+		for i in e[0].size():
+			var c := base; var uv: Vector2 = e[2][i]
+			if im: c *= im.get_pixel(posmod(int(uv.x * 256), 256), posmod(int(uv.y * 256), 256))
+			c.a = 0.0
+			if kind == "paint":
+				if o.mode != 2: c.a = 1.0
+				else: var mx := maxf(c.r, maxf(c.g, c.b)); c.a = smoothstep(0.12, 0.38, (mx - minf(c.r, minf(c.g, c.b))) / maxf(mx, 0.001))
+			if kind == "glass": c = Color(0.02, 0.024, 0.028, 0)
+			var q: Vector3 = e[0][i]
+			if Vector2(q.y, q.z).length() > tyre: c = Color(0.022, 0.022, 0.024, 0)
+			C.append(c.srgb_to_linear() if kind != "glass" else c); V.append(q + off); N.append(e[1][i]); U.append(Vector2(0.3 if kind == "paint" else 0.1 if kind == "glass" else clampf(b.roughness if b else 0.6, 0.25, 1.0), minf(b.metallic, 0.6) if b and kind != "paint" else 0.2 if kind == "paint" else 0.0))
+		for j in e[3]: I.append(j + at)
+	var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = V; ar[Mesh.ARRAY_NORMAL] = N; ar[Mesh.ARRAY_COLOR] = C; ar[Mesh.ARRAY_TEX_UV] = U; ar[Mesh.ARRAY_INDEX] = I; var g := ImporterMesh.new(); g.add_surface(Mesh.PRIMITIVE_TRIANGLES, ar); g.generate_lods(60, 25, []); var goal := 4500 if shade else 9000; var pick := I
+	for l in g.get_surface_lod_count(0):
+		pick = g.get_surface_lod_indices(0, l)
+		if pick.size() / 3 < goal: break
+	var map := {}; var n2 := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array()]; var i2 := PackedInt32Array()   # only the points still in use
+	for j in pick:
+		if not map.has(j): map[j] = map.size(); n2[0].append(V[j]); n2[1].append(N[j]); n2[2].append(C[j]); n2[3].append(U[j])
+		i2.append(map[j])
+	ar[Mesh.ARRAY_VERTEX] = n2[0]; ar[Mesh.ARRAY_NORMAL] = n2[1]; ar[Mesh.ARRAY_COLOR] = n2[2]; ar[Mesh.ARRAY_TEX_UV] = n2[3]; ar[Mesh.ARRAY_INDEX] = i2
+	var s2 := ShaderMaterial.new(); s2.shader = preload("res://shaders/car_far.gdshader"); s2.set_meta("kind", "far"); s2.set_shader_parameter("van", 1.0 if o.has("van") else 0.0); var h := ImporterMesh.new(); h.add_surface(Mesh.PRIMITIVE_TRIANGLES, ar, [], {}, s2); h.generate_lods(60, 25, []); print("  ", "shade " if shade else "far ", i2.size() / 3, " of ", I.size() / 3); return h.get_mesh()
+# takes out whatever the file has between the doors: our own cabin goes there. roof = distance from the top of the box to the hip
+func hollow(parts: Array, W: Array, high: float, roof: float, o: Dictionary) -> void:
+	var y := high - roof; var z: float = (W[0][0].z + W[2][0].z) * 0.5 + 0.12; var out_ := 0
+	for p in parts:
+		var mn: String = p.m.resource_name if p.m else ""; var all := rx(o.get("inner", "interior|dashboard|seats|steering|gearbox")).search(mn) != null; var glass := rx(o.get("glass", "glass|window|windshield|tinted")).search(mn) != null or (o.has("brake") and rx(o.brake).search(mn) != null)
+		if glass and not all: continue
+		var painted: bool = o.paint != "" and rx(o.paint).search(mn) != null
+		var v: PackedVector3Array = p.v; var keep := PackedInt32Array(); var idx: PackedInt32Array = p.i
+		for i in range(0, idx.size() - 2, 3):
+			var a := v[idx[i]]; var b := v[idx[i + 1]]; var c := v[idx[i + 2]]; var m := (a + b + c) / 3.0; var lo := minf(a.y, minf(b.y, c.y)); var hi := maxf(a.y, maxf(b.y, c.y))
+			var inside: bool = all or (absf(m.x) < 0.655 and m.y > 0.24 and m.y < y + 0.44 and m.z > z - 0.80 and m.z < z + 1.18 and hi < y + 0.60) or (absf(m.x) < 0.50 and m.y > y + 0.40 and hi < y + 0.80 and m.z > z - 0.60 and m.z < z + 0.60)
+			if not inside and not painted:
+				for g in S6:
+					var q: Vector3 = a * g.x + b * g.y + c * g.z
+					if absf(q.x) < 0.66 and q.y > y - 0.42 and q.y < y + 0.72 and q.z > z - 1.02 + maxf(0.0, q.y - y - 0.42) * 1.9 and q.z < z + 1.15 - maxf(0.0, q.y - y - 0.42) * 0.6: inside = true; break
+				if absf(m.x) < 0.64 and lo > y + 0.56 and hi < y + 0.92 and m.z > z - 0.85 and m.z < z - 0.22: inside = true   # old mirror and sun visors
+			if inside: out_ += 1
+			else: keep.append_array([idx[i], idx[i + 1], idx[i + 2]])
+		p.i = keep
+	print("  hollowed ", out_)
 # finds the four tyres: they are what touches the ground, and their outline is a circle resting on it
 func wheels(parts: Array, L: float) -> Array:
 	var out := []; var pts := PackedVector3Array()
 	for p in parts:
 		for v: Vector3 in p.v:
 			if v.y < 1.1: pts.append(v)
+	if pts.size() > 40000:
+		var few := PackedVector3Array(); var step := pts.size() / 40000.0; var at := 0.0
+		while at < pts.size(): few.append(pts[int(at)]); at += step
+		pts = few
 	for f in [-1.0, 1.0]:
 		var lo := []
 		for v in pts:
@@ -154,7 +230,9 @@ func wheels(parts: Array, L: float) -> Array:
 func material(m: Material, o: Dictionary, wheel := false) -> ShaderMaterial:
 	var b := m as BaseMaterial3D; var n := (m.resource_name if m else "").to_lower(); var s := ShaderMaterial.new()
 	var see := b and b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and b.albedo_color.a < 0.95
-	if not wheel and (rx("glass|window|windshield|sklo|tinted").search(n) and not rx("headl|front_light|lens").search(n) or (see and not rx("light|lens|lamp").search(n))):
+	if o.has("glass"):
+		if not wheel and rx(o.glass).search(n): s.shader = GLASS; s.set_meta("kind", "glass"); return s
+	elif not wheel and (rx("glass|window|windshield|sklo|tinted").search(n) and not rx("headl|front_light|lens").search(n) or (see and not rx("light|lens|lamp").search(n))):
 		s.shader = GLASS; s.set_meta("kind", "glass"); return s
 	s.shader = WHEEL if wheel else SOLID; s.set_meta("kind", "solid")
 	if b:
@@ -166,8 +244,9 @@ func material(m: Material, o: Dictionary, wheel := false) -> ShaderMaterial:
 	if not wheel and o.paint != "" and rx(o.paint).search(n):
 		s.set_meta("kind", "paint"); s.set_shader_parameter("paint_on", float(o.mode)); s.set_shader_parameter("coat", 1.0); s.set_shader_parameter("gain", o.get("gain", 1.6))
 		if o.mode == 1: s.set_shader_parameter("rough", 0.32); s.set_shader_parameter("metal", 0.25)
+	if rx("mirror_(left|right)|zrcat").search(n): s.set_shader_parameter("col", Color(0.62, 0.64, 0.66)); s.set_shader_parameter("metal", 1.0); s.set_shader_parameter("rough", 0.04)
 	if o.has("van"): s.set_shader_parameter("van", 1.0)
-	if rx("brake_light|stoplamp|rearlight|red_brake|headlights_red|backlight").search(n): s.set_meta("kind", "brake"); s.set_shader_parameter("light_col", Color(1, 0.03, 0.02))
+	if rx(o.get("brake", "brake_light|stoplamp|rearlight|red_brake|headlights_red|backlight")).search(n): s.set_meta("kind", "brake"); s.set_shader_parameter("light_col", Color(1, 0.03, 0.02))
 	return s
 func tex(t: Texture2D, normal: bool) -> Texture2D:
 	var i := t.get_image()

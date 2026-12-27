@@ -3,14 +3,15 @@ class_name Chase extends Camera3D
 var target: Car
 var driver: Node
 var yaw := 0.0
+var aboard := false             # a remote passenger: sees from the other seat
 var kick := 0.0
 var t := 0.0
 var spot := Vector3.ZERO
 var sway := 0.0
-func _ready() -> void: near = 0.06; far = 5000.0; fov = 62; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; target.crashed.connect(func(s, _a, _o, _d): kick = minf(1.4, kick + s * 0.10))
+func _ready() -> void: near = 0.05; far = 5000.0; fov = 62; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; target.crashed.connect(func(s, _a, _o, _d): kick = minf(1.4, kick + s * 0.10))
 func _process(d: float) -> void:
 	if not is_instance_valid(target): return
-	t += d; kick = maxf(0.0, kick - d * 2.6 * maxf(kick, 0.25)); var x := target.get_global_transform_interpolated(); var v := target.linear_velocity; var fast := clampf(v.length() / 70.0, 0, 1); var view: int = driver.view if driver else 0; var back: bool = driver.look_back if driver else false
+	t += d; kick = maxf(0.0, kick - d * 2.6 * maxf(kick, 0.25)); var x := target.get_global_transform_interpolated(); var v := target.linear_velocity; var fast := clampf(v.length() / 70.0, 0, 1); var view: int = driver.view if driver else Prefs.d.view; var back: bool = driver.look_back if driver else false
 	var head := atan2(x.basis.z.x, x.basis.z.z); var flat := Vector3(v.x, 0, v.z)
 	if flat.length() > 5.0 and flat.normalized().dot(-x.basis.z) > 0.2: head = lerp_angle(head, atan2(-flat.x, -flat.z), 0.55)
 	yaw = lerp_angle(yaw, head, 1.0 - exp(-d * 7.0)) if absf(angle_difference(yaw, head)) < 2.0 else head
@@ -21,7 +22,18 @@ func _process(d: float) -> void:
 		var at := x.origin + b * Vector3(sway, y, z + fast * 0.5); var q := PhysicsRayQueryParameters3D.create(x.origin + Vector3.UP * 1.5, at, 1); var h := get_world_3d().direct_space_state.intersect_ray(q)
 		if h: at = h.position + (x.origin + Vector3.UP * 1.5 - h.position).normalized() * 0.3
 		global_position = at + shake; look_at(x.origin + b * Vector3(0, 0.95, -4.5) + shake * 0.5); rotate_object_local(Vector3.BACK, -sway * 0.05); fov = lerpf(fov, 58.0 + fast * 24.0 + (7.0 if target.nitro_on else 0.0), 1.0 - exp(-d * 5.0))
-	else:
-		var l := Vector3(0, target.size.y * 0.80, -target.size.z * 0.17) if view == 2 else Vector3(-0.34, target.size.y * 0.78, 0.12)
-		if view == 2: l = Vector3(0, target.size.y * 0.72, -target.size.z * 0.24)
-		var b := x.basis.orthonormalized() * Basis(Vector3.UP, PI if back else 0.0); global_transform = Transform3D(b, x * l + shake * 0.4); fov = lerpf(fov, 66.0 + fast * 18.0, 1.0 - exp(-d * 5.0))
+	elif view == 2:
+		var b := x.basis.orthonormalized() * Basis(Vector3.UP, PI if back else 0.0); global_transform = Transform3D(b, x * Vector3(0, target.size.y * 0.72, -target.size.z * 0.24) + shake * 0.4); fov = lerpf(fov, 66.0 + fast * 18.0, 1.0 - exp(-d * 5.0))
+	else: _inside(d, x, v, fast, back, shake)
+# From the driver's (or passenger's) own eyes: the head leans with the car, looks into the corner and over the shoulder.
+var turn_ := 0.0
+var nod := 0.0
+func _inside(d: float, x: Transform3D, v: Vector3, fast: float, back: bool, shake: Vector3) -> void:
+	var who: Person = target.mate if aboard and target.mate else target.pilot
+	if not who: return
+	var e := x * (target.body.transform * (who.transform * who.eye())); var b := x.basis.orthonormalized(); var slip := 0.0; var lv := b.inverse() * v
+	if v.length() > 6.0 and lv.z < 0: slip = clampf(atan2(-lv.x, -lv.z), -0.5, 0.5)
+	var want := slip * 0.55 - target.steer_now * 0.45
+	if back: want = PI * 0.88 * (-1.0 if who == target.pilot else 1.0)
+	turn_ = lerpf(turn_, want, 1.0 - exp(-d * (12.0 if back else 5.0))); nod = lerpf(nod, clampf(who.sway.y * 0.035, -0.05, 0.05), 1.0 - exp(-d * 6.0))
+	var lean := clampf(-who.sway.x * 0.03, -0.05, 0.05); global_transform = Transform3D(b * Basis.from_euler(Vector3(-0.085 + nod, turn_, lean)), e + b * Vector3(0, -0.01, -0.11) + shake * 0.22); fov = lerpf(fov, 68.0 + fast * 8.0, 1.0 - exp(-d * 5.0))

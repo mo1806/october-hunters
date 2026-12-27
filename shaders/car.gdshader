@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode cull_disabled;
 // One shader for every solid part of every car.
 #include "car_common.gdshaderinc"
 uniform sampler2D alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -20,7 +21,8 @@ void fragment() {
 	vec4 t = texture(alb, UV); vec3 c = t.rgb * col; vec3 m = texture(orm, UV).rgb;
 	float r = m.g * rough; float me = m.b * metal; float cc = coat;
 	if (paint_on > 0.5 && paint_on < 1.5) c = paint;
-	if (paint_on > 1.5) { float mx = max(c.r, max(c.g, c.b)); float mn = min(c.r, min(c.g, c.b)); float s = smoothstep(0.12, 0.38, (mx - mn) / max(mx, 0.001)); c = mix(c, paint * clamp(mx * gain, 0.0, 1.15), s); cc *= s; }
+	if (paint_on > 2.5) c *= paint;
+	else if (paint_on > 1.5) { float mx = max(c.r, max(c.g, c.b)); float mn = min(c.r, min(c.g, c.b)); float s = smoothstep(0.12, 0.38, (mx - mn) / max(mx, 0.001)); c = mix(c, paint * clamp(mx * gain, 0.0, 1.15), s); cc *= s; }
 	if (van > 0.5) {
 		float side = step(0.0, 1.0); float win = smoothstep(1.13, 1.15, cp.y) * smoothstep(1.66, 1.64, cp.y);
 		float post = smoothstep(0.0, 0.02, abs(fract(cp.z / 1.02 + 0.1) - 0.5) - 0.035); float body = smoothstep(-1.93, -1.90, cp.z);
@@ -31,6 +33,7 @@ void fragment() {
 	float du = clamp(dirt * (0.25 + 1.1 * low) * (0.8 + 0.3 * n), 0.0, 0.85);
 	c = mix(c, vec3(0.30, 0.25, 0.18), du * 0.75); r = mix(r, 0.9, du); cc *= 1.0 - du;
 	float k = smoothstep(0.25, 0.75, scrape + 0.35 * (n - 0.5)); c = mix(c, vec3(0.16, 0.155, 0.15), k * 0.8); r = mix(r, 0.55, k); me = mix(me, 0.7, k); cc *= 1.0 - k;
+	if (!FRONT_FACING) { c = vec3(0.045, 0.044, 0.043); r = 0.95; me = 0.0; cc = 0.0; }   // seen from inside: lining, not paint
 	ALBEDO = c; ROUGHNESS = clamp(r, 0.04, 1.0); METALLIC = me; CLEARCOAT = cc; CLEARCOAT_ROUGHNESS = 0.04; AO = m.r;
 	EMISSION = light_col * light;
 	if (nor_on > 0.5) NORMAL_MAP = texture(nor, UV).rgb;

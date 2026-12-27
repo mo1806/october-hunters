@@ -17,6 +17,8 @@ var bar: ProgressBar
 var lobby := false
 var pads: Control
 func _ready() -> void:
+	var da := OS.get_cmdline_user_args(); var di := da.find("--dev")
+	if di >= 0 and get_parent() == get_tree().root: get_tree().change_scene_to_file.call_deferred("res://dev/%s.tscn" % da[di + 1]); return   # checks inside the exported game
 	Prefs.read(); get_tree().auto_accept_quit = true; get_tree().paused = false; process_mode = PROCESS_MODE_ALWAYS
 	for b in ["Cars", "Music"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
 	font = FontVariation.new(); font.base_font = load("res://assets/fonts/Cairo.ttf"); font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}
@@ -78,7 +80,10 @@ func _btn(v: Node, s: String, f: Callable, first := false) -> Button:
 func _step(v: Node, title: String, say: Callable, move: Callable) -> void:   # title  < value >
 	var h := HBoxContainer.new(); h.layout_direction = Control.LAYOUT_DIRECTION_RTL; v.add_child(h); _text(h, title, 25, Color(1, 1, 1, 0.75)); var l: Label
 	var go := func(k: int) -> void: move.call(k); l.text = say.call(); Prefs.save()
-	var a := Button.new(); a.text = "‹"; h.add_child(a); l = _text(h, say.call(), 26, GOLD, true); l.custom_minimum_size.x = 170 * _k(); var b := Button.new(); b.text = "›"; h.add_child(b); b.pressed.connect(func(): _click(); go.call(1)); a.pressed.connect(func(): _click(); go.call(-1))
+	var a := Button.new(); a.text = "‹"; h.add_child(a); l = _text(h, say.call(), 26, GOLD, true); l.custom_minimum_size.x = 170 * _k(); var b := Button.new(); b.text = "›"; h.add_child(b); b.pressed.connect(func(): _click(); go.call(1)); a.pressed.connect(func(): _click(); go.call(-1)); a.focus_mode = Control.FOCUS_NONE
+	b.gui_input.connect(func(e: InputEvent):
+		for q in [["ui_left", 1], ["ui_right", -1]]:
+			if e.is_action_pressed(q[0], true): _click(); go.call(q[1]); b.accept_event())
 func _click() -> void:
 	var p := AudioStreamPlayer.new(); p.stream = Voice.sound("click"); p.volume_db = -8; add_child(p); p.play(); p.finished.connect(p.queue_free)
 # ---------- pages ----------
@@ -87,7 +92,10 @@ func _loading() -> void:
 func _preview() -> void:
 	var id: String = Prefs.d["car" if who == 0 else "car2"]; var paint: int = Prefs.d["paint" if who == 0 else "paint2"]
 	if show_car: show_car.queue_free()
-	show_car = Car.model(id, Garage.PAINTS[paint], 0.03).node; world.add_child(show_car); show_car.global_transform = world.lane_frame(150.0, -1.8); show_car.position.y = 0.10; cam.make_current()
+	var mo := Car.model(id, Garage.PAINTS[paint], 0.03); show_car = mo.node; world.add_child(show_car); Car.people(show_car, id, Prefs.d.look, Prefs.d.mate_look if Prefs.d.mate else "")
+	for m in mo.mats:
+		if m.get_meta("kind", "") == "glass": m.set_shader_parameter("alpha", 0.40)
+	show_car.global_transform = world.lane_frame(150.0, -1.8); show_car.position.y = 0.10; cam.make_current()
 func _cars(v: Node) -> void:
 	var ids := Garage.SPECS.keys(); var key := "car" if who == 0 else "car2"; var pk := "paint" if who == 0 else "paint2"; var s: Dictionary = Garage.SPECS[Prefs.d[key]]
 	var title := _text(v, "", 32, GOLD, true); var bars := []
@@ -98,12 +106,18 @@ func _cars(v: Node) -> void:
 		for i in 4: bars[i].value = clampf([minf(top, drag) / 285.0, s.torque / s.mass * 3.4, (s.mu - 0.75) / 0.6, (s.brake - 7) / 5.5][i], 0.05, 1)
 	_step(v, "العربية", func(): return "%d / %d" % [ids.find(Prefs.d[key]) + 1, ids.size()], func(k): Prefs.d[key] = ids[posmod(ids.find(Prefs.d[key]) + k, ids.size())]; _preview(); show_.call(); net.update())
 	_step(v, "اللون", func(): return ["أحمر", "فضي", "أسود", "كحلي", "برتقالي", "رمادي", "أخضر", "دهبي", "نبيتي"][Prefs.d[pk]], func(k): Prefs.d[pk] = posmod(Prefs.d[pk] + k, Garage.PAINTS.size()); _preview(); net.update())
+	if who == 0:
+		var names := {"hoodie": "أبو كنيش", "sport": "كابتن", "tee": "روك", "white": "الحاج", "hijab": "الأبلة"}; var turn := func(k2: String, k: int) -> void: Prefs.d[k2] = Person.LOOKS[posmod(Person.LOOKS.find(Prefs.d[k2]) + k, 5)]; _preview(); net.update()
+		_step(v, "السواق", func(): return names[Prefs.d.look], func(k): turn.call("look", k)); _step(v, "الراكب", func(): return names[Prefs.d.mate_look], func(k): turn.call("mate_look", k))
 	show_.call()
 func _menu() -> void:
 	lobby = false; get_tree().paused = false; _page(); _preview(); var v := _box(1.0); _text(v, "OCTOBER HUNTERS", 46, GOLD, true); _text(v, "صيادين أكتوبر", 30, Color.WHITE, true)
 	_btn(v, "سباق لوحدك", func(): _go("solo"), true); _btn(v, "شاشة مقسومة، لاعبين", func(): _setup("split")); _btn(v, "سواق وراكب، نفس العربية", func(): _go("crew")); _btn(v, "واي فاي وأونلاين", func(): lobby = true; _lobby()); _btn(v, "الإعدادات", _settings); _btn(v, "المفاتيح", _keys)
 	if not OS.has_feature("mobile"): _btn(v, "خروج", func(): get_tree().quit())
 	var w := _box(0.0); _cars(w); _rules(w)
+	if not OS.has_feature("mobile"): _hint()
+func _hint() -> void:
+	var l := _text(page, "↑ ↓ اختار     ← → غيّر     Enter تمام     Tab القايمة التانية     Esc رجوع", 23, Color(1, 1, 1, 0.75), true); l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); l.offset_top = -52 * _k(); l.offset_bottom = -14 * _k(); l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); l.add_theme_constant_override("outline_size", 6)
 func _rules(v: Node) -> void:
 	_step(v, "المنافسين", func(): return str(Prefs.d.rivals), func(k): Prefs.d.rivals = clampi(Prefs.d.rivals + k, 0, 7)); _step(v, "الزحمة", func(): return ["خفيفة", "عادية", "ساعة ذروة"][Prefs.d.traffic], func(k): Prefs.d.traffic = posmod(Prefs.d.traffic + k, 3)); _step(v, "مستواهم", func(): return ["سهل", "متوسط", "صعب"][Prefs.d.level], func(k): Prefs.d.level = posmod(Prefs.d.level + k, 3))
 	_step(v, "راكب كمبيوتر بيرمي معاك", func(): return "أيوه" if Prefs.d.mate else "لأ", func(_k): Prefs.d.mate = not Prefs.d.mate)
@@ -112,7 +126,12 @@ func _setup(mode: String) -> void:
 	_btn(v, "اختار للاعب %d" % (2 - who), func(): who = 1 - who; _setup(mode)); _btn(v, "ابدأ", func(): who = 0; _go(mode), true); _btn(v, "رجوع", func(): who = 0; _menu()); _cars(_box(0.0))
 func _settings() -> void:
 	_page(); var v := _box(1.0, 620); _text(v, "الإعدادات", 40, GOLD, true); var ap := func() -> void: Prefs.apply(world, get_viewport())
-	_step(v, "الجرافيك", func(): return Prefs.LEVELS[Prefs.d.quality], func(k): Prefs.d.quality = clampi(Prefs.d.quality + k, 0, 3); ap.call())
+	_step(v, "الجرافيك", func(): return Prefs.LEVELS[Prefs.d.quality], func(k): Prefs.d.quality = clampi(Prefs.d.quality + k, 0, 2); ap.call())
+	var ups := Prefs.ups()
+	if ups.size() > 1: _step(v, "تكبير الصورة", func(): return Prefs.UPS[Prefs.d.up if ups.has(Prefs.d.up) else 0], func(k): Prefs.d.up = ups[posmod(ups.find(Prefs.d.up) + k, ups.size())]; ap.call())
+	if Prefs.can_make_frames(get_viewport()): _step(v, "توليد الإطارات", func(): return "شغال" if Prefs.d.frames else "مقفول", func(_k): Prefs.d.frames = not Prefs.d.frames; ap.call())
+	if ups.size() > 1: _step(v, "إضاءة شاملة، تقيلة", func(): return "أيوه" if Prefs.d.gi else "لأ", func(_k): Prefs.d.gi = not Prefs.d.gi; ap.call())
+	_step(v, "الكاميرا", func(): return Prefs.VIEWS[Prefs.d.view], func(k): Prefs.d.view = posmod(Prefs.d.view + k, 4)); _step(v, "التعليمات وإنت سايق", func(): return ["", "شغالة", "مقفولة"][Prefs.d.tips], func(_k): Prefs.d.tips = 3 - Prefs.d.tips; Prefs.d.learned = [])
 	_step(v, "ملء الشاشة", func(): return "أيوه" if Prefs.d.full else "لأ", func(_k): Prefs.d.full = not Prefs.d.full; ap.call()); _step(v, "ثبّت الإطارات (VSync)", func(): return "أيوه" if Prefs.d.vsync else "لأ", func(_k): Prefs.d.vsync = not Prefs.d.vsync; ap.call()); _step(v, "اعرض عدد الإطارات", func(): return "أيوه" if Prefs.d.fps else "لأ", func(_k): Prefs.d.fps = not Prefs.d.fps)
 	_step(v, "الصوت", func(): return "%d%%" % roundi(Prefs.d.volume * 100), func(k): Prefs.d.volume = clampf(Prefs.d.volume + k * 0.1, 0, 1); Prefs.sound()); _step(v, "المزيكا", func(): return "%d%%" % roundi(Prefs.d.music * 100), func(k): Prefs.d.music = clampf(Prefs.d.music + k * 0.1, 0, 1); Prefs.sound())
 	_btn(v, "رجوع", func(): Prefs.save(); _menu(), true)
@@ -152,11 +171,12 @@ func _lost(w: String) -> void:
 	lobby = true; _lobby(); var l := _text(page, w, 34, Color(1, 0.4, 0.3), true); l.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); l.position.y = 40 * _k()
 # ---------- race ----------
 func _go(mode: String, auto := false) -> void:
-	var cfg := {"mode": mode, "seed": randi() % 100000, "traffic": Prefs.CROWD[Prefs.d.traffic], "level": Prefs.d.level, "auto": auto, "fps": Prefs.d.fps or auto}; var bots := []; var ids := Garage.SPECS.keys(); ids.shuffle(); var names := ["حودة", "كيمو", "الأسطى عبده", "بوجي", "زيزو", "شيكا", "تامر", "ميدو"]; names.shuffle(); var top: int = Garage.SPECS[Prefs.d.car].price
+	var da := OS.get_cmdline_user_args(); var cfg := {"mode": mode, "seed": randi() % 100000, "traffic": Prefs.CROWD[Prefs.d.traffic], "level": Prefs.d.level, "auto": auto, "from": float(da[da.find("--from") + 1]) if da.has("--from") else Race.START, "fps": Prefs.d.fps or auto}; var bots := []; var ids := Garage.SPECS.keys(); ids.shuffle(); var names := ["حودة", "كيمو", "الأسطى عبده", "بوجي", "زيزو", "شيكا", "تامر", "ميدو"]; names.shuffle(); var top: int = Garage.SPECS[Prefs.d.car].price
 	ids.sort_custom(func(a, b): return absi(Garage.SPECS[a].price - top) < absi(Garage.SPECS[b].price - top))
 	for i in Prefs.d.rivals: bots.append({"name": names[i], "car": ids[i % 5], "paint": randi() % Garage.PAINTS.size(), "human": false, "mate": true})
 	if mode == "net": net.begin(cfg, bots); return
-	var list := [{"name": Prefs.d.name, "car": Prefs.d.car, "paint": Prefs.d.paint, "human": true, "mate": Prefs.d.mate and mode == "solo"}]
+	var list := [{"name": Prefs.d.name, "car": Prefs.d.car, "paint": Prefs.d.paint, "human": true, "mate": Prefs.d.mate and mode == "solo", "look": Prefs.d.look}]
+	if list[0].mate or mode == "crew": list[0]["mate_look"] = Prefs.d.mate_look
 	if mode == "split": list[0].name = "لاعب 1"; list[0].mate = Prefs.d.mate; list.append({"name": "لاعب 2", "car": Prefs.d.car2, "paint": Prefs.d.paint2, "human": true, "mate": Prefs.d.mate})
 	_launch(cfg, list + bots)
 func _launch(cfg: Dictionary, list: Array) -> void:

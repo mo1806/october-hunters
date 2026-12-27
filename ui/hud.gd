@@ -14,14 +14,74 @@ func say(t: String, c: Color, long := 1.6) -> void:
 	lines.push_front([t, c, long, long])
 	if lines.size() > 4: lines.pop_back()
 func stain(kind: String) -> void:
-	for i in 5: spots.append([Vector2(randf_range(0.12, 0.88), randf_range(0.08, 0.75)), randf_range(0.28, 0.62), Color(0.95, 0.72, 0.16) if kind == "egg" else Color(0.62, 0.04, 0.02), 3.4 + randf()])
+	for i in 5: spots.append([Vector2(randf_range(0.12, 0.88), randf_range(0.08, 0.75)), randf_range(0.28, 0.62), Color(0.95, 0.72, 0.16) if kind == "egg" else Color(0.62, 0.04, 0.02), 3.4 + randf(), kind == "egg"])
 func _process(d: float) -> void:
 	for l in lines: l[2] -= d
 	lines = lines.filter(func(l): return l[2] > 0)
 	for q in spots: q[3] -= d; q[0].y += d * 0.02
 	spots = spots.filter(func(q): return q[3] > 0)
 	if race.mate_seat == r: _passenger(d)
+	_teach(d)
 	queue_redraw()
+# ---------- lessons: one short line at a time, gone once the player has done it ----------
+const LESSONS := [["gas", ["up"], "دوس بنزين"], ["steer", ["left", "right"], "لف وعدّي من بين العربيات"], ["pass", [], "عدّي لازق في العربيات وإنت أسرع: نقط ونيترو"], ["nitro", ["nitro"], "دوس نيترو"], ["box", [], "خد الصندوق اللي في الطريق، جواه أداة"], ["throw", ["fwd", "back"], "ارمي: قدام أو ورا"], ["hand", ["hand"], "فرامل يد للّفة الجامدة"], ["cam", ["cam"], "غيّر الكاميرا، وجرّب من جوه العربية"]]
+var lesson := []                # the line on screen now
+var on_for := 0.0
+var rest := 1.5
+var stuck := 0.0
+var tally := 0.0
+func did(k: String) -> void:
+	if Prefs.d.learned.has(k) or not (r.brain is Driver): return
+	Prefs.d.learned.append(k); Prefs.save()
+	if lesson and lesson[0] == k: rest = 1.4; lesson = []
+func _teach(d: float) -> void:
+	if Prefs.d.tips == 2 or not (r.brain is Driver) or race.state != "go" or r.time > 0: lesson = []; return
+	var b: Driver = r.brain; var c := r.car
+	if c.speed > 9: did("gas")
+	if absf(c.steer) > 0.3 and c.speed > 9: tally += d
+	if tally > 1.0: did("steer")
+	if r.combo > 0: did("pass")
+	if c.nitro_on: did("nitro")
+	if r.item != "": did("box")
+	if b.on("hand") and c.speed > 8: did("hand")
+	if (b.on("fwd") or b.on("back")) and lesson and lesson[0] == "throw": did("throw")
+	stuck = stuck + d if absf(c.speed) < 1.5 and race.clock > 3 else 0.0
+	if stuck > 2.5: lesson = ["reset", ["reset"], "رجّعني للطريق"]; return
+	if lesson and lesson[0] == "reset": lesson = []
+	if lesson:
+		on_for += d
+		if on_for > 9 and lesson[0] != "gas": rest = 6.0; lesson = []   # said enough; comes back later
+		return
+	rest -= d
+	if rest > 0: return
+	for q in LESSONS:
+		var k: String = q[0]
+		if Prefs.d.learned.has(k) or (k == "nitro" and c.nitro < 0.25) or (k == "throw" and r.item == "") or (k == "box" and race.clock < 12) or (k == "hand" and race.clock < 35) or (k == "cam" and race.clock < 25) or (k == "pass" and race.clock < 6): continue
+		lesson = q; on_for = 0.0; return
+const KEYS := {"up": "W", "down": "S", "left": "A", "right": "D", "hand": "المسافة", "nitro": "Shift", "fwd": "E", "back": "Q", "reset": "R", "cam": "C", "rear": "X", "horn": "H"}
+const KEYS2 := {"up": "↑", "down": "↓", "left": "←", "right": "→", "hand": "Enter", "nitro": "/", "fwd": ".", "back": ",", "reset": "Backspace", "cam": "L", "rear": "M", "horn": "K"}
+const KEYSP := {"up": "RT", "down": "LT", "left": "◄", "right": "►", "hand": "A", "nitro": "B", "fwd": "RB", "back": "LB", "reset": "Y", "cam": "X", "rear": "LS", "horn": "RS"}
+func key(a: String) -> String:
+	if OS.has_feature("mobile"): return {"up": "بنزين", "left": "◄", "right": "►", "hand": "يد", "nitro": "نيترو", "fwd": "قدام", "back": "ورا", "reset": "رجوع", "cam": "كاميرا"}.get(a, "")
+	if Input.get_connected_joypads().size() > (r.seat if race.huds.size() > 1 else 0) and Input.is_joy_known(0): return KEYSP[a]
+	return (KEYS if r.seat == 0 else KEYS2)[a]
+func cap(p: Vector2, s: String, k: float, lit := false) -> float:   # one key; gives its width
+	var z := int(26 * k); var w := maxf(46 * k, font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x + 24 * k); draw_style_box(_key(lit), Rect2(p, Vector2(w, 46 * k))); draw_string(font, p + Vector2(0, 33 * k), s, HORIZONTAL_ALIGNMENT_CENTER, w, z, Color(0.05, 0.05, 0.06) if lit else Color.WHITE); return w
+static var kb := {}
+static func _key(lit: bool) -> StyleBoxFlat:
+	if not kb.has(lit): var s := StyleBoxFlat.new(); s.bg_color = Color(1, 0.78, 0.3) if lit else Color(0.14, 0.14, 0.16, 0.92); s.border_color = Color(1, 1, 1, 0.35); s.set_border_width_all(2); s.border_width_bottom = 5; s.set_corner_radius_all(9); kb[lit] = s
+	return kb[lit]
+func _lesson(W: float, H: float, k: float) -> void:
+	if not lesson: return
+	var z := int(32 * k); var tw := font.get_string_size(lesson[2], HORIZONTAL_ALIGNMENT_LEFT, -1, z).x; var kw := 0.0
+	for a in lesson[1]: kw += maxf(46 * k, font.get_string_size(key(a), HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * k)).x + 24 * k) + 8 * k
+	var w := tw + kw + 60 * k; var p := Vector2((W - w) / 2, H * 0.685); draw_style_box(_panel(), Rect2(p, Vector2(w, 74 * k))); t(lesson[2], p + Vector2(w - tw - 26 * k, 49 * k), z); var x := p.x + 22 * k; var b: Driver = r.brain
+	for a in lesson[1]: x += cap(Vector2(x, p.y + 13 * k), key(a), k, b.on(a) or fmod(on_for, 1.0) < 0.5) + 8 * k
+func _strip(W: float, H: float, k: float) -> void:   # all the keys, while waiting for the start
+	var list := [["up", "بنزين"], ["down", "فرامل"], ["left", "شمال"], ["right", "يمين"], ["hand", "فرامل يد"], ["nitro", "نيترو"], ["fwd", "ارمي قدام"], ["back", "ارمي ورا"], ["cam", "كاميرا"], ["reset", "رجّعني"]]; var cell := minf(150 * k, (W - 80 * k) / list.size()); var x := (W - cell * list.size()) / 2; var y := H * 0.70
+	draw_style_box(_panel(), Rect2(x - 14 * k, y - 16 * k, cell * list.size() + 28 * k, 122 * k))
+	for i in list.size():
+		var q: Array = list[list.size() - 1 - i]; var s := key(q[0]); var w := maxf(46 * k, font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * k)).x + 24 * k); cap(Vector2(x + i * cell + (cell - w) / 2, y), s, k, r.brain is Driver and (r.brain as Driver).on(q[0])); t(q[1], Vector2(x + i * cell, y + 86 * k), int(22 * k), Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, cell)
 func _passenger(d: float) -> void:   # mouse or second pad: free aim
 	var mid := size / 2; var pad := 1 if race.cfg.get("mode") == "crew" else 0; var st := Vector2(Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y))
 	if st.length() > 0.15: aim += st * d * 1100
@@ -37,7 +97,9 @@ func t(s: String, p: Vector2, z: int, c := Color.WHITE, al := HORIZONTAL_ALIGNME
 func _draw() -> void:
 	var W := size.x; var H := size.y; var k := H / 1080.0 * (1.5 if small else 1.0); var c := r.car
 	for q in spots:
-		var z: float = q[1] * H; draw_texture_rect(Items.splat_tex(), Rect2(q[0] * size - Vector2(z, z) / 2, Vector2(z, z)), false, Color(q[2], clampf(q[3], 0, 1) * 0.97))
+		var z: float = q[1] * H; var a := clampf(q[3], 0, 1); var tex := Items.splat_tex(); var o0: Vector2 = q[0] * size
+		if q[4]: draw_texture_rect(tex, Rect2(o0 - Vector2(z, z) * 0.62, Vector2(z, z) * 1.24), false, Color(0.93, 0.95, 0.92, a * 0.42)); draw_texture_rect(tex, Rect2(o0 - Vector2(z, z) * 0.27, Vector2(z, z) * 0.54), false, Color(1.0, 0.66, 0.08, a * 0.95))
+		else: draw_texture_rect(tex, Rect2(o0 - Vector2(z, z) / 2, Vector2(z, z)), false, Color(q[2], a * 0.92))
 	# speed dial
 	var o := Vector2(W - 190 * k, H - 175 * k); var R := 128 * k; var a0 := deg_to_rad(140); var a1 := deg_to_rad(400); var x := clampf(c.rpm / c.spec.redline, 0, 1)
 	draw_circle(o, R + 14 * k, Color(0.02, 0.02, 0.025, 0.55)); draw_arc(o, R, a0, a1, 48, Color(1, 1, 1, 0.16), 11 * k, true); draw_arc(o, R, lerpf(a0, a1, 0.88), a1, 12, Color(0.9, 0.1, 0.05, 0.8), 11 * k, true); draw_arc(o, R, a0, lerpf(a0, a1, x), 48, Color(1, 0.72, 0.2) if x < 0.88 else Color(1, 0.2, 0.1), 11 * k, true)
@@ -54,7 +116,7 @@ func _draw() -> void:
 	t("هايبر وان  %.1f كم" % maxf(0, (Race.FINISH - r.s) / 1000.0), bar.position + Vector2(0, 42 * k), int(24 * k), Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, bar.size.x)
 	# tool in hand
 	var box := Rect2(46 * k, H - 190 * k, 250 * k, 118 * k); draw_style_box(_panel(), box)
-	if r.item != "": t(Items.ALL[r.item].title + ("  ×%d" % r.left if r.left > 1 else ""), box.position + Vector2(0, 56 * k), int(42 * k), Color(1, 0.85, 0.4), HORIZONTAL_ALIGNMENT_CENTER, box.size.x); t("E قدام    Q ورا" if r.seat == 0 else ". قدام    , ورا", box.position + Vector2(0, 96 * k), int(22 * k), Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+	if r.item != "": t(Items.ALL[r.item].title + ("  ×%d" % r.left if r.left > 1 else ""), box.position + Vector2(0, 56 * k), int(42 * k), Color(1, 0.85, 0.4), HORIZONTAL_ALIGNMENT_CENTER, box.size.x); t("%s قدام    %s ورا" % [key("fwd"), key("back")], box.position + Vector2(0, 96 * k), int(22 * k), Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
 	else: t("مفيش أداة", box.position + Vector2(0, 56 * k), int(30 * k), Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, box.size.x); t("خد صندوق أو 5 غرز", box.position + Vector2(0, 94 * k), int(22 * k), Color(1, 1, 1, 0.45), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
 	if r.combo > 1: t("غرز ×%d" % r.combo, Vector2(0, 178 * k), int(54 * k), Color(1, 0.8, 0.25, clampf(r.combo_t, 0.2, 1)), HORIZONTAL_ALIGNMENT_CENTER, W)
 	var y := H * 0.30
@@ -66,6 +128,8 @@ func _draw() -> void:
 		if q != r and g > 2 and g < ng: near = q; ng = g
 	if near: t("▼ %s  %d م" % [near.name, ng], Vector2(W / 2 + clampf((r.off - near.off) * 70 * k, -W * 0.25, W * 0.25) - 150 * k, H - 40 * k), int(26 * k), Color(1, 0.5, 0.4), HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 	for e in r.fx: t({"flat": "الكاوتش نايم", "oil": "زيت", "wet": "ميه", "blind": ""}.get(e, ""), Vector2(0, H * 0.80), int(34 * k), Color(1, 0.4, 0.25), HORIZONTAL_ALIGNMENT_CENTER, W)
+	_lesson(W, H, k)
+	if race.state == "count" and r.brain is Driver and Prefs.d.tips < 2 and not OS.has_feature("mobile"): _strip(W, H, k)
 	if race.state == "count":
 		var n := ceili(race.count); t(str(n) if n <= 3 else "استعد", Vector2(0, H * 0.55), int((230 if n <= 3 else 120) * k), Color(1, 0.8, 0.25), HORIZONTAL_ALIGNMENT_CENTER, W)
 	elif race.state == "wait": t("مستنيين الباقي...", Vector2(0, H * 0.5), int(60 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, W)

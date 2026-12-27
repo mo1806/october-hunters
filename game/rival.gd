@@ -27,8 +27,8 @@ func _physics_process(d: float) -> void:
 		if k > 0.0004: top = minf(top, sqrt(c.spec.mu * c.grip * 0.62 * 9.81 / k + 2.0 * 5.0 * maxf(0.0, a - 20.0)) * skill)
 	top *= 1.0 - mood * 0.12
 	if r.fx.has("blind"): top = minf(top, 21.0)
-	var gap := maxf(0.5, free - 5.0); var close := v - lead_v; var need := close * close / (2.0 * gap) if close > 0 else 0.0
-	if v > top + 1.5 or need > 5.0 or (free < 9.0 and close > -1.0): c.throttle = 0.0; c.brake = clampf(maxf((v - top) * 0.18, need / 9.0), 0.15, 1.0) if v > 4 else 0.0
+	var gap := maxf(0.5, free - 4.0 - v * 0.10); var close := v - lead_v; var need := close * close / (2.0 * gap) if close > 0 else 0.0
+	if v > top + 1.5 or need > 4.0 or (free < 9.0 and close > -1.0): c.throttle = 0.0; c.brake = clampf(maxf((v - top) * 0.18, need / 9.0), 0.15, 1.0) if v > 4 else 0.0
 	elif need > 2.4: c.throttle = 0.0; c.brake = 0.0
 	else: c.throttle = clampf((top - v) * 0.5, 0.0, 1.0) * (1.0 if v > 8 else 0.9); c.brake = 0.0
 	if r.time > 0: c.throttle = 0.0; c.brake = 0.4 if v > 8 else 0.0; c.handbrake = v < 8
@@ -48,9 +48,9 @@ func _look(v: float) -> void:
 		if not n.live: continue
 		if n.loose or n.stream == 0:
 			var to := n.global_position - r.car.global_position; var a := to.dot(race.lane.dir(r.s))
-			if a > -9.0 and a < far: obs.append([a - n.size.z * 0.5, race.lane.find(n.global_position, r.s + a).y if n.loose else n.off, 0.0 if n.loose else n.v, n.size.x, race.lane.lane_off(n.lane) if not n.loose else 99.0])
+			if a > -9.0 and a < far: obs.append([a - n.size.z * 0.5 - 2.2, race.lane.find(n.global_position, r.s + a).y if n.loose else n.off, 0.0 if n.loose else n.v, n.size.x, race.lane.lane_off(n.lane) if not n.loose else 99.0])
 	for o: Racer in race.racers:
-		if o != r and o.s > r.s - 5 and o.s < r.s + far: obs.append([o.s - r.s - 2.2, o.off, maxf(0, o.car.speed), 1.9, 99.0])
+		if o != r and o.s > r.s - 7 and o.s < r.s + far: obs.append([o.s - r.s - 4.6, o.off, maxf(0, o.car.speed), 1.9, 99.0])
 	for h in race.items.slicks:
 		var a: float = h.s - r.s
 		if a > 0 and a < 60 and h.by != r and randf() < skill * 0.8: obs.append([a, h.off, v * 0.5, h.r * 1.4, 99.0])
@@ -69,4 +69,4 @@ func _look(v: float) -> void:
 	for o in obs:   # what will really be in front of the bumper by the time we get there
 		if o[0] < -1.0 or o[0] >= free: continue
 		var t: float = o[0] / maxf(2.0, v - o[2]); var side := r.off + (goal - r.off) * minf(1.0, t / 1.1 + 0.12)
-		if absf(o[1] - side) < (o[3] + r.car.size.x) * 0.5 + 0.12: free = maxf(0.3, o[0]); lead_v = o[2]
+		if absf(o[1] - side) < (o[3] + r.car.size.x) * 0.5 + 0.30: free = maxf(0.3, o[0]); lead_v = o[2]

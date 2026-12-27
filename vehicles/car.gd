@@ -69,9 +69,17 @@ static func make(id_: String, colour: Color, dirt := 0.2) -> Car:
 	var c := Car.new(); c.id = id_; c.spec = Garage.SPECS[id_]; c.name = id_
 	c._build(colour, dirt); return c
 
+const NEAR := 46.0              # beyond this a car is one light piece
+static func lighten(n: Node3D) -> void:
+	if not n.has_node("Far"): return
+	for m: MeshInstance3D in n.get_children():
+		if m.name == "Far": m.visibility_range_begin = NEAR; m.visibility_range_begin_margin = 2.0
+		elif m.name == "Shade": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.visibility_range_end = NEAR; m.visibility_range_end_margin = 2.0
+		else: m.visibility_range_end = NEAR; m.visibility_range_end_margin = 2.0; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 static func model(id_: String, colour: Color, dirt := 0.2, own := true) -> Dictionary:
 	# the picture part only, also used by traffic and the menu
 	var n: Node3D = (load("res://assets/cars/%s.scn" % id_) as PackedScene).instantiate(); var ms: Array[ShaderMaterial] = []; var br: Array[ShaderMaterial] = []; var seen := {}
+	lighten(n)
 	for m: MeshInstance3D in n.get_children():
 		m.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 		for i in m.mesh.get_surface_count():
@@ -81,9 +89,34 @@ static func model(id_: String, colour: Color, dirt := 0.2, own := true) -> Dicti
 				if not seen.has(a): seen[a] = a.duplicate(); ms.append(seen[a])
 				a = seen[a]; m.set_surface_override_material(i, a)
 			var k: String = a.get_meta("kind", ""); a.set_shader_parameter("dirt", dirt)
-			if k == "paint": a.set_shader_parameter("paint", colour)
+			if k == "paint" or k == "far": a.set_shader_parameter("paint", colour)
 			if k == "brake" and not br.has(a): br.append(a)
 	return {"node": n, "mats": ms, "brake": br}
+
+var pilot: Person
+var cabin: Cabin
+var mate: Person
+# puts people in the seats; an empty name leaves the seat empty
+func crew(driver_look: String, mate_look := "") -> void:
+	var a := people(body, id, driver_look, mate_look); pilot = a[0]; mate = a[1]; cabin = Cabin.new(); body.add_child(cabin); cabin.build(body, id)
+	for m in mats:
+		if m.get_meta("kind", "") == "glass": m.set_shader_parameter("alpha", 0.46)
+static func seat_of(n: Node3D, id_: String) -> Vector3:
+	var W: Array = n.get_meta("wheels"); var s: Dictionary = Garage.SPECS.get(id_, Garage.TRAFFIC.get(id_, {})); return Vector3(s.get("seat_x", 0.36), (n.get_meta("size") as Vector3).y - s.get("roof", 0.99), (W[0][0].z + W[2][0].z) * 0.5 + s.get("seat_z", 0.12))
+static func people(n: Node3D, id_: String, driver_look: String, mate_look := "") -> Array:
+	var seat := seat_of(n, id_); var o := [null, null]
+	for q in [[driver_look, -1.0, false], [mate_look, 1.0, true]]:
+		if q[0] == "": continue
+		var p := Person.make(q[0], q[2]); p.position = Vector3(seat.x * q[1], seat.y, seat.z); p.rotation.y = PI; p.ground = 0.19 - seat.y; n.add_child(p); o[1 if q[2] else 0] = p
+	return o
+func _people(d: float) -> void:
+	if not pilot: return
+	_push = lerpf(_push, clampf((speed - _was) / maxf(d, 0.001) / 9.81, -1.3, 1.3), 0.2); _was = speed; var g := Vector2(clampf(angular_velocity.y * speed / 9.81, -1.3, 1.3), -_push); pilot.steer = clampf(-steer_now * 3.2, -1.6, 1.6); pilot.sway = g; cabin.turn(-steer_now * 3.2 * 1.5)
+	if mate: mate.sway = g
+func cheer(t := 1.3) -> void:
+	if mate: mate.cheer = t
+var _push := 0.0
+var _was := 0.0
 
 func _build(colour: Color, dirt: float) -> void:
 	var m := model(id, colour, dirt); body = m.node; mats = m.mats; lamps = m.brake; add_child(body)
@@ -233,6 +266,7 @@ func _air(w: Wheel, d: float) -> void:
 	w.spin += w.torque / 3.0 * d; w.spin = move_toward(w.spin, 0.0, (w.braking / 2.0 + 0.5) * d); w.slip = 0.0; w.loud = 0.0
 
 func _show(d: float) -> void:
+	_people(d)
 	for w in wheels:
 		if not w.node: continue
 		w.turn = fmod(w.turn - w.spin * d, TAU)
@@ -243,33 +277,43 @@ func _show(d: float) -> void:
 func _touched(_n: Node) -> void: pass
 func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 	if remote or hit_wait > 0.0: return
-	var best := 0.0; var at := Vector3.ZERO; var push := Vector3.ZERO; var who: Object = null
+	var sum := {}   # everything one object pushes with counts as one blow
 	for i in s.get_contact_count():
 		var j := s.get_contact_impulse(i); var l := j.length()
-		var n := s.get_contact_local_normal(i)
-		if absf(n.dot(global_basis.y)) > 0.85 and s.get_contact_collider_object(i) is StaticBody3D and l < mass * 3.0: continue
-		if l > best: best = l; at = s.get_contact_local_position(i); push = n * l; who = s.get_contact_collider_object(i)
-	var dv := best / mass          # speed lost in the blow, m/s
-	if dv < 0.7: return
-	hit_wait = 0.10; hit.call_deferred(at, push / mass, who)
+		if l < 1.0: continue
+		var n := s.get_contact_local_normal(i); var o := s.get_contact_collider_object(i)
+		if absf(n.dot(global_basis.y)) > 0.85 and o is StaticBody3D and l < mass * 3.0: continue
+		if not sum.has(o): sum[o] = [Vector3.ZERO, Vector3.ZERO, 0.0]
+		sum[o][0] += n * l; sum[o][1] += s.get_contact_local_position(i) * l; sum[o][2] += l
+	var who: Object = null; var best := 0.0
+	for o in sum:
+		if sum[o][2] > best: best = sum[o][2]; who = o
+	if best / mass < 0.7: return          # speed lost in the blow, m/s
+	hit_wait = 0.10; hit.call_deferred(sum[who][1] / best, sum[who][0] / mass, who)
 
 func hit(at: Vector3, dv: Vector3, who: Object = null) -> void:
 	if dv.dot(to_global(center_of_mass) - at) < 0: dv = -dv
-	var s := dv.length(); add_dent(to_local(at), global_basis.inverse() * dv)
+	var s := dv.length(); var into := global_basis.inverse() * dv; add_dent(skin(to_local(at), into, size) if absf(into.y) < s * 0.7 else to_local(at), into)
 	health = maxf(0.0, health - maxf(0.0, s - 1.5) * 0.020)
 	var l := to_local(at)
 	if l.z < -size.z * 0.25 and s > 3.0: pull = clampf(pull + signf(l.x) * s * 0.0011, -0.035, 0.035)
 	crashed.emit(s, at, who, dv)
 
+# the blow is known one step late, when both cars have moved on: put it back on the outside of the body, where the push came from
+static func skin(l: Vector3, push: Vector3, z: Vector3) -> Vector3:
+	var o := l
+	if absf(push.z) > absf(push.x) * 1.2: o.z = -signf(push.z) * z.z * 0.485
+	else: o.x = -signf(push.x) * z.x * 0.48
+	return Vector3(clampf(o.x, -z.x * 0.5, z.x * 0.5), clampf(o.y, 0.25, z.y), clampf(o.z, -z.z * 0.5, z.z * 0.5))
 func add_dent(l: Vector3, push: Vector3) -> void:
-	var s := push.length(); var depth := clampf((s - 0.6) * 0.030, 0.0, 0.42); var rad := clampf(0.38 + s * 0.055, 0.38, 1.25)
+	var s := push.length(); var depth := clampf((s - 0.6) * 0.042, 0.0, 0.50); var rad := clampf(0.38 + s * 0.055, 0.38, 1.25)
 	# old dent close by grows instead of using a new place
 	for q in dents:
 		if (q[0] as Vector3).distance_to(l) < rad * 0.5:
-			q[2] = (q[2] + push.normalized() * depth * 0.6).limit_length(0.48); q[3] = minf(1.0, q[3] + s * 0.06); q[1] = maxf(q[1], rad); _send_dents(); return
+			q[2] = (q[2] + push.normalized() * depth * 0.6).limit_length(0.56); q[3] = minf(1.0, q[3] + s * 0.06); q[1] = maxf(q[1], rad); _send_dents(); return
 	if dents.size() >= 10:
 		dents.sort_custom(func(a, b): return a[2].length() > b[2].length()); dents.pop_back()
-	dents.append([l, rad, push.normalized() * depth, clampf(s * 0.10, 0.12, 1.0)]); _send_dents()
+	dents.append([l, rad, push.normalized() * depth, clampf(s * 0.13, 0.12, 1.0)]); _send_dents()
 func _send_dents() -> void:
 	var a := PackedVector4Array(); var b := PackedVector4Array(); a.resize(10); b.resize(10)
 	for i in dents.size():

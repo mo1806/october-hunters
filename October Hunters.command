@@ -1,2 +1,3 @@
 #!/bin/zsh
-exec /Users/mohamedhany/Games/OctoberHunters/dev/godot_nvk.sh res://dev/watch.tscn
+# Opens October Hunters
+open "/Users/mohamedhany/Games/OctoberHunters/build/mac/October Hunters.app"

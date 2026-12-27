@@ -16,15 +16,17 @@ func _ready() -> void:
 		for n in a: f.call(n)
 		say(t, await ms())
 		for n in a: g.call(n)
-	await off.call("traffic script off", [r.traffic], func(n): n.set_physics_process(false), func(n): n.set_physics_process(true))
-	await off.call("npc process off", r.traffic.cars, func(n): n.set_process(false), func(n): n.set_process(true))
-	await off.call("car physics script off", r.racers.map(func(q): return q.car), func(n): n.set_physics_process(false), func(n): n.set_physics_process(true))
-	await off.call("rivals off", r.racers.map(func(q): return q.brain), func(n): n.set_physics_process(false), func(n): n.set_physics_process(true))
-	await off.call("items off", [r.items], func(n): n.set_physics_process(false); n.set_process(false), func(n): n.set_physics_process(true); n.set_process(true))
-	await off.call("race off", [r], func(n): n.set_physics_process(false); n.set_process(false), func(n): n.set_physics_process(true); n.set_process(true))
-	await off.call("voices off", r.voices.values(), func(n): n.set_process(false), func(n): n.set_process(true))
-	await off.call("hud off", r.huds.values(), func(n): n.set_process(false), func(n): n.set_process(true))
-	await off.call("world out", [m.world], func(n): n.visible = false, func(n): n.visible = true)
-	await off.call("interpolation off", [0], func(_n): get_tree().physics_interpolation = false, func(_n): get_tree().physics_interpolation = true)
-	await off.call("all disabled", [r], func(n): n.process_mode = PROCESS_MODE_DISABLED, func(n): n.process_mode = PROCESS_MODE_PAUSABLE)
+	var e: Environment; var sun: DirectionalLight3D
+	for n in m.world.get_children():
+		if n is WorldEnvironment: e = n.environment
+		if n is DirectionalLight3D: sun = n
+	var put := func(t: String, p: String, v: Variant) -> void:
+		var o: Variant = e.get(p); e.set(p, v); say(t, await ms()); e.set(p, o)
+	await put.call("no sdfgi", "sdfgi_enabled", false); await put.call("sdfgi cell 0.8", "sdfgi_min_cell_size", 0.8); say("racing again", await ms())
+	e.sdfgi_enabled = false; await put.call("no sdfgi, no ssr", "ssr_enabled", false); await put.call("no sdfgi, no ssao", "ssao_enabled", false)
+	await off.call("nosd traffic hidden", [r.traffic], func(n): n.visible = false, func(n): n.visible = true)
+	await off.call("nosd shadows off", [sun], func(n): n.shadow_enabled = false, func(n): n.shadow_enabled = true)
+	await off.call("nosd interpolation off", [0], func(_n): get_tree().physics_interpolation = false, func(_n): get_tree().physics_interpolation = true)
+	await off.call("nosd race disabled", [r], func(n): n.process_mode = PROCESS_MODE_DISABLED, func(n): n.process_mode = PROCESS_MODE_PAUSABLE)
+	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; get_viewport().use_taa = true; say("nosd taa not fsr2", await ms())
 	get_tree().quit()

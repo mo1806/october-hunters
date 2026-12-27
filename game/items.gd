@@ -8,6 +8,7 @@ var race: Node
 var shots: Array = []           # flying things
 var slicks: Array = []          # things lying on the road
 var boxes: Array = []
+var soon: Array = []            # throws whose arm is still swinging: [racer, kind, dir, aim, seconds]
 var rng := RandomNumberGenerator.new()
 func setup(seed_: int) -> void:
 	rng.seed = seed_; var m := BoxMesh.new(); m.size = Vector3(0.85, 0.62, 0.6); var red := Build.flat(Color(0.62, 0.02, 0.02), 0.35); red.emission_enabled = true; red.emission = Color(0.8, 0.05, 0.02); red.emission_energy_multiplier = 0.8; m.material = red
@@ -31,9 +32,18 @@ func give(r: Racer, what := "") -> void:
 # dir 1 = forwards, -1 = backwards; `aim` = free direction of a passenger
 func throw(r: Racer, dir: float, aim := Vector3.ZERO) -> void:
 	if r.item == "" or r.wait > 0 or r.left <= 0: return
-	var kind = r.item; r.left -= 1; r.wait = 0.35
+	var kind = r.item; r.left -= 1; r.wait = 0.75
 	if r.left == 0: r.item = ""
-	var c = r.car; var fw = -c.global_basis.z; var from = c.to_global(Vector3(c.size.x * 0.5 + 0.15, c.size.y * 0.75, -0.1)); var v: Vector3
+	var p: Person = r.car.mate if r.car.mate else r.car.pilot
+	if p:
+		var w: Vector3 = aim
+		if w == Vector3.ZERO:
+			w = -r.car.global_basis.z * dir; var o := target(r, dir, 40.0)
+			if o: w = (o.car.global_position - r.car.global_position).normalized()
+		p.give(mesh_of(kind), mat_of(kind)); p.throw(p.global_basis.inverse() * w); soon.append([r, kind, dir, aim, Person.RELEASE])
+	else: _let_go(r, kind, dir, aim)
+func _let_go(r: Racer, kind: String, dir: float, aim: Vector3) -> void:
+	var c = r.car; var p: Person = c.mate if c.mate else c.pilot; var fw = -c.global_basis.z; var from = c.to_global(Vector3(c.size.x * 0.5 + 0.15, c.size.y * 0.75, -0.1)); var v: Vector3
 	if aim != Vector3.ZERO: v = c.linear_velocity + aim * 30.0 + Vector3.UP * 1.5; from = c.to_global(Vector3(signf((c.global_basis.inverse() * aim).x + 0.001) * (c.size.x * 0.5 + 0.15), c.size.y * 0.75, -0.1))
 	elif dir > 0:
 		v = c.linear_velocity + fw * 26.0 + Vector3.UP * 3.0
@@ -44,6 +54,7 @@ func throw(r: Racer, dir: float, aim := Vector3.ZERO) -> void:
 		if kind in ["egg", "tomato"]:
 			var t = target(r, -1.0, 35.0)
 			v = lead(from, t.car, c.linear_velocity) if t else c.linear_velocity - fw * 18.0 + Vector3.UP * 3.0
+	if p and (aim != Vector3.ZERO or dir > 0 or kind in ["egg", "tomato"]): from = p.hand()
 	race.net_throw(r, kind, from, v); launch(r, kind, from, v)
 func lead(from: Vector3, t: Car, own: Vector3) -> Vector3:
 	var to := t.global_position + Vector3.UP * 0.9 - from; var time := clampf(to.length() / 30.0, 0.15, 1.6); to += t.linear_velocity * time
@@ -55,13 +66,24 @@ func target(r: Racer, dir: float, far: float) -> Racer:
 		if o != r and d > 2.0 and d < bd: bd = d; best = o
 	return best
 func launch(r: Racer, kind: String, from: Vector3, v: Vector3) -> void:
-	var m := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = 0.07; s.height = 0.17; m.mesh = s
-	match kind:
-		"egg": m.material_override = Build.flat(Color(0.85, 0.78, 0.68), 0.4)
-		"tomato": s.radius = 0.09; s.height = 0.16; m.material_override = Build.flat(Color(0.6, 0.02, 0.01), 0.25)
-		_:
-			var b := CylinderMesh.new(); b.top_radius = 0.17; b.bottom_radius = 0.14; b.height = 0.34; m.mesh = b; m.material_override = Build.flat({"oil": Color(0.02, 0.02, 0.02), "nails": Color(0.4, 0.4, 0.42), "water": Color(0.05, 0.2, 0.5), "smoke": Color(0.25, 0.27, 0.2)}[kind], 0.35, 0.5)
+	var m := MeshInstance3D.new(); m.mesh = mesh_of(kind); m.material_override = mat_of(kind)
+	if not r.local:   # somebody else's throw: show the arm too
+		var p: Person = r.car.mate if r.car.mate else r.car.pilot
+		if p: p.give(m.mesh, m.material_override); p.throw(p.global_basis.inverse() * (v - r.car.linear_velocity)); p.t_throw = 0.12; p.out = 0.8
 	add_child(m); m.global_position = from; m.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF; shots.append({"by": r, "kind": kind, "v": v, "n": m, "t": 0.0}); race.snd("throw", r, from)
+static var made := {}
+static func mesh_of(kind: String) -> Mesh:
+	if made.has(kind): return made[kind]
+	var m: Mesh
+	if kind in ["egg", "tomato"]:
+		var s := SphereMesh.new(); s.radius = 0.055 if kind == "egg" else 0.065; s.height = 0.14 if kind == "egg" else 0.115; s.radial_segments = 20; s.rings = 10; m = s
+	else:
+		var b := CylinderMesh.new(); b.top_radius = 0.13; b.bottom_radius = 0.10; b.height = 0.26; b.radial_segments = 24; m = b
+		if kind == "smoke": b.top_radius = 0.05; b.bottom_radius = 0.05; b.height = 0.20
+	made[kind] = m; return m
+static func mat_of(kind: String) -> Material:
+	if not made.has("_" + kind): made["_" + kind] = Build.flat({"egg": Color(0.85, 0.72, 0.58), "tomato": Color(0.6, 0.02, 0.01), "oil": Color(0.02, 0.02, 0.02), "nails": Color(0.4, 0.4, 0.42), "water": Color(0.05, 0.2, 0.5), "smoke": Color(0.25, 0.27, 0.2)}[kind], 0.4 if kind == "egg" else 0.3)
+	return made["_" + kind]
 func bot(r: Racer) -> void:
 	var f = target(r, 1.0, 32.0); var b = target(r, -1.0, 28.0)
 	if r.item in ["egg", "tomato"]:
@@ -69,6 +91,9 @@ func bot(r: Racer) -> void:
 		elif b: throw(r, -1.0)
 	elif b: throw(r, -1.0)
 func _physics_process(d: float) -> void:
+	for i in range(soon.size() - 1, -1, -1):
+		soon[i][4] -= d
+		if soon[i][4] <= 0: var w: Array = soon[i]; soon.remove_at(i); _let_go(w[0], w[1], w[2], w[3])
 	var space := get_world_3d().direct_space_state
 	for i in range(shots.size() - 1, -1, -1):
 		var q: Dictionary = shots[i]; q.t += d; q.v += Vector3.DOWN * 9.81 * d; var a: Vector3 = q.n.global_position; var b: Vector3 = a + q.v * d
@@ -149,5 +174,5 @@ func hurt(r: Racer, kind: String, by: Racer) -> void:
 	if kind == "oil": r.car.angular_velocity.y += [-1.0, 1.0][randi() % 2] * 1.1
 	if r.human: race.say(r, ALL[kind].say, Color(1, 0.55, 0.3)); race.stain_screen(r, kind)
 	if by and by != r:
-		if by.human and by.local: by.score += 250; by.car.nitro = minf(1, by.car.nitro + 0.15); race.say(by, "إصابة! " + r.name, Color(0.5, 1, 0.5))
+		if by.human and by.local: by.score += 250; by.car.cheer(); by.car.nitro = minf(1, by.car.nitro + 0.15); race.say(by, "إصابة! " + r.name, Color(0.5, 1, 0.5))
 		race.net_scored(by, r)
