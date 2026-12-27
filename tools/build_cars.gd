@@ -121,15 +121,18 @@ func build(name_: String, o: Dictionary) -> void:
 			out[key] = [V, N, U, I]
 	var car := Node3D.new(); car.name = name_; var tris := 0; var mats := {}
 	for w in 5:
-		var im := ImporterMesh.new(); var any := false
+		var im := ImporterMesh.new(); var any := false; var one := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedInt32Array()]
 		for key in out:
 			if key[0] != w: continue
 			var e: Array = out[key]; var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = e[0]; ar[Mesh.ARRAY_NORMAL] = e[1]; ar[Mesh.ARRAY_TEX_UV] = e[2]; ar[Mesh.ARRAY_INDEX] = e[3]; tris += e[3].size() / 3
 			var mk := [key[1], w > 0]
+			if o.has("dark") and merge(one, key[1], e, o, W[w - 1][1] if w else 0.0): any = true; continue
 			if not mats.has(mk): mats[mk] = material(key[1], o, w > 0)
 			if (key[1] is BaseMaterial3D) and key[1].normal_texture:
 				var tl := SurfaceTool.new(); tl.create_from_arrays(ar); tl.generate_tangents(); ar = tl.commit_to_arrays()
 			im.add_surface(Mesh.PRIMITIVE_TRIANGLES, ar, [], {}, mats[mk], key[1].resource_name if key[1] else ""); any = true
+		if one[4].size():
+			var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = one[0]; ar[Mesh.ARRAY_NORMAL] = one[1]; ar[Mesh.ARRAY_COLOR] = one[2]; ar[Mesh.ARRAY_TEX_UV] = one[3]; ar[Mesh.ARRAY_INDEX] = one[4]; var s1 := ShaderMaterial.new(); s1.shader = preload("res://shaders/car_one.gdshader"); s1.set_meta("kind", "paint"); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, ar, [], {}, s1, "one")
 		if not any: print("  EMPTY part ", w); continue
 		im.generate_lods(60, 25, [])
 		var mi := MeshInstance3D.new(); mi.mesh = im.get_mesh(); mi.name = ["Body", "FL", "FR", "RL", "RR"][w]
@@ -152,6 +155,16 @@ func build(name_: String, o: Dictionary) -> void:
 	car.set_meta("wheels", W); car.set_meta("size", box.size * k); car.set_meta("hull", hull)
 	var ps := PackedScene.new(); ps.pack(car); var err := ResourceSaver.save(ps, "res://assets/cars/%s.scn" % name_, ResourceSaver.FLAG_COMPRESS)
 	print("%s size %.2v tris %d mats %d wheels %s save %d  %d ms" % [name_, box.size * k, tris, mats.size(), W.map(func(q): return "%.2v r%.2f w%.2f" % q), err, Time.get_ticks_msec() - t0]); root.queue_free()
+# all plain colours of a traffic car go into one surface: one draw instead of up to forty. False = has a picture, keeps its own
+func merge(one: Array, m: Material, e: Array, o: Dictionary, radius: float) -> bool:
+	var s := material(m, o, radius > 0.0); var b := m as BaseMaterial3D
+	if s.get_shader_parameter("alb") != null: return false
+	var kind: String = s.get_meta("kind"); var c: Color = s.get_shader_parameter("col") if s.get_shader_parameter("col") else Color(0.5, 0.5, 0.5); var rough: float = s.get_shader_parameter("rough") if s.get_shader_parameter("rough") != null else 0.6; var metal: float = s.get_shader_parameter("metal") if s.get_shader_parameter("metal") != null else 0.0
+	c = c.srgb_to_linear(); c.a = 1.0 if kind == "paint" else 0.0; var V: PackedVector3Array = one[0]; var N: PackedVector3Array = one[1]; var C: PackedColorArray = one[2]; var U: PackedVector2Array = one[3]; var I: PackedInt32Array = one[4]; var at := V.size()
+	for i in e[0].size():
+		var q: Vector3 = e[0][i]; var tyre := radius > 0.0 and Vector2(q.y, q.z).length() > radius * 0.70; V.append(q); N.append(e[1][i]); C.append(Color(0.022, 0.022, 0.024, 0) if tyre else c); U.append(Vector2(0.88, 0.0) if tyre else Vector2(clampf(rough, 0.05, 1.0), metal))
+	for j in e[3]: I.append(j + at)
+	one[0] = V; one[1] = N; one[2] = C; one[3] = U; one[4] = I; return true
 const S6 := [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(0.5, 0.5, 0), Vector3(0, 0.5, 0.5), Vector3(0.5, 0, 0.5), Vector3(0.34, 0.33, 0.33), Vector3(0.6, 0.2, 0.2), Vector3(0.2, 0.6, 0.2), Vector3(0.2, 0.2, 0.6), Vector3(0.75, 0.25, 0), Vector3(0.25, 0.75, 0), Vector3(0, 0.75, 0.25), Vector3(0, 0.25, 0.75), Vector3(0.75, 0, 0.25), Vector3(0.25, 0, 0.75)]
 # the whole car as one light mesh with its colours in the vertices. shade: without the glass, only to throw a shadow
 func far(out: Dictionary, W: Array, o: Dictionary, shade: bool) -> ArrayMesh:

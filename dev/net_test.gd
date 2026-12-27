@@ -9,6 +9,9 @@ func _ready() -> void:
 	var r: Race = m.race; print(me, " in race, waiting")
 	if a.has("--ride"): ride(m, r)
 	if a.has("--host") and a.has("--give"): get_tree().create_timer(3.0).timeout.connect(func(): r.items.give(r.racers[0], "egg"))
+	if a.has("--hit") and a.has("--host"):   # our car is hit twice: everybody must see it
+		for q in [[4.0, "oil"], [9.0, "egg"]]: get_tree().create_timer(q[0]).timeout.connect(func(): r.racers[0].immune = 0; r.items.hurt(r.racers[0], q[1], null); print("HOST hit by ", q[1]))
+	if a.has("--hit"): watch_hits(me, r)
 	var end := float(a[a.find("--secs") + 1]) if a.has("--secs") else 20.0; var say := 5.0
 	while is_instance_valid(r) and r.clock < end:
 		await get_tree().process_frame
@@ -23,3 +26,13 @@ func ride(m: Node, r: Race) -> void:   # a passenger who throws whatever the dri
 	while is_instance_valid(r):
 		await get_tree().create_timer(1.0).timeout
 		if is_instance_valid(r) and r.mate_seat and r.mate_seat.item != "": print("RIDER throws ", r.mate_seat.item, " left ", r.mate_seat.left); m.net.ask_throw(r.racers.find(r.mate_seat), 1.0, Vector3(0.3, 0.1, -1).normalized())
+
+func watch_hits(me: String, r: Race) -> void:
+	var was := false; var goo := false
+	while is_instance_valid(r):
+		await get_tree().process_frame
+		if not is_instance_valid(r): return
+		var t: Trip = r.racers[0].car.trip; var on := t != null and t.on()
+		if on != was: was = on; print("%s sees host car %s at %.2f, looks %s" % [me, "trip " + t.kind if on else "steady", r.clock, r.racers[0].look if "look" in r.racers[0] else "?"])
+		for h: Hud in r.huds.values():
+			if h.goo and h.goo.visible != goo: goo = h.goo.visible; print("%s view covered %s at %.2f" % [me, goo, r.clock])

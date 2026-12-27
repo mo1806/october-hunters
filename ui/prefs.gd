@@ -35,6 +35,11 @@ static func ups() -> Array:
 	if has.has("SCALING_3D_MODE_DLSS") and OS.has_feature("windows") and Engine.has_singleton("Streamline") and "NVIDIA" in RenderingServer.get_video_adapter_name().to_upper(): o.append(6)
 	return o
 static func can_make_frames(vp: Viewport) -> bool: return "frame_generation" in vp and ups().size() > 2
+static func halve(w: Node3D) -> void:   # two pictures at once: shorter shadows, no working mirrors
+	Cabin.mirrors = false
+	for n in w.get_children():
+		if n is DirectionalLight3D: n.directional_shadow_mode = mini(n.directional_shadow_mode, 1) as DirectionalLight3D.ShadowMode; n.directional_shadow_max_distance *= 0.6
+		if n is WorldEnvironment: n.environment.ssr_enabled = false; n.environment.sdfgi_enabled = false; n.environment.ssil_enabled = false
 static func apply(w: Node3D, vp: Viewport) -> void:
 	var q: int = d.quality; var phone := OS.has_feature("mobile"); var desk := RenderingServer.get_current_rendering_method() == "forward_plus"; var gen: bool = d.frames and can_make_frames(vp)
 	if not phone and DisplayServer.get_name() != "headless":

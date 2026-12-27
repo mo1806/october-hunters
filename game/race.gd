@@ -72,17 +72,18 @@ func _dress(r: Racer) -> void:   # smoke and flames
 			var p: GPUParticles3D = Fx.tyre_smoke() if k == "smoke" else Fx.dust(); c.add_child(p); p.position = c.wheels[i].at - Vector3(0, c.wheels[i].r * 0.8, 0); out[k + str(i)] = p
 	var f := Fx.flame(); c.add_child(f); f.position = Vector3(c.size.x * 0.28, 0.32, c.size.z * 0.5); out.fire = f; var e := Fx.engine_smoke(); c.add_child(e); e.position = Vector3(0, 0.95, -c.size.z * 0.34); out.hot = e; c.set_meta("fx", out)
 	if not (r.human and r.local):
-		var l := Label3D.new(); l.text = r.name; l.font = world.font; l.font_size = 48; l.pixel_size = 0.006; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.position = Vector3(0, c.size.y + 0.55, 0); l.modulate = Color(1, 0.9, 0.6) if r.human else Color(1, 1, 1, 0.8); l.outline_size = 10; l.visibility_range_end = 130; c.add_child(l)
+		var l := Label3D.new(); l.text = r.name; l.font = world.font; l.font_size = 48; l.pixel_size = 0.006; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.position = Vector3(0, c.size.y + 0.55, 0); l.modulate = Color(1, 0.9, 0.6) if r.human else Color(1, 1, 1, 0.8); l.outline_size = 10; l.visibility_range_begin = 9.0; l.visibility_range_end = 130; c.add_child(l)
 func _views(shown: Array) -> void:
 	views = Control.new(); views.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); views.mouse_filter = Control.MOUSE_FILTER_IGNORE; var layer := CanvasLayer.new(); add_child(layer); layer.add_child(views); var root := get_viewport()
 	for i in shown.size():
 		var r: Racer = shown[i]; var cam := Chase.new(); cam.target = r.car; cam.driver = r.brain if r.brain is Driver else null; cams[r] = cam; cam.aboard = r.brain == null; var hud := Hud.new(); hud.race = self; hud.r = r; huds[r] = hud
 		if shown.size() == 1: add_child(cam); cam.make_current(); views.add_child(hud); hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		else:
-			var box := SubViewportContainer.new(); box.stretch = true; box.anchor_right = 1; box.anchor_top = i * 0.5; box.anchor_bottom = i * 0.5 + 0.5; box.offset_top = 1 if i else 0; box.offset_bottom = 0 if i else -1; views.add_child(box); var sv := SubViewport.new(); box.add_child(sv); sv.world_3d = root.world_3d; sv.scaling_3d_mode = root.scaling_3d_mode; sv.scaling_3d_scale = root.scaling_3d_scale; sv.use_taa = root.use_taa; sv.positional_shadow_atlas_size = 0; sv.audio_listener_enable_3d = i == 0; sv.mesh_lod_threshold = 2.0
+			var box := SubViewportContainer.new(); box.stretch = true; box.anchor_right = 1; box.anchor_top = i * 0.5; box.anchor_bottom = i * 0.5 + 0.5; box.offset_top = 1 if i else 0; box.offset_bottom = 0 if i else -1; views.add_child(box); var sv := SubViewport.new(); box.add_child(sv); sv.world_3d = root.world_3d; sv.scaling_3d_mode = root.scaling_3d_mode; sv.scaling_3d_scale = root.scaling_3d_scale; sv.use_taa = root.use_taa; sv.positional_shadow_atlas_size = 0; sv.audio_listener_enable_3d = i == 0; sv.mesh_lod_threshold = root.mesh_lod_threshold * 2.0
 			sv.add_child(cam); cam.make_current(); sv.add_child(hud); hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); hud.small = true
-	if shown.size() > 1: root.disable_3d = true
-func _exit_tree() -> void: get_viewport().disable_3d = false
+	if shown.size() > 1: root.disable_3d = true; Prefs.halve(world)
+func _exit_tree() -> void:
+	if get_viewport().disable_3d: get_viewport().disable_3d = false; Prefs.apply(world, get_viewport())
 func start() -> void: state = "count"; count = 4.0
 
 func of(c: Object) -> Racer:
