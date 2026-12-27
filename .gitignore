@@ -1,0 +1,6 @@
+.godot/
+build/
+*.tmp
+assets/tex/
+assets/models/
+assets/sky/

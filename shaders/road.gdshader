@@ -1,0 +1,57 @@
+shader_type spatial;
+// Asphalt with tyre-polished tracks, oil, patches and worn lane paint. UV = metres across (x) and along (y).
+uniform sampler2D alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D nor : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D arm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D macro : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
+uniform float half_width = 7.2;
+uniform int lanes = 4;
+uniform float tile = 2.6;
+uniform vec3 tint : source_color = vec3(0.80, 0.79, 0.77);
+float band(float d, float w) { float a = fwidth(d) + 0.004; return 1.0 - smoothstep(w - a, w + a, abs(d)); }
+void fragment() {
+	vec2 m = UV;
+	vec2 uv = m / tile;
+	float n1 = texture(noise, m / 23.0).r;
+	float n2 = texture(noise, m / vec2(5.0, 61.0)).r;
+	float n3 = texture(noise, m / 1.7).r;
+	// a second, rotated copy hides the tiling
+	vec2 uv2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * uv * 0.73;
+	float k = smoothstep(0.42, 0.58, n1);
+	vec3 c = mix(texture(alb, uv).rgb, texture(alb, uv2).rgb, k);
+	vec3 a = mix(texture(arm, uv).rgb, texture(arm, uv2).rgb, k);
+	vec3 nm = mix(texture(nor, uv).rgb, texture(nor, uv2).rgb, k);
+	float mac = dot(texture(macro, m / vec2(17.0, 41.0)).rgb, vec3(0.333));
+	c = mix(c, vec3(dot(c, vec3(0.30, 0.59, 0.11))), 0.62);
+	c *= tint * mix(0.75, 1.3, mac * 1.6) * mix(0.85, 1.12, n1);
+	float lw = 2.0 * half_width / float(lanes);
+	float lx = fract((m.x + half_width) / lw) * lw - lw * 0.5;
+	float inside = step(abs(m.x), half_width);
+	float track = exp(-pow((abs(lx) - 0.78) / 0.30, 2.0)) * inside * (0.55 + 0.6 * n2);
+	float oil = exp(-pow(lx / 0.34, 2.0)) * inside * smoothstep(0.35, 0.75, n2);
+	c *= 1.0 - 0.20 * track - 0.30 * oil;
+	float rough = clamp(a.g * 1.02 - 0.17 * track - 0.12 * oil, 0.32, 1.0);
+	// repair patches
+	vec2 cell = floor(m / vec2(3.6, 19.0));
+	float h = fract(sin(dot(cell, vec2(12.99, 78.23))) * 43758.5);
+	vec2 q = fract(m / vec2(3.6, 19.0));
+	float patch_m = step(0.90, h) * smoothstep(0.10, 0.115, q.x) * smoothstep(0.90, 0.885, q.x) * smoothstep(0.1, 0.103, q.y) * smoothstep(0.1 + 0.7 * fract(h * 97.0), 0.097 + 0.7 * fract(h * 97.0), q.y);
+	c = mix(c, c * 0.62, patch_m);
+	// paint
+	float edge = band(abs(m.x) - (half_width - 0.05), 0.075);
+	float dl = abs(fract((m.x + half_width) / lw + 0.5) - 0.5) * lw;
+	float dash = step(fract(m.y / 12.0), 0.34) * inside * step(abs(m.x), half_width - 1.0);
+	float paint = max(edge, band(dl, 0.075) * dash);
+	float wear = smoothstep(0.30, 0.62, n3 * 0.55 + n1 * 0.35 + a.r * 0.25 - 0.10 * track);
+	paint *= mix(0.25, 0.92, wear);
+	vec3 pc = mix(vec3(0.74, 0.73, 0.69), vec3(0.72, 0.52, 0.12), step(m.x, 0.0) * edge);
+	c = mix(c, pc * (0.72 + 0.35 * n3), paint);
+	rough = mix(rough, 0.58, paint);
+	// wind-blown sand gathers at the kerbs
+	float sand = smoothstep(half_width - 0.6, half_width + 1.1, abs(m.x) + (n3 - 0.5) * 0.35 + (n1 - 0.5) * 1.5);
+	c = mix(c, vec3(0.36, 0.29, 0.20) * (0.8 + 0.4 * n3), sand * 0.55);
+	rough = mix(rough, 0.95, sand);
+	ALBEDO = c; ROUGHNESS = rough; AO = a.r; SPECULAR = 0.45;
+	NORMAL_MAP = nm; NORMAL_MAP_DEPTH = mix(0.9, 0.35, max(paint, sand * 0.6));
+}

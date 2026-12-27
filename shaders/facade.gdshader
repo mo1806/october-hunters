@@ -1,0 +1,26 @@
+shader_type spatial;
+// Plaster walls with recessed windows. UV = metres along the wall and up.
+uniform sampler2D wall : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D wall_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
+uniform vec3 tint : source_color = vec3(0.86, 0.76, 0.60);
+uniform float floor_h = 3.3;
+uniform float bay = 3.4;
+uniform vec2 win = vec2(0.5, 0.52);
+uniform float glass = 0.0;
+void fragment() {
+	vec2 g = UV / vec2(bay, floor_h); vec2 id = floor(g); vec2 f = fract(g) - 0.5;
+	vec2 w = mix(win, vec2(0.95, 0.90), glass) * 0.5;
+	vec2 e = fwidth(g) + 0.004;
+	vec2 in2 = 1.0 - smoothstep(w - e, w + e, abs(f)); float inw = in2.x * in2.y;
+	vec2 fr = 1.0 - smoothstep(w - 0.03 - e, w - 0.03 + e, abs(f)); float pane = fr.x * fr.y * (1.0 - (1.0 - smoothstep(0.008, 0.008 + e.x, abs(f.x))) * (1.0 - glass));
+	float r = fract(sin(dot(id, vec2(41.3, 17.7))) * 4375.5);
+	float grime = texture(noise, UV / vec2(9.0, 23.0)).r;
+	vec3 c = texture(wall, UV / 3.0).rgb * tint * 1.5 * mix(0.72, 1.08, grime);
+	c *= 1.0 - 0.28 * smoothstep(0.42, 0.5, abs(f.y)) * (1.0 - glass);
+	c = mix(c, vec3(0.30, 0.29, 0.27), inw);
+	vec3 gl = mix(vec3(0.018, 0.026, 0.034), vec3(0.16, 0.14, 0.11), step(0.72, r) * (1.0 - glass));
+	ALBEDO = mix(c, gl, pane); METALLIC = 0.0; SPECULAR = mix(0.4, 0.9, pane);
+	ROUGHNESS = mix(0.88, 0.07 + 0.06 * r, pane);
+	NORMAL_MAP = mix(texture(wall_n, UV / 3.0).rgb, vec3(0.5 + (r - 0.5) * 0.012, 0.5, 1.0), inw);
+}
