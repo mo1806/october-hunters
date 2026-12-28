@@ -83,9 +83,10 @@ func eye() -> Vector3: var h: Transform3D = G[ix["Head"]]; return h.origin + Vec
 func give(mesh: Mesh, mat: Material) -> void: hand_item.mesh = mesh; hand_item.material_override = mat
 # a still copy for far traffic: one mesh, no skeleton work
 static var stills := {}
-static func still(w: String) -> Mesh:
-	if stills.has(w): return stills[w]
-	var p := Person.make(w, false); (Engine.get_main_loop() as SceneTree).root.add_child(p); p.set_process(false); p.pose(0.001); var m: MeshInstance3D
+static func still(w: String, stand := -1) -> Mesh:   # stand: 0 to 3 = on the feet in that stance
+	var name_ := w if stand < 0 else w + str(stand)
+	if stills.has(name_): return stills[name_]
+	var p := Person.make(w, false); p.stands = stand >= 0; p.stance = maxi(0, stand); (Engine.get_main_loop() as SceneTree).root.add_child(p); p.set_process(false); p.pose(0.001); var m: MeshInstance3D
 	for q: MeshInstance3D in p.skel.find_children("*", "MeshInstance3D", true, false):
 		if q.skin: m = q
 	var o := ArrayMesh.new(); var bt := []
@@ -103,7 +104,7 @@ static func still(w: String) -> Mesh:
 			vs[q] = v; ns[q] = nn.normalized()
 		a[Mesh.ARRAY_VERTEX] = vs; a[Mesh.ARRAY_NORMAL] = ns; a[Mesh.ARRAY_BONES] = null; a[Mesh.ARRAY_WEIGHTS] = null; a[Mesh.ARRAY_TANGENT] = null
 		o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var mt: StandardMaterial3D = m.get_surface_override_material(k).duplicate(); mt.normal_enabled = false; o.surface_set_material(k, mt)
-	stills[w] = o; p.queue_free(); return o
+	stills[name_] = o; p.queue_free(); return o
 func hand() -> Vector3: return to_global((G[ix["R Hand" if rides else "L Hand"]] as Transform3D).origin) if not G.is_empty() else global_position
 func _process(d: float) -> void:
 	clock += d; t_throw += d

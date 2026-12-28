@@ -48,6 +48,7 @@ func _ready() -> void:
 		var t1 := Time.get_ticks_msec(); Merge.run(self); print("merge ", Time.get_ticks_msec() - t1, " ms"); built.emit(0.94); await get_tree().process_frame
 		var t := Time.get_ticks_msec(); Colliders.build(self); print("colliders ", Time.get_ticks_msec() - t, " ms")
 		var probe := ReflectionProbe.new(); probe.size = Vector3(16000, 60, 16000); probe.position = at(150, 0, 2.2); probe.max_distance = 400; probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.enable_shadows = true; add_child(probe)
+		t = Time.get_ticks_msec(); Walkers.build(self); print("walkers ", Time.get_ticks_msec() - t, " ms")
 		var mo := Mono.new(W); add_child(mo); built.emit(1.0); return
 	_car("res://assets/cars/CarConcept.glb", Vector3.ZERO)
 	put_car(3130.0, -1.8)

@@ -6,6 +6,7 @@ uniform sampler2D arm : hint_default_white, filter_linear_mipmap_anisotropic, re
 uniform sampler2D macro : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 global uniform float wet;
+global uniform float night;
 uniform float half_width = 7.2;
 uniform int lanes = 4;
 uniform float tile = 2.6;
@@ -47,6 +48,13 @@ void fragment() {
 	vec2 q = fract(m / vec2(3.6, 19.0));
 	float patch_m = step(0.90, h) * smoothstep(0.10, 0.115, q.x) * smoothstep(0.90, 0.885, q.x) * smoothstep(0.1, 0.103, q.y) * smoothstep(0.1 + 0.7 * fract(h * 97.0), 0.097 + 0.7 * fract(h * 97.0), q.y);
 	c = mix(c, c * 0.62, patch_m);
+	if (close) {   // cracks where the surface is old, and black lines left by hard braking
+		float old = smoothstep(0.46, 0.56, texture(noise, m / vec2(31.0, 47.0) + 0.61).r) * inside; float fade = 1.0 - smoothstep(18.0, 50.0, -VERTEX.z);
+		float r1 = abs(textureGrad(noise, m / vec2(4.3, 7.1), dx / vec2(4.3, 7.1), dy / vec2(4.3, 7.1)).r + (n3 - 0.5) * 0.10 - 0.5); float crack = (1.0 - smoothstep(0.010, 0.026, r1)) * old * fade;
+		c *= 1.0 - 0.72 * crack; rough = mix(rough, 1.0, crack * 0.6);
+		vec2 sc = vec2(floor((m.x + half_width) / lw), floor(m.y / 37.0)); float sh = fract(sin(dot(sc, vec2(41.3, 17.9))) * 9631.7); float sy = fract(m.y / 37.0); float bend = (sy - 0.3) * (fract(sh * 31.0) - 0.5) * 2.4;
+		float skid = step(0.74, sh) * inside * exp(-pow((abs(lx - bend) - 0.74) / 0.10, 2.0)) * smoothstep(0.08, 0.30, sy) * (1.0 - smoothstep(0.34 + 0.4 * fract(sh * 7.0), 0.38 + 0.4 * fract(sh * 7.0), sy)); c *= 1.0 - min(0.8, 0.95 * skid * (0.6 + 0.6 * n3));
+	}
 	// paint
 	float edge = band(abs(m.x) - (half_width - 0.05), 0.075);
 	float dl = abs(fract((m.x + half_width) / lw + 0.5) - 0.5) * lw;
@@ -65,6 +73,9 @@ void fragment() {
 	if (wet > 0.0) {   // a film of water, standing in the ruts and at the edges
 		float low = texture(noise, m / vec2(7.0, 26.0) + 0.37).r; float pool = smoothstep(0.50, 0.66, low * 0.75 + 0.28 * track + 0.35 * sand); c *= mix(0.62, 0.42, pool); rough = mix(max(0.16, rough * 0.42), 0.035, pool); dep *= mix(0.55, 0.04, pool); sp = 0.6;
 		if (close && -VERTEX.z < 22.0) { vec2 rp = m * 2.3; vec2 ri = floor(rp); float rh = fract(sin(dot(ri, vec2(12.99, 78.23))) * 43758.5); float t = fract(TIME * 1.7 + rh); float d = length(fract(rp) - 0.5 - 0.25 * (vec2(rh, fract(rh * 57.0)) - 0.5)); float ring = smoothstep(0.05, 0.0, abs(d - t * 0.42)) * (1.0 - t); c += 0.05 * ring; rough += 0.18 * ring; }
+	}
+	if (close && painted > 0.5) {   // reflectors between the dashes: they throw the headlights back
+		vec2 e = vec2(dl, (fract(m.y / 12.0) - 0.67) * 12.0); float st = step(abs(e.x), 0.055) * step(abs(e.y), 0.05) * inside * step(abs(m.x), half_width - 1.0); c = mix(c, vec3(0.80, 0.78, 0.70), st); EMISSION = vec3(1.0, 0.86, 0.55) * st * night * 1.6 * smoothstep(55.0, 12.0, -VERTEX.z);
 	}
 	ALBEDO = c; ROUGHNESS = rough; AO = a.r; SPECULAR = sp;
 	NORMAL_MAP = nm; NORMAL_MAP_DEPTH = dep;
