@@ -28,7 +28,8 @@ static func read() -> void:
 		if old: d.gi = d.quality == 3; d.v = 2
 	if not d.picked and not OS.has_feature("mobile"):   # first start of this version: choose for the card
 		d.quality = guess(); d.picked = true
-	d.quality = clampi(d.quality, 0, 2); d.view = clampi(d.view, 0, 3)
+	d.quality = clampi(d.quality, 0, 2); d.view = clampi(d.view, 0, 3); sane()
+static func sane() -> void:
 	if not Wallet.has(d.car): d.car = Wallet.FIRST[0]
 	if not Wallet.has(d.car2): d.car2 = Wallet.FIRST[1]
 	if not Person.LOOKS.has(d.look): d.look = "sport"
@@ -38,7 +39,7 @@ static func save() -> void:
 	if save_off: return
 	var c := ConfigFile.new()
 	for k in d: c.set_value("s", k, d[k])
-	c.save(FILE)
+	c.save(FILE); Account.touch()
 static func sound() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, d.volume))); var i := AudioServer.get_bus_index("Music")
 	if i > 0: AudioServer.set_bus_volume_db(i, linear_to_db(maxf(0.0001, d.music * 0.5)))

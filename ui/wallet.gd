@@ -1,21 +1,28 @@
 class_name Wallet
 # Coins and the cars that belong to the player. Kept apart from the settings so an older version of the game cannot wipe it.
-const FILE := "user://wallet.cfg"
 const FIRST := ["corolla22", "aveo"]
 static var coins := 0
 static var owned: Array = FIRST.duplicate()
 static var races := 0
 static var wins := 0
 static var loaded := false
-static func read() -> void:
-	loaded = true; var c := ConfigFile.new()
-	if c.load(FILE) != OK: return
-	coins = maxi(0, int(c.get_value("w", "coins", 0))); races = c.get_value("w", "races", 0); wins = c.get_value("w", "wins", 0); owned = FIRST.duplicate()
-	for id in c.get_value("w", "owned", []):
-		if Garage.SPECS.has(id) and not owned.has(id): owned.append(id)
+static var look := {}            # paint, rims and so on as they were with this wallet
+static func forget() -> void: coins = 0; races = 0; wins = 0; owned = FIRST.duplicate(); look = {}; Account.rev = 0; Account.base = {}; Account.sent = {}; Account.synced = ""; Account.ids = []
+static func read() -> void: loaded = true; Account.read(); read_file()
+static func read_file() -> void:
+	forget(); var c := ConfigFile.new()
+	if c.load(Account.file()) != OK: return
+	coins = maxi(0, int(c.get_value("w", "coins", 0))); races = c.get_value("w", "races", 0); wins = c.get_value("w", "wins", 0); look = c.get_value("w", "look", {}); own(c.get_value("w", "owned", []), true)
+	Account.rev = c.get_value("a", "rev", 0); Account.base = c.get_value("a", "base", {}); Account.sent = c.get_value("a", "sent", {}); Account.synced = c.get_value("a", "synced", ""); Account.ids = c.get_value("a", "ids", [])
+static func own(list: Array, only: bool) -> void:
+	if only: owned = FIRST.duplicate()
+	for id in list:
+		if id is String and Garage.SPECS.has(id) and not owned.has(id): owned.append(id)
 static func save() -> void:
-	if Prefs.save_off: return
-	var c := ConfigFile.new(); c.set_value("w", "coins", coins); c.set_value("w", "owned", owned); c.set_value("w", "races", races); c.set_value("w", "wins", wins); c.save(FILE)
+	if Account.quiet(): return
+	var c := ConfigFile.new(); c.set_value("w", "coins", coins); c.set_value("w", "owned", owned); c.set_value("w", "races", races); c.set_value("w", "wins", wins); c.set_value("w", "look", Account.look())
+	if Account.title != "": c.set_value("a", "rev", Account.rev); c.set_value("a", "base", Account.base); c.set_value("a", "sent", Account.sent); c.set_value("a", "synced", Account.synced); c.set_value("a", "ids", Account.ids)
+	c.save(Account.file()); Account.touch()
 static func has(id: String) -> bool: return owned.has(id)
 # strength out of the car's own numbers: top speed, pull, grip, brakes
 static func strength(id: String) -> float: var p := Garage.powers(id); return p[0] * 0.30 + p[1] * 0.38 + p[2] * 0.22 + p[3] * 0.10

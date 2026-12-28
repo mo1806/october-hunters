@@ -8,6 +8,13 @@ func _ready() -> void:
 	for k in ["kind", "sky", "traffic", "rivals"]: if a.has("--" + k): Prefs.d[k] = int(a[a.find("--" + k) + 1])
 	if a.has("--tough"): Prefs.d.damage = false
 	if a.has("--fit"): Prefs.d.car = "aveo" if me == "HOST" else "swift"; Prefs.d.trims = {"aveo": {"rim": 3, "low": 1, "art": 2, "horn": 1, "matt": 1}, "swift": {"rim": 2, "low": 2, "art": 1, "horn": 3, "matt": 0}}; Prefs.d.plate = "OCT " + me[0]; m.net.update()
+	if a.has("--by"): Link.only = a[a.find("--by") + 1]
+	if a.has("--code"):   # over the room server: the host writes its code to a file, the other one reads it
+		var fl := OS.get_cache_dir().path_join("oh_code_%d.txt" % Net.PORT)
+		if me == "HOST":
+			m.net.changed.connect(func(): if m.net.code.length() == 5: FileAccess.open(fl, FileAccess.WRITE).store_string(m.net.code))
+		else: await get_tree().create_timer(2.0).timeout; m.net.join(FileAccess.get_file_as_string(fl)); m.lobby = true
+		m.net.lost.connect(func(w): print(me, " LOST ", w))
 	if a.has("--old"):   # somebody with another version knocks
 		m.net.lost.connect(func(why): print(me, " STATE sent away: ", why)); await get_tree().create_timer(4.0).timeout
 		if me == "JOIN": print("JOIN STATE on ", m.net.on, " people ", m.net.people.size()); m.net.hello.rpc_id(1, m.net._me(), 3)
@@ -28,6 +35,7 @@ func _ready() -> void:
 		if r.clock >= say:
 			say += 5.0; var n := r.traffic.cars.filter(func(c): return c.live).slice(0, 4)
 			print("%s %.1f | " % [me, r.clock], " ".join(r.racers.map(func(q): return "%s%s s%.0f o%.1f" % [q.name, "*" if q.local else "", q.s, q.off])), " | live %d " % r.traffic.cars.filter(func(c): return c.live).size(), " ".join(n.map(func(c): return "#%d(%.0f,%.0f)" % [c.index, c.global_position.x, c.global_position.z])))
+	if m.net.link: print("%s LINK %s %s" % [me, m.net.link.way(), m.net.link.stats])
 	print(me, " DONE state ", r.state if is_instance_valid(r) else "gone", " tools thrown seen ", r.items.slicks.size() if is_instance_valid(r) else -1)
 	get_tree().quit()
 func ride(m: Node, r: Race) -> void:   # a passenger who throws whatever the driver has

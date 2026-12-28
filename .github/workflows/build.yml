@@ -1,0 +1,22 @@
+name: Build
+on: { workflow_dispatch: {} }
+permissions: { contents: write }
+concurrency: { group: build, cancel-in-progress: true }
+env: { GH_TOKEN: "${{ github.token }}" }
+jobs:
+  build:
+    strategy: { fail-fast: false, matrix: { for: [windows, android] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash dev/cloud/setup.sh
+      - uses: actions/cache@v4
+        with: { path: .godot/imported, key: "imported-${{ matrix.for }}-${{ github.run_id }}", restore-keys: "imported-${{ matrix.for }}-" }
+      - if: matrix.for == 'android'
+        env: { KEY: "${{ secrets.ANDROID_KEY }}" }
+        run: echo "$KEY" | base64 -d > $RUNNER_TEMP/october.keystore
+      - run: V=$(cat VERSION) bash dev/cloud/${{ matrix.for }}.sh
+      - run: |
+          V=$(cat VERSION); gh release view v$V -R $GITHUB_REPOSITORY >/dev/null 2>&1 || gh release create v$V -R $GITHUB_REPOSITORY --target $GITHUB_SHA --title "October Hunters $V" --notes "Windows: ZIP. Android: APK." || sleep 5
+          gh release upload v$V out/* -R $GITHUB_REPOSITORY --clobber; ls -la out

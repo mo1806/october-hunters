@@ -4,10 +4,10 @@ class_name Net extends Node
 signal changed
 signal launch(cfg: Dictionary, list: Array)
 signal lost(why: String)
-static var PORT := 27026 if testing() else 26026    # checks use their own ports, so they can never walk into a real room on this computer
+static var PORT := (int(OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--port") + 1]) if OS.get_cmdline_user_args().has("--port") else 27026) if testing() else 26026    # checks use their own ports, so they can never walk into a real room on this computer
 static var SHOUT := PORT + 1
 static func testing() -> bool: return OS.get_cmdline_user_args().has("--dev") or "res://dev/" in " ".join(OS.get_cmdline_args())
-const VERSION := 4
+const VERSION := 5
 var on := false
 var host := false
 var id := 1
@@ -26,6 +26,7 @@ var ear := PacketPeerUDP.new()
 var t := 0.0
 var shouts := []                # broadcast addresses of the networks this computer is on
 var up: Thread
+var link: Link               # the way over the internet
 var upnp: UPNP
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_came); multiplayer.peer_disconnected.connect(_left); multiplayer.connected_to_server.connect(func(): id = multiplayer.get_unique_id(); hello.rpc_id(1, _me(), VERSION))
@@ -40,14 +41,26 @@ func open() -> bool:
 	for i in IP.get_local_interfaces():
 		for q in i.addresses:
 			if q.count(".") == 3 and not q.begins_with("127.") and not q.begins_with("169.254."): shouts.append(q.substr(0, q.rfind(".")) + ".255")
-	code = ""; code_note = "بجرب أفتح كود للأونلاين..."; up = Thread.new(); up.start(_router); changed.emit(); return true
-func _router() -> void:
+	code = ""; code_note = "بفتح كود للأونلاين..."; link = Link.start(self, true, PORT)
+	link.room.connect(func(c): code = c; code_note = "ابعت الكود لأصحابك. شغال من أي مكان، من غير Tailscale"; changed.emit(); _find_router())
+	link.failed.connect(func(_w): if code == "": code_note = "السيرفر مش بيرد. بجرب طريقة تانية..."; changed.emit(); _find_router())
+	changed.emit(); return true
+func _find_router() -> void:   # a router that opens a door gives the fastest way, and is the only way when our server is down
+	if up or upnp or testing(): return
+	up = Thread.new(); up.start(_router.bind(link.port() if code != "" else PORT))
+func _router(PORT_: int) -> void:
 	var u := UPNP.new(); var ok := u.discover(2500) == UPNP.UPNP_RESULT_SUCCESS and u.get_gateway() and u.get_gateway().is_valid_gateway(); var ip := ""
-	if ok and u.add_port_mapping(PORT, PORT, "October Hunters", "UDP", 0) == UPNP.UPNP_RESULT_SUCCESS: ip = u.query_external_address()
-	_routed.call_deferred(ip, u)
-func _routed(ip: String, u: UPNP) -> void:
+	if ok and u.add_port_mapping(PORT_, PORT_, "October Hunters", "UDP", 0) == UPNP.UPNP_RESULT_SUCCESS: ip = u.query_external_address()
+	_routed.call_deferred(ip, u, PORT_)
+func _routed(ip: String, u: UPNP, PORT_: int) -> void:
 	if up: up.wait_to_finish(); up = null
+	if not on or not host or PORT_ != (link.port() if link and code.length() == 5 else PORT):   # the room was closed meanwhile
+		if ip != "": u.delete_port_mapping(PORT_, "UDP")
+		return
 	upnp = u if ip != "" else null
+	if code.length() == 5:
+		if ip != "" and not inside(ip) and link: link.add("%s:%d" % [ip, link.port()])
+		return
 	var vpn := ""   # a shared private network such as Tailscale also reaches friends anywhere
 	for a in IP.get_local_addresses():
 		if a.count(".") == 3 and shared(a): vpn = a
@@ -75,15 +88,22 @@ static func decode(c: String) -> String:
 		n = n << 5 | k
 	n = n ^ 0x5A3C96E1; return "%d.%d.%d.%d" % [n >> 24 & 255, n >> 16 & 255, n >> 8 & 255, n & 255]
 func join(where: String) -> bool:
-	stop(); var ip := decode(where)
+	stop(); where = where.strip_edges().to_upper()
+	if where.length() == 5 and not "." in where:   # a room on our server
+		on = true; host = false; ride = 0; link = Link.start(self, false, 0, where); changed.emit()
+		link.failed.connect(func(w): stop(); lost.emit("مفيش أوضة بالكود ده. اتأكد من صاحبك" if w == "none" else "السيرفر مش بيرد. اتأكد من النت"))
+		link.door.connect(func(prt): var e := ENetMultiplayerPeer.new(); e.create_client("127.0.0.1", prt); multiplayer.multiplayer_peer = e)
+		return true
+	var ip := decode(where)
 	if ip == "": lost.emit("الكود مش مظبوط"); return false
 	var p := ENetMultiplayerPeer.new()
 	if p.create_client(ip, PORT, 0, 0, 0) != OK: lost.emit("العنوان مش مظبوط"); return false
 	multiplayer.multiplayer_peer = p; on = true; host = false; ride = 0; changed.emit(); return true
 func stop() -> void:
-	if upnp: upnp.delete_port_mapping(PORT, "UDP"); upnp = null
-	if on: multiplayer.multiplayer_peer.close()
+	if upnp: upnp.delete_port_mapping(link.port() if link and code.length() == 5 else PORT, "UDP"); upnp = null
+	if on and multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = null; on = false; host = false; people.clear(); race = null; code = ""; ride = 0; ok = false
+	if link: link.queue_free(); link = null
 func _exit_tree() -> void:
 	if up: up.wait_to_finish(); up = null
 	stop()
@@ -120,7 +140,7 @@ func _left(p: int) -> void:
 func update() -> void:   # our own choice changed
 	if not on: return
 	if host: people[1] = _me(); _tell()
-	elif multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED: hello.rpc_id(1, _me(), VERSION)
+	elif multiplayer.multiplayer_peer and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED: hello.rpc_id(1, _me(), VERSION)
 func _tell() -> void:
 	for p in people:   # nobody can ride with a passenger or with someone who left
 		var q: int = people[p].ride

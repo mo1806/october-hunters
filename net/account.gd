@@ -1,0 +1,122 @@
+class_name Account extends Node
+# The player's account on our server: coins, cars and their looks follow the player to any computer. The game works without one
+# (guest) and without the internet: what was earned meanwhile is added when the server can be reached again.
+signal changed                   # something to show is different
+signal swapped                   # the coins or cars themselves came from the server
+const LOOK := ["trims", "plate", "car", "car2", "paint", "paint2", "look", "mate_look"]
+static var me: Account
+static var dir := "user://"      # tests use their own folder
+static var title := ""           # name of the account, empty for a guest
+static var token := ""           # empty with a name: the server wants the secret again
+static var rev := 0              # which save of the server we last agreed on, and what it held
+static var base := {}
+static var sent := {}            # the last one we sent; it may have arrived without us hearing back
+static var synced := ""
+static var ids: Array = []
+var busy := false
+var first := true
+var say := ""
+var wait := Timer.new()
+static func key(n: String) -> String: return clean(n).to_lower()
+static func clean(n: String) -> String: return " ".join(n.strip_edges().split(" ", false))
+static func file() -> String: return dir + ("wallet.cfg" if title == "" else "wallet_%s.cfg" % key(title).md5_text().left(12))
+static func read() -> void:
+	var c := ConfigFile.new(); title = ""; token = ""
+	if c.load(dir + "account.cfg") == OK: title = c.get_value("a", "name", ""); token = c.get_value("a", "token", "")
+static func write() -> void: var c := ConfigFile.new(); c.set_value("a", "name", title); c.set_value("a", "token", token); c.save(dir + "account.cfg")
+static func quiet() -> bool: return Prefs.save_off and dir == "user://"
+static func nums() -> Dictionary: return {"coins": Wallet.coins, "races": Wallet.races, "wins": Wallet.wins}
+static func look() -> Dictionary:
+	var l := {}
+	for k in LOOK: l[k] = Prefs.d[k]
+	return l.duplicate(true)
+static func state() -> Dictionary: var s := nums(); s.owned = Wallet.owned.duplicate(); s.look = look(); return s
+static func text() -> String: return JSON.stringify(state(), "", true)
+static func whole(v: Variant) -> Variant:   # JSON turns every number into a fraction
+	if v is float and v == floorf(v): return int(v)
+	if v is Array: return v.map(whole)
+	if v is Dictionary:
+		var o := {}
+		for k in v: o[k] = whole(v[k])
+		return o
+	return v
+static func wear(l: Variant) -> void:   # only what this version knows, and only cars that are ours
+	if l is Dictionary:
+		for k in LOOK: if l.has(k) and typeof(l[k]) == typeof(Prefs.d[k]): Prefs.d[k] = l[k].duplicate(true) if l[k] is Dictionary else l[k]
+	for k in Prefs.d.trims.keys(): if not Garage.SPECS.has(k) or not Prefs.d.trims[k] is Dictionary: Prefs.d.trims.erase(k)
+	for k in ["paint", "paint2"]: Prefs.d[k] = clampi(Prefs.d[k], 0, Garage.PAINTS.size() - 1)
+	Prefs.sane()
+static func num(s: Dictionary, k: String) -> int: var v = s.get(k, 0); return maxi(0, int(v)) if v is int or v is float else 0
+func _init() -> void: process_mode = Node.PROCESS_MODE_ALWAYS; wait.one_shot = true; add_child(wait); wait.timeout.connect(sync)
+func _ready() -> void: me = self; touch(1.0)
+static func touch(secs := 4.0) -> void:   # something was saved: tell the server in a moment
+	if me and token != "" and not quiet() and me.wait.is_stopped() and me.is_inside_tree(): me.wait.start(secs)
+func _ask(how: int, path: String, body := {}) -> Array:   # [answer code or 0, content]
+	var h := HTTPRequest.new(); h.timeout = 12.0; h.use_threads = true; h.body_size_limit = 1 << 18; add_child(h); var head := PackedStringArray(["Content-Type: application/json"])
+	if token != "": head.append("Authorization: Bearer " + token)
+	if h.request(Link.server().replace("wss://", "https://").replace("ws://", "http://") + path, head, how, JSON.stringify(body) if how != HTTPClient.METHOD_GET else "") != OK: h.queue_free(); return [0, {}]
+	var r: Array = await h.request_completed; h.queue_free(); var j = whole(JSON.parse_string(r[3].get_string_from_utf8())) if r[0] == OK and r[3].size() > 0 else null
+	return [r[1] if r[0] == OK else 0, j if j is Dictionary else {}]
+static func stretch(name_: String, secret: String) -> String:   # the secret itself never leaves this computer
+	var c := Crypto.new(); var k := secret.to_utf8_buffer(); var u := c.hmac_digest(HashingContext.HASH_SHA256, k, ("october-hunters:" + key(name_)).to_utf8_buffer()); var a := u.decode_u64(0); var b := u.decode_u64(8); var d := u.decode_u64(16); var e := u.decode_u64(24)
+	for i in 20000: u = c.hmac_digest(HashingContext.HASH_SHA256, k, u); a ^= u.decode_u64(0); b ^= u.decode_u64(8); d ^= u.decode_u64(16); e ^= u.decode_u64(24)
+	var o := PackedByteArray(); o.resize(32); o.encode_s64(0, a); o.encode_s64(8, b); o.encode_s64(16, d); o.encode_s64(24, e); return o.hex_encode()
+# makes an account out of the guest's progress, or enters one. Empty answer when it worked, else what to tell the player
+func enter(fresh: bool, name_: String, secret: String) -> String:
+	name_ = clean(name_)
+	if name_.length() < 2: return "اكتب اسم من حرفين على الأقل"
+	if secret.length() < 6: return "الرقم السري 6 حروف أو أرقام على الأقل"
+	if busy: return "استنى ثانية وجرّب تاني"
+	busy = true; var body := {"name": name_, "pass": stretch(name_, secret)}
+	if fresh: body.save = state()
+	var had := token; token = ""; var r := await _ask(HTTPClient.METHOD_POST, "/signup" if fresh else "/login", body); busy = false
+	if r[0] != 200:
+		token = had
+		return {409: "الاسم ده متاخد. جرّب اسم تاني", 401: "الاسم أو الرقم السري غلط", 429: "محاولات كتير. استنى ربع ساعة", 400: "الاسم فيه رموز مش مسموحة", 0: "السيرفر مش بيرد. اتأكد من النت"}.get(r[0], "حصلت مشكلة في السيرفر. جرّب بعد شوية")
+	var j: Dictionary = r[1]; var again := title != "" and key(title) == key(name_)
+	if not again:
+		Wallet.save(); title = j.name
+		if fresh: sent = {}; ids = []
+		else: Wallet.forget()
+	token = j.token; write(); Prefs.d.name = str(j.name).left(16)
+	if fresh: rev = j.rev; base = nums(); synced = text(); Wallet.save()
+	else:
+		if not again: Wallet.read_file()   # this computer may still hold something the server has not heard of
+		_meet(j.save, j.rev)
+	Prefs.save(); first = false; say = "كل حاجة محفوظة"; changed.emit(); swapped.emit(); touch(0.1); return ""
+func leave() -> void:
+	await sync(); Wallet.save()
+	if token != "": await _ask(HTTPClient.METHOD_POST, "/logout")
+	title = ""; token = ""; write(); Wallet.read_file(); wear(Wallet.look); Prefs.save(); say = ""; changed.emit(); swapped.emit()
+# the server holds something newer than what we agreed on
+func _meet(s: Dictionary, r: int) -> void:
+	ids = s.ids if s.get("ids") is Array else []; var theirs := {"coins": num(s, "coins"), "races": num(s, "races"), "wins": num(s, "wins")}; var l = s.get("look"); var own: Array = s.owned if s.get("owned") is Array else []
+	if not sent.is_empty() and ids.has(sent.id): base = sent
+	if base.is_empty() or text() == synced: Wallet.coins = theirs.coins; Wallet.races = theirs.races; Wallet.wins = theirs.wins; Wallet.own(own, true); wear(l); synced = text()
+	else:   # both sides moved on: add what happened here to what happened there
+		Wallet.coins = maxi(0, theirs.coins + Wallet.coins - num(base, "coins")); Wallet.races = maxi(0, theirs.races + Wallet.races - num(base, "races")); Wallet.wins = maxi(0, theirs.wins + Wallet.wins - num(base, "wins")); Wallet.own(own, false); synced = ""
+		if l is Dictionary and l.get("trims") is Dictionary: var t: Dictionary = l.trims.duplicate(true); t.merge(Prefs.d.trims, true); Prefs.d.trims = t
+		wear({})
+	base = theirs; sent = {}; rev = r; Wallet.save(); swapped.emit()
+func sync() -> void:
+	if token == "" or quiet(): return
+	if busy: touch(); return
+	busy = true; var r := [200, {}]; _tell("بيتحفظ...")
+	if first or not sent.is_empty():   # also when the answer to our last save never came: did it arrive?
+		r = await _ask(HTTPClient.METHOD_GET, "/save")
+		if r[0] == 200:
+			first = false
+			if r[1].rev != rev: _meet(r[1].save, r[1].rev)
+			sent = {}
+	for go in 3:
+		if r[0] != 200 or text() == synced: break
+		var now := text(); var s := state(); sent = nums(); sent.id = "%08x" % (randi() ^ Time.get_ticks_usec() & 0xFFFFFFFF); s.ids = (ids + [sent.id]).slice(-8); var mine := sent; Wallet.save()
+		r = await _ask(HTTPClient.METHOD_PUT, "/save", {"save": s, "rev": rev})
+		if r[0] == 200: rev = r[1].rev; ids = s.ids; base = {"coins": mine.coins, "races": mine.races, "wins": mine.wins}; sent = {}; synced = now; Wallet.save()
+		elif r[0] == 409: _meet(r[1].save, r[1].rev); r[0] = 200
+	busy = false
+	if r[0] == 401: token = ""; write(); _tell("اكتب الرقم السري تاني عشان نكمل حفظ"); return
+	_tell("كل حاجة محفوظة" if text() == synced and r[0] == 200 else "مفيش نت. محفوظ على جهازك وهيترفع لوحده")
+	if text() != synced or r[0] != 200: wait.start(30.0)
+func _tell(s: String) -> void:
+	if s != say: say = s; changed.emit()

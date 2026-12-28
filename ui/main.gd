@@ -15,6 +15,7 @@ var music := AudioStreamPlayer.new()
 var last := {}                  # what the running race was started with
 var bar: ProgressBar
 var lobby := false
+var acc := Account.new()
 var pads: Control
 func _ready() -> void:
 	_pads()
@@ -23,7 +24,7 @@ func _ready() -> void:
 	Prefs.read(); get_tree().auto_accept_quit = true; get_tree().paused = false; process_mode = PROCESS_MODE_ALWAYS
 	for b in ["Cars", "Music"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
 	font = FontVariation.new(); font.base_font = load("res://assets/fonts/Cairo.ttf"); font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}; heavy = FontVariation.new(); heavy.base_font = font.base_font; heavy.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 900}
-	net.name = "Net"; add_child(net); net.changed.connect(func(): if lobby and not race: _lobby()); net.launch.connect(_launch); net.lost.connect(func(w): _lost(w)); add_child(ui); ui.layer = 5; _loading(); Prefs.sound()
+	net.name = "Net"; add_child(net); net.changed.connect(func(): if lobby and not race: _lobby()); net.launch.connect(_launch); net.lost.connect(func(w): _lost(w)); add_child(acc); acc.swapped.connect(func(): if page_name == "main": _menu()); add_child(ui); ui.layer = 5; _loading(); Prefs.sound()
 	await get_tree().process_frame; await get_tree().process_frame
 	world = load("res://world/corridor.tscn").instantiate(); world.game = true; world.built.connect(func(x): bar.value = x); world.process_mode = PROCESS_MODE_PAUSABLE; add_child(world)
 	while bar.value < 1.0: await get_tree().process_frame
@@ -212,7 +213,7 @@ func _menu() -> void:
 	lobby = false; who = 0; on_back = Callable(); get_tree().paused = false; _page(0.0, "main"); _preview(); var t := _box(64, 60, 640, true); t.add_theme_constant_override("separation", 0); _logo(t, 96); _text(t, "صيادين أكتوبر", 30, PALE)
 	var v := _box(64, 330, 600, true); v.add_theme_constant_override("separation", int(14 * _k()))
 	_sign(v, "العب لوحدك", func(): _ready_to("solo"), true, 92, "سباق سريع من مول العرب لهايبر وان"); _sign(v, "العب مع صحابك", _friends, false, 92, "أونلاين، أو على نفس الجهاز"); _sign(v, "الجراج", func(): _garage(_menu), false, 92, "%d عربية، واللون واللبس" % Garage.SPECS.size()); _sign(v, "الإعدادات", func(): _settings(), false, 92, "الجرافيك والصوت واللعب")
-	var h := HBoxContainer.new(); h.layout_direction = Control.LAYOUT_DIRECTION_RTL; v.add_child(h); _btn(h, "المفاتيح", func(): _settings(3))
+	var h := HBoxContainer.new(); h.layout_direction = Control.LAYOUT_DIRECTION_RTL; v.add_child(h); _btn(h, "حسابي", _account); _btn(h, "المفاتيح", func(): _settings(3))
 	_btn(h, "الإنترو", _intro)
 	if not OS.has_feature("mobile"): _btn(h, "خروج", func(): get_tree().quit())
 	var w := VBoxContainer.new(); w.layout_direction = Control.LAYOUT_DIRECTION_LTR; _put(w, -64, 60, 560)
@@ -229,6 +230,32 @@ func _intro() -> void:
 	_clear(); page = null; Prefs.d.intro = true; Prefs.save(); music.stream_paused = true; Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	if show_car: show_car.visible = false
 	film = Intro.new(); add_child(film); film.over.connect(func(): film = null; music.stream_paused = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; eye[2] = 0.0; show_car.visible = true; _menu()); film.begin(self)
+func _account() -> void:   # name and secret, or what is kept in the account
+	_page(0.0, "friends"); page_name = "account"; _preview(); _head("حسابي", _menu); var v := _box(64, 150, 760); v.add_theme_constant_override("separation", int(16 * _k()))
+	if Account.title != "" and Account.token != "":
+		_text(v, Account.title, 44, PALE, false, true); var st := _text(v, acc.say, 25, YELLOW)
+		for q in [["الكوينز", _n(Wallet.coins)], ["العربيات", "%d من %d" % [Wallet.owned.size(), Garage.SPECS.size()]], ["السباقات", _n(Wallet.races)], ["المركز الأول", _n(Wallet.wins)]]: var g := HBoxContainer.new(); v.add_child(g); _text(g, q[0], 28); _text(g, q[1], 28, PALE, false, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var up := func() -> void: st.text = acc.say
+		acc.changed.connect(up); st.tree_exiting.connect(func(): acc.changed.disconnect(up))
+		_text(v, "ادخل بنفس الاسم والرقم السري على أي جهاز، وهتلاقي كل ده معاك.", 24, SOFT).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_sign(v, "تمام", _menu, true, 76); _btn(v, "اخرج من الحساب", func(): st.text = "بنخرج..."; await acc.leave(); if page_name == "account": _account())
+		_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]]); return
+	var again := Account.title != ""; _text(v, "احفظ الكوينز والعربيات والتعديلات، وترجعلك على أي جهاز." if not again else "اكتب الرقم السري تاني عشان نكمل حفظ على السيرفر.", 26, PALE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var f: Array = []
+	for q in [["الاسم", Account.title if again else Prefs.d.name, 16], ["الرقم السري", "", 40]]:
+		var h := HBoxContainer.new(); v.add_child(h); _text(h, q[0], 28).size_flags_stretch_ratio = 0.6; var e := LineEdit.new(); e.text = q[1]; e.max_length = q[2]; e.secret = f.size() == 1; e.placeholder_text = "6 حروف أو أرقام على الأقل" if e.secret else ""; e.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(e); f.append(e)
+	var out := _text(v, "الرقم السري للعبة بس: متستخدمش رقم إيميلك. واكتبه عندك، لأنه مبيرجعش لو اتنسى.", 23, SOFT); out.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; var going := [false]
+	var go := func(fresh: bool) -> void:
+		if going[0]: return
+		going[0] = true; out.text = "ثانية واحدة..."; out.add_theme_color_override("font_color", PALE); await get_tree().process_frame; await get_tree().process_frame; var why := await acc.enter(fresh, f[0].text, f[1].text); going[0] = false
+		if page_name != "account": return
+		if why == "": _account()
+		else: out.text = why; out.add_theme_color_override("font_color", YELLOW)
+	f[0].text_submitted.connect(func(_t): f[1].grab_focus()); f[1].text_submitted.connect(func(_t): go.call(false))
+	_sign(v, "ادخل بحسابي", func(): go.call(false), true, 80)
+	if again: _btn(v, "كمّل من غير الحساب", func(): await acc.leave(); if page_name == "account": _account())
+	else: _sign(v, "اعمل حساب جديد", func(): go.call(true), false, 80); _text(v, "الحساب الجديد بياخد اللي كسبته لحد دلوقتي.", 23, SOFT)
+	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _friends() -> void:
 	_page(0.0, "friends"); _preview(); _head("العب مع صحابك", _menu); var v := _box(64, 170, 660, true); v.add_theme_constant_override("separation", int(14 * _k()))
 	_sign(v, "أونلاين أو واي فاي", func(): lobby = true; _lobby(), true, 104, "كل واحد على جهازه، بكود الأوضة"); _sign(v, "شاشة مقسومة", func(): _ready_to("split"), false, 104, "لاعبين على نفس الجهاز، كل واحد بعربيته"); _sign(v, "سواق وراكب", func(): _ready_to("crew"), false, 104, "نفس العربية: واحد يسوق والتاني يرمي")
