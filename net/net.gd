@@ -11,6 +11,7 @@ const VERSION := 4
 var on := false
 var host := false
 var id := 1
+var ok := false                 # we said we are ready
 var ride := 0                   # peer whose passenger we are
 var people := {}                # peer -> {name, car, paint, ride}
 var rooms := {}                 # address -> {name, n, t}
@@ -29,7 +30,7 @@ var upnp: UPNP
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_came); multiplayer.peer_disconnected.connect(_left); multiplayer.connected_to_server.connect(func(): id = multiplayer.get_unique_id(); hello.rpc_id(1, _me(), VERSION))
 	multiplayer.connection_failed.connect(func(): stop(); lost.emit("مش عارف أوصل للأوضة")); multiplayer.server_disconnected.connect(func(): stop(); lost.emit("صاحب الأوضة قفل"))
-func _me() -> Dictionary: return {"name": Prefs.d.name, "car": Prefs.d.car, "paint": Prefs.d.paint, "ride": ride, "look": Prefs.d.look}
+func _me() -> Dictionary: return {"name": Prefs.d.name, "car": Prefs.d.car, "paint": Prefs.d.paint, "ride": ride, "look": Prefs.d.look, "ok": ok or host}
 func listen() -> void:
 	if not ear.is_bound(): ear.bind(SHOUT)
 func open() -> bool:
@@ -82,7 +83,7 @@ func join(where: String) -> bool:
 func stop() -> void:
 	if upnp: upnp.delete_port_mapping(PORT, "UDP"); upnp = null
 	if on: multiplayer.multiplayer_peer.close()
-	multiplayer.multiplayer_peer = null; on = false; host = false; people.clear(); race = null; code = ""; ride = 0
+	multiplayer.multiplayer_peer = null; on = false; host = false; people.clear(); race = null; code = ""; ride = 0; ok = false
 func _exit_tree() -> void:
 	if up: up.wait_to_finish(); up = null
 	stop()
@@ -114,7 +115,7 @@ func _left(p: int) -> void:
 		refused.rpc_id(p, "محتاجين كلكم نفس النسخة من اللعبة" if v != VERSION else "السباق بدأ. ادخل لما يخلص"); await get_tree().create_timer(0.6).timeout
 		if on and multiplayer.get_peers().has(p): multiplayer.multiplayer_peer.disconnect_peer(p)
 		return
-	people[p] = {"name": str(me.get("name", "لاعب")).left(16), "car": me.car if Garage.SPECS.has(me.get("car")) else "evo9", "paint": clampi(int(me.get("paint", 0)), 0, 8), "ride": int(me.get("ride", 0)), "look": me.look if Person.LOOKS.has(me.get("look")) else "sport"}; _tell()
+	people[p] = {"name": str(me.get("name", "لاعب")).left(16), "car": me.car if Garage.SPECS.has(me.get("car")) else "evo9", "paint": clampi(int(me.get("paint", 0)), 0, 8), "ride": int(me.get("ride", 0)), "look": me.look if Person.LOOKS.has(me.get("look")) else "sport", "ok": bool(me.get("ok", false))}; _tell()
 @rpc("authority", "reliable") func refused(why: String) -> void: stop(); lost.emit(why)
 func update() -> void:   # our own choice changed
 	if not on: return

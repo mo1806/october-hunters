@@ -2,8 +2,17 @@ class_name Prefs
 # Saved choices and picture quality.
 static var save_off := false
 const FILE := "user://settings.cfg"
-static var d := {"quality": 2, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "traffic": 1, "level": 1, "damage": true, "names": true, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "frames": false, "gi": false, "v": 2}
+static var d := {"quality": 2, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "traffic": 1, "level": 1, "damage": true, "names": true, "radar": true, "picked": false, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "frames": false, "gi": false, "v": 2}
 const LEVELS := ["ضعيف", "متوسط", "قوي"]
+# what each level needs. Measured here on an RTX 3050 at 1080p; the other cards are placed by their known strength next to it
+const NEEDS := ["كارت GTX 1050 أو RX 560 أو كارت داخلي حديث، ورامات 8 جيجا. تقليل في الضل والمسافات عشان السرعة.", "كارت GTX 1660 أو RTX 3050 أو RX 5600، ورامات 16 جيجا. الصورة كاملة من غير الانعكاسات التقيلة.", "كارت RTX 3060 Ti أو RTX 4060 أو RX 6700 وأعلى، ورامات 16 جيجا. كل حاجة شغالة: انعكاسات وضل بعيد وتفاصيل أكتر."]
+static func advice(q: int) -> String: return NEEDS[q] + "\nكارتك: " + RenderingServer.get_video_adapter_name() + ". المرجّح ليه: " + LEVELS[guess()] + "."
+static func guess() -> int:   # the level that suits this card
+	if OS.has_feature("mobile"): return 1
+	var n := RenderingServer.get_video_adapter_name().to_upper(); var t := RenderingServer.get_video_adapter_type(); var has := func(p: String) -> bool: return RegEx.create_from_string(p).search(n) != null
+	if has.call("RTX\\s*(20[78]0|30[6789]0|40[5-9]0|50[5-9]0)|RX\\s*(6[789]\\d0|7[6-9]00|90[67]0)|ARC.*B[57]"): return 2 if not has.call("LAPTOP|MOBILE|MAX-Q") or has.call("(3080|4070|4080|4090|50[789]0)") else 1
+	if has.call("RTX|GTX\\s*(16[56]0|10[678]0|980)|RX\\s*(5[678]0|5[567]00|6[456]\\d0)|VEGA (56|64)|ARC.*A[57]"): return 1
+	return 0 if t != RenderingDevice.DEVICE_TYPE_DISCRETE_GPU or has.call("GTX|MX\\d|RX|GT ") else 1
 const VIEWS := ["كاميرا بعيدة", "كاميرا قريبة", "الكبوت", "من جوه العربية"]
 const UPS := {0: "تلقائي", 6: "DLSS", 7: "FSR 3", 2: "FSR 2"}
 const CROWD := [70, 120, 170]
@@ -13,7 +22,10 @@ static func read() -> void:
 	if c.load(FILE) == OK:
 		var old: bool = c.get_value("s", "v", 1) < 2
 		for k in d: d[k] = c.get_value("s", k, d[k])
+		d.picked = true   # chosen before: keep it
 		if old: d.gi = d.quality == 3; d.v = 2
+	if not d.picked and not OS.has_feature("mobile"):   # first start of this version: choose for the card
+		d.quality = guess(); d.picked = true
 	d.quality = clampi(d.quality, 0, 2); d.view = clampi(d.view, 0, 3)
 	if not Garage.SPECS.has(d.car): d.car = "evo9"
 	if not Garage.SPECS.has(d.car2): d.car2 = "e36"

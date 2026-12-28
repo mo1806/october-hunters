@@ -29,6 +29,7 @@
 | Suzuki Swift | dhawalgaur17 |
 | Toyota Corolla 2020 | ItsDiyor (CC BY) |
 | Kia Carens 2010 (reduced and split into parts by us) | teenlin3 (CC BY) |
+| Kia Forte 2008, sold in Egypt as the Cerato (reduced and split into parts by us) | teenlin3 (CC BY 4.0), https://sketchfab.com/3d-models/e8222efaf11c48caa4cf59857b46a97a |
 | Mercedes S class W222 | Ryan.Qin (CC BY) |
 | BMW 320i E90 | rifdanzz (CC BY) |
 | Volkswagen Amarok | KrStolorz (Sketchfab Free Standard) |

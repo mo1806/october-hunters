@@ -24,6 +24,7 @@ const CARS := {
 	"swift": {"by_normal": true, "hollow": 1.12, "turn": 0, "len": 3.695, "paint": "body_color", "mode": 1, "glass": "^glass", "brake": "chrome2", "drop": "HL_glass", "inner": "^interior|^a_0|speed"},
 	"gclass": {"hollow": 1.05, "turn": 180, "len": 4.66, "paint": "Material.001|Material.007", "mode": 1, "glass": "Material.004|Material.005", "brake": "Material.013|Material.012"},
 	"carens": {"tyres": true, "goal": 60000, "axles": [-1.290, 0.330, 1.375, 0.330, 0.735, 0.16], "hollow": 1.07, "turn": 180, "len": 4.545, "paint": "bodypaint", "mode": 4, "gain": 2.5, "glass": "carglass", "brake": "rearred"},
+	"cerato": {"tyres": true, "goal": 60000, "axles": [-1.335, 0.326, 1.284, 0.326, 0.765, 0.13], "hollow": 1.0, "turn": 180, "len": 4.53, "paint": "bodypaint", "mode": 4, "gain": 1.25, "glass": "carglass", "brake": "rearred"},
 	"corolla22": {"goal": 60000, "hollow": 0.99, "turn": 180, "len": 4.63, "paint": "Paint_Color", "mode": 1, "glass": "^Index_0_2$", "brake": "zzz"},
 	"w222": {"drop": "^inner$|chair|screen|light_glass", "turn": 180, "len": 5.12, "paint": "^material$", "mode": 2, "gain": 11.0, "dark": true, "tyres": true, "goal": 14000},
 	"e90": {"turn": 180, "len": 4.52, "paint": "material_0", "mode": 1, "dark": true},

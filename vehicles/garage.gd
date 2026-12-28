@@ -10,6 +10,7 @@ const SPECS := {
 	"gclass": {"roof": 1.05, "title": "مرسيدس G كلاس", "mass": 2480.0, "torque": 620.0, "redline": 6300.0, "gears": [4.15, 2.40, 1.58, 1.17, 0.88, 0.70], "final": 3.9, "drive": "awd", "split": 0.4, "lsd": 0.05, "mu": 1.08, "brake": 10.2, "front": 0.52, "cg": 0.74, "cda": 1.55, "hz": 1.6, "sound": "six", "price": 4},
 	"corolla22": {"title": "تويوتا كورولا 2022", "mass": 1310.0, "torque": 205.0, "redline": 6800.0, "gears": [3.60, 2.15, 1.48, 1.12, 0.88, 0.72], "final": 4.2, "drive": "fwd", "mu": 1.14, "brake": 10.8, "front": 0.61, "cg": 0.50, "cda": 0.61, "hz": 1.7, "sound": "four", "price": 3},
 	"carens": {"roof": 1.07, "title": "كيا كارنز 2011", "mass": 1540.0, "torque": 215.0, "redline": 6500.0, "gears": [3.60, 1.95, 1.33, 1.00, 0.79], "final": 4.3, "drive": "fwd", "mu": 1.09, "brake": 10.3, "front": 0.59, "cg": 0.56, "cda": 0.78, "hz": 1.55, "sound": "four", "price": 2},
+	"cerato": {"title": "كيا سيراتو 2011", "mass": 1245.0, "torque": 208.0, "redline": 6700.0, "gears": [3.62, 2.05, 1.37, 1.03, 0.84], "final": 4.25, "drive": "fwd", "mu": 1.13, "brake": 10.7, "front": 0.61, "cg": 0.50, "cda": 0.63, "hz": 1.7, "sound": "four", "price": 2},
 	"mazda3": {"title": "مازدا 3", "mass": 1290.0, "torque": 230.0, "redline": 6800.0, "gears": [4.15, 2.40, 1.58, 1.17, 0.88, 0.70], "final": 3.9, "drive": "fwd", "mu": 1.15, "brake": 10.9, "front": 0.61, "cg": 0.49, "cda": 0.62, "hz": 1.75, "sound": "four", "price": 3},
 	"p3008": {"roof": 1.04, "title": "بيجو 3008", "mass": 1380.0, "torque": 265.0, "redline": 6400.0, "gears": [4.15, 2.40, 1.58, 1.17, 0.88, 0.70], "final": 4.0, "drive": "fwd", "mu": 1.12, "brake": 10.6, "front": 0.6, "cg": 0.56, "cda": 0.76, "hz": 1.65, "sound": "turbo", "price": 3},
 	"sentra": {"title": "نيسان سنترا", "mass": 1260.0, "torque": 205.0, "redline": 6500.0, "gears": [3.60, 1.95, 1.33, 1.00, 0.79], "final": 4.3, "drive": "fwd", "mu": 1.11, "brake": 10.5, "front": 0.61, "cg": 0.51, "cda": 0.66, "hz": 1.6, "sound": "four", "price": 2},
@@ -45,6 +46,7 @@ const TRAFFIC := {
 	"p3008": {"roof": 1.04, "driver": true, "mass": 1420.0, "w": 2, "v": 25.0, "paints": [Color(0.16, 0.165, 0.175), Color(0.75, 0.75, 0.74)]},
 	"corolla22": {"driver": true, "mass": 1340.0, "w": 5, "v": 25.0, "paints": [Color(0.75, 0.75, 0.74), Color(0.45, 0.46, 0.48), Color(0.03, 0.03, 0.035), Color(0.16, 0.165, 0.175)]},
 	"carens": {"roof": 1.07, "driver": true, "mass": 1570.0, "w": 4, "v": 23.0, "paints": [Color(0.45, 0.46, 0.48), Color(0.75, 0.75, 0.74), Color(0.03, 0.03, 0.035), Color(0.03, 0.08, 0.24)]},
+	"cerato": {"driver": true, "mass": 1275.0, "w": 5, "v": 24.0, "paints": [Color(0.45, 0.46, 0.48), Color(0.75, 0.75, 0.74), Color(0.03, 0.03, 0.035), Color(0.33, 0.015, 0.02)]},
 	# no cabin inside: dark windows, one light piece from 32 m on
 	"e90": {"mass": 1450.0, "w": 4, "v": 27.0, "paints": [Color(0.03, 0.03, 0.035), Color(0.75, 0.75, 0.74), Color(0.45, 0.46, 0.48), Color(0.03, 0.08, 0.24)]},
 	"w222": {"mass": 2000.0, "w": 3, "v": 27.0, "paints": [Color(0.03, 0.03, 0.035), Color(0.45, 0.46, 0.48), Color(0.03, 0.08, 0.24)]},
