@@ -3,7 +3,7 @@ class_name Prefs
 static var save_off := false
 const FILE := "user://settings3.cfg"   # apart from 0.2, which would drop what it does not know
 const OLD := "user://settings.cfg"
-static var d := {"quality": 2, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "stage": 0, "cinema": true, "kind": 0, "sky": 5, "trims": {}, "plate": "", "plates": [], "touch_way": 0, "touch_gas": false, "touch_size": 1, "touch_feel": 1, "touch_flip": false, "radio": "", "traffic": 1, "level": 1, "damage": true, "names": true, "radar": true, "throws": true, "steady": true, "mirror": true,  "handling": 0, "picked": false, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "dmode": 0, "dmodel": 0, "res": 0, "frames": false, "gi": false, "intro": false, "film": false, "v": 2}
+static var d := {"quality": 2, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "stage": 0, "cinema": true, "kind": 0, "sky": 5, "trims": {}, "plate": "", "plates": [], "touch_way": 0, "touch_gas": false, "touch_size": 1, "touch_feel": 1, "touch_flip": false, "radio": "", "traffic": 1, "level": 1, "damage": true, "names": true, "radar": true, "throws": true, "steady": true, "mirror": true,  "handling": 0, "picked": false, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "dmode": 0, "dmodel": 0, "sharp": 0, "res": 0, "frames": false, "gi": false, "intro": false, "film": false, "v": 2}
 const LEVELS := ["ضعيف", "متوسط", "قوي"]
 # what each level needs. Measured here on an RTX 3050 at 1080p; the other cards are placed by their known strength next to it
 const NEEDS := ["كارت GTX 1050 أو RX 560 أو كارت داخلي حديث، ورامات 8 جيجا. تقليل في الضل والمسافات عشان السرعة.", "كارت GTX 1660 أو RTX 3050 أو RX 5600، ورامات 16 جيجا. الصورة كاملة من غير الانعكاسات التقيلة.", "كارت RTX 3060 Ti أو RTX 4060 أو RX 6700 وأعلى، ورامات 16 جيجا. كل حاجة شغالة: انعكاسات وضل بعيد وتفاصيل أكتر."]
@@ -76,9 +76,12 @@ static func ups() -> Array:
 static func nv_frames() -> bool:   # NVIDIA's own answer for this card and driver, not a guess from its name
 	if not ups().has(6) or not Engine.has_singleton("Streamline"): return seem.has(-6)
 	var n := Engine.get_singleton("Streamline"); return n.get_capability(ClassDB.class_get_integer_constant("Streamline", "STREAMLINE_CAPABILITY_DLSS_G")) if n.has_method("get_capability") else false
-static func can_make_frames(vp: Viewport) -> bool: return ("frame_generation" in vp or not seem.is_empty()) and ups().size() > 2 and d.up != 2 and (d.up != 6 or nv_frames())   # with DLSS chosen only NVIDIA's own; FSR 2 has none
+static func can_make_frames(vp: Viewport) -> bool: return ("frame_generation" in vp or not seem.is_empty()) and ups().size() > 1   # any card: NVIDIA's own frames where the card has them, AMD's behind DLSS, FSR 3 and FSR 2 everywhere else
 static func makers() -> Array: return [0] + ([6] if ups().has(6) else []) + ([2] if ups().has(2) else [])   # automatic, NVIDIA, AMD
 static func maker() -> int: return 0 if not ups().has(int(d.up)) else 2 if d.up == 7 else int(d.up)
+const SHARP := ["تلقائي", "100%", "85%", "70%", "55%", "40%"]   # phones: how much of the screen's own points are drawn
+const SHARPS := [0.0, 1.0, 0.85, 0.7, 0.55, 0.4]
+static func fixed() -> bool: return mode() > 0 or (phone_like() and d.sharp > 0)   # the player chose the size: nothing changes it by itself
 static func mode() -> int: return clampi(int(d.dmode), 0, 5) if maker() else 0   # automatic has no mode of its own
 static func model(scaled: int) -> void:   # which of NVIDIA's networks draws: 4.5 is M (L for Ultra, as NVIDIA advises), 4 is K
 	if not Engine.has_singleton("Streamline"): return
@@ -115,7 +118,7 @@ static func apply(w: Node3D, vp: Viewport, stage := false) -> void:   # stage: t
 	Cabin.mirrors = q > 0 and not phone
 	if desk:
 		var u := ups(); var up: int = d.up if u.has(d.up) and d.up else (6 if u.has(6) else 2 if q == 2 else 1)   # FSR 1 is about 3 ms cheaper than FSR 2
-		if gen and not (up == 6 and nv_frames()): up = 7   # where NVIDIA's frames are not available AMD's way works
+		if gen and maker() == 0 and up != 6: up = 7 if u.has(7) else 2   # FSR 1 has no movement to make frames from
 		var way := mode()
 		if way and up == 1: up = 2
 		if up == 6: model(way)
@@ -123,7 +126,7 @@ static func apply(w: Node3D, vp: Viewport, stage := false) -> void:   # stage: t
 		vp.fsr_sharpness = 0.35; vp.screen_space_aa = (Viewport.SCREEN_SPACE_AA_FXAA if q == 0 else Viewport.SCREEN_SPACE_AA_SMAA) if up == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 		if stage: vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2; vp.scaling_3d_scale = stage_scale; vp.fsr_sharpness = 0.2; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED   # whatever the race uses: DLSS and FSR 3 refuse some sizes, and with the soft background that showed a second small picture
 		if "frame_generation" in vp: vp.set("frame_generation", gen and not stage)
-	else: vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; vp.scaling_3d_scale = [0.55, 0.72, 0.90][q]; vp.use_taa = false; vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X][q]
+	else: vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; vp.scaling_3d_scale = SHARPS[clampi(d.sharp, 0, 5)] if phone and d.sharp > 0 and not stage else [0.55, 0.72, 0.90][q]; vp.use_taa = false; vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X][q]
 	scale = vp.scaling_3d_scale
 	vp.mesh_lod_threshold = ([3.5, 2.0, 1.2] if desk else [6.0, 4.0, 2.5])[q]
 	RenderingServer.directional_shadow_atlas_set_size(([2048, 4096, 4096] if desk else [1024, 2048, 2048])[q], true); RenderingServer.directional_soft_shadow_filter_set_quality(([1, 2, 3] if desk else [0, 1, 2])[q])

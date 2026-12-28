@@ -10,7 +10,7 @@ var before := 0.0               # frame time before the last step down
 var stop := false               # smaller pictures did not help: the processor is the limit
 var tried := false
 func _process(d: float) -> void:
-	if not Prefs.d.steady or Prefs.mode() > 0 or stop or get_tree().paused or not DisplayServer.window_is_focused() or d > 0.1: sum = 0.0; n = 0; return
+	if not Prefs.d.steady or Prefs.fixed() or stop or get_tree().paused or not DisplayServer.window_is_focused() or d > 0.1: sum = 0.0; n = 0; return
 	sum += d; n += 1
 	if sum < 0.7: return
 	var ms := sum / n * 1000.0; sum = 0.0; n = 0

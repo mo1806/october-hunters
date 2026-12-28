@@ -27,4 +27,6 @@ func _ready() -> void:
 		for r in m.page.find_children("*", "PanelContainer", true, false): if r.has_method("to"): t.append(r.name_l.text); low = maxf(low, r.get_global_rect().end.y)
 		print("PAGE ", c, " bottom ", roundi(low), " of ", get_viewport().get_visible_rect().size.y, " ", t); bad += int(low > 1050.0 * m._k() or t.has("موديل الـDLSS") != (c == 6) or t.has("إصدار الـFSR") != (c == 7))
 		get_viewport().get_texture().get_image().save_jpg("user://card_%d.jpg" % c, 0.9)
+	Prefs.seem = [0, 2, 7, 6]   # RTX 20 / 30: DLSS with AMD's frames
+	for c in [0, 6, 7, 2]: Prefs.d.up = c; m._settings(0); await get_tree().process_frame; var has: bool = m.page.find_children("*", "PanelContainer", true, false).any(func(r): return r.has_method("to") and r.name_l.text.ends_with("من AMD")); print("FRAMES ROW ", c, " ", has); bad += int(not has)
 	print("RES bad ", bad); get_tree().quit()

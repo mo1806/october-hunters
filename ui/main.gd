@@ -560,11 +560,12 @@ func _settings(tab := 0) -> void:
 			var who := Prefs.makers(); var now := Prefs.maker()
 			_row(v, "تكبير الصورة", who.map(func(x): return {0: "تلقائي", 6: "DLSS (NVIDIA)", 2: "FSR (AMD)"}[x]), who.find(now), func(i): Prefs.d.up = 7 if who[i] == 2 and ups.has(7) else who[i]; ap.call(); _again_set("تكبير", 0.15))
 			if now == 6: _row(v, "موديل الـDLSS", ["4.5 أوضح", "4 أسرع"], Prefs.d.dmodel, func(i): Prefs.d.dmodel = i; ap.call())
-			if now == 2 and ups.has(7): _row(v, "إصدار الـFSR", ["FSR 3", "FSR 2"], 0 if Prefs.d.up == 7 else 1, func(i): Prefs.d.up = [7, 2][i]; ap.call(); _again_set("إصدار", 0.15))
+			if now == 2 and ups.has(7): _row(v, "إصدار الـFSR", ["FSR 3", "FSR 2"], 0 if Prefs.d.up == 7 else 1, func(i): Prefs.d.up = [7, 2][i]; ap.call())
 			if now: var names := Prefs.MODES.duplicate(); names[1] = "DLAA" if now == 6 else "Native"; _row(v, "وضع الـ" + ("DLSS" if now == 6 else "FSR"), names, Prefs.d.dmode, func(i): Prefs.d.dmode = i; ap.call(); _again_set("وضع"))
 			if Prefs.can_make_frames(get_viewport()): _yes(v, "توليد الإطارات، من " + ("NVIDIA" if now != 2 and Prefs.nv_frames() else "AMD"), "frames", ["شغال", "مقفول"], ap)
 		if ups.size() > 1: _yes(v, "إضاءة شاملة، تقيلة", "gi", ["أيوه", "لأ"], ap)
-		if Prefs.mode() == 0: _yes(v, "ثبّت على 60 إطار، يقلل الدقة وقت الزحمة", "steady")   # a mode the player fixed is left alone
+		if Prefs.phone_like(): _row(v, "دقة اللعبة", Prefs.SHARP, Prefs.d.sharp, func(i): Prefs.d.sharp = i; ap.call(); _again_set())
+		if not Prefs.fixed(): _yes(v, "ثبّت على 60 إطار، يقلل الدقة وقت الزحمة", "steady")   # a mode the player fixed is left alone
 		if not Prefs.phone_like(): _yes(v, "ملء الشاشة", "full", ["أيوه", "لأ"], func(): ap.call(); _again_set()); _row(v, "دقة اللعبة (Resolution)", Prefs.sizes().map(Prefs.size_name), maxi(0, Prefs.sizes().find(int(Prefs.d.res))), func(i): Prefs.d.res = Prefs.sizes()[i]; ap.call(); _again_set(), false, true); _yes(v, "تثبيت الإطارات (VSync)", "vsync", ["أيوه", "لأ"], ap)
 		_yes(v, "اعرض عدد الإطارات", "fps")
 		if v.get_child_count() > 10: v.add_theme_constant_override("separation", 0)   # the longest list still fits the screen

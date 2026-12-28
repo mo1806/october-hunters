@@ -10,6 +10,14 @@ var shown_n := 0.0
 var aim := Vector2.ZERO
 var swap_was := false
 var fps_t := 0.0
+var made := [0, 0, 0.0]   # made-up frames: the count a second ago, how many in that second, when
+func shown() -> String:   # what reaches the screen, and what was really drawn when frames are made in between
+	var f := int(Engine.get_frames_per_second())
+	if not Prefs.d.frames or not RenderingServer.has_method("get_frame_generation_presented_count"): return "%d fps" % f
+	if Engine.has_singleton("Streamline") and Engine.get_singleton("Streamline").call("is_frame_generation_active"): return "%d fps (%d)" % [f * 2, f]
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - made[2] >= 1.0: var c: int = RenderingServer.call("get_frame_generation_presented_count"); made = [c, roundi(maxi(0, c - made[0]) / (now - made[2])) if made[2] > 0.0 else 0, now]
+	return "%d fps (%d)" % [f + made[1], f] if made[1] > 0 else "%d fps" % f
 func _ready() -> void: font = race.world.font; mouse_filter = MOUSE_FILTER_IGNORE; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 func say(t: String, c: Color, long := 1.6) -> void:
 	lines.push_front([t, c, long, long])
@@ -235,7 +243,7 @@ func _draw() -> void:
 	if r.held > 0.2 and r.time == 0: t("الشرطة بتمسكك! اتحرك", Vector2(0, H * 0.40), int(60 * k), Color(1, 0.25, 0.15), HORIZONTAL_ALIGNMENT_CENTER, W); t(str(maxi(1, ceili(Race.CUFFS - r.held))), Vector2(0, H * 0.40 + 150 * k), int(150 * k), Color(1, 0.8, 0.25), HORIZONTAL_ALIGNMENT_CENTER, W)
 	if race.mate_seat == r:
 		var m := size / 2 + aim; draw_arc(m, 20 * k, 0, TAU, 24, Color(1, 1, 1, 0.9), 3 * k, true); draw_circle(m, 3.5 * k, Color(1, 0.3, 0.2))
-	if race.cfg.get("fps", false): t("%d fps" % Engine.get_frames_per_second(), Vector2(50 * k, H - 24 * k), int(22 * k), Color(0.7, 1, 0.7))
+	if race.cfg.get("fps", false): t(shown(), Vector2(50 * k, H - 24 * k), int(22 * k), Color(0.7, 1, 0.7))
 var flash := 0.0
 static var fb: StyleBoxFlat
 static func _frame() -> StyleBoxFlat:

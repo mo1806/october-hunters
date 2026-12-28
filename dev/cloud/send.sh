@@ -30,7 +30,8 @@ own | grep '^assets/cars/' | grep -v elantrahd | while read -r f; do if [[ $f -n
 own | grep '^assets/tex/' | pack pictures $R; own | grep -vE '^assets/(cars|tex)/' | pack rest $R || true
 K=$T/kit; mkdir -p $K/win/plain; cp -c ~/Games/tools/src/eng/bin/godot.windows.template_release.x86_64.llvm.exe $K/engine.exe 2>/dev/null || cp ~/Games/tools/src/eng/bin/godot.windows.template_release.x86_64.llvm.exe $K/engine.exe
 cp ~/Games/tools/dl/templates/templates/windows_release_x86_64.exe $K/win/plain/OctoberHunters.exe; cp ~/Games/tools/dl/streamline/* $K/win/; cp ~/Games/tools/dl/templates/templates/android_release.apk $K/
-(cd $K; find . -type f) | pack engines $K
+KIT=engines-78aa0f49e8bd.tar.gz   # the DLSS files and the ready-made engines, sent once; our own engine changes more often and is unpacked over it
+if $H release view files -R $repo --json assets -q '.assets[].name' | grep -qx $KIT; then echo $KIT >> $T/list; echo engine.exe | pack engine $K; else (cd $K; find . -type f) | pack engines $K; fi
 if ! cmp -s $T/list $L; then cp $T/list $L; git add $L; git -c user.name="October Hunters" -c user.email="dev@localhost" commit -qm "Packs for the cloud builds" -- $L; fi
 rm -rf $T; git -c http.postBuffer=209715200 -c credential.helper= -c credential.helper="!$H auth git-credential" push -q https://github.com/$repo.git HEAD:main; echo "code sent"
 [[ $2 != build && $2 != update ]] || { $H workflow run build.yml -R $repo --ref main -f kind=${2/build/full}; echo "$2 started"; }
