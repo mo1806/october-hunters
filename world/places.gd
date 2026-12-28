@@ -154,6 +154,26 @@ func _gate() -> void:   # compound or school gate: two towers, a beam with the n
 		b(s, x * W * 0.47, 0, -2.0, W * 0.16, 2.6, 0.5); bar(paint("#e8e8e6"), Vector3(x * 1.4, 1.05, 0.5), Vector3(x * 7.0, 1.15, 0.5), 0.12); b(paint("#d8b018"), x * 7.3, 0, 0.5, 0.5, 1.2, 0.5)
 	b(s, 0, h - 1.4, -2.0, W * 0.72, 2.6, 2.0); b(c, 0, h - 1.2, -0.95, W * 0.62, 2.2, 0.2); b(paint("#e9e6dc"), 0, 0, -2.0, 2.2, 2.7, 2.4); b(glass(), 0, 1.0, -0.76, 1.8, 1.1, 0.06)
 	word(p.sign, 0, h - 0.1, -0.83, W * 0.58, 2.1, null, 0.4)
+func _mallgate() -> void:
+	_gate()
+	var road:=paint("#504f4b",.9)
+	var line:=paint("#f4ebce")
+	var hedge:=paint("#456338")
+	var steel:=paint("#535553",.5,.4)
+	b(road,0,-.07,-46,109,.107,82)
+	for side in [-1,1]:
+		for j in 12:
+			b(line,side*6.55,.04,-8-j*6.5,.14,.012,4.)
+		for j in 5:
+			var z:float=-17.-15*j
+			b(hedge,side*30,.04,z-4,37,.65,1.2)
+			rod(steel,side*11,.04,z-4,.085,6.5)
+			b(steel,side*11,6.54,z-4,2.3,.12,.32)
+			b(line,side*11,6.49,z-4,2.15,.055,.3)
+		for j in 31:
+			b(line if j%2 else steel,side*8,.04,-6-j*2,.45,.2,2)
+	for j in 11:
+		b(line,0,.045,-9-j*.7,11,.009,.31)
 func _statue() -> void:   # a robed figure on a stepped plinth in a round garden; the face is left plain
 	var st := own("plinth", func(): return Build.pbr("concrete_wall_009", 2.0, Color(1.1, 1.0, 0.86))); var bz := paint(Color(0.17, 0.115, 0.06), 0.42, 0.6); var c := Vector3(0, 0, -7)
 	rod(own("garden", func(): return Build.flat(Color(0.05, 0.10, 0.025), 0.95)), 0, 0, c.z, 8.0, 0.28, -1, 40)
@@ -236,3 +256,145 @@ func _signs() -> void:
 			b(paint("#8d9094", 0.4, 0.5), x - 1.2, 0, -0.1, 0.12, 2.6 + h, 0.12); b(paint("#8d9094", 0.4, 0.5), x + 1.2, 0, -0.1, 0.12, 2.6 + h, 0.12); b(rim, x, 2.5, 0, 3.9, h + 0.1, 0.06); b(navy, x, 2.55, 0.02, 3.8, h, 0.06)
 			for k in n: w.text(("← " if i == 0 else "") + q[1][k] + (" →" if i == 1 else ""), minf(0.62, 6.6 / (q[1][k].length() + 2.0)), t, Vector3(x, 2.55 + h - 0.55 - k * 0.85, 0.06), Color(0.95, 0.95, 0.95), 260)
 	_flush()
+
+# Frontage on the October approach. All positions are local to the surveyed street.
+func _campus_walk(width:float) -> void:
+	var lawn:=paint("#447344")
+	var trim:=paint("#ddcfad")
+	var metal:=paint("#393633",.4,.55)
+	var light:=paint("#ffe6af")
+	for s in [-1,1]:
+		b(trim,s*(width*.25+3),.12,8,width*.5-7,.29,9)
+		b(lawn,s*(width*.25+3),.41,8,width*.5-7,.06,8.75)
+		for j in int(width/14):
+			var x:float=s*(7.1+j*6.8)
+			rod(metal,x,.43,11.7,.055,2.65)
+			rod(light,x,3.08,11.7,.18,.4)
+			rod(metal,x,3.48,11.7,.22,.1)
+			b(lawn,x,.45,4.5,3.2,.46,.83)
+	if not w.W.has("visitors"): w.W.visitors=[]
+	for j in 10:
+		var d:Vector3=t.basis.x*(1 if j%2 else -1)
+		w.W.visitors.append([t*Vector3((j-4.5)*width*.081,.12,13.6+(j%3)*.68),Vector2(d.x,d.z),2.3+j%3])
+func _must() -> void:
+	base(18)
+	var ivory:=paint("#e9dfc9")
+	var sand:=paint("#c1b497")
+	var gold:=paint("#b59756",.32,.56)
+	var green:=paint("#104c3b")
+	var tint:=own("campus",func():return Build.shader("res://visual/atrium.gdshader",{}))
+	b(ivory,0,.1,-16.5,78,12.85,27)
+	b(sand,0,13,-16.5,78.5,.44,27.4)
+	for s in [-1,1]:
+		b(ivory,s*15,.18,-10,10,15.6,17)
+		for j in 3:
+			var x:float=s*(12.1+j*2.62)
+			b(tint,x,1.8,-1.37,1.27,12.2,.32)
+			for k in 4: b(sand,x,2+k*3.,-1.16,1.39,.15,.12)
+		for j in 7:
+			var x:float=s*(21.1+j*2.7)
+			b(tint,x,1,-2.84,1.65,10.7,.46)
+			b(sand,x+1.24*s,0,-2.76,.28,13.36,.52)
+			for k in 3: b(ivory,x,3.61+k*3.77,-2.5,1.97,.35,.38)
+		b(ivory,s*9.4,1.04,1,2,15.36,9)
+		rod(gold,s*7.38,1.07,4.4,.66,13.78)
+		for y in [1.05,14.55]: rod(sand,s*7.38,y,4.4,.91,.38)
+	for j in 8: b(sand,0,.12,5.5+j*.42,20.8,1.04-.13*j,.44)
+	b(ivory,0,.12,1,20.83,1,8.7)
+	b(tint,0,1.1,-2.6,17,14,.55)
+	for j in range(-5,6): b(gold,j*1.52,1.13,-2.27,.085,13.6,.09)
+	for y in [4.35,8.1,11.77]: b(gold,0,y,-2.23,16.6,.13,.1)
+	b(ivory,0,14.8,.9,21,3.51,9.6)
+	b(sand,0,18.3,.9,21.4,.25,10.1)
+	b(green,0,15.35,5.75,2.18,2.5,.19)
+	word("MUST",0,16.55,5.86,2,.88,"#f4da87",1)
+	word("جامعة مصر\nللعلوم والتكنولوجيا",5.53,16.61,5.76,8,2.64,"#173a31")
+	word("Misr University for\nScience & Technology",-5.53,16.61,5.76,8,2.46,"#173a31")
+	# Stepped pyramid with a low lantern at the apex.
+	for j in 22:
+		var r:=26.-j*.92
+		b(sand,0,13.35+.36*j,-17,r,.405,r)
+	rod(gold,0,21.18,-17,2.84,.56)
+	_dome(paint("#537166"),Vector3(0,21.68,-17),2.8)
+	for j in range(-4,5):
+		rod(gold,j*2.33,18.41,5,.037,3.15)
+		b(green if j%2 else ivory,j*2.33+.58,20.38,5,1.12,1.09,.045,.18)
+	_campus_walk(78)
+func _caf() -> void:
+	base(17)
+	var white:=paint("#ebe5d8")
+	var teal:=paint("#17546a",.16,.5)
+	var lime:=paint("#8cac48")
+	var frame:=paint("#abbfc3",.35,.7)
+	b(white,0,0,-13,63,17.85,20)
+	for i in range(-14,15):
+		var x:=i*2.05
+		var z:=1.7-.005*x*x
+		var yaw:=atan(.01*x)
+		for j in 5:
+			b(teal,x,.21+j*3.54,z,2.11,3.46,.28,yaw)
+			b(frame,x,.18+j*3.54,z+.15,2.12,.092,.14,yaw)
+		b(frame,x+1,0,z+.18-.01*x,.067,18,.13)
+		b(white,x,17.85,z,2.14,.43,1.15,yaw)
+	for s in [-1,1]: b(white,s*30.66,0,-3.15,3.4,19,4.5)
+	b(lime,0,3.78,4,17,.46,5)
+	for x in [-7,7]: rod(white,x,.1,6,.19,3.68)
+	word("CAF",0,14.8,2.08,13,5.6,"#fff2b7",1)
+	word("الاتحاد الأفريقي لكرة القدم",0,10.94,2.08,21,1.65,"#ffffff",1)
+	_campus_walk(62)
+func _retail() -> void:
+	base(12)
+	var a:bool=p.name=="دولفين مول"
+	var trim:=paint("#ece9de")
+	var c:=paint("#23547c" if a else "#72554a")
+	var shop:=own("window",func():return Build.shader("res://visual/shop.gdshader",{}))
+	var half:float=p.w*.5
+	b(plaster(),0,.1,-p.d*.5,p.w,p.h,p.d)
+	b(c,0,4.45,.53,p.w,8,1.15)
+	for i in int(p.w/4.):
+		var x:float=-half+2+i*4.
+		b(shop,x,.12,.32,3.82,4.22,.21)
+		b(office(),x,5,1.16,3.78,5,.18)
+		b(trim,x-2,.11,1.12,.3,12.29,.6)
+		b(c,x,3.77,1.58,3.95,.38,3.05)
+	for i in [-1,1]:
+		b(trim,i*(half-2),0,.58,4.1,p.h+1.1,4)
+		b(c,i*13,0,2.38,2.05,13.2,3.9)
+	b(own("atrium",func():return Build.shader("res://visual/atrium.gdshader",{})),0,0,2,24,12,.31)
+	b(trim,0,4.49,4.14,26,.31,4.4)
+	b(c,0,11,2.42,28,5.88,2.61)
+	word("دولفين مول" if a else "فاميلي مول",0,15.2,3.8,25,3.55,"#ff6554" if a else "#ffe2a7",1)
+	word("DOLPHIN MALL" if a else "FAMILY MALL",0,12.62,3.8,25,2.36,"#ffffff",1)
+	for j in range(-6,7): b(trim,j*1.84,.12,2.21,.074,10.9,.12)
+	for y in [3.7,7.4]: b(trim,0,y,2.21,24,.16,.12)
+	for side in [-1,1]:
+		for j in 4:
+			var x:float=side*(17+j*7)
+			b(trim,x,.12,7,4,.47,1.4)
+			b(paint("#455f33"),x,.59,7,3.8,.62,1.21)
+			rod(c,x+side*2.85,.12,7,.063,3.6)
+			rod(trim,x+side*2.85,3.72,7,.23,.4)
+	if not w.W.has("visitors"): w.W.visitors=[]
+	for j in 15:
+		var dir:Vector3=t.basis.x*(-1 if j%2 else 1)
+		w.W.visitors.append([t*Vector3((j-7)*4.,.12,8.9+j%3),Vector2(dir.x,dir.z),3.5])
+func _terminal() -> void:
+	base(14)
+	b(office(),0,0,-15,107,12,27)
+	for j in range(-10,11):
+		b(plaster(),j*5,0,-1,.51,13,.9)
+		bar(paint("#ddd8c9"),Vector3(j*5,.14,4),Vector3(j*5,13,8),.41)
+	b(paint("#e8e5dd"),0,12.42,-8,111,1.17,34)
+	b(paint("#1c435e"),0,9.6,1.1,49,3,.34)
+	word(p.sign,0,11.1,1.4,45,3)
+func _hotel() -> void:
+	_firm()
+	for s in [-1,1]:
+		for i in 5:
+			b(plaster(),s*(6.62+i*4.74),.15,.05,.38,p.h,.87)
+			for j in 7: b(paint("#e5d9c2"),s*(8.84+i*4.74),4.2+j*3.68,.62,4.42,.19,1.5)
+func _civic() -> void:
+	_firm()
+	for j in range(-4,5):
+		b(plaster(),j*5.8,0,1,1.13,p.h,2.92)
+	b(paint("#e0d3b4"),0,p.h,1,58,.74,4.8)

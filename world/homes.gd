@@ -37,7 +37,8 @@ func _all() -> void:
 		for b: Dictionary in g[k]: _house(b); some = some or near
 		w.done(st, ms); w.done(rf, mt, 0, false)
 		if some:
-			w.done(tr, mt, 620, false); var m: MeshInstance3D = w.done(rl, mr, 420, false); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			w.done(tr, mt, 620, false); var m: MeshInstance3D = w.done(rl, mr, 420, false)
+			if m: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	w.spread(w.cyl(0.7, 0.7, 1.7, 12), Build.flat(Color(0.55, 0.58, 0.60), 0.5), tanks, 0, 420, 260)
 	var dish := w.cyl(0.42, 0.02, 0.16, 12) as CylinderMesh; w.spread(dish, Build.flat(Color(0.62, 0.62, 0.60), 0.5), dishes, 0, 220, 260, false)
 	_walls(mt, mr)
@@ -212,7 +213,8 @@ func _walls(mt: Material, mr: Material) -> void:
 	for k in g:
 		tr = w.start(); rl = w.start()
 		for q: Array in g[k]: _fence(q[0], q[1], q[2])
-		w.done(tr, mt, 700, false); var m: MeshInstance3D = w.done(rl, mr, 380, false); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		w.done(tr, mt, 700, false); var m: MeshInstance3D = w.done(rl, mr, 380, false)
+		if m: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 func _fence(kind: String, a: Vector3, b: Vector3) -> void:
 	var L := a.distance_to(b)
 	if L < 0.4: return

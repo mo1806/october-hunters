@@ -386,17 +386,33 @@ func _rails() -> void:
 			var a: Vector2 = prof[i]; var b: Vector2 = prof[i + 1]; var c: Vector2 = prof[6 - i]; var d: Vector2 = prof[7 - i]
 			if k > 0: Build.quad(st, Vector3(d.x, d.y, z), Vector3(c.x, c.y, z), Vector3(b.x, b.y, z), Vector3(a.x, a.y, z), d, c, b, a)
 			else: Build.quad(st, Vector3(a.x, a.y, -z), Vector3(b.x, b.y, -z), Vector3(c.x, c.y, -z), Vector3(d.x, d.y, -z), a, b, c, d)
-	st.generate_tangents(); var mesh := st.commit(); var plain: Array[Transform3D] = []; var mark: Array[Transform3D] = []; var doors := {}; var length: float = 0.0; var L := Lane.make(Array(rt), 4, 0.0, up); length = L.length; var s := 1.5
-	while s < length - 0.4:
+	st.generate_tangents(); var mesh := st.commit(); var plain: Array[Transform3D] = []; var mark: Array[Transform3D] = []; var doors := {}
+	var rail_path := Array(rt)
+	# Only the rendered strips include the interpolated end cuts between adjacent chunks.
+	# Snap the barrier ends to them, without shifting any landmark's local chainage.
+	for end in [0,-1]:
+		var closest := 4.1
+		for road in W.roads:
+			if road.k not in ["trunk","motorway"] or road.p.is_empty(): continue
+			var pt := Vector2(road.p[end][0],road.p[end][1])
+			var gap := rt[end].distance_to(pt)
+			if gap < closest:
+				closest = gap
+				rail_path[end] = pt
+	var L := Lane.make(rail_path,4,0.0,up)
+	var count := maxi(1,roundi(L.length/3.))
+	for index in count:
+		var s := (index+0.5)*L.length/count
 		for side in [1.0, -1.0]:   # x of the piece points away from the road
 			var f := L.frame(s, RAIL * side); f.basis = f.basis * Basis(Vector3.UP, PI if side > 0 else 0.0); f.basis = Basis(f.basis.x, Vector3.UP, f.basis.z); f.origin.y += 0.09
 			if up.size() and absf(L.slope(s)) > 0.002: f.basis = Basis(f.basis.x, Vector3.UP, f.basis.z + Vector3.UP * L.slope(s) * (1.0 if side > 0 else -1.0))
-			if side < 0 and Pit.gate(s + W.base):   # this bit opens in realistic races, see game/pit.gd
-				var site := snappedf(s + W.base, 1000.0); if not doors.has(site): doors[site] = [[] as Array[Transform3D], s + W.base]
-				doors[site][0].append(f); continue
+			if side < 0 and Pit.gate(s+W.base):
+				var site:=snappedf(s+W.base,1000.)
+				if not doors.has(site): doors[site]=[[] as Array[Transform3D],s+W.base]
+				doors[site][0].append(f)
+				continue
 			plain.append(f)
-			if int(s / 3.0) % 4 == 0: mark.append(f * Transform3D(Basis.IDENTITY, Vector3(0.195, 0.66, 0)))
-		s += 3.0
+			if index % 4 == 0: mark.append(f * Transform3D(Basis.IDENTITY, Vector3(0.195, 0.66, 0)))
 	var cm := Build.pbr("concrete_wall_008", 1.7, Color(1.0, 0.98, 0.94)); cm.emission_enabled = true; cm.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY; cm.emission_texture = cm.albedo_texture; cm.emission = Color(0.80, 0.78, 0.74); cm.emission_energy_multiplier = 0.16   # light thrown back by the road
 	spread(mesh, cm, plain, 0, 760, 195)
 	for k in doors:
@@ -683,7 +699,8 @@ func _mall() -> void:
 	var g := Build.shader("res://shaders/glass.gdshader", {"pane": Vector2(1.45, 1.5), "body": Color(0.22, 0.34, 0.42), "blinds": 0.0, "frame_w": 0.09})
 	for x in [-95.0, 60.0]:
 		var c := start(); var q := ccw(rect(t, x - 11, x + 11, -14, 5)); wall(c, q, 18.0, Color.WHITE); done(c, g); solid(t, Vector3(x, 18.15, -4.5), Vector3(22.6, 0.5, 19.6), dark)
-		text("Mall of\nArabia", 2.5, t, Vector3(x + 21, 9.3, 0.15), Color.WHITE, 1200)
+		text("MALL OF ARABIA", 2.04, t, Vector3(x, 14.83, 5.76), Color.WHITE, 1200, 0.65)
+		text("مول العرب", 2.15, t, Vector3(x, 11.85, 5.76), Color.WHITE, 1100, 0.6)
 	text("مول العرب", 3.4, t, Vector3(-20, 9.3, 0.15), Color.WHITE, 1200)
 
 func _mobil() -> void:

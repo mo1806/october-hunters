@@ -122,7 +122,7 @@ func _start() -> void:
 func _step(quick: bool) -> void:
 	if making and thread and not thread.is_alive():
 		thread.wait_to_finish(); thread = null; making.position = _home(making.number); adding = making.get_children()
-		for c in adding: making.remove_child(c)
+		for i in range(adding.size() - 1, -1, -1): making.remove_child(adding[i])   # from the end: nothing has to move up
 		Prefs.dress(adding, making); add_child(making)
 	if making and not thread:
 		var t := Time.get_ticks_usec(); var room := (4000 if gentle else 60000) if quick else 1500
