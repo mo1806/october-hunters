@@ -38,7 +38,7 @@ uniform vec4 hol_c = vec4(0.0);    // where the windows start, half width under 
 varying flat float eye;
 bool room(vec3 p, float more) {
 	if (p.y > hol_c.x) return abs(p.x) < hol_b.z + hol_b.w * p.y + more && p.z > hol_a.x + hol_a.y * p.y - hol_a.z * (1.0 - min(1.0, p.x * p.x * hol_a.w)) && p.z < hol_b.x + hol_b.y * p.y;
-	return p.y > 0.24 && abs(p.x) < hol_c.y && p.z > hol_c.z && p.z < hol_c.w;
+	return p.y > 0.165 && abs(p.x) < hol_c.y && p.z > max(hol_c.z, hol_a.x + hol_a.y * hol_c.x - hol_a.z * (1.0 - min(1.0, p.x * p.x * hol_a.w))) && p.z < hol_c.w;
 }
 #endif
 void vertex() {
