@@ -118,7 +118,7 @@ static func people(n: Node3D, id_: String, driver_look: String, mate_look := "")
 	return o
 func _people(d: float) -> void:
 	if not pilot: return
-	_push = lerpf(_push, clampf((speed - _was) / maxf(d, 0.001) / 9.81, -1.3, 1.3), 0.2); _was = speed; var g := Vector2(clampf(angular_velocity.y * speed / 9.81, -1.3, 1.3), -_push); pilot.steer = clampf(-steer_now * 3.2, -1.6, 1.6); pilot.sway = g; cabin.turn(-steer_now * 3.2 * 1.5)
+	_push = lerpf(_push, clampf((speed - _was) / maxf(d, 0.001) / 9.81, -1.3, 1.3), 0.2); _was = speed; var g := Vector2(clampf(angular_velocity.y * speed / 9.81, -1.3, 1.3), -_push); pilot.steer = clampf(-steer_now * 3.2, -1.6, 1.6); pilot.sway = g; cabin.turn(-steer_now * 3.2 * 1.5); cabin.swing(g, d)
 	if mate: mate.sway = g
 func cheer(t := 1.3) -> void:
 	if mate: mate.cheer = t
