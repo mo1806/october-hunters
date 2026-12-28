@@ -42,7 +42,7 @@ func _landmarks(d: float) -> void:
 	while next_i < spots_on_road.size() and spots_on_road[next_i][0] - 45.0 < r.s: chips.append([spots_on_road[next_i][2], spots_on_road[next_i][1], 3.0]); next_i += 1
 	while chips.size() > 4: chips.pop_front()
 func _draw_landmarks(W: float, H: float, k: float) -> void:
-	var top := maxf(H * 0.24, 206 * k); var y := {1.0: top, -1.0: top}   # below the points, also on half a screen
+	var top := maxf(H * 0.24, 206 * k) if not Prefs.phone_like() else 430 * k; var y := {1.0: top - (80 * k if Prefs.phone_like() else 0.0), -1.0: top}   # below the points, also on half a screen
 	var z := int(28 * k)
 	for q in chips:
 		var s: String = q[0]; var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x + 64 * k; var a := clampf(minf(q[2] * 3, (3.0 - q[2]) * 6), 0, 1); var x := 46 * k - (1 - a) * 40 * k if q[1] > 0 else W - 46 * k - w + (1 - a) * 40 * k; var at_: float = y[q[1]]
@@ -97,7 +97,7 @@ const KEYS := {"up": "W", "down": "S", "left": "A", "right": "D", "hand": "ال�
 const KEYS2 := {"up": "↑", "down": "↓", "left": "←", "right": "→", "hand": "Enter", "nitro": "/", "fwd": ".", "back": ",", "reset": "Backspace", "cam": "L", "rear": "M", "horn": "K"}
 const KEYSP := {"up": "RT", "down": "LT", "left": "◄", "right": "►", "hand": "A", "nitro": "B", "fwd": "RB", "back": "LB", "reset": "Y", "cam": "X", "rear": "LS", "horn": "RS"}
 func key(a: String) -> String:
-	if OS.has_feature("mobile"): return {"up": "بنزين", "left": "◄", "right": "►", "hand": "يد", "nitro": "نيترو", "fwd": "قدام", "back": "ورا", "reset": "رجوع", "cam": "كاميرا"}.get(a, "")
+	if Prefs.phone_like(): return {"up": "بنزين", "left": "◄", "right": "►", "hand": "يد", "nitro": "نيترو", "fwd": "قدام", "back": "ورا", "reset": "رجوع", "cam": "كاميرا", "horn": "كلاكس"}.get(a, "")
 	if Input.get_connected_joypads().size() > (r.seat if race.huds.size() > 1 else 0) and Input.is_joy_known(0): return KEYSP[a]
 	return (KEYS if r.seat == 0 else KEYS2)[a]
 func cap(p: Vector2, s: String, k: float, lit := false) -> float:   # one key; gives its width
@@ -132,7 +132,7 @@ func t(s: String, p: Vector2, z: int, c := Color.WHITE, al := HORIZONTAL_ALIGNME
 	if z < 4: return
 	draw_string_outline(font, p, s, al, w, z, maxi(3, z / 7), Color(0, 0, 0, 0.55)); draw_string(font, p, s, al, w, z, c)
 func _tool(H: float, k: float) -> void:
-	var box := Rect2(46 * k, H - 190 * k, 250 * k, 118 * k); draw_style_box(_panel(), box)
+	var box := Rect2(46 * k, H - 190 * k if not Prefs.phone_like() else 208 * k, 250 * k, 118 * k); draw_style_box(_panel(), box)
 	if r.fx.has("shield"): t("الدرع شغال", box.position + Vector2(0, -16 * k), int(26 * k), Color(0.5, 0.85, 1.0), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
 	if r.item != "": t(Items.ALL[r.item].title + ("  ×%d" % r.left if r.left > 1 else ""), box.position + Vector2(0, 56 * k), int(42 * k), Color(1, 0.85, 0.4), HORIZONTAL_ALIGNMENT_CENTER, box.size.x); t("%s قدام    %s ورا" % [key("fwd"), key("back")] if r.item != "shield" else "%s شغّله" % key("fwd"), box.position + Vector2(0, 96 * k), int(22 * k), Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
 	else: t("مفيش أداة", box.position + Vector2(0, 56 * k), int(30 * k), Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, box.size.x); t("خد صندوق أو 5 غرز", box.position + Vector2(0, 94 * k), int(22 * k), Color(1, 1, 1, 0.45), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
@@ -162,7 +162,8 @@ func _draw() -> void:
 		if q[4]: draw_texture_rect(tex, Rect2(o0 - Vector2(z, z) * 0.62, Vector2(z, z) * 1.24), false, Color(0.93, 0.95, 0.92, a * 0.42)); draw_texture_rect(tex, Rect2(o0 - Vector2(z, z) * 0.27, Vector2(z, z) * 0.54), false, Color(1.0, 0.66, 0.08, a * 0.95))
 		else: draw_texture_rect(tex, Rect2(o0 - Vector2(z, z) / 2, Vector2(z, z)), false, Color(q[2], a * 0.92))
 	# speed dial
-	var o := Vector2(W - 190 * k, H - 175 * k); var R := 128 * k; var a0 := deg_to_rad(140); var a1 := deg_to_rad(400); var x := clampf(c.rpm / c.spec.redline, 0, 1)
+	var ph := Prefs.phone_like(); var o := Vector2(W - 190 * k, H - 175 * k) if not ph else Vector2(W - 190 * k, 262 * k);   # thumbs cover the lower corners of a phone
+	var R := 128 * k; var a0 := deg_to_rad(140); var a1 := deg_to_rad(400); var x := clampf(c.rpm / c.spec.redline, 0, 1)
 	draw_circle(o, R + 14 * k, Color(0.02, 0.02, 0.025, 0.55)); draw_arc(o, R, a0, a1, 48, Color(1, 1, 1, 0.16), 11 * k, true); draw_arc(o, R, lerpf(a0, a1, 0.88), a1, 12, Color(0.9, 0.1, 0.05, 0.8), 11 * k, true); draw_arc(o, R, a0, lerpf(a0, a1, x), 48, Color(1, 0.72, 0.2) if x < 0.88 else Color(1, 0.2, 0.1), 11 * k, true)
 	draw_arc(o, R - 17 * k, a0, lerpf(a0, a1, clampf(c.nitro, 0, 1)), 40, Color(0.25, 0.7, 1.0) if not c.nitro_on else Color(0.8, 0.95, 1), 7 * k, true)
 	t(str(int((c.linear_velocity.length() if c.trip and c.trip.on() else absf(c.speed)) * 3.6)), o + Vector2(-100 * k, 26 * k), int(78 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 200 * k); t("كم/س", o + Vector2(-60 * k, 58 * k), int(22 * k), Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, 120 * k)
@@ -196,7 +197,7 @@ func _draw() -> void:
 	if near: t("▼ %s  %d م" % [near.name, ng], Vector2(W / 2 + clampf((r.off - near.off) * 70 * k, -W * 0.25, W * 0.25) - 150 * k, H - 40 * k), int(26 * k), Color(1, 0.5, 0.4), HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 	for e in r.fx: t({"flat": "الكاوتش نايم", "oil": "زيت", "wet": "العربية عايمة", "cough": "الموتور بيقطّع", "shove": "اتزقيت"}.get(e, ""), Vector2(0, H * 0.80), int(34 * k), Color(1, 0.4, 0.25), HORIZONTAL_ALIGNMENT_CENTER, W)
 	_draw_landmarks(W, H, k); _lesson(W, H, k)
-	if race.state == "count" and r.brain is Driver and Prefs.d.tips < 2 and not OS.has_feature("mobile"): _strip(W, H, k)
+	if race.state == "count" and r.brain is Driver and Prefs.d.tips < 2 and not Prefs.phone_like(): _strip(W, H, k)
 	if race.state == "count":
 		var n := ceili(race.count); t(str(n) if n <= 3 else "استعد", Vector2(0, H * 0.55), int((230 if n <= 3 else 120) * k), Color(1, 0.8, 0.25), HORIZONTAL_ALIGNMENT_CENTER, W)
 	elif race.state == "wait": t("مستنيين الباقي...", Vector2(0, H * 0.5), int(60 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, W)

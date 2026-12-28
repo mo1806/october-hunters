@@ -7,9 +7,21 @@ static var d := {"quality": 2, "name": "", "car": "evo9", "paint": 0, "car2": "e
 const LEVELS := ["ضعيف", "متوسط", "قوي"]
 # what each level needs. Measured here on an RTX 3050 at 1080p; the other cards are placed by their known strength next to it
 const NEEDS := ["كارت GTX 1050 أو RX 560 أو كارت داخلي حديث، ورامات 8 جيجا. تقليل في الضل والمسافات عشان السرعة.", "كارت GTX 1660 أو RTX 3050 أو RX 5600، ورامات 16 جيجا. الصورة كاملة من غير الانعكاسات التقيلة.", "كارت RTX 3060 Ti أو RTX 4060 أو RX 6700 وأعلى، ورامات 16 جيجا. كل حاجة شغالة: انعكاسات وضل بعيد وتفاصيل أكتر."]
-static func advice(q: int) -> String: return NEEDS[q] + "\nكارتك: " + RenderingServer.get_video_adapter_name() + ". المرجّح ليه: " + LEVELS[guess()] + "."
+const NEEDS_PHONE := ["موبايل اقتصادي، ورامات 4 جيجا. أخف صورة، من غير ضل.", "موبايل متوسط (Snapdragon 700 أو Dimensity 7000)، ورامات 6 جيجا. فيه ضل ولمعة.", "موبايل قوي (Snapdragon 8 أو Dimensity 8000 وأعلى)، ورامات 8 جيجا. أوضح صورة، لحد 60 إطار، وبتسخّن أكتر."]
+static func phone_guess(n: String) -> int:   # from the name of the picture chip
+	n = n.to_lower(); var m := RegEx.create_from_string("(adreno|mali-g|immortalis-g|xclipse|powervr).*?(\\d+)").search(n)
+	if not m: return 1
+	var v := int(m.get_string(2))
+	match m.get_string(1):
+		"adreno": return 2 if v >= 730 else 1 if v >= 618 else 0
+		"mali-g": return 2 if v in [78, 710, 715, 720, 725] else 1 if v in [68, 76, 77, 610, 615, 620] else 0
+		"immortalis-g", "xclipse": return 2
+	return 0
+static func advice(q: int) -> String:
+	if phone_like(): return NEEDS_PHONE[q] + "\nموبايلك: " + RenderingServer.get_video_adapter_name() + ". المرجّح ليه: " + LEVELS[guess()] + "."
+	return NEEDS[q] + "\nكارتك: " + RenderingServer.get_video_adapter_name() + ". المرجّح ليه: " + LEVELS[guess()] + "."
 static func guess() -> int:   # the level that suits this card
-	if OS.has_feature("mobile"): return 1
+	if phone_like(): return phone_guess(RenderingServer.get_video_adapter_name())
 	var n := RenderingServer.get_video_adapter_name().to_upper(); var t := RenderingServer.get_video_adapter_type(); var has := func(p: String) -> bool: return RegEx.create_from_string(p).search(n) != null
 	if has.call("RTX\\s*(20[78]0|30[6789]0|40[5-9]0|50[5-9]0)|RX\\s*(6[789]\\d0|7[6-9]00|90[67]0)|ARC.*B[57]"): return 2 if not has.call("LAPTOP|MOBILE|MAX-Q") or has.call("(3080|4070|4080|4090|50[789]0)") else 1
 	if has.call("RTX|GTX\\s*(16[56]0|10[678]0|980)|RX\\s*(5[678]0|5[567]00|6[456]\\d0)|VEGA (56|64)|ARC.*A[57]"): return 1
@@ -19,14 +31,14 @@ const UPS := {0: "تلقائي", 6: "DLSS", 7: "FSR 3", 2: "FSR 2"}
 const CROWD := [70, 120, 170]
 static func read() -> void:
 	var c := ConfigFile.new()
-	if OS.has_feature("mobile"): d.quality = 1; d.traffic = 0; d.rivals = 3
+	if phone_like(): d.quality = guess(); d.traffic = 0; d.rivals = 3
 	Wallet.read()
 	if c.load(FILE) == OK or c.load(OLD) == OK:
 		var old: bool = c.get_value("s", "v", 1) < 2
 		for k in d: d[k] = c.get_value("s", k, d[k])
 		d.picked = true   # chosen before: keep it
 		if old: d.gi = d.quality == 3; d.v = 2
-	if not d.picked and not OS.has_feature("mobile"):   # first start of this version: choose for the card
+	if not d.picked and not phone_like():   # first start of this version: choose for the card
 		d.quality = guess(); d.picked = true
 	d.quality = clampi(d.quality, 0, 2); d.view = clampi(d.view, 0, 3); sane()
 static func sane() -> void:
@@ -59,9 +71,10 @@ static func halve(w: Node3D) -> void:   # two pictures at once: shorter shadows,
 	for n in w.get_children():
 		if n is DirectionalLight3D and n.layers != 1 << 19: n.directional_shadow_mode = mini(n.directional_shadow_mode, 1) as DirectionalLight3D.ShadowMode; n.directional_shadow_max_distance *= 0.6
 		if n is WorldEnvironment: n.environment.ssr_enabled = false; n.environment.sdfgi_enabled = false; n.environment.ssil_enabled = false
+static func phone_like() -> bool: return OS.has_feature("mobile") or (OS.is_debug_build() and OS.get_cmdline_user_args().has("--phone"))   # --phone: how it looks on a phone, tried on the computer
 static var scale := 1.0          # share of the screen the 3D picture is drawn at
 static func apply(w: Node3D, vp: Viewport) -> void:
-	var q: int = d.quality; var phone := OS.has_feature("mobile"); var desk := RenderingServer.get_current_rendering_method() == "forward_plus"; var gen: bool = d.frames and can_make_frames(vp)
+	var q: int = d.quality; var phone := phone_like(); var desk := RenderingServer.get_current_rendering_method() == "forward_plus"; var gen: bool = d.frames and can_make_frames(vp)
 	if not phone and DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if d.vsync or gen else DisplayServer.VSYNC_DISABLED); var want := DisplayServer.WINDOW_MODE_FULLSCREEN if d.full else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want: DisplayServer.window_set_mode(want)

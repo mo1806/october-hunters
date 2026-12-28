@@ -377,12 +377,12 @@ func live(on: bool, car: Car) -> void:   # the dials are drawn only for the pers
 		for q in sides: q.queue_free()
 		sides.clear(); return
 	plain = glass.material_override
-	if Rear.now and Rear.now.car == car:
-		glass.material_override = _show(-1.0, 1.0)
+	if true:   # the live picture of the road behind, or a still one (phones, split screen, weak level)
+		glass.material_override = _show(-1.0, 1.0, car)
 		for z in [-1.0, 1.0]:   # each shows its own side of the road behind, on the mirror the car already has
 			var g := door_mirror(car.body, car.id, car.size, z)
 			if not g: continue
-			var f := MeshInstance3D.new(); f.mesh = g; f.position.z = 0.004; f.material_override = _show(-0.42, 1.0 if z < 0 else 0.42); add_child(f); sides.append(f)
+			var f := MeshInstance3D.new(); f.mesh = g; f.position.z = 0.004; f.material_override = _show(-0.42, 1.0 if z < 0 else 0.42, car); add_child(f); sides.append(f)
 			var rk := "%s%d" % [car.id, int(z)]
 			if rim_of.has(rk): var ri := MeshInstance3D.new(); ri.mesh = rim_of[rk]; var rm := StandardMaterial3D.new(); rm.albedo_color = Color(0.03, 0.03, 0.032); rm.roughness = 0.45; rm.cull_mode = BaseMaterial3D.CULL_DISABLED; ri.material_override = rm; add_child(ri); sides.append(ri)
 	if Weather.night > 0.5:   # what the dials and the street give at night: without it the cabin is a black hole
@@ -473,8 +473,12 @@ static func door_mirror(body: Node3D, id: String, size: Vector3, side: float) ->
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for p in best: st.set_uv(Vector2((p.x - b.position.x) / b.size.x, 1.0 - (p.y - b.position.y) / b.size.y)); st.add_vertex(p)
 	found[key] = st.commit(); return found[key]
-func _show(k: float, o: float) -> StandardMaterial3D:
-	var mm := StandardMaterial3D.new(); mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mm.albedo_color = Color(0.80, 0.82, 0.84); mm.albedo_texture = Rear.now.get_texture(); mm.uv1_scale.x = k; mm.uv1_offset.x = o; mm.cull_mode = BaseMaterial3D.CULL_DISABLED; return mm
+func _still() -> Texture2D:   # sky, haze and road, blurred
+	var g := Gradient.new(); var n := Weather.night > 0.5; var c := [Color(0.42, 0.52, 0.62), Color(0.66, 0.68, 0.67), Color(0.36, 0.34, 0.31), Color(0.17, 0.17, 0.175)]
+	g.offsets = PackedFloat32Array([0.0, 0.46, 0.56, 1.0]); g.colors = PackedColorArray(c.map(func(x): return x.darkened(0.88) if n else x))
+	var t := GradientTexture2D.new(); t.gradient = g; t.width = 4; t.height = 64; t.fill_to = Vector2(0, 1); return t
+func _show(k: float, o: float, car: Car) -> StandardMaterial3D:
+	var mm := StandardMaterial3D.new(); mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mm.albedo_color = Color(0.80, 0.82, 0.84); mm.albedo_texture = Rear.now.get_texture() if Rear.now and Rear.now.car == car else _still(); mm.uv1_scale.x = k; mm.uv1_offset.x = o; mm.cull_mode = BaseMaterial3D.CULL_DISABLED; return mm
 func turn(a: float) -> void: if wheel: wheel.get_child(0).rotation.z = a
 class Gauge extends Control:   # the dials, drawn the way each car has them
 	var car: Car

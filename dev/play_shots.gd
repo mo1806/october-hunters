@@ -9,7 +9,7 @@ func _ready() -> void:
 	add_child(m); Prefs.d.full = false; Prefs.d.vsync = false; Wallet.owned = Garage.SPECS.keys()   # the menu reads the settings itself
 	for q in ["view", "quality", "car", "tips", "sky", "rivals", "traffic", "kind", "mirror", "tips"]:
 		if a.has("--" + q): var x: String = a[a.find("--" + q) + 1]; Prefs.d[q] = int(x) if q != "car" else x
-	DisplayServer.window_set_size(Vector2i(1920, 1080)); var n := 0
+	DisplayServer.window_set_size(Vector2i(1920, 864) if a.has("--phone") else Vector2i(1920, 1080)); var n := 0
 	while not m.show_car and not m.race: await get_tree().process_frame
 	print('menu after %d ms' % Time.get_ticks_msec())
 	Prefs.d.full = false

@@ -18,6 +18,7 @@ var lobby := false
 var acc := Account.new()
 var pads: Control
 func _ready() -> void:
+	get_tree().quit_on_go_back = false
 	_pads()
 	var da := OS.get_cmdline_user_args(); var di := da.find("--dev")
 	if di >= 0 and get_parent() == get_tree().root: get_tree().change_scene_to_file.call_deferred("res://dev/%s.tscn" % da[di + 1]); return   # checks inside the exported game
@@ -61,12 +62,18 @@ func _pads() -> void:   # make sure a pad can walk the menus: A, B, the cross an
 		if not InputMap.action_has_event(q[0], e): InputMap.action_add_event(q[0], e)
 func _input(e: InputEvent) -> void:   # before the page takes Tab as "next item"
 	if page_name == "set" and page and not race and (e.is_action_pressed("ui_focus_next") or (e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER])): _click(); _settings(posmod(tab_now + (-1 if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_LEFT_SHOULDER else 1), 4)); get_viewport().set_input_as_handled()
+func _back() -> void:   # Esc, Start, the phone's own back key, the pause button on the glass
+	if race and race.state != "done":
+		if page: _resume()
+		else: _pause()
+	elif not race and page and on_back.is_valid(): _click(); on_back.call()
+	elif not race and page_name == "main" and OS.has_feature("mobile"): get_tree().quit()
+func _notification(w: int) -> void:
+	if w == NOTIFICATION_WM_GO_BACK_REQUEST: _back()
+	elif w == NOTIFICATION_APPLICATION_PAUSED and OS.has_feature("mobile") and race and race.state != "done" and not page: _pause()   # a call came in
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("ui_cancel") or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START):
-		if race and race.state != "done":
-			if page: _resume()
-			else: _pause()
-		elif not race and page and on_back.is_valid(): _click(); on_back.call()
+		_back()
 	if e is InputEventKey and e.pressed and e.physical_keycode == KEY_F11: Prefs.d.full = not Prefs.d.full; Prefs.save(); Prefs.apply(null, get_viewport())
 # ---------- widgets ----------
 # The look of the corridor's own road signs: blue plates with a white rim; what is selected turns yellow.
@@ -170,7 +177,7 @@ func _head(title: String, back: Callable) -> void:
 	var b := Button.new(); b.text = "رجوع ←"; b.focus_mode = Control.FOCUS_NONE; b.add_theme_stylebox_override("normal", _flat(Color(0.055, 0.067, 0.094, 0.72))); b.pressed.connect(func(): _click(); back.call()); _put(b, -64, 52, 170, 58); on_back = back
 var on_back := Callable()
 func _hints(list: Array) -> void:   # [key, what it does]
-	if OS.has_feature("mobile"): return
+	if Prefs.phone_like(): return
 	var h := HBoxContainer.new(); _put(h, -64, 1010, 1200, 44); h.add_theme_constant_override("separation", int(10 * _k()))
 	for q in list:
 		var c := Label.new(); c.text = q[0]; c.add_theme_stylebox_override("normal", _flat(PALE, 6, 0, PALE, 12, 0)); c.add_theme_color_override("font_color", INK); c.add_theme_font_size_override("font_size", int(22 * _k())); h.add_child(c)
@@ -215,7 +222,7 @@ func _menu() -> void:
 	_sign(v, "العب لوحدك", func(): _ready_to("solo"), true, 92, "سباق سريع من مول العرب لهايبر وان"); _sign(v, "العب مع صحابك", _friends, false, 92, "أونلاين، أو على نفس الجهاز"); _sign(v, "الجراج", func(): _garage(_menu), false, 92, "%d عربية، واللون واللبس" % Garage.SPECS.size()); _sign(v, "الإعدادات", func(): _settings(), false, 92, "الجرافيك والصوت واللعب")
 	var h := HBoxContainer.new(); h.layout_direction = Control.LAYOUT_DIRECTION_RTL; v.add_child(h); _btn(h, "حسابي", _account); _btn(h, "المفاتيح", func(): _settings(3))
 	_btn(h, "الإنترو", _intro)
-	if not OS.has_feature("mobile"): _btn(h, "خروج", func(): get_tree().quit())
+	if not Prefs.phone_like(): _btn(h, "خروج", func(): get_tree().quit())
 	var w := VBoxContainer.new(); w.layout_direction = Control.LAYOUT_DIRECTION_LTR; _put(w, -64, 60, 560)
 	for q in [[Prefs.d.name, 32], [Garage.SPECS[Prefs.d.car].title, 25], [_n(Wallet.coins) + " كوينز", 28]]: var l := _text(w, q[0], q[1], PALE); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5)); l.add_theme_constant_override("outline_size", int(6 * _k()))
 	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["F11", "ملء الشاشة"]])
@@ -350,7 +357,8 @@ func _settings(tab := 0) -> void:
 		if Prefs.can_make_frames(get_viewport()): _yes(v, "توليد الإطارات، من " + ("NVIDIA" if Prefs.nv_frames() else "AMD"), "frames", ["شغال", "مقفول"], ap)
 		if ups.size() > 1: _yes(v, "إضاءة شاملة، تقيلة", "gi", ["أيوه", "لأ"], ap)
 		_yes(v, "ثبّت على 60 إطار، يقلل الدقة وقت الزحمة", "steady")
-		_yes(v, "ملء الشاشة", "full", ["أيوه", "لأ"], ap); _yes(v, "تثبيت الإطارات (VSync)", "vsync", ["أيوه", "لأ"], ap); _yes(v, "اعرض عدد الإطارات", "fps")
+		if not Prefs.phone_like(): _yes(v, "ملء الشاشة", "full", ["أيوه", "لأ"], ap); _yes(v, "تثبيت الإطارات (VSync)", "vsync", ["أيوه", "لأ"], ap)
+		_yes(v, "اعرض عدد الإطارات", "fps")
 	elif tab == 1:
 		var ten := range(11).map(func(x): return "%d%%" % (x * 10))
 		_row(v, "الصوت", ten, roundi(Prefs.d.volume * 10), func(i): Prefs.d.volume = i / 10.0; Prefs.sound(), true); _row(v, "المزيكا", ten, roundi(Prefs.d.music * 10), func(i): Prefs.d.music = i / 10.0; Prefs.sound())
@@ -359,7 +367,7 @@ func _settings(tab := 0) -> void:
 		_row(v, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i, true); _text(v, "أركيد: العربية تروح مكان ما توجّهها وتظبط نفسها. واقعية: زي النسخة 0.2", 22, SOFT)
 		_row(v, "الكاميرا", Prefs.VIEWS, Prefs.d.view, func(i): Prefs.d.view = i); _row(v, "التعليمات وإنت سايق", ["شغالة", "مقفولة"], Prefs.d.tips - 1 if Prefs.d.tips > 0 else 0, func(i): Prefs.d.tips = i + 1; Prefs.d.learned = []); _yes(v, "اسم المكان وإنت معدّي عليه", "names")
 	else:
-		for q in [["بنزين / فرامل", "W / S أو ↑ / ↓"], ["دركسيون", "A / D أو ← / →"], ["فرامل يد", "المسافة"], ["نيترو", "Shift"], ["ارمي قدام / ورا", "E / Q"], ["رجّعني للطريق", "R"], ["الكاميرا / بص ورا", "C / X"], ["كلاكس / المراية", "H / V"], ["الراديو / تبديل السواق", "N / T"], ["الراكب", "الماوس: شمال قدام، يمين ورا"], ["دراع", "RT / LT، وA يد، وB نيترو، وRB / LB رمي"]]:
+		for q in ([["الدركسيون", "حط صباعك الشمال على الشاشة وحرّكه يمين وشمال"], ["بنزين / فرامل / يد", "على اليمين تحت"], ["نيترو", "فوق الفرامل"], ["قدام / ورا", "ترمي الأداة قدامك أو وراك"], ["كلاكس", "الزحمة توسّعلك"], ["رجوع", "يرجّعك للطريق لو علّقت"], ["كاميرا / راديو / وقفة", "فوق في النص"], ["بدّل", "تبديل السواق والراكب، مع صحابك"], ["دراع بلوتوث", "شغال برضو"]] if Prefs.phone_like() else [["بنزين / فرامل", "W / S أو ↑ / ↓"], ["دركسيون", "A / D أو ← / →"], ["فرامل يد", "المسافة"], ["نيترو", "Shift"], ["ارمي قدام / ورا", "E / Q"], ["رجّعني للطريق", "R"], ["الكاميرا / بص ورا", "C / X"], ["كلاكس / المراية", "H / V"], ["الراديو / تبديل السواق", "N / T"], ["الراكب", "الماوس: شمال قدام، يمين ورا"], ["دراع", "RT / LT، وA يد، وB نيترو، وRB / LB رمي"]]):
 			var g := HBoxContainer.new(); g.custom_minimum_size.y = 50 * _k(); v.add_child(g); _text(g, q[0], 26); _text(g, q[1], 26, YELLOW).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_hints([["Tab", "القسم اللي بعده"], ["← →", "غيّر"], ["Esc", "رجوع"]])
 var tab_now := 0
@@ -439,7 +447,7 @@ func _launch(cfg: Dictionary, list: Array) -> void:
 	if show_car: show_car.queue_free(); show_car = null
 	Weather.apply(world, cfg.get("sky", 0)); race = Race.new(); race.process_mode = PROCESS_MODE_PAUSABLE; add_child(race); cfg.fps = Prefs.d.fps or cfg.auto; race.setup(world, cfg, list, net if cfg.mode == "net" else null); race.over.connect(_results); music.volume_db = -16
 	if Radio.now.at >= 0: Radio.now.play()
-	if DisplayServer.is_touchscreen_available() and OS.has_feature("mobile"): pads = Touch.new(); ui.add_child(pads)
+	if Prefs.phone_like(): pads = Touch.new(); pads.crew = cfg.mode in ["crew", "net"]; pads.stop.connect(_back); ui.add_child(pads)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	for i in 6: await get_tree().process_frame
 	if not race: return
