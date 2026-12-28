@@ -35,6 +35,7 @@ static func run(w: Node3D) -> void:
 		if not known.has(mk): known[mk] = look(m.material_override, coloured)
 		var q: Array = known[mk]; var b := m.global_transform * m.get_aabb(); var tang: bool = a[Mesh.ARRAY_TANGENT] != null and a[Mesh.ARRAY_TANGENT].size() > 0; var uv: bool = a[Mesh.ARRAY_TEX_UV] != null and a[Mesh.ARRAY_TEX_UV].size() > 0
 		for x in [Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]: a[x] = null
+		if not a[Mesh.ARRAY_INDEX] or a[Mesh.ARRAY_INDEX].is_empty(): a[Mesh.ARRAY_INDEX] = PackedInt32Array(range(a[Mesh.ARRAY_VERTEX].size()))   # joined with a mesh that has a list of corners, one without it would silently not be drawn
 		if q[1] != null:
 			var c := PackedColorArray(); c.resize(a[Mesh.ARRAY_VERTEX].size()); c.fill(q[1] if m.material_override is StandardMaterial3D else (q[1] as Color).srgb_to_linear()); a[Mesh.ARRAY_COLOR] = c
 		var long := maxf(b.size.x, maxf(b.size.y, b.size.z)); var end := m.visibility_range_end
