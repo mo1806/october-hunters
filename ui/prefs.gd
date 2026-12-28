@@ -34,6 +34,7 @@ static func ups() -> Array:
 	if has.has("SCALING_3D_MODE_FSR3"): o.append(7)
 	if has.has("SCALING_3D_MODE_DLSS") and OS.has_feature("windows") and Engine.has_singleton("Streamline") and "NVIDIA" in RenderingServer.get_video_adapter_name().to_upper(): o.append(6)
 	return o
+static func nv_frames() -> bool: var r := RegEx.create_from_string("RTX\\s*(PRO\\s*)?[4-9]0\\d0"); return r.search(RenderingServer.get_video_adapter_name().to_upper()) != null
 static func can_make_frames(vp: Viewport) -> bool: return "frame_generation" in vp and ups().size() > 2
 static func halve(w: Node3D) -> void:   # two pictures at once: shorter shadows, no working mirrors
 	Cabin.mirrors = false
@@ -48,7 +49,7 @@ static func apply(w: Node3D, vp: Viewport) -> void:
 	Cabin.mirrors = q > 0 and not phone
 	if desk:
 		var u := ups(); var up: int = d.up if u.has(d.up) and d.up else (6 if u.has(6) else 2 if q == 2 else 1)   # FSR 1 is about 3 ms cheaper than FSR 2
-		if gen and up != 6: up = 7
+		if gen and not (up == 6 and nv_frames()): up = 7   # NVIDIA makes frames on RTX 40 and later only; AMD's way works on every card
 		vp.use_taa = false; vp.scaling_3d_mode = up as Viewport.Scaling3DMode; vp.scaling_3d_scale = ([0.60, 0.74, 0.85] if up == 1 else [0.50, 0.59, 0.67])[q]
 		vp.fsr_sharpness = 0.35; vp.screen_space_aa = (Viewport.SCREEN_SPACE_AA_FXAA if q == 0 else Viewport.SCREEN_SPACE_AA_SMAA) if up == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 		if "frame_generation" in vp: vp.set("frame_generation", gen)

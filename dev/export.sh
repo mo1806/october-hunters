@@ -2,7 +2,9 @@
 # Packs the game and makes the Mac app (own release engine + native Vulkan driver).
 set -e; R=${0:A:h:h}; O="$R/build/next"; mkdir -p "$O/windows" "$O/mac"   # build/mac and build/windows hold 0.2, which the user plays: never write there
 A="$O/mac/October Hunters.app/Contents"; mkdir -p "$A/MacOS" "$A/Resources"
-$R/dev/godot_nvk.sh --headless --export-release Windows $O/windows/OctoberHunters.exe </dev/null 2>&1 | grep -E "ERROR" | grep -vE "RID|resources still|leaked" | head -5 || true; cp -c $O/windows/OctoberHunters.pck "$A/Resources/game.pck"
+$R/dev/godot_nvk.sh --headless --export-release Windows $O/windows/OctoberHunters.exe </dev/null 2>&1 | grep -E "ERROR" | grep -vE "RID|resources still|leaked" | head -5 || true; cp -c ~/Games/tools/dl/streamline/* $O/windows/; mkdir -p $O/windows/plain; cp -c ~/Games/tools/dl/templates/templates/windows_release_x86_64.exe $O/windows/plain/OctoberHunters.exe   # NVIDIA's files, and the stock engine in case ours will not start
+printf '@echo off\r\nstart "" "%%~dp0plain\\OctoberHunters.exe" --main-pack "%%~dp0OctoberHunters.pck"\r\n' > $O/windows/Plain-Start.bat
+cp -c $O/windows/OctoberHunters.pck "$A/Resources/game.pck"
 cp -c ~/Games/tools/src/godot-4.8-stable/bin/godot.macos.template_release.x86_64 "$A/MacOS/game" 2>/dev/null || cp ~/Games/tools/src/godot-4.8-stable/bin/godot.macos.template_release.x86_64 "$A/MacOS/game"
 cat > "$A/MacOS/start" <<'S'
 #!/bin/zsh

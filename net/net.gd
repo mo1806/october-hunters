@@ -4,8 +4,9 @@ class_name Net extends Node
 signal changed
 signal launch(cfg: Dictionary, list: Array)
 signal lost(why: String)
-const PORT := 26026
-const SHOUT := 26027
+static var PORT := 27026 if testing() else 26026    # checks use their own ports, so they can never walk into a real room on this computer
+static var SHOUT := PORT + 1
+static func testing() -> bool: return OS.get_cmdline_user_args().has("--dev") or "res://dev/" in " ".join(OS.get_cmdline_args())
 const VERSION := 4
 var on := false
 var host := false
