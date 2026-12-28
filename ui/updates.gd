@@ -4,6 +4,7 @@ signal changed
 const FROM := "https://github.com/mo1806/october-hunters/releases/download/updates/"
 const PAGE := "https://github.com/mo1806/october-hunters/releases/latest"
 const Boot := preload("res://ui/boot.gd")
+const Light := preload("res://ui/light.gd")
 var state := ""      # "", "new", "full" (only a whole new version helps), "load", "ready", "bad"
 var info := {}
 var http := HTTPRequest.new()
@@ -16,6 +17,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args(): if OS.is_debug_build() and a.begins_with("--updates="): from = a.substr(10)
 func good() -> void:   # the menu is up: the update that is in works
 	var s := Boot.read(Boot.DIR + "/state.json")
+	Light.fine()
 	if int(s.get("tries", 0)) > 0: s.tries = 0; Boot.write(Boot.DIR + "/state.json", s)
 func ask() -> void:   # once per start; without a connection nothing is said
 	if asked or (OS.has_feature("editor") and from == FROM): return

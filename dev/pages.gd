@@ -3,6 +3,10 @@ extends Node
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); var m: Node = load("res://ui/main.tscn").instantiate(); Prefs.save_off = true; Wallet.loaded = true; add_child(m); DisplayServer.window_set_size(Vector2i(1280, 576) if a.has("--phone") else Vector2i(1280, 720))
 	while not m.show_car: await get_tree().process_frame
+	Prefs.d.full = false
+	if a.has("--q"): Prefs.d.quality = int(a[a.find("--q") + 1])
+	Prefs.apply(m.world, get_viewport()); DisplayServer.window_set_size(Vector2i(1280, 576) if a.has("--phone") else Vector2i(1280, 720))
+	for i in 90: await get_tree().process_frame
 	Prefs.d.full = false; Prefs.d.vsync = false; Wallet.owned = Garage.SPECS.keys(); Wallet.coins = 12500
 	if a.has("--sky"): Prefs.d.sky = int(a[a.find("--sky") + 1])
 	for p in a:

@@ -112,6 +112,7 @@ func _process(d: float) -> void:
 	var c := get_viewport().get_camera_3d(); var far := c.global_position.distance_to(global_position) if c else 0.0
 	if far > 90 and t_throw > 1: return
 	skip += 1; var each := 1 if no_head or t_throw < 1.0 or out > 0.6 and far < 14 else 6 if far > 28 else 3 if far > 9 else 2   # seen small and through glass: fewer poses
+	if Prefs.d.quality == 0 and each > 1: each *= 2   # slow processors
 	if skip % each: return
 	pose(d * each)
 # ---------- bones ----------

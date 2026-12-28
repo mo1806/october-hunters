@@ -3,18 +3,18 @@ class_name Prefs
 static var save_off := false
 const FILE := "user://settings3.cfg"   # apart from 0.2, which would drop what it does not know
 const OLD := "user://settings.cfg"
-static var d := {"quality": 2, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "stage": 0, "cinema": true, "kind": 0, "sky": 5, "trims": {}, "plate": "", "plates": [], "touch_way": 0, "touch_gas": false, "touch_size": 1, "touch_feel": 1, "touch_flip": false, "radio": "", "traffic": 1, "level": 1, "damage": true, "names": true, "radar": true, "throws": true, "steady": true, "mirror": true,  "handling": 0, "picked": false, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "dmode": 0, "dmodel": 0, "sharp": 0, "res": 0, "frames": false, "gi": false, "intro": false, "film": false, "v": 2}
+static var d := {"quality": 2, "drawing": 0, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "stage": 0, "cinema": true, "kind": 0, "sky": 5, "trims": {}, "plate": "", "plates": [], "touch_way": 0, "touch_gas": false, "touch_size": 1, "touch_feel": 1, "touch_flip": false, "radio": "", "traffic": 1, "level": 1, "damage": true, "names": true, "radar": true, "throws": true, "steady": true, "mirror": true,  "handling": 0, "picked": false, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "dmode": 0, "dmodel": 0, "sharp": 0, "res": 0, "frames": false, "gi": false, "intro": false, "film": false, "v": 2}
 const LEVELS := ["ضعيف", "متوسط", "قوي"]
 # what each level needs. Measured here on an RTX 3050 at 1080p; the other cards are placed by their known strength next to it
-const NEEDS := ["كارت GTX 1050 أو RX 560 أو كارت داخلي حديث، ورامات 8 جيجا. تقليل في الضل والمسافات عشان السرعة.", "كارت GTX 1660 أو RTX 3050 أو RX 5600، ورامات 16 جيجا. الصورة كاملة من غير الانعكاسات التقيلة.", "كارت RTX 3060 Ti أو RTX 4060 أو RX 6700 وأعلى، ورامات 16 جيجا. كل حاجة شغالة: انعكاسات وضل بعيد وتفاصيل أكتر."]
-const NEEDS_PHONE := ["موبايل اقتصادي، ورامات 4 جيجا. أخف صورة، من غير ضل.", "موبايل متوسط (Snapdragon 700 أو Dimensity 7000)، ورامات 6 جيجا. فيه ضل ولمعة.", "موبايل قوي (Snapdragon 8 أو Dimensity 8000 وأعلى)، ورامات 8 جيجا. أوضح صورة، لحد 60 إطار، وبتسخّن أكتر."]
+const NEEDS := ["لاب من غير كارت شاشة (Intel UHD أو Radeon Vega)، أو كارت GTX 1050 أو RX 560، ورامات 8 جيجا. أخف صورة، والشجر والعربيات البعيدة أبسط.", "كارت GTX 1660 أو RTX 3050 أو RX 5600، ورامات 16 جيجا. الصورة كاملة من غير الانعكاسات التقيلة.", "كارت RTX 3060 Ti أو RTX 4060 أو RX 6700 وأعلى، ورامات 16 جيجا. كل حاجة شغالة: انعكاسات وضل بعيد وتفاصيل أكتر."]
+const NEEDS_PHONE := ["موبايل اقتصادي، ورامات 4 جيجا. أخف صورة، حوافها ناعمة، ومن غير ضل الشمس.", "موبايل متوسط (Snapdragon 700 أو Dimensity 7000)، ورامات 6 جيجا. فيه ضل ولمعة.", "موبايل قوي (Snapdragon 8 أو Dimensity 8000 وأعلى)، ورامات 8 جيجا. أوضح صورة، وبتسخّن أكتر."]
 static func breaks() -> bool: return d.handling == 1 and d.damage   # arcade cars never break
 static func phone_guess(n: String) -> int:   # from the name of the picture chip
 	n = n.to_lower(); var m := RegEx.create_from_string("(adreno|mali-g|immortalis-g|xclipse|powervr).*?(\\d+)").search(n)
 	if not m: return 1
 	var v := int(m.get_string(2))
 	match m.get_string(1):
-		"adreno": return 2 if v >= 730 else 1 if v >= 618 else 0
+		"adreno": return 2 if v >= 730 else 1 if v >= 642 else 0
 		"mali-g": return 2 if v in [78, 710, 715, 720, 725] else 1 if v in [68, 76, 77, 610, 615, 620] else 0
 		"immortalis-g", "xclipse": return 2
 	return 0
@@ -41,6 +41,7 @@ static func read() -> void:
 	if Account.title != "" and not Wallet.look.is_empty(): Account.wear(Wallet.look)   # cars and plates of an account are kept with its coins, in one place
 	if not d.picked and not phone_like():   # first start of this version: choose for the card
 		d.quality = guess(); d.picked = true
+		if d.quality == 0: d.traffic = 0; d.rivals = 3   # a slow card comes with a slow processor
 	d.quality = clampi(d.quality, 0, 2); d.view = clampi(d.view, 0, 3); sane()
 static func sane() -> void:
 	if not Wallet.has(d.car): d.car = Wallet.FIRST[0]

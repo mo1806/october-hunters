@@ -14,7 +14,7 @@ func _process(_d: float) -> void:
 func _ready() -> void:
 	seed(7); process_mode = PROCESS_MODE_ALWAYS; Prefs.save_off = true; Wallet.loaded = true; var a := OS.get_cmdline_user_args(); var q := int(a[a.find("--q") + 1]) if a.has("--q") else 0
 	var m: Node = load("res://ui/main.tscn").instantiate(); add_child(m); v = get_viewport()
-	for k in {"full": false, "vsync": false, "quality": q, "rivals": 5, "traffic": 1, "view": int(a[a.find("--view") + 1]) if a.has("--view") else 0, "steady": false, "sky": 0}: Prefs.d[k] = {"full": false, "vsync": false, "quality": q, "rivals": 5, "traffic": 1, "view": int(a[a.find("--view") + 1]) if a.has("--view") else 0, "steady": false, "sky": 0}[k]
+	for k in {"full": false, "vsync": false, "quality": q, "rivals": 5, "traffic": 1, "view": int(a[a.find("--view") + 1]) if a.has("--view") else 0, "steady": false, "sky": 0}: Prefs.d[k] = {"full": false, "vsync": false, "quality": q, "rivals": 5, "traffic": 1, "view": int(a[a.find("--view") + 1]) if a.has("--view") else 0, "steady": false, "sky": int(a[a.find("--sky") + 1]) if a.has("--sky") else 0}[k]
 	DisplayServer.window_set_size(Vector2i(1600, 720) if a.has("--phone") else Vector2i(1366, 768))
 	while not m.race or m.race.clock < 7: await get_tree().process_frame
 	Engine.max_fps = 0; DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), true)
@@ -23,9 +23,17 @@ func _ready() -> void:
 	print("WEAK q ", q, " ", RenderingServer.get_current_rendering_method(), " picture ", v.get_visible_rect().size, " x ", v.scaling_3d_scale, " traffic ", m.race.traffic.get_child_count(), " frame ms %.1f  scripts %.1f  physics %.1f" % [(Time.get_ticks_usec() - t0) / 1000.0 / n, pr / n * 1000, ph / n * 1000])
 	print("MEM textures %.0f MB  buffers %.0f MB  nodes %d" % [Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1e6, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1e6, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 	get_tree().paused = true; var b := await look(); print("BASE card %.2f  processor %.2f  draws %d  triangles %dk" % [b[0], b[1], b[2], b[3] / 1000])
-	v.get_texture().get_image().save_jpg("user://weak_%s_%d.jpg" % [RenderingServer.get_current_rendering_method(), q], 0.92)
+	v.get_texture().get_image().save_jpg("user://weak_%s_%d%s.jpg" % [RenderingServer.get_current_rendering_method(), q, a[a.find("--tag") + 1] if a.has("--tag") else ""], 0.92)
 	if not a.has("--parts"): get_tree().quit(); return
 	var say := func(what: String) -> void: var z := await look(30); print("  without %-22s card %+.2f  processor %+.2f  draws %+d  triangles %+dk" % [what, z[0] - b[0], z[1] - b[1], z[2] - b[2], (z[3] - b[3]) / 1000])
+	if a.has("--air"):   # what the air costs: sky, haze, glow, soft edges
+		var we: WorldEnvironment = m.world.find_children("*", "WorldEnvironment", true, false)[0]; var e := we.environment; print("AIR fog ", e.fog_enabled, " glow ", e.glow_enabled, " adj ", e.adjustment_enabled, " tone ", e.tonemap_mode)
+		var bg := e.background_mode; e.background_mode = Environment.BG_COLOR; await say.call("sky"); e.background_mode = bg
+		e.fog_enabled = false; await say.call("haze"); e.fog_enabled = true
+		var gl := e.glow_enabled; e.glow_enabled = false; await say.call("glow"); e.glow_enabled = gl; e.adjustment_enabled = false; await say.call("adjust"); e.adjustment_enabled = true
+		v.msaa_3d = Viewport.MSAA_DISABLED; await say.call("soft edges"); v.msaa_3d = Viewport.MSAA_2X
+		for s in m.find_children("*", "Light3D", true, false): if s.visible and not s is DirectionalLight3D: s.visible = false
+		await say.call("lamps"); get_tree().quit(); return
 	if a.has("--shaders") or a.has("--count"):   # every kind of surface painted plain, one after the other: what its colouring costs
 		var by := {}; var plain := StandardMaterial3D.new(); plain.albedo_color = Color(0.4, 0.4, 0.4)
 		for x in m.find_children("*", "GeometryInstance3D", true, false):

@@ -54,7 +54,9 @@ var lobby := false
 var acc := Account.new()
 var news := Updates.new()
 var pads: Control
+const Light := preload("res://ui/light.gd")   # by its path: a small update cannot teach the game new class names
 func _ready() -> void:
+	if get_parent() == get_tree().root and Light.again(get_tree()): set_process(false); return
 	get_tree().quit_on_go_back = false
 	_pads()
 	club.m=self
@@ -568,6 +570,7 @@ func _settings(tab := 0) -> void:
 		if not Prefs.fixed(): _yes(v, "ثبّت على 60 إطار، يقلل الدقة وقت الزحمة", "steady")   # a mode the player fixed is left alone
 		if not Prefs.phone_like(): _yes(v, "ملء الشاشة", "full", ["أيوه", "لأ"], func(): ap.call(); _again_set()); _row(v, "دقة اللعبة (Resolution)", Prefs.sizes().map(Prefs.size_name), maxi(0, Prefs.sizes().find(int(Prefs.d.res))), func(i): Prefs.d.res = Prefs.sizes()[i]; ap.call(); _again_set(), false, true); _yes(v, "تثبيت الإطارات (VSync)", "vsync", ["أيوه", "لأ"], ap)
 		_yes(v, "اعرض عدد الإطارات", "fps")
+		if not Prefs.phone_like() and (Light.weak_card() or Prefs.d.drawing or Light.on()): _row(v, "نظام الرسم، بيتغير لما تفتح اللعبة تاني", ["تلقائي", "خفيف", "كامل"], Prefs.d.drawing, func(i): Prefs.d.drawing = i; Prefs.save(); DirAccess.remove_absolute(Light.TRY))
 		if v.get_child_count() > 10: v.add_theme_constant_override("separation", 0)   # the longest list still fits the screen
 	elif tab == 1:
 		var ten := range(11).map(func(x): return "%d%%" % (x * 10))

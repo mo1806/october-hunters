@@ -1,6 +1,6 @@
 class_name Steady extends Node
 # Keeps the race near 60 pictures a second: when the card falls behind, the 3D picture is drawn a little smaller, and grows back when there is room.
-const STEPS := [1.0, 0.92, 0.84, 0.77, 0.70]
+const STEPS := [1.0, 0.92, 0.84, 0.77, 0.70, 0.63]
 var at := 0
 var sum := 0.0
 var n := 0

@@ -1,8 +1,9 @@
 class_name Merge
 # After the corridor is built: every still mesh that shares a kind of surface is joined with its neighbours, so the card gets far
 # fewer draw calls. Plain colours and wall tints move into the vertices; long strips are cut where the cells meet.
-static var CELL: float:   # bigger pieces, fewer draw calls where the processor is slow
-	get: return 900.0 if Prefs.d.quality == 0 else 420.0
+const CELL := 420.0
+static func cell(m: Material) -> float:   # house fronts in bigger pieces, fewer draw calls where the processor is slow. Not what street lamps light: phones light one piece with at most eight of them
+	return 1100.0 if Prefs.d.quality == 0 and m is ShaderMaterial and m.shader.resource_path.get_file().get_basename() in ["facade", "homes", "home_trim", "home_rail", "poster", "panels", "glass"] else CELL
 # [key, the colour to put into the vertices or null, a material for the joined mesh]
 static func look(m: Material, coloured: bool) -> Array:
 	if m is StandardMaterial3D:
@@ -60,12 +61,13 @@ static func run(w: Node3D) -> void:
 		for z in [[5.0, 350.0], [18.0, 800.0], [40.0, 1500.0]]:   # small things stop where they are a few pixels
 			if long <= z[0]: end = z[1] if end == 0.0 else minf(end, z[1]); break
 		var base := [q[0], end, m.visibility_range_begin, m.cast_shadow, m.gi_mode, coloured, tang, uv, uv2]; was += 1; var parts := {}
-		if b.size.x <= CELL and b.size.z <= CELL: var e := b.get_center(); parts[Vector2i(floori(e.x / CELL), floori(e.z / CELL))] = [[0, V.size()]]
+		var CL := cell(m.material_override)
+		if b.size.x <= CL and b.size.z <= CL: var e := b.get_center(); parts[Vector2i(floori(e.x / CL), floori(e.z / CL))] = [[0, V.size()]]
 		else:   # cut where the cells meet: runs of triangles that follow each other in one cell
 			var last := Vector2i(1 << 30, 0); var from := 0
 			for i in range(0, V.size() + 1, 3):
 				var k := Vector2i(1 << 30, 1)
-				if i < V.size(): var e := (V[i] + V[i + 1] + V[i + 2]) / 3.0; k = Vector2i(floori(e.x / CELL), floori(e.z / CELL))
+				if i < V.size(): var e := (V[i] + V[i + 1] + V[i + 2]) / 3.0; k = Vector2i(floori(e.x / CL), floori(e.z / CL))
 				if k == last: continue
 				if i > from:
 					if not parts.has(last): parts[last] = []
@@ -73,7 +75,7 @@ static func run(w: Node3D) -> void:
 				last = k; from = i
 		for p: Vector2i in parts:
 			var k := base + [p]
-			if not g.has(k): g[k] = {"mat": dyed(m.material_override) if q[1] != null else m.material_override, "o": Vector3(p.x + 0.5, 0, p.y + 0.5) * CELL, "V": PackedVector3Array(), "N": PackedVector3Array(), "C": PackedColorArray(), "U": PackedVector2Array(), "U2": PackedVector2Array(), "T": PackedFloat32Array()}
+			if not g.has(k): g[k] = {"mat": dyed(m.material_override) if q[1] != null else m.material_override, "o": Vector3(p.x + 0.5, 0, p.y + 0.5) * CL, "V": PackedVector3Array(), "N": PackedVector3Array(), "C": PackedColorArray(), "U": PackedVector2Array(), "U2": PackedVector2Array(), "T": PackedFloat32Array()}
 			var o: Dictionary = g[k]
 			for r: Array in parts[p]:
 				var all: bool = r[0] == 0 and r[1] == V.size(); o.V.append_array(V if all else V.slice(r[0], r[1])); o.N.append_array(N if all else N.slice(r[0], r[1]))
@@ -91,7 +93,7 @@ static func run(w: Node3D) -> void:
 		if o.U2.size(): a[Mesh.ARRAY_TEX_UV2] = o.U2
 		if o.T.size(): a[Mesh.ARRAY_TANGENT] = o.T
 		var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); o.clear()
-		var n := MeshInstance3D.new(); n.mesh = am; n.material_override = mats[k[0]]; n.position = Vector3(k[-1].x + 0.5, 0, k[-1].y + 0.5) * CELL; n.visibility_range_end = k[1] + (CELL * 0.5 if k[1] > 0 else 0.0); n.visibility_range_begin = k[2]; n.cast_shadow = k[3]; n.gi_mode = k[4]; w.add_child(n); now += 1
+		var CL := cell(mats[k[0]]); var n := MeshInstance3D.new(); n.mesh = am; n.material_override = mats[k[0]]; n.position = Vector3(k[-1].x + 0.5, 0, k[-1].y + 0.5) * CL; n.visibility_range_end = k[1] + (CL * 0.5 if k[1] > 0 else 0.0); n.visibility_range_begin = k[2]; n.cast_shadow = k[3]; n.gi_mode = k[4]; w.add_child(n); now += 1
 	print("merged %d meshes into %d, %d kinds of surface" % [was, now, mats.size()])
 static func _deal(a: Variant, I: PackedInt32Array) -> Variant:
 	if a == null: return null
