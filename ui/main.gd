@@ -540,11 +540,11 @@ func _garage(back: Callable) -> void:
 	if not glass: cards[view[0]].grab_focus()
 # ---------- settings ----------
 var redo := 0
-func _again_set() -> void:   # the picture has another size now: the page is laid out again, a moment after the last press
-	redo += 1; var mine := redo; await get_tree().create_timer(0.6).timeout
+func _again_set(row := "دقة", wait := 0.6) -> void:   # the picture has another size now: the page is laid out again, a moment after the last press
+	redo += 1; var mine := redo; await get_tree().create_timer(wait).timeout
 	if mine == redo and page and page_name == "set" and tab_now == 0:
 		_settings(0); await get_tree().process_frame
-		if page: for r in page.find_children("*", "PanelContainer", true, false): if r is Row and r.name_l.text.begins_with("دقة"): r.grab_focus()
+		if page: for r in page.find_children("*", "PanelContainer", true, false): if r is Row and r.name_l.text.begins_with(row): r.grab_focus()
 func _settings(tab := 0) -> void:
 	_page(0.62, "set"); _head("الإعدادات", func(): Prefs.save(); _menu()); var ap := func() -> void: Prefs.apply(world, get_viewport())
 	tab_now = tab
@@ -556,12 +556,18 @@ func _settings(tab := 0) -> void:
 	if tab == 0:
 		var note := [null]; var tell := func() -> void: note[0].text = Prefs.advice(Prefs.d.quality)
 		_row(v, "مستوى الجرافيك", Prefs.LEVELS, Prefs.d.quality, func(i): Prefs.d.quality = i; ap.call(); tell.call(), true); note[0] = _text(v, "", 19, SOFT); note[0].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; note[0].custom_minimum_size.y = 62 * _k(); tell.call(); var ups := Prefs.ups()
-		if ups.size() > 1: _row(v, "تكبير الصورة", ups.map(func(x): return Prefs.UPS[x]), maxi(0, ups.find(Prefs.d.up)), func(i): Prefs.d.up = ups[i]; ap.call()); _row(v, "وضع الـ" + ("DLSS و FSR" if ups.has(6) else "FSR"), Prefs.MODES, Prefs.d.dmode, func(i): Prefs.d.dmode = i; ap.call())
-		if Prefs.can_make_frames(get_viewport()): _yes(v, "توليد الإطارات، من " + ("NVIDIA" if Prefs.nv_frames() else "AMD"), "frames", ["شغال", "مقفول"], ap)
+		if ups.size() > 1:   # first whose way, then only what belongs to it
+			var who := Prefs.makers(); var now := Prefs.maker()
+			_row(v, "تكبير الصورة", who.map(func(x): return {0: "تلقائي", 6: "DLSS (NVIDIA)", 2: "FSR (AMD)"}[x]), who.find(now), func(i): Prefs.d.up = 7 if who[i] == 2 and ups.has(7) else who[i]; ap.call(); _again_set("تكبير", 0.15))
+			if now == 6: _row(v, "موديل الـDLSS", ["4.5 أوضح", "4 أسرع"], Prefs.d.dmodel, func(i): Prefs.d.dmodel = i; ap.call())
+			if now == 2 and ups.has(7): _row(v, "إصدار الـFSR", ["FSR 3", "FSR 2"], 0 if Prefs.d.up == 7 else 1, func(i): Prefs.d.up = [7, 2][i]; ap.call(); _again_set("إصدار", 0.15))
+			if now: var names := Prefs.MODES.duplicate(); names[1] = "DLAA" if now == 6 else "Native"; _row(v, "وضع الـ" + ("DLSS" if now == 6 else "FSR"), names, Prefs.d.dmode, func(i): Prefs.d.dmode = i; ap.call(); _again_set("وضع"))
+			if Prefs.can_make_frames(get_viewport()): _yes(v, "توليد الإطارات، من " + ("NVIDIA" if now != 2 and Prefs.nv_frames() else "AMD"), "frames", ["شغال", "مقفول"], ap)
 		if ups.size() > 1: _yes(v, "إضاءة شاملة، تقيلة", "gi", ["أيوه", "لأ"], ap)
-		_yes(v, "ثبّت على 60 إطار، يقلل الدقة وقت الزحمة", "steady")
+		if Prefs.mode() == 0: _yes(v, "ثبّت على 60 إطار، يقلل الدقة وقت الزحمة", "steady")   # a mode the player fixed is left alone
 		if not Prefs.phone_like(): _yes(v, "ملء الشاشة", "full", ["أيوه", "لأ"], func(): ap.call(); _again_set()); _row(v, "دقة اللعبة (Resolution)", Prefs.sizes().map(Prefs.size_name), maxi(0, Prefs.sizes().find(int(Prefs.d.res))), func(i): Prefs.d.res = Prefs.sizes()[i]; ap.call(); _again_set(), false, true); _yes(v, "تثبيت الإطارات (VSync)", "vsync", ["أيوه", "لأ"], ap)
 		_yes(v, "اعرض عدد الإطارات", "fps")
+		if v.get_child_count() > 10: v.add_theme_constant_override("separation", 0)   # the longest list still fits the screen
 	elif tab == 1:
 		var ten := range(11).map(func(x): return "%d%%" % (x * 10))
 		_row(v, "الصوت", ten, roundi(Prefs.d.volume * 10), func(i): Prefs.d.volume = i / 10.0; Prefs.sound(), true); _row(v, "المزيكا", ten, roundi(Prefs.d.music * 10), func(i): Prefs.d.music = i / 10.0; Prefs.sound())
