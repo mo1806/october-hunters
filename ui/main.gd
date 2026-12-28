@@ -599,7 +599,7 @@ func _launch(cfg: Dictionary, list: Array) -> void:
 	if not race: return
 	if cfg.mode == "net": net.loaded(race)
 	else: race.start()
-func _travel(n: int, on: float) -> void:   # the road of another stretch has to be built first
+func _travel(n: int, on := 0.0) -> void:   # the road of another stretch has to be built first
 	_loading(); await get_tree().process_frame; await get_tree().process_frame; await world.show_stage(n, on); _clear()
 func _end_race() -> void:
 	if pads: pads.queue_free(); pads = null
