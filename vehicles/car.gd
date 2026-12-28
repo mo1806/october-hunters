@@ -95,10 +95,28 @@ static func model(id_: String, colour: Color, dirt := 0.2, own := true) -> Dicti
 			if own:
 				if not seen.has(a): seen[a] = a.duplicate(); ms.append(seen[a])
 				a = seen[a]; m.set_surface_override_material(i, a)
-			var k: String = a.get_meta("kind", ""); a.set_shader_parameter("dirt", dirt)
+			var k: String = a.get_meta("kind", ""); if k == "paint" or k == "glass": a.set_shader_parameter("half_car", Vector2(n.get_meta("size").x, n.get_meta("size").z) * 0.5)
+			a.set_shader_parameter("dirt", dirt)
 			if k == "paint" or k == "far": a.set_shader_parameter("paint", colour)
-			if k == "brake" and not br.has(a): br.append(a)
-	return {"node": n, "mats": ms, "brake": br}
+			if k == "brake" and not br.has(a):
+				br.append(a); a.set_shader_parameter("coat", 1.0)
+				if own and a.get_shader_parameter("alb"): a.set_shader_parameter("col", Color(0.5, 0.42, 0.42))   # a deep lens, not pink plastic
+	_plates(n, id_); return {"node": n, "mats": ms, "brake": br}
+static var PLATES: Dictionary = {}
+static var plate_no := 0
+static func _plates(n: Node3D, id_: String) -> void:   # number plates on both ends and the dark contact shade under the car
+	if PLATES.is_empty():
+		PLATES = JSON.parse_string(FileAccess.get_file_as_string("res://data/plates.json")); var q := QuadMesh.new(); q.size = Vector2(0.37, 0.185); q.material = Build.shader("res://shaders/plate.gdshader", {"alb": load("res://assets/ui/plates.webp")}); PLATES["mesh"] = q
+		var g := PlaneMesh.new(); g.size = Vector2(1, 1); g.material = Build.shader("res://shaders/under.gdshader", {}); g.material.render_priority = -1; PLATES["under"] = g
+	var size: Vector3 = n.get_meta("size"); plate_no += 7
+	var no := 24 + plate_no % 4 if id_ in ["dump", "kamaz", "garbage", "tanker"] else 28 + plate_no % 4 if id_ in ["bus", "ambulance"] else 16 + plate_no % 8 if id_ in ["hiace", "lada2107b", "sprinter2"] else plate_no % 16
+	for e in 2:
+		var a: Array = PLATES.get(id_, [[], []])[e]
+		if a.is_empty(): continue
+		var m := MeshInstance3D.new(); m.mesh = PLATES.mesh; m.name = "Plate%d" % e; m.position = Vector3(0, a[0], a[1]); m.rotation = Vector3(atan(a[2]) if e == 0 else atan(a[2]), PI if e == 0 else 0.0, 0)
+		m.scale = Vector3(a[3], 1.0 if a[3] < 1.2 else 1.08, 1); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.visibility_range_end = 32.0; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; m.set_instance_shader_parameter("no", float(no)); n.add_child(m)
+	var u := MeshInstance3D.new(); u.mesh = PLATES.under; u.name = "Under"; u.scale = Vector3(size.x + 0.9, 1, size.z + 0.9); u.position.y = 0.05; u.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; u.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	u.visibility_range_end = 90.0; u.set_instance_shader_parameter("box", Vector2(size.x, size.z)); n.add_child(u)
 
 var pilot: Person
 var cabin: Cabin
@@ -123,10 +141,12 @@ func _people(d: float) -> void:
 func cheer(t := 1.3) -> void:
 	if mate: mate.cheer = t
 var _push := 0.0
+var _way := 0.0
+var shiny: Array[ShaderMaterial] = []   # paint and glass: the street slides over them
 var _was := 0.0
 
 func _build(colour: Color, dirt: float) -> void:
-	var m := model(id, colour, dirt); body = m.node; mats = m.mats; lamps = m.brake; add_child(body)
+	var m := model(id, colour, dirt); body = m.node; mats = m.mats; lamps = m.brake; add_child(body); shiny.assign(mats.filter(func(q): return q.get_meta("kind", "") in ["paint", "glass"]))
 	size = body.get_meta("size"); var W: Array = body.get_meta("wheels")
 	mass = spec.mass; center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0, spec.get("cg", 0.48), lerpf(W[0][0].z, W[2][0].z, 1.0 - spec.get("front", 0.56)))
@@ -297,12 +317,13 @@ func _tyre(w: Wheel, off: Vector3, b: Basis, d: float) -> void:
 func _lamps(on: bool) -> void:
 	if on == braking: return
 	braking = on
-	for l in lamps: l.set_shader_parameter("light", 5.0 if on else 0.25)
+	for l in lamps: l.set_shader_parameter("light", 2.8 if on else 0.12)
 func _air(w: Wheel, d: float) -> void:
 	w.spin += w.torque / 3.0 * d; w.spin = move_toward(w.spin, 0.0, (w.braking / 2.0 + 0.5) * d); w.slip = 0.0; w.loud = 0.0
 
 func _show(d: float) -> void:
-	_people(d)
+	_people(d); _way = fmod(_way + speed * d, 11700.0)
+	for m in shiny: m.set_shader_parameter("way", _way)
 	for w in wheels:
 		if not w.node: continue
 		w.turn = fmod(w.turn - w.spin * d, TAU)

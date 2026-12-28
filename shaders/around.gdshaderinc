@@ -1,0 +1,28 @@
+// What a car's paint and glass see around them: asphalt with its lines, the concrete barrier, trees and houses going by.
+// All in the car's own space, so it works on every level and costs no extra picture.
+uniform float way = 0.0;          // metres driven: the picture slides along
+uniform vec2 half_car = vec2(0.88, 2.2);
+float ah(float n) { return fract(sin(n * 91.345) * 47453.545); }
+// p, r: place and direction in car space. Gives the colour, and in w how much of the sky it hides
+vec4 around(vec3 p, vec3 r) {
+	if (r.y < -0.015) {
+		float t = max(p.y, 0.02) / -r.y; vec2 g = p.xz + r.xz * t; float d = length(g - p.xz);
+		vec3 c = vec3(0.175, 0.160, 0.145) * (0.9 + 0.2 * ah(floor((g.y + way) * 3.0)));
+		float soft = 0.04 + d * 0.03; float s = fract((g.y - way) / 9.0);
+		float line = (1.0 - smoothstep(0.09, 0.09 + soft, abs(abs(g.x) - 1.85))) * smoothstep(0.0, 0.05, s) * smoothstep(0.38, 0.33, s);
+		c = mix(c, vec3(0.85, 0.82, 0.76), line * 0.8);
+		vec2 q = abs(g) - half_car; float under = smoothstep(0.55, -0.15, max(q.x, q.y));   // the car's own shade
+		c *= 1.0 - 0.85 * under;
+		float wall = (abs(r.x) > 0.001 && abs(g.x) > 8.4) ? 1.0 : 0.0; c = mix(c, vec3(0.62, 0.55, 0.45), wall * 0.7);
+		c = mix(c, vec3(0.50, 0.44, 0.36), smoothstep(12.0, 70.0, d));
+		return vec4(c, 1.0);
+	}
+	float ax = max(abs(r.x), 0.02); float sd = r.x < 0.0 ? 17.0 : 0.0;
+	float t1 = (8.4 - p.x * sign(r.x)) / ax; float y1 = p.y + r.y * t1;
+	float t2 = (24.0 - p.x * sign(r.x)) / ax; float y2 = p.y + r.y * t2; float z2 = (p.z + r.z * t2 - way) / 13.0;
+	float i = floor(z2); float f = fract(z2); float h = 4.0 + 9.0 * ah(i + sd); float hn = 4.0 + 9.0 * ah(i + 1.0 + sd); float top = mix(h, hn, smoothstep(0.7, 1.0, f));
+	float blur = 0.6 + t2 * 0.02; float o = 1.0 - smoothstep(top - blur, top + blur, y2); vec3 c = mix(vec3(0.16, 0.17, 0.12), vec3(0.62, 0.55, 0.46), step(0.45, ah(i * 1.7 + sd)));
+	c *= 0.8 + 0.35 * step(0.5, fract(y2 / 3.0)); c = mix(c, vec3(0.70, 0.68, 0.64), smoothstep(40.0, 260.0, t2) * 0.8);
+	float b = 1.0 - smoothstep(0.80, 1.0, y1); c = mix(c, vec3(0.66, 0.60, 0.50), b); o = max(o, b);
+	return vec4(c, o * (1.0 - smoothstep(200.0, 600.0, t2) * 0.5));
+}

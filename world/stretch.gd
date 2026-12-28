@@ -67,8 +67,8 @@ func _sky() -> void:
 	var turn := d0.signed_angle_to(want, Vector3.UP)
 	var dir := want * cos(elev) + Vector3.UP * sin(elev)
 	print("sun elevation ", rad_to_deg(elev), " peak ", best)
-	var m := PanoramaSkyMaterial.new()
-	m.panorama = tex
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/sky.gdshader"); m.set_shader_parameter("panorama", tex)
 	var e := Environment.new()
 	e.sky = Sky.new()
 	e.sky.sky_material = m
