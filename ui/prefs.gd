@@ -3,7 +3,7 @@ class_name Prefs
 static var save_off := false
 const FILE := "user://settings3.cfg"   # apart from 0.2, which would drop what it does not know
 const OLD := "user://settings.cfg"
-static var d := {"quality": 2, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "stage": 0, "cinema": true, "kind": 0, "sky": 5, "trims": {}, "plate": "", "plates": [], "touch_way": 0, "touch_gas": false, "touch_size": 1, "touch_feel": 1, "touch_flip": false, "radio": "", "traffic": 1, "level": 1, "damage": true, "names": true, "radar": true, "throws": true, "steady": true, "mirror": true,  "handling": 0, "picked": false, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "frames": false, "gi": false, "intro": false, "film": false, "v": 2}
+static var d := {"quality": 2, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "stage": 0, "cinema": true, "kind": 0, "sky": 5, "trims": {}, "plate": "", "plates": [], "touch_way": 0, "touch_gas": false, "touch_size": 1, "touch_feel": 1, "touch_flip": false, "radio": "", "traffic": 1, "level": 1, "damage": true, "names": true, "radar": true, "throws": true, "steady": true, "mirror": true,  "handling": 0, "picked": false, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "dmode": 0, "res": 0, "frames": false, "gi": false, "intro": false, "film": false, "v": 2}
 const LEVELS := ["ضعيف", "متوسط", "قوي"]
 # what each level needs. Measured here on an RTX 3050 at 1080p; the other cards are placed by their known strength next to it
 const NEEDS := ["كارت GTX 1050 أو RX 560 أو كارت داخلي حديث، ورامات 8 جيجا. تقليل في الضل والمسافات عشان السرعة.", "كارت GTX 1660 أو RTX 3050 أو RX 5600، ورامات 16 جيجا. الصورة كاملة من غير الانعكاسات التقيلة.", "كارت RTX 3060 Ti أو RTX 4060 أو RX 6700 وأعلى، ورامات 16 جيجا. كل حاجة شغالة: انعكاسات وضل بعيد وتفاصيل أكتر."]
@@ -82,6 +82,20 @@ static func halve(w: Node3D) -> void:   # two pictures at once: shorter shadows,
 		if n is DirectionalLight3D and Weather.is_sun(n): n.directional_shadow_mode = mini(n.directional_shadow_mode, 1) as DirectionalLight3D.ShadowMode; n.directional_shadow_max_distance *= 0.6
 		if n is WorldEnvironment: n.environment.ssr_enabled = false; n.environment.sdfgi_enabled = false; n.environment.ssil_enabled = false
 static func phone_like() -> bool: return OS.has_feature("mobile") or (OS.is_debug_build() and OS.get_cmdline_user_args().has("--phone"))   # --phone: how it looks on a phone, tried on the computer
+const MODES := ["تلقائي", "DLAA", "Quality", "Balanced", "Performance", "Ultra"]   # how far DLSS and FSR enlarge; the first follows the graphics level
+const SHARE := [0.0, 1.0, 0.667, 0.58, 0.5, 0.334]
+static func sizes() -> Array:   # heights smaller than this screen's own; 0 = the screen's own
+	var h := DisplayServer.screen_get_size(DisplayServer.window_get_current_screen()).y; return [0] + [2160, 1440, 1080, 900, 768, 720].filter(func(x): return x < h)
+static func size_name(h: int) -> String:
+	if h == 0: var z := DisplayServer.screen_get_size(DisplayServer.window_get_current_screen()); return "الشاشة \u2066%d×%d\u2069" % [z.x, z.y]
+	return "\u2066%d×%d\u2069" % [{768: 1366}.get(h, h * 16 / 9), h]
+static func fit(gen: bool) -> void:   # the size of the whole picture: drawn smaller and stretched on a full screen, or a window of that size
+	var win: Window = (Engine.get_main_loop() as SceneTree).root; var h: int = d.res if sizes().has(int(d.res)) else 0; var small: bool = d.full and h > 0 and not gen   # made-up frames need the screen's own size
+	var want := Vector2i({768: 1366}.get(h, h * 16 / 9), h) if h else Vector2i.ZERO
+	win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND; win.content_scale_size = want if small else Vector2i.ZERO; win.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT if small else Window.CONTENT_SCALE_MODE_DISABLED
+	if not d.full and h > 0 and fitted != h: DisplayServer.window_set_size(want); var sc := DisplayServer.window_get_current_screen(); DisplayServer.window_set_position(DisplayServer.screen_get_position(sc) + (DisplayServer.screen_get_size(sc) - want) / 2)
+	fitted = h if not d.full else -1   # a window the player pulled to another size is left alone
+static var fitted := -1
 static var stage_scale := 1.0     # the same for the menu, found by trying
 static var scale := 1.0          # share of the screen the 3D picture is drawn at
 static func apply(w: Node3D, vp: Viewport, stage := false) -> void:   # stage: the menu, where one car stands still, gets the best this machine has
@@ -89,11 +103,14 @@ static func apply(w: Node3D, vp: Viewport, stage := false) -> void:   # stage: t
 	if not phone and DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if d.vsync or gen else DisplayServer.VSYNC_DISABLED); var want := DisplayServer.WINDOW_MODE_FULLSCREEN if d.full else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want: DisplayServer.window_set_mode(want)
+		if vp is Window: fit(gen)
 	Cabin.mirrors = q > 0 and not phone
 	if desk:
 		var u := ups(); var up: int = d.up if u.has(d.up) and d.up else (6 if u.has(6) else 2 if q == 2 else 1)   # FSR 1 is about 3 ms cheaper than FSR 2
 		if gen and not (up == 6 and nv_frames()): up = 7   # where NVIDIA's frames are not available AMD's way works
-		vp.use_taa = false; vp.scaling_3d_mode = up as Viewport.Scaling3DMode; vp.scaling_3d_scale = ([0.60, 0.74, 0.85] if up == 1 else [0.50, 0.59, 0.67])[q]
+		var mode := clampi(int(d.dmode), 0, 5)
+		if mode and up == 1: up = 2
+		vp.use_taa = false; vp.scaling_3d_mode = up as Viewport.Scaling3DMode; vp.scaling_3d_scale = ([0.60, 0.74, 0.85] if up == 1 else [0.50, 0.59, 0.67])[q] if mode == 0 else SHARE[mode]
 		vp.fsr_sharpness = 0.35; vp.screen_space_aa = (Viewport.SCREEN_SPACE_AA_FXAA if q == 0 else Viewport.SCREEN_SPACE_AA_SMAA) if up == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 		if stage: vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2; vp.scaling_3d_scale = stage_scale; vp.fsr_sharpness = 0.2; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED   # whatever the race uses: DLSS and FSR 3 refuse some sizes, and with the soft background that showed a second small picture
 		if "frame_generation" in vp: vp.set("frame_generation", gen and not stage)

@@ -539,6 +539,12 @@ func _garage(back: Callable) -> void:
 	show_it.call(view[0], false)
 	if not glass: cards[view[0]].grab_focus()
 # ---------- settings ----------
+var redo := 0
+func _again_set() -> void:   # the picture has another size now: the page is laid out again, a moment after the last press
+	redo += 1; var mine := redo; await get_tree().create_timer(0.6).timeout
+	if mine == redo and page and page_name == "set" and tab_now == 0:
+		_settings(0); await get_tree().process_frame
+		if page: for r in page.find_children("*", "PanelContainer", true, false): if r is Row and r.name_l.text.begins_with("دقة"): r.grab_focus()
 func _settings(tab := 0) -> void:
 	_page(0.62, "set"); _head("الإعدادات", func(): Prefs.save(); _menu()); var ap := func() -> void: Prefs.apply(world, get_viewport())
 	tab_now = tab
@@ -549,12 +555,12 @@ func _settings(tab := 0) -> void:
 	var v := _box(64, 226, minf(1120, _wide() - 128))
 	if tab == 0:
 		var note := [null]; var tell := func() -> void: note[0].text = Prefs.advice(Prefs.d.quality)
-		_row(v, "مستوى الجرافيك", Prefs.LEVELS, Prefs.d.quality, func(i): Prefs.d.quality = i; ap.call(); tell.call(), true); note[0] = _text(v, "", 23, SOFT); note[0].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; note[0].custom_minimum_size.y = 118 * _k(); tell.call(); var ups := Prefs.ups()
-		if ups.size() > 1: _row(v, "تكبير الصورة", ups.map(func(x): return Prefs.UPS[x]), maxi(0, ups.find(Prefs.d.up)), func(i): Prefs.d.up = ups[i]; ap.call())
+		_row(v, "مستوى الجرافيك", Prefs.LEVELS, Prefs.d.quality, func(i): Prefs.d.quality = i; ap.call(); tell.call(), true); note[0] = _text(v, "", 19, SOFT); note[0].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; note[0].custom_minimum_size.y = 62 * _k(); tell.call(); var ups := Prefs.ups()
+		if ups.size() > 1: _row(v, "تكبير الصورة", ups.map(func(x): return Prefs.UPS[x]), maxi(0, ups.find(Prefs.d.up)), func(i): Prefs.d.up = ups[i]; ap.call()); _row(v, "وضع الـ" + ("DLSS و FSR" if ups.has(6) else "FSR"), Prefs.MODES, Prefs.d.dmode, func(i): Prefs.d.dmode = i; ap.call())
 		if Prefs.can_make_frames(get_viewport()): _yes(v, "توليد الإطارات، من " + ("NVIDIA" if Prefs.nv_frames() else "AMD"), "frames", ["شغال", "مقفول"], ap)
 		if ups.size() > 1: _yes(v, "إضاءة شاملة، تقيلة", "gi", ["أيوه", "لأ"], ap)
 		_yes(v, "ثبّت على 60 إطار، يقلل الدقة وقت الزحمة", "steady")
-		if not Prefs.phone_like(): _yes(v, "ملء الشاشة", "full", ["أيوه", "لأ"], ap); _yes(v, "تثبيت الإطارات (VSync)", "vsync", ["أيوه", "لأ"], ap)
+		if not Prefs.phone_like(): _yes(v, "ملء الشاشة", "full", ["أيوه", "لأ"], func(): ap.call(); _again_set()); _row(v, "دقة اللعبة (Resolution)", Prefs.sizes().map(Prefs.size_name), maxi(0, Prefs.sizes().find(int(Prefs.d.res))), func(i): Prefs.d.res = Prefs.sizes()[i]; ap.call(); _again_set(), false, true); _yes(v, "تثبيت الإطارات (VSync)", "vsync", ["أيوه", "لأ"], ap)
 		_yes(v, "اعرض عدد الإطارات", "fps")
 	elif tab == 1:
 		var ten := range(11).map(func(x): return "%d%%" % (x * 10))
