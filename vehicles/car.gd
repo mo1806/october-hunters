@@ -108,17 +108,20 @@ const NEAR := 46.0              # beyond this a car is one light piece
 static var light := {}           # car -> its lighter pieces for the distance (tools/far_fix.gd), for the models whose own were as heavy as the car
 static func lighten(n: Node3D, near: float = [30.0, 38.0, NEAR][Prefs.d.quality]) -> void:
 	if not n.has_node("Far"): return
-	var id_ := n.scene_file_path.get_file().get_basename()
-	if not light.has(id_):
-		light[id_] = {}
-		for k in ["Far", "Shade"]:
+	var id_ := n.scene_file_path.get_file().get_basename(); var low: bool = Prefs.d.quality == 0; var lk := id_ + str(low)
+	if not light.has(lk):
+		light[lk] = {}
+		for k in ["Far", "Shade"] + (["Body", "FL", "FR", "RL", "RR"] if low else []):   # on the lightest level also the car itself (tools/body_fix.gd)
 			var p := "res://assets/light/%s_%s.res" % [id_, k.to_lower()]
-			if ResourceLoader.exists(p): light[id_][k] = load(p)
-	for k in light[id_]: if n.has_node(k): (n.get_node(k) as MeshInstance3D).mesh = light[id_][k]
+			if not ResourceLoader.exists(p) or not n.has_node(k): continue
+			var o: ArrayMesh = load(p); var own: Mesh = n.get_node(k).mesh; light[lk][k] = o
+			for i in o.get_surface_count(): if not o.surface_get_material(i): o.surface_set_material(i, own.surface_get_material(i))
+	for k in light[lk]: if n.has_node(k): (n.get_node(k) as MeshInstance3D).mesh = light[lk][k]
 	for m: MeshInstance3D in n.get_children():
 		if m.name == "Far": m.visibility_range_begin = near; m.visibility_range_begin_margin = 2.0
 		elif m.name == "Shade": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.visibility_range_end = near; m.visibility_range_end_margin = 2.0
 		else: m.visibility_range_end = near; m.visibility_range_end_margin = 2.0; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.lod_bias = [0.35, 0.8, 1.0][Prefs.d.quality]
 # Some imported wheels are off-centre. Correct the geometry once for both the
 # garage and the spinning wheel, without changing the suspension hard points.
 static var aligned := {}
@@ -213,6 +216,8 @@ var mate: Person
 func crew(driver_look: String, mate_look := "") -> void:
 	if spec.get("closed", false): return
 	var a := people(body, id, driver_look, mate_look); pilot = a[0]; mate = a[1]; cabin = Cabin.new(); body.add_child(cabin); cabin.build(body, id)
+	if Prefs.d.quality == 0:   # seats and dashboard only for eyes inside or right beside the car: as many triangles as the car itself
+		for g in cabin.find_children("*", "GeometryInstance3D", true, false): g.visibility_range_end = minf(g.visibility_range_end, 3.2) if g.visibility_range_end > 0.0 else 3.2
 	for p in [pilot, mate, cabin]:
 		if p: for m in p.find_children("*", "GeometryInstance3D", true, false): m.layers = Weather.IN
 	for m in mats:

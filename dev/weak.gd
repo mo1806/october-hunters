@@ -26,7 +26,7 @@ func _ready() -> void:
 	v.get_texture().get_image().save_jpg("user://weak_%s_%d.jpg" % [RenderingServer.get_current_rendering_method(), q], 0.92)
 	if not a.has("--parts"): get_tree().quit(); return
 	var say := func(what: String) -> void: var z := await look(30); print("  without %-22s card %+.2f  processor %+.2f  draws %+d  triangles %+dk" % [what, z[0] - b[0], z[1] - b[1], z[2] - b[2], (z[3] - b[3]) / 1000])
-	if a.has("--shaders"):   # every kind of surface painted plain, one after the other: what its colouring costs
+	if a.has("--shaders") or a.has("--count"):   # every kind of surface painted plain, one after the other: what its colouring costs
 		var by := {}; var plain := StandardMaterial3D.new(); plain.albedo_color = Color(0.4, 0.4, 0.4)
 		for x in m.find_children("*", "GeometryInstance3D", true, false):
 			if not x.is_visible_in_tree(): continue
@@ -38,6 +38,23 @@ func _ready() -> void:
 		var all := []
 		for k in by: all.append_array(by[k])
 		by["EVERYTHING"] = all
+		if a.has("--count"):   # what each kind really draws
+			var rows2 := []
+			for k in by:
+				for x in by[k]: x.visible = false
+				for i in 4: await get_tree().process_frame
+				rows2.append([int(b[3] - Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), int(b[2] - Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), k])
+				for x in by[k]: x.visible = true
+			rows2.sort_custom(func(x, y): return x[0] > y[0])
+			for r in rows2: print("  COUNT %-34s triangles %dk draws %d" % [r[2], r[0] / 1000, r[1]])
+			for r in m.race.racers:
+				for x in r.car.find_children("*", "GeometryInstance3D", true, false):
+					if not x.is_visible_in_tree(): continue
+					x.visible = false
+					for i in 3: await get_tree().process_frame
+					var t := int(b[3] - Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)); x.visible = true
+					if t > 1500: print("  CAR %s %s %dk" % [r.car.name, r.car.get_path_to(x), t / 1000])
+			get_tree().quit(); return
 		for k in by:
 			var was: Array = by[k].map(func(x): return x.material_override)
 			for x in by[k]: x.material_override = plain

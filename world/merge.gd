@@ -1,7 +1,8 @@
 class_name Merge
 # After the corridor is built: every still mesh that shares a kind of surface is joined with its neighbours, so the card gets far
 # fewer draw calls. Plain colours and wall tints move into the vertices; long strips are cut where the cells meet.
-const CELL := 420.0
+static var CELL: float:   # bigger pieces, fewer draw calls where the processor is slow
+	get: return 900.0 if Prefs.d.quality == 0 else 420.0
 # [key, the colour to put into the vertices or null, a material for the joined mesh]
 static func look(m: Material, coloured: bool) -> Array:
 	if m is StandardMaterial3D:
