@@ -80,30 +80,33 @@ static func scatter(parent: Node3D, path: String, variant: int, xf: Array[Transf
 		for x in xf: all.append(x * local)
 		many(parent, m.mesh, null, all, far)
 	s.free()
+# light: 1 = every leaf, 3 = from about 100 m, 7 = from about 500 m
 static func palm(seed_v: int, height: float, light := 1) -> Array[ArrayMesh]:
+	var ring := 1 if light == 1 else 6 if light == 3 else 17; var sides := 12 if light == 1 else 6 if light == 3 else 4; var stem := 1 if light == 1 else 6 if light == 3 else 13
 	var r := RandomNumberGenerator.new(); r.seed = seed_v
 	var t := SurfaceTool.new(); t.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rings := int(height / 0.16); var bend := Vector2(r.randf_range(-0.5, 0.5), r.randf_range(-0.5, 0.5))
 	var at := func(i: float) -> Vector3: var k := i / rings; return Vector3(bend.x * k * k, height * k, bend.y * k * k)
-	for i in rings:
-		for s in 12:
-			var a0 := TAU * s / 12.0; var a1 := TAU * (s + 1) / 12.0
+	for i in range(0, rings, ring):
+		for s in sides:
+			var a0 := TAU * s / sides; var a1 := TAU * (s + 1) / sides
 			var r0 := 0.25 + 0.10 * exp(-i * 0.25) ; var r1 := r0 + 0.045
-			var p: Vector3 = at.call(float(i)); var q: Vector3 = at.call(float(i + 1))
+			var p: Vector3 = at.call(float(i)); var q: Vector3 = at.call(float(mini(i + ring, rings)))
 			var d0 := Vector3(cos(a0), 0, sin(a0)); var d1 := Vector3(cos(a1), 0, sin(a1))
-			quad(t, p + d0 * r0, q + d0 * r1, q + d1 * r1, p + d1 * r0, Vector2(s, i), Vector2(s, i + 1), Vector2(s + 1, i + 1), Vector2(s + 1, i))
+			quad(t, p + d0 * r0, q + d0 * r1, q + d1 * r1, p + d1 * r0, Vector2(s, i), Vector2(s, i + ring), Vector2(s + 1, i + ring), Vector2(s + 1, i))
 	var f := SurfaceTool.new(); f.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var top: Vector3 = at.call(float(rings))
-	for k in 58:
+	for k in range(0, 58, 2 if light > 3 else 1):
 		var yaw := k * 2.39996 + r.randf() * 0.3; var age := k / 58.0
 		var pitch := lerpf(1.35, -0.75, age) + r.randf_range(-0.1, 0.1); var ln := r.randf_range(3.1, 3.9)
-		var p := top; var fwd := Vector3(cos(yaw), 0, sin(yaw)); var side := Vector3(-sin(yaw), 0, cos(yaw))
+		var p := top; var from := top; var fwd := Vector3(cos(yaw), 0, sin(yaw)); var side := Vector3(-sin(yaw), 0, cos(yaw))
 		for j in 26:
 			pitch -= 0.034 + 0.02 * age
 			var dir: Vector3 = fwd * cos(pitch) + Vector3.UP * sin(pitch); var up: Vector3 = side.cross(dir).normalized()
 			if up.y < 0: up = -up
 			var q: Vector3 = p + dir * ln / 26.0
-			quad(f, p - side * 0.018, q - side * 0.016, q + side * 0.016, p + side * 0.018, Vector2.ZERO, Vector2.ZERO, Vector2.ONE, Vector2.ONE)
+			if (j + 1) % stem == 0 or j == 25:
+				var fat := 1.0 if light == 1 else 1.5 if light == 3 else 3.0; quad(f, from - side * 0.018 * fat, q - side * 0.016 * fat, q + side * 0.016 * fat, from + side * 0.018 * fat, Vector2.ZERO, Vector2.ZERO, Vector2.ONE, Vector2.ONE); from = q
 			if j > 3 and j % light == 0:
 				for sg: float in [-1.0, 1.0]:
 					for h in (3 if light == 1 else 1):
@@ -119,10 +122,11 @@ static func palm(seed_v: int, height: float, light := 1) -> Array[ArrayMesh]:
 static func tree(seed_v: int, trunk: float, crown: Vector3, blobs: int, leaves: int, leaf: float) -> Array[ArrayMesh]:
 	var r := RandomNumberGenerator.new(); r.seed = seed_v
 	var t := SurfaceTool.new(); t.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n_ := 7 if leaves > 500 else 3   # sides of a branch
 	var limb := func(a: Vector3, b: Vector3, ra: float, rb: float) -> void:
 		var d := (b - a).normalized(); var x := d.cross(Vector3(0.3, 0.1, 0.9)).normalized(); var y := d.cross(x)
-		for s in 7:
-			var u0 := x * cos(TAU * s / 7.0) + y * sin(TAU * s / 7.0); var u1 := x * cos(TAU * (s + 1) / 7.0) + y * sin(TAU * (s + 1) / 7.0)
+		for s in n_:
+			var u0 := x * cos(TAU * s / n_) + y * sin(TAU * s / n_); var u1 := x * cos(TAU * (s + 1) / n_) + y * sin(TAU * (s + 1) / n_)
 			quad(t, a + u1 * ra, b + u1 * rb, b + u0 * rb, a + u0 * ra, Vector2(s, 0), Vector2(s, 6), Vector2(s + 1, 6), Vector2(s + 1, 0))
 	var fork := Vector3(r.randf_range(-0.12, 0.12), trunk, r.randf_range(-0.12, 0.12))
 	limb.call(Vector3(0, -0.2, 0), fork, 0.13 * maxf(trunk, 0.3) / 2.0, 0.09 * maxf(trunk, 0.3) / 2.0)

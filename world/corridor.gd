@@ -106,7 +106,7 @@ func text(s: String, size: float, t: Transform3D, p: Vector3, col: Color, far :=
 	l.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS; l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	l.transform = t * Transform3D(Basis.IDENTITY, p); l.visibility_range_end = minf(far, maxf(120.0, size * 420.0)); add_child(l); return l   # letters under two pixels are not drawn
 # instances split into cells so what is behind the camera or far away costs nothing
-func spread(mesh: Mesh, mat: Material, xf: Array[Transform3D], from := 0.0, far := 0.0, cell := 130.0, shadow := true) -> Dictionary:
+func spread(mesh: Mesh, mat: Material, xf: Array[Transform3D], from := 0.0, far := 0.0, cell := 130.0, shadow := true, distant: Mesh = null) -> Dictionary:
 	var g := {}; var kids := []
 	for x in xf:
 		var k := Vector2i(floori(x.origin.x / cell), floori(x.origin.z / cell))
@@ -128,7 +128,7 @@ func spread(mesh: Mesh, mat: Material, xf: Array[Transform3D], from := 0.0, far 
 	for k: Vector2i in h:
 		var o := Vector3((k.x + 0.5) * big, 0, (k.y + 0.5) * big); var q: Array[Transform3D] = []
 		for x: Transform3D in h[k]: q.append(Transform3D(x.basis, x.origin - o))
-		var n := Build.many(self, mesh, mat, q, far + cell); n.position = o; n.visibility_range_begin = 480.0; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; h[k] = n
+		var n := Build.many(self, distant if distant else mesh, mat, q, far + cell); n.position = o; n.visibility_range_begin = 480.0; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; h[k] = n
 	for c in kids: hold_on(c[1], h[Vector2i(floori(c[0].x / 3.0), floori(c[0].y / 3.0))])
 	return g
 # the light cell decides when its four detailed ones show, so a plant is never drawn twice or not at all
@@ -421,7 +421,7 @@ func _green() -> void:
 	var clip := Build.shader("res://shaders/leaf.gdshader", {"young": Color(0.040, 0.085, 0.018), "tip": Color(0.085, 0.150, 0.030)})
 	var dry := Build.shader("res://shaders/leaf.gdshader", {"young": Color(0.115, 0.120, 0.060), "tip": Color(0.225, 0.215, 0.120)})
 	# every plant has a detailed version for close by and a light one for far away
-	var kind := func(src: Array, variants: int, near: Callable, far_: Callable, m: Material, swap: float, end: float, y: float) -> void:
+	var kind := func(src: Array, variants: int, near: Callable, far_: Callable, m: Material, swap: float, end: float, y: float, last := Callable()) -> void:
 		for v in variants:
 			var xf: Array[Transform3D] = []
 			for i in range(v, src.size(), variants): xf.append(spin(src[i], y))
@@ -430,11 +430,11 @@ func _green() -> void:
 				var b := whole(far_.call(v), trunk, m)   # the shadow comes from the light version: same shape on the ground, a tenth of the leaves
 				for n in a.values(): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				for n in spread(b, null, xf, 0, 280.0, 140).values(): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; n.set_meta("shade", true)
-				hand_over(a, spread(b, null, xf, swap, end, 140, false), swap)
-	kind.call(W.palms, 3, func(v): return Build.palm(v + 3, 5.4 + v * 0.9), func(v): return Build.palm(v + 3, 5.4 + v * 0.9, 3), palm, 190.0, 1000.0, -0.05)
-	kind.call(W.trees, 3, func(v): return Build.tree(40 + v, 2.2 + v * 0.3, Vector3(1.9, 1.6, 1.9), 13, 4200, 0.17), func(v): return Build.tree(40 + v, 2.2 + v * 0.3, Vector3(1.9, 1.6, 1.9), 13, 420, 0.52), leaf, 175.0, 900.0, -0.05)
+				hand_over(a, spread(b, null, xf, swap, end, 140, false, whole(last.call(v), trunk, m) if last.is_valid() else null), swap)
+	kind.call(W.palms, 3, func(v): return Build.palm(v + 3, 5.4 + v * 0.9), func(v): return Build.palm(v + 3, 5.4 + v * 0.9, 3), palm, 190.0, 1000.0, -0.05, func(v): return Build.palm(v + 3, 5.4 + v * 0.9, 7))
+	kind.call(W.trees, 3, func(v): return Build.tree(40 + v, 2.2 + v * 0.3, Vector3(1.9, 1.6, 1.9), 13, 4200, 0.17), func(v): return Build.tree(40 + v, 2.2 + v * 0.3, Vector3(1.9, 1.6, 1.9), 13, 420, 0.52), leaf, 175.0, 900.0, -0.05, func(v): return Build.tree(40 + v, 2.2 + v * 0.3, Vector3(1.9, 1.6, 1.9), 7, 110, 1.0))
 	kind.call(W.ball, 2, func(v): return Build.tree(60 + v, 1.5, Vector3(1.0, 0.95, 1.0), 16, 3600, 0.10), func(v): return Build.tree(60 + v, 1.5, Vector3(1.0, 0.95, 1.0), 16, 420, 0.30), clip, 155.0, 600.0, 0.0)
-	kind.call(W.bush, 3, func(v): return Build.tree(70 + v, 0.05, Vector3(0.6, 0.4, 0.6), 7, 800, 0.09), Callable(), dry, 230.0, 0.0, 0.24)
+	kind.call(W.bush, 3, func(v): return Build.tree(70 + v, 0.05, Vector3(0.6, 0.4, 0.6), 7, 800, 0.09), func(v): return Build.tree(70 + v, 0.05, Vector3(0.6, 0.4, 0.6), 7, 170, 0.20), dry, 120.0, 230.0, 0.24)
 
 # ---------- ordinary buildings ----------
 func wall(st: SurfaceTool, p: Array, h: float, c: Color, y0 := -0.3) -> void:
