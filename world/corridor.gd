@@ -48,7 +48,7 @@ func _ready() -> void:
 		var t1 := Time.get_ticks_msec(); Merge.run(self); print("merge ", Time.get_ticks_msec() - t1, " ms"); built.emit(0.94); await get_tree().process_frame
 		var t := Time.get_ticks_msec(); Colliders.build(self); print("colliders ", Time.get_ticks_msec() - t, " ms")
 		var probe := ReflectionProbe.new(); probe.size = Vector3(16000, 60, 16000); probe.position = at(150, 0, 2.2); probe.max_distance = 400; probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.enable_shadows = true; add_child(probe)
-		built.emit(1.0); return
+		var mo := Mono.new(W); add_child(mo); built.emit(1.0); return
 	_car("res://assets/cars/CarConcept.glb", Vector3.ZERO)
 	put_car(3130.0, -1.8)
 	add_child(cam); cam.far = 6000; cam.near = 0.08; cam.make_current()
@@ -235,22 +235,28 @@ func _streets() -> void:
 
 # ---------- monorail ----------
 func _line() -> void:
+	var cast := Build.pbr("concrete_wall_008", 3.2, Color(0.80, 0.84, 0.90)); var steel := Build.flat(Color(0.20, 0.21, 0.22), 0.75); var rail := Build.flat(Color(0.035, 0.035, 0.04), 0.6)   # cooler than the bridges
 	for b: Array in W.beams:
 		var p := PackedVector3Array()
 		for q: Array in b: p.append(Vector3(q[0], q[1] + 0.3, q[2]))
 		var a := 0
 		var prof := func(i: int) -> PackedVector2Array:
-			var h: float = b[i][3] * 1.15; var y := 1.15 - h
+			var h := minf(1.0, b[i][3] / 0.88) * 1.15; var y := 1.15 - h   # deepest right over the piers, where it rests on its bearings
 			return PackedVector2Array([Vector2(-0.38, y), Vector2(-0.38, y + 0.3), Vector2(-0.34, y + 0.36), Vector2(-0.34, 2.3), Vector2(-0.39, 2.36), Vector2(-0.39, 2.75), Vector2(0.39, 2.75), Vector2(0.39, 2.36), Vector2(0.34, 2.3), Vector2(0.34, y + 0.36), Vector2(0.38, y + 0.3), Vector2(0.38, y), Vector2(-0.38, y)])
 		while a < p.size() - 1:
-			var e := mini(a + 70, p.size() - 1); var st := start(); sweep(st, p, PackedVector2Array(), a, e, prof); done(st, cast); a = e
+			var e := mini(a + 70, p.size() - 1); var st := start(); sweep(st, p, PackedVector2Array(), a, e, prof); done(st, cast)
+			st = start()   # the power rail in its groove, both sides
+			for z in [-1.0, 1.0]: sweep(st, p, PackedVector2Array([Vector2(0.33, 1.98), Vector2(0.40, 1.98), Vector2(0.40, 1.76), Vector2(0.33, 1.76)] if z > 0 else [Vector2(-0.33, 1.76), Vector2(-0.40, 1.76), Vector2(-0.40, 1.98), Vector2(-0.33, 1.98)]), a, e)
+			done(st, rail, 420.0, false); a = e
+	_catwalk(steel)
 	# round column with the wide V head seen all along the corridor; some carry advertising wraps
-	var red := Build.flat(Color(0.52, 0.018, 0.020), 0.5); var by := {}; var col: Array[Transform3D] = []; var wrap: Array[Transform3D] = []
+	var red := Build.flat(Color(0.52, 0.018, 0.020), 0.5); var by := {}; var col: Array[Transform3D] = []; var wrap: Array[Transform3D] = []; var seat: Array[Transform3D] = []
 	var i := 0
 	for q: Array in W.piers:
 		i += 1
 		var k := snappedf(q[3], 0.25); var h: float = q[4]; var o := Vector3(q[0], 0, q[1]); var b := Basis(Vector3.UP, q[2] - PI / 2)
 		if not by.has(k): by[k] = [] as Array[Transform3D]
+		for z in ([-1.0, 1.0] if q[3] > 0.5 else [0.0]): seat.append(Transform3D(b, o + b.x * z * q[3] + Vector3.UP * (h + 0.16)))
 		by[k].append(Transform3D(b, o + Vector3.UP * h))
 		col.append(Transform3D(b.scaled_local(Vector3(1, h - 2.4, 1)), o + Vector3.UP * (h - 2.4) * 0.5))
 		if q[5] == 0 and (i / 9) % 3 == 1:
@@ -259,6 +265,7 @@ func _line() -> void:
 				var t := Transform3D(b.rotated(Vector3.UP, -sgn * PI / 2 + PI / 2), o)
 				text("صيادين\nأكتوبر", 0.40, t, Vector3(0, 4.4, 1.03), Color(1, 1, 1), 170); text("OCTOBER\nHUNTERS", 0.25, t, Vector3(0, 3.0, 1.03), Color(1, 1, 1), 170)
 	spread(cyl(1.0, 1.0, 1.0, 36), cast, col, 0, 0, 300); spread(cyl(1.015, 1.015, 5.2, 36), red, wrap, 0, 900, 300)
+	var sm := BoxMesh.new(); sm.size = Vector3(0.9, 0.36, 1.3); spread(sm, cast, seat, 0, 700, 300)
 	for k: float in by:
 		var w := k + 1.0; var st := start(); var d := 1.05
 		var c := PackedVector2Array([Vector2(-w, 0), Vector2(w, 0), Vector2(w, -0.75), Vector2(1.0, -2.45), Vector2(-1.0, -2.45), Vector2(-w, -0.75)])
@@ -271,6 +278,29 @@ func _line() -> void:
 			var a := c[j]; var b := c[(j + 1) % 6]
 			Build.quad(st, Vector3(a.x, a.y, d), Vector3(a.x, a.y, -d), Vector3(b.x, b.y, -d), Vector3(b.x, b.y, d), Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
 		spread(st.commit(), cast, by[k], 0, 0, 300)
+
+func _catwalk(steel: Material) -> void:   # the walkway for the workers between the two beams, with its railing
+	var two := Mono.tracks(W); var mid := PackedVector3Array(); var j := 0; var runs := []; var post: Array[Transform3D] = []; var arm: Array[Transform3D] = []; var stop: Array[Vector3] = []
+	for s: Dictionary in W.stations: stop.append(Vector3(s.p[0][0] + s.p[4][0], 0, s.p[0][1] + s.p[4][1]) * 0.5)
+	for a in two[0].p:
+		while j < two[1].p.size() - 1 and two[1].p[j + 1].distance_squared_to(a) < two[1].p[j].distance_squared_to(a): j += 1
+		var b := two[1].p[j]; var gap := a.distance_to(b); var m := (a + b) * 0.5
+		if gap < 3.7 or gap > 8.0 or stop.any(func(q): return Vector2(q.x - m.x, q.z - m.z).length() < 62.0):
+			if mid.size() > 4: runs.append(mid)
+			mid = PackedVector3Array(); continue
+		if mid.is_empty() or mid[-1].distance_to(m) > 3.9:
+			mid.append(m); var d := (a - b).normalized(); var t := Transform3D(Basis(d, Vector3.UP, d.cross(Vector3.UP)), m)
+			for z in [-0.40, 0.40]: post.append(t * Transform3D(Basis(), Vector3(z, 2.72, 0)))
+			if mid.size() % 2: arm.append(t * Transform3D(Basis().scaled(Vector3(gap - 0.7, 1, 1)), Vector3(0, 2.02, 0)))
+	if mid.size() > 4: runs.append(mid)
+	for r: PackedVector3Array in runs:
+		var a := 0
+		while a < r.size() - 1:
+			var e := mini(a + 40, r.size() - 1); var st := start(); sweep(st, r, PackedVector2Array([Vector2(-0.43, 2.10), Vector2(-0.43, 2.18), Vector2(0.43, 2.18), Vector2(0.43, 2.10), Vector2(-0.43, 2.10)]), a, e)
+			for x in [-0.40, 0.40]:
+				for y in [2.72, 3.26]: sweep(st, r, PackedVector2Array([Vector2(x - 0.03, y - 0.03), Vector2(x - 0.03, y + 0.03), Vector2(x + 0.03, y + 0.03), Vector2(x + 0.03, y - 0.03), Vector2(x - 0.03, y - 0.03)]), a, e)
+			done(st, steel, 450.0, false); a = e
+	var pm := BoxMesh.new(); pm.size = Vector3(0.05, 1.12, 0.05); spread(pm, steel, post, 0, 220, 300, false); var am := BoxMesh.new(); am.size = Vector3(1, 0.14, 0.12); spread(am, steel, arm, 0, 450, 300, false)
 
 # ---------- poles, small ads, gantries ----------
 func _furniture() -> void:
@@ -672,8 +702,8 @@ func _station(s: Dictionary) -> void:
 	done(base, cast, 0, false)
 	for x in [-1.0, 1.0]: # louvred gables, open where the trains pass
 		var g := start()
-		for z in [-9.3, 0.0, 9.3]: bx(g, t, Vector3(x * L, y0 + 4.5, z), Vector3(0.5, 8.4, 2.6))
-		bx(g, t, Vector3(x * L, y0 + 9.0, 0), Vector3(0.5, 3.2, 21)); done(g, dark, 0, false)
+		for z in [-9.3, 0.0, 9.3]: bx(g, t, Vector3(x * L, y0 + 4.5, z), Vector3(0.5, 8.4, 0.9 if z == 0.0 else 2.6))   # room for the trains
+		bx(g, t, Vector3(x * L, y0 + 9.7, 0), Vector3(0.5, 2.0, 21)); done(g, dark, 0, false)
 	var ar := "جامعة النيل" if s.name == "Nile University" else "الشيخ زايد"; var en := "Nile University" if s.name == "Nile University" else "Sheikh Zayed"
 	for z in [0.0, PI]: text(ar + "   " + en, 1.5, t * Transform3D(Basis(Vector3.UP, z), Vector3.ZERO), Vector3(-30, y0 + 6.6, w + 0.1), Color(0.05, 0.08, 0.16), 700)
 

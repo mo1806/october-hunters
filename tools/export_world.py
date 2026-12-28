@@ -237,7 +237,7 @@ for i in range(10, len(ref), 28):
     piers.append((*c, math.atan2(rn[k][0], rn[k][1]) if not pair else math.atan2(v[o][0], v[o][1]), gap / 2 if pair else 0.0, float(lift(along([ref[k]])[0])), 1.0 if STN.contains(shapely.Point(c)) else 0.0))
 pt = np.array([p[:2] for p in piers]); beams = []
 for m in mono:
-    m = resample(m, 2.0); sv = along(m); d = np.sqrt(((m[:, None] - pt[None]) ** 2).sum(2)).min(1); beams.append(np.c_[m[:, 0], lift(sv), m[:, 1], np.clip(1 - d / 11.5, 0, 1) ** 1.7])
+    m = resample(m, 2.0); sv = along(m); d2 = ((m[:, None] - pt[None]) ** 2).sum(2); d = np.sqrt(np.maximum(0, d2.min(1) - np.array([p[3] for p in piers])[d2.argmin(1)] ** 2)); beams.append(np.c_[m[:, 0], lift(sv), m[:, 1], np.clip(1 - d / 11.5, 0, 1) ** 1.7])
 extra['piers'] = r3(piers); extra['beams'] = [r3(b) for b in beams]
 for r in roads:   # flyover height falls to the ground far from the corridor; its piers stay off the asphalt
     if r['bridge']:
