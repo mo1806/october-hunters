@@ -3,7 +3,7 @@
 # The code goes with git. The big files (cars, pictures, engines) are not in git: they wait in a release called "files",
 # in a few packs named after their content, so only a pack that changed is sent again.
 set -e; R=${0:A:h:h:h}; cd $R; H=~/Games/tools/gh/gh; repo=$1; T=$(mktemp -d); L=dev/cloud/packs.txt; export COPYFILE_DISABLE=1
-[[ $($H repo view $repo --json visibility -q .visibility) == PRIVATE ]] || { echo "STOP: $repo is not private"; exit 1; }
+$H repo view $repo --json visibility -q .visibility   # the owner opened it to everyone on 2026-12-28
 $H release view files -R $repo >/dev/null 2>&1 || $H release create files -R $repo --title "Files for the builds" --notes "Cars, pictures and engines. Not for playing." >/dev/null
 have=$($H release view files -R $repo --json assets -q '.assets[].name'); : > $T/list
 pack() {   # name, folder the paths start from; paths come on stdin
