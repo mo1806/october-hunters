@@ -140,6 +140,7 @@ static func model(id_: String, colour: Color, dirt := 0.2, own := true) -> Dicti
 	# the picture part only, also used by traffic and the menu
 	var n: Node3D = (load("res://assets/cars/%s.scn" % id_) as PackedScene).instantiate(); var ms: Array[ShaderMaterial] = []; var br: Array[ShaderMaterial] = []; var seen := {}
 	_align(n,id_)
+	if own and id_ in ["cerato", "carens"]: preload("res://visual/kia.gd").body(n, id_)
 	lighten(n)
 	for m: MeshInstance3D in n.get_children():
 		m.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
@@ -149,6 +150,7 @@ static func model(id_: String, colour: Color, dirt := 0.2, own := true) -> Dicti
 			if own:
 				if not seen.has(a): seen[a] = a.duplicate(); ms.append(seen[a])
 				a = seen[a]; m.set_surface_override_material(i, a)
+			if own and id_ in ["cerato", "carens"]: preload("res://visual/kia.gd").finish(id_, m.name, i, a)
 			var k: String = a.get_meta("kind", ""); if k == "paint" or k == "glass": a.set_shader_parameter("half_car", Vector2(n.get_meta("size").x, n.get_meta("size").z) * 0.5)
 			if id_ == "e36" and m.name == "Body":
 				if i==2: a.set_shader_parameter("old_sticker",true)
@@ -163,8 +165,19 @@ static func model(id_: String, colour: Color, dirt := 0.2, own := true) -> Dicti
 				if own and a.get_shader_parameter("alb"): a.set_shader_parameter("col", Color(0.5, 0.42, 0.42))   # a deep lens, not pink plastic
 	if id_ in ["cerato", "sportage"] and ResourceLoader.exists("res://assets/cabin/%s_roof.res" % id_):   # holes in the roofs of these two models (dev/roof_patch.gd)
 		var pm := MeshInstance3D.new(); pm.mesh = load("res://assets/cabin/%s_roof.res" % id_); pm.name = "Roof"; var of: Array = pm.mesh.get_meta("of"); pm.material_override = (n.get_node(NodePath(of[0])) as MeshInstance3D).get_active_material(of[1]); pm.visibility_range_end = 60.0; pm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(pm)
-	if own: preload("res://visual/brakes.gd").fit(n)
+	if own: preload("res://visual/brakes.gd").fit(n, id_)
+	if id_ in ["corolla80", "lada2107b", "vaz2104", "swift", "duster", "punto", "mazda3", "logan"]: _wells(n)
 	_plates(n, id_,own); return {"node": n, "mats": ms, "brake": br}
+# the files without an inner wing: from outside one looked past the wheel at the legs of the driver
+static func _wells(n: Node3D) -> void:
+	var W: Array = n.get_meta("wheels"); var t := SurfaceTool.new(); t.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for w in 2:
+		var c: Vector3 = W[w][0]; var r: float = W[w][1] * 1.13; var s := signf(c.x); var x0 := absf(c.x) - 0.20; var x1 := absf(c.x) + 0.03
+		for i in 14:
+			var a := deg_to_rad(lerpf(-200.0, 20.0, i / 14.0)); var b := deg_to_rad(lerpf(-200.0, 20.0, (i + 1) / 14.0))   # over the wheel, from behind it to before it
+			var p := func(q: float, x: float, k: float) -> Vector3: return Vector3(s * x, maxf(c.y - sin(q) * r * k, 0.17), c.z + cos(q) * r * k)
+			for v in [p.call(a, x0, 1.0), p.call(b, x0, 1.0), p.call(b, x1, 1.0), p.call(a, x0, 1.0), p.call(b, x1, 1.0), p.call(a, x1, 1.0), Vector3(s * x0, c.y, c.z), p.call(a, x0, 1.0), p.call(b, x0, 1.0)]: t.add_vertex(v)
+	t.generate_normals(); var m := MeshInstance3D.new(); m.mesh = t.commit(); m.name = "Wells"; var k := Build.flat(Color(0.012, 0.012, 0.013), 0.95); k.cull_mode = BaseMaterial3D.CULL_DISABLED; m.material_override = k; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.visibility_range_end = 30.0; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; n.add_child(m)
 static var PLATES: Dictionary = {}
 static var plate_no := 0
 static func _plates(n: Node3D, id_: String, personal:=false) -> void:   # number plates on both ends and the dark contact shade under the car

@@ -1,7 +1,7 @@
 extends Node3D
 # Downloaded models as they come: args are full paths to glb files. Front and rear three-quarter pictures.
 func _ready() -> void:
-	DisplayServer.window_set_size(Vector2i(640, 360)); var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(0.5, 0.55, 0.6); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color.WHITE; e.ambient_light_energy = 0.7; var we := WorldEnvironment.new(); we.environment = e; add_child(we); var s := DirectionalLight3D.new(); s.rotation_degrees = Vector3(-45, 40, 0); add_child(s); var cam := Camera3D.new(); add_child(cam); cam.fov = 30
+	DisplayServer.window_set_size(Vector2i(960, 540)); var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(0.5, 0.55, 0.6); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color.WHITE; e.ambient_light_energy = 0.7; var we := WorldEnvironment.new(); we.environment = e; add_child(we); var s := DirectionalLight3D.new(); s.rotation_degrees = Vector3(-45, 40, 0); add_child(s); var cam := Camera3D.new(); add_child(cam); cam.fov = 30
 	for f in OS.get_cmdline_user_args():
 		var d := GLTFDocument.new(); var st := GLTFState.new(); d.append_from_file(f, st); var r: Node3D = d.generate_scene(st); add_child(r); var b := AABB(); var first := true
 		for m: MeshInstance3D in r.find_children("*", "MeshInstance3D", true, false):

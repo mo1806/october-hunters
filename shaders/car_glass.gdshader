@@ -5,6 +5,7 @@ render_mode blend_mix, cull_back, depth_draw_opaque, specular_schlick_ggx;
 varying flat mat3 home;
 uniform vec3 tint : source_color = vec3(0.012, 0.016, 0.018);
 uniform float alpha = 0.72;
+uniform int privacy_glass=0;
 uniform float crack = 0.0;
 void vertex() { cp = VERTEX; float sc = 0.0; vec3 n = NORMAL; VERTEX = dent(VERTEX, n, sc); NORMAL = n; scrape = sc; home = transpose(mat3(normalize(MODELVIEW_MATRIX[0].xyz), normalize(MODELVIEW_MATRIX[1].xyz), normalize(MODELVIEW_MATRIX[2].xyz))); }
 void fragment() {
@@ -21,6 +22,18 @@ void fragment() {
 	if (wet > 0.0 && -VERTEX.z < 7.0) {   // drops, running back on the windscreen
 		vec2 u = vec2(cp.x + cp.z * 0.35, cp.y - cp.z * 0.55) * 62.0; float run = 0.0; for (int i = 0; i < 2; i++) { vec2 g = u * (1.0 + float(i) * 0.8) + vec2(0.0, -TIME * (0.25 + float(i) * 0.9)); vec2 c = floor(g); float h = fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5); vec2 o = fract(g) - 0.5 - 0.3 * (vec2(h, fract(h * 37.0)) - 0.5); run = max(run, step(0.45, h) * smoothstep(0.26 * h, 0.12 * h, length(o))); }
 		run *= wet; ALBEDO = mix(ALBEDO, mix(vec3(0.55, 0.60, 0.64), vec3(0.10, 0.085, 0.07), night), run * 0.7); ALPHA = clamp(ALPHA + run * 0.35, 0.0, 1.0); }
+	if (privacy_glass>0){
+		float rear=smoothstep(-.05,.22,cp.z);
+		ALPHA=min(1.,ALPHA+.10+.16*rear);
+		ALBEDO*=vec3(.46,.62,.66);
+		f*=.83;
+		if (privacy_glass==1 && abs(cp.x)>.58) {
+			float post=1.-smoothstep(.052,.061,abs(cp.z-.128-.095*(cp.y-.91)));
+			ALPHA=mix(ALPHA,1.,post);
+			ALBEDO=mix(ALBEDO,vec3(.005,.006,.007),post);
+			f*=1.-.66*post;
+		}
+	}
 	if(studio){EMISSION = min(a.rgb,vec3(2.))*f*.66*k; SPECULAR=.24;}
 	RADIANCE = vec4(a.rgb, a.a * k); ALPHA = clamp(ALPHA + f * 0.6 * k, 0.0, 1.0);
 }

@@ -4,34 +4,35 @@ extends Node
 # turn: degrees; len: real length; paint: material(s) that carry the body colour; tex 2 = colour lives in the texture
 const CARS := {
 	"evo9": {"hollow": 0.99, "turn": 180, "len": 4.49, "paint": "Body_Paint", "mode": 1, "lamp": "Lights"},
-	"lancermid": {"hollow": 1.11, "turn": 180, "len": 4.62, "paint": "^Material$", "mode": 1},
+	"lancermid": {"hollow": 1.11, "turn": 180, "len": 4.62, "paint": "^Material.001$", "mode": 1},
 	"e36": {"hollow": 0.99, "turn": 180, "len": 4.43, "paint": "CarPaint|MainColor", "mode": 1, "drop": "Scene"},
-	"nexia": {"hollow": 0.99, "turn": 180, "len": 4.48, "paint": "Body", "mode": 2, "gain": 2.6},
-	"logan": {"hollow": 1.24, "flap": true, "turn": 180, "len": 4.25, "paint": "Kuzov", "mode": 2, "gain": 1.7},
-	"vaz2104": {"hollow": 0.99, "turn": 180, "len": 4.12, "paint": "Body", "mode": 2, "gain": 1.7},
-	"lada2107b": {"hollow": 0.99, "turn": 180, "len": 4.15, "paint": "car_paint", "mode": 1},
+	"logan": {"clean": [-0.06, 0.12, 0.12, 0.26, 0.30], "hollow": 1.24, "flap": true, "turn": 180, "len": 4.25, "paint": "Kuzov", "mode": 2, "gain": 1.7},
+	"vaz2104": {"clean": [0.50, 0.92, 0.16, 0.10], "rims": true, "hollow": 0.99, "turn": 180, "len": 4.12, "paint": "Body", "mode": 2, "gain": 1.7},
+	"lada2107b": {"trim": true, "hollow": 0.99, "turn": 180, "len": 4.15, "paint": "car_paint", "mode": 1},
 	"w124": {"hollow": 0.99, "turn": 180, "len": 4.66, "paint": "CarPaint", "mode": 1},
-	"corolla80": {"tyres": true, "hollow": 0.99, "turn": 180, "len": 4.14, "paint": "^body", "mode": 1},
-	"tucson": {"hollow": 1.03, "turn": 180, "len": 4.475, "paint": "varnish", "mode": 1, "glass": "^glass$", "brake": "brakelights_red", "inner": "sits_leather|interior|^panel$"},
-	"duster": {"hollow": 1.05, "turn": 180, "len": 4.315, "paint": "varnish", "mode": 1, "glass": "^glass$", "brake": "brakelights_red", "inner": "sits_leather|interior|^panel$"},
-	"sportage": {"hollow": 1.13, "turn": 180, "len": 4.44, "paint": "ethihad", "mode": 1, "glass": "window_glass", "brake": "^Translucent_Glass_Gray$", "drop": "edge_color", "inner": "Interior_8"},
-	"sentra": {"hollow": 0.99, "turn": -90, "len": 4.625, "paint": "008008136_3", "mode": 1, "glass": "006134006_10", "brake": "028089177_14"},
-	"x5m": {"flip": true, "inward": true, "hollow": 1.06, "turn": 180, "len": 4.94, "paint": "Marina_Bay", "mode": 1, "glass": "^Windows$", "brake": "Color_A07|Color_A08", "drop": "edge_color|^material$|HeadLights_Glass|^Lights$", "inner": "^Interior|jean_blue"},
-	"fortuner": {"flip": true, "inward": true, "hollow": 1.10, "turn": 180, "len": 4.795, "paint": "frontDoor_L_010|parts16SG", "mode": 1, "glass": "parts10SG", "brake": "polySurface3216", "drop": "edge_color|^material$"},
+	"corolla80": {"trim": true, "tyres": true, "hollow": 0.99, "turn": 180, "len": 4.14, "paint": "^body", "mode": 1},
+	"tucson": {"trim": true, "rims": true, "hollow": 1.03, "turn": 180, "len": 4.475, "paint": "varnish", "mode": 1, "glass": "^glass$", "brake": "brakelights_red", "inner": "sits_leather|interior|^panel$"},
+	"duster": {"trim": true, "hollow": 1.05, "turn": 180, "len": 4.315, "paint": "varnish", "mode": 1, "glass": "^glass$", "brake": "brakelights_red", "inner": "sits_leather|interior|^panel$"},
+	"sportage": {"trim": true, "hollow": 1.13, "turn": 180, "len": 4.44, "paint": "ethihad", "mode": 1, "glass": "window_glass", "brake": "^Translucent_Glass_Gray$", "drop": "edge_color", "inner": "Interior_8"},
+	"sentra": {"trim": true, "rims": true, "hollow": 0.99, "turn": -90, "len": 4.625, "paint": "008008136_3", "mode": 1, "glass": "006134006_10", "brake": "028089177_14"},
+	"x5m": {"srgb": true, "flip": true, "inward": true, "hollow": 1.06, "turn": 180, "len": 4.94, "paint": "Marina_Bay", "mode": 1, "glass": "^Windows$", "brake": "Color_A07|Color_A08", "drop": "edge_color|^material$|HeadLights_Glass|^Lights$", "inner": "^Interior|jean_blue"},
+	"fortuner": {"srgb": true, "flip": true, "inward": true, "hollow": 1.10, "turn": 180, "len": 4.795, "paint": "frontDoor_L_010|parts16SG", "mode": 1, "glass": "parts10SG", "brake": "polySurface3216", "drop": "edge_color|^material$"},
 	"aveo": {"hollow": 0.99, "turn": 180, "len": 4.31, "paint": "^body$", "mode": 3, "glass": "galss"},
-	"mazda3": {"hollow": 0.99, "turn": 180, "len": 4.58, "paint": "^material$", "mode": 1, "glass": "material_16|Material.001", "brake": "Material.019"},
-	"p3008": {"auto": true, "wheel": 0.345, "hollow": 1.04, "turn": 180, "len": 4.447, "paint": "CarPaint", "mode": 1, "glass": "Material.007|Material.012", "brake": "Material.021|Material.lar"},
-	"swift": {"by_normal": true, "hollow": 1.12, "turn": 0, "len": 3.695, "paint": "body_color", "mode": 1, "glass": "^glass", "brake": "chrome2", "drop": "HL_glass", "inner": "^interior|^a_0|speed"},
+	"mazda3": {"rims": true, "copy": true, "hollow": 0.99, "turn": 180, "len": 4.58, "paint": "^material$", "mode": 1, "glass": "material_16|Material.001", "brake": "Material.019"},
+	"p3008": {"rims": true, "auto": true, "turn2": 183.0, "hollow": 1.04, "turn": 180, "len": 4.447, "paint": "CarPaint", "mode": 1, "glass": "Material.007|Material.012", "brake": "Material.021|Material.lar"},
+	"swift": {"trim": true, "rims": true, "by_normal": true, "hollow": 1.12, "turn": 0, "len": 3.695, "paint": "body_color", "mode": 1, "glass": "^glass", "brake": "chrome2", "drop": "HL_glass", "inner": "^interior|^a_0|speed"},
 	"gclass": {"hollow": 1.05, "turn": 180, "len": 4.66, "paint": "Material.001|Material.007", "mode": 1, "glass": "Material.004|Material.005", "brake": "Material.013|Material.012"},
 	"carens": {"tyres": true, "goal": 260000, "lim": 4096, "clear": "headlens|rearred", "axles": [-1.290, 0.330, 1.375, 0.330, 0.735, 0.16], "hollow": 1.07, "turn": 180, "len": 4.545, "paint": "bodypaint", "mode": 4, "gain": 3.6, "glass": "carglass", "brake": "rearred"},
 	"cerato": {"tyres": true, "goal": 60000, "axles": [-1.335, 0.326, 1.284, 0.326, 0.765, 0.13], "hollow": 1.0, "turn": 180, "len": 4.53, "paint": "bodypaint", "mode": 4, "gain": 1.25, "glass": "carglass", "brake": "rearred"},
 	"corolla22": {"goal": 60000, "hollow": 0.99, "turn": 180, "len": 4.63, "paint": "Paint_Color", "mode": 1, "glass": "^Index_0_2$", "brake": "zzz"},
-	"elantra": {"backs": "ff1b1b1b|ff000000", "lining": "ff1f1f1f", "hollow": 0.99, "turn": 180, "len": 4.55, "paint": "ffaae3ff", "mode": 1, "glass": "99252525", "brake": "662d2d2d|ff950004|ffc40005|vehiclelights128", "inner": "ff171717|ff979797", "cols": {"662d2d2d": [Color(0.42, 0.012, 0.012), 0.12, 0.0], "ff1f1f1f": [Color(0.045, 0.045, 0.048), 0.5, 0.0]}},
-	"xlv": {"hollow": 1.12, "turn": 180, "len": 4.202, "long": [1.72, 2.02, 0.85, 1.80, 1.02, 0.238], "paint": "^tivoli23_spadie$", "mode": 1, "glass": "translucent_glass_gray", "brake": "auto_11|auto_21", "cols": {"auto_3": [Color(0.05, 0.05, 0.053), 0.62, 0.0]}},
-	"punto": {"hollow": 1.26, "turn": 180, "len": 3.77, "paint": "gt_body", "mode": 2, "gain": 1.7, "glass": "gt_windows", "brake": "zzz", "drop": "gt_shadow|gt_license"},
-	"golf4": {"hollow": 0.98, "turn": 180, "len": 4.15, "paint": "^paint2$", "mode": 1, "glass": "^glass$|glasstinted|glassblack|glassheater", "brake": "taillightred|^glasstaillight$|taillightinside|redstripes", "drop": "(?i)glassheadlight|license", "inner": "^seat$"},
-	"astra": {"hollow": 1.03, "turn": 180, "len": 4.466, "paint": "bodypaint", "mode": 1, "glass": "^glass$|windshilds", "brake": "red_glass|red_chrome", "drop": "20_-_Default22"},
-	"lc200": {"axles": [-1.534, 0.405, 1.305, 0.405, 0.80, 0.165], "hollow": 1.1, "turn": 180, "len": 4.95, "paint": "^body$", "mode": 1, "glass": "^windows$|1572|tinted_window", "brake": "1409|1400|1410|1460|1567", "drop": "edge_color|^material_0$", "twice": "tinted_window"},
+	"elantra": {"rims": true, "backs": "ff1b1b1b|ff000000", "lining": "ff1f1f1f", "hollow": 0.99, "turn": 180, "len": 4.55, "paint": "ffaae3ff", "mode": 1, "glass": "99252525", "brake": "662d2d2d|ff950004|ffc40005|vehiclelights128", "inner": "ff171717|ff979797", "cols": {"662d2d2d": [Color(0.42, 0.012, 0.012), 0.12, 0.0], "ff1f1f1f": [Color(0.045, 0.045, 0.048), 0.5, 0.0]}},
+	"xlv": {"srgb": true, "hollow": 1.12, "turn": 180, "len": 4.202, "long": [1.72, 2.02, 0.85, 1.80, 1.02, 0.238], "paint": "^tivoli23_spadie$", "mode": 1, "glass": "translucent_glass_gray", "brake": "auto_11|auto_21", "cols": {"auto_3": [Color(0.05, 0.05, 0.053), 0.62, 0.0]}},
+	"sunny16": {"rims": true, "thin": 190000, "hollow": 1.0, "turn": 180, "len": 4.505, "paint": "^carpaint$", "mode": 1, "glass": "windowglass|clearglass", "brake": "redglass", "inner": "^interior$", "cols": {"redglass": [Color(0.42, 0.012, 0.016), 0.10, 0.0], "^black$": [Color(0.030, 0.030, 0.032), 0.62, 0.0], "^chrome$": [Color(0.70, 0.71, 0.73), 0.14, 0.95], "^material$": [Color(0.62, 0.63, 0.65), 0.30, 0.7], "mattemetal": [Color(0.45, 0.45, 0.46), 0.45, 0.6]}},
+	"sunny17": {"rims": true, "thin": 190000, "hollow": 1.13, "turn": 180, "len": 4.492, "paint": "carpaint", "mode": 1, "glass": "windowglass|clearglass", "brake": "redglass", "inner": "2015interior_|lcd0|sews", "erase": ["chrome1|2015black1", AABB(Vector3(-0.74, 0.72, 1.95), Vector3(0.40, 0.20, 0.5))], "cols": {"redglass": [Color(0.42, 0.012, 0.016), 0.10, 0.0], "chrome1": [Color(0.66, 0.67, 0.69), 0.16, 0.95], "2015black1": [Color(0.022, 0.022, 0.024), 0.58, 0.0]}},
+	"punto": {"clean": [-0.06, 0.17, 0.14], "rims": true, "hollow": 1.26, "turn": 180, "len": 3.77, "paint": "gt_body", "mode": 2, "gain": 1.7, "glass": "gt_windows", "brake": "zzz", "drop": "gt_shadow|gt_license"},
+	"golf4": {"rims": true, "hollow": 0.98, "turn": 180, "len": 4.15, "paint": "^paint2$", "mode": 1, "glass": "^glass$|glasstinted|glassblack|glassheater", "brake": "taillightred|^glasstaillight$|taillightinside|redstripes", "drop": "(?i)glassheadlight|license", "inner": "^seat$"},
+	"astra": {"rims": true, "hollow": 1.03, "turn": 180, "len": 4.466, "paint": "bodypaint", "mode": 1, "glass": "^glass$|windshilds", "brake": "red_glass|red_chrome", "drop": "20_-_Default22"},
+	"lc200": {"trim": true, "axles": [-1.534, 0.405, 1.305, 0.405, 0.80, 0.165], "hollow": 1.1, "turn": 180, "len": 4.95, "paint": "^body$", "mode": 1, "glass": "^windows$|1572|tinted_window", "brake": "1409|1400|1410|1460|1567", "drop": "edge_color|^material_0$", "twice": "tinted_window"},
 	"w212": {"hollow": 0.97, "turn": 0, "len": 4.88, "paint": "mat_body", "mode": 1, "glass": "^mat_glass$", "brake": "mat_lights_glass2", "inner": "mat_leather|mat_inside|mat_salon"},
 	"trackhawk": {"hollow": 1.1, "turn": 180, "len": 4.82, "paint": "^body$", "mode": 1, "glass": "^vitre$|^vitre_ar$", "brake": "feux_rouge|feux_stop|feux_red", "inner": "interieur", "drop": "Phare_vitre|Motor"},
 	"amggt": {"auto": true, "hollow": 0.95, "turn": 0, "turn2": 181.34, "steered": true, "back": 0.30, "axles": [-1.38, 0.335, 1.26, 0.335, 0.84, 0.16], "len": 4.546, "paint": "^material.001$", "mode": 1, "inner": "^material.004$", "glass": "^material$", "brake": "^material.014$|^material.034$", "drop": "^Material.035$"},
@@ -87,6 +88,16 @@ func build(name_: String, o: Dictionary) -> void:
 				print("normals made for ", mn, " ", bad, " of ", nn.size())
 			parts.append({"v": v, "n": nn, "u": ar[Mesh.ARRAY_TEX_UV], "i": idx, "m": mt, "flip": (x.basis.determinant() < 0) != o.get("flip", false)})
 			for q in v: box = AABB(q, Vector3.ZERO) if first else box.expand(q); first = false
+	if o.has("erase"):   # lettering that is not on the Egyptian car: [material, box in metres of the finished car]
+		var f_: float = o.len / box.size.z; var from := Vector3(box.get_center().x, box.position.y, box.get_center().z); var gone := 0
+		for p in parts:
+			if not rx(o.erase[0]).search(p.m.resource_name): continue
+			var keep := PackedInt32Array()
+			for i in range(0, p.i.size() - 2, 3):
+				if range(3).all(func(q: int) -> bool: return (o.erase[1] as AABB).has_point((p.v[p.i[i + q]] - from) * f_)): gone += 1
+				else: keep.append_array([p.i[i], p.i[i + 1], p.i[i + 2]])
+			p.i = keep
+		print("  erased ", gone)
 	if o.has("backs"):   # a file that has the back of every sheet as a second one in a dark colour: a dark triangle goes when all its corners lie on corners of a coloured sheet
 		var there := {}; var cut := 0; var f_ := 2500.0 / box.size.z
 		for p in parts:
@@ -202,11 +213,13 @@ func build(name_: String, o: Dictionary) -> void:
 			for c_ in 3: var j: int = p.i[a_[1] + c_]; t_.i.append(t_.v.size()); t_.v.append(p.v[j] + a_[2]); t_.n.append(p.n[j]); t_.u.append(p.u[j] if p.u else Vector2.ZERO)
 		for p in parts: p.i = p.keep
 		parts.append_array(made.values()); print("  new front wheels ", add.size())
+	if o.has("rims"): rims(parts, W, o)
 	if o.has("hollow"): hollow(parts, W, box.size.y * k, o.hollow, o)
 	# sort every triangle into the body or one of the wheels
 	var out := {}
 	for p in parts:
 		var v: PackedVector3Array = p.v; var idx: PackedInt32Array = p.i; var hit := PackedByteArray(); hit.resize(v.size())
+		var mine: PackedByteArray = p.get("rim", PackedByteArray())
 		for i in v.size():
 			hit[i] = 0
 			for w in 4:
@@ -216,6 +229,7 @@ func build(name_: String, o: Dictionary) -> void:
 		for i in range(0, idx.size() - 2, 3):
 			var w := hit[idx[i]]
 			if w != hit[idx[i + 1]] or w != hit[idx[i + 2]]: w = 0
+			if mine.size(): w = maxi(w, mine[idx[i]])
 			var fl: bool = p.flip
 			if o.has("by_normal"): var a := v[idx[i]]; fl = (v[idx[i + 2]] - a).cross(v[idx[i + 1]] - a).dot(p.n[idx[i]]) < 0
 			if fl: g[w].append_array([idx[i], idx[i + 2], idx[i + 1]])
@@ -230,6 +244,27 @@ func build(name_: String, o: Dictionary) -> void:
 				if map[j] < 0: map[j] = V.size(); V.append(v[j] - off); N.append(p.n[j]); U.append(uv[j] if uv else Vector2.ZERO)
 				I.append(map[j])
 			out[key] = [V, N, U, I]
+	if o.has("copy"):   # front wheels the file has turned and twisted: straight copies of the back ones instead
+		for key in out.keys(): if key[0] in [1, 2]: out.erase(key)
+		for key in out.keys(): if key[0] in [3, 4]: out[[key[0] - 2, key[1]]] = out[key].duplicate(true)
+		for w in 2: W[w][1] = W[w + 2][1]; W[w][2] = W[w + 2][2]; W[w][0] = Vector3(W[w + 2][0].x, W[w + 2][0].y, (W[0][0].z + W[1][0].z) * 0.5 if w == 0 else W[0][0].z)
+	if o.has("thin"):   # files made for pictures, not games: about this many triangles stay
+		var all := 0; var now := 0
+		for key in out: all += out[key][3].size() / 3
+		for key in out:
+			var e: Array = out[key]; var n0: int = e[3].size() / 3
+			if n0 > 1200:
+				var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = e[0]; ar[Mesh.ARRAY_NORMAL] = e[1]; ar[Mesh.ARRAY_INDEX] = e[3]; var g := ImporterMesh.new(); g.add_surface(Mesh.PRIMITIVE_TRIANGLES, ar); g.generate_lods(60, 25, []); var want := n0 * float(o.thin) / all; var pick: PackedInt32Array = e[3]
+				for l in g.get_surface_lod_count(0):
+					var q := g.get_surface_lod_indices(0, l)
+					if absf(log(q.size() / 3.0 / want)) < absf(log(pick.size() / 3.0 / want)): pick = q
+				var map := {}; var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var I := PackedInt32Array()
+				for j in pick:
+					if not map.has(j): map[j] = V.size(); V.append(e[0][j]); N.append(e[1][j]); U.append(e[2][j])
+					I.append(map[j])
+				out[key] = [V, N, U, I]
+			now += out[key][3].size() / 3
+		print("  thinned ", all, " -> ", now)
 	var car := Node3D.new(); car.name = name_; var tris := 0; var mats := {}
 	for w in 5:
 		var im := ImporterMesh.new(); var any := false; var one := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedInt32Array()]
@@ -338,6 +373,69 @@ func hollow(parts: Array, W: Array, high: float, roof: float, o: Dictionary) -> 
 			else: keep.append_array([idx[i], idx[i + 1], idx[i + 2]])
 		p.i = keep
 	print("  hollowed ", out_)
+# tyres and rims whose size was read wrong: every loose piece of the file that lies round a wheel's axle belongs to that wheel,
+# and the biggest of them says where the axle is and how big the tyre. Marks its points in p.rim (1..4), corrects W
+func rims(parts: Array, W: Array, o: Dictionary) -> void:
+	var got := [[], [], [], []]; var paint := rx(o.paint)
+	for p in parts:
+		var v: PackedVector3Array = p.v; var idx: PackedInt32Array = p.i; p.rim = PackedByteArray(); (p.rim as PackedByteArray).resize(v.size()); var rim := PackedByteArray(); rim.resize(v.size()); p.rim = rim
+		if paint.search(p.m.resource_name.to_lower() if p.m else "") and o.paint != "": continue
+		var near := PackedByteArray(); near.resize(v.size())
+		for i in v.size():
+			for w in 4:
+				var q: Vector3 = v[i] - (W[w][0] as Vector3)
+				if absf(q.x) < W[w][2] + 0.14 and q.y * q.y + q.z * q.z < pow(maxf(W[w][1], 0.33) * 1.32, 2): near[i] = w + 1; break
+		var up := PackedInt32Array(); up.resize(v.size()); var weld := {}
+		for i in v.size():
+			up[i] = i
+			if near[i]: var c := Vector3i((v[i] * 2000.0).round()); up[i] = weld.get_or_add(c, i)
+		var bad := {}
+		var top := func(a: int) -> int:
+			while up[a] != a: up[a] = up[up[a]]; a = up[a]
+			return a
+		for i in range(0, idx.size() - 2, 3):
+			var a: int = idx[i]; var b: int = idx[i + 1]; var c: int = idx[i + 2]
+			if not (near[a] or near[b] or near[c]): continue
+			var ta: int = top.call(a); var tb: int = top.call(b); var tc: int = top.call(c); up[tb] = ta; up[top.call(tc)] = ta
+			if not (near[a] and near[a] == near[b] and near[a] == near[c]): bad[ta] = true
+		var worse := {}; for k in bad: worse[top.call(k)] = true
+		var box := {}
+		for i in v.size():
+			if not near[i]: continue
+			var t: int = top.call(i)
+			if worse.has(t): continue
+			if box.has(t): box[t][0] = (box[t][0] as AABB).expand(v[i]); box[t][2].append(i)
+			else: box[t] = [AABB(v[i], Vector3.ZERO), near[i] - 1, PackedInt32Array([i])]
+		for t in box: got[box[t][1]].append([box[t][0], p, box[t][2]])
+	for w in 4:
+		var big: Array = []   # the tyre: the widest round thing
+		for g in got[w]:
+			var s: Vector3 = g[0].size
+			if absf(s.y - s.z) < 0.05 * s.y and s.y > 0.46 and s.y < 0.95 and (big.is_empty() or s.y > (big[0] as AABB).size.y): big = g
+		if big.is_empty(): print("  no loose tyre ", w); continue
+		var b: AABB = big[0]; var m := b.get_center(); var rad := b.size.y * 0.5; var was: Array = W[w].duplicate(); var n := 0
+		for g in got[w]:
+			var c: AABB = g[0]; var cc := c.get_center(); var far := maxf(maxf(c.end.y - m.y, m.y - c.position.y), maxf(c.end.z - m.z, m.z - c.position.z))
+			# round the axle, or a small piece (nut, badge, valve) inside the rim; nothing that hangs behind the wheel
+			if far < b.size.y * 0.515 and c.end.x < b.end.x + 0.05 and c.position.x > b.position.x - 0.05 and (Vector2(cc.y - m.y, cc.z - m.z).length() < 0.075 or c.size.y < 0.30):
+				var r: PackedByteArray = g[1].rim; for i in g[2]: r[i] = w + 1
+				g[1].rim = r; n += 1
+		# a wheel the file left turned is set straight: turned until its tyre is thinnest
+		var thin := 9.0; var turn := 0.0
+		for d in range(-70, 71):
+			var t := deg_to_rad(d * 0.5); var lo := 9.0; var hi := -9.0; var co := cos(t); var si := sin(t); var pv: PackedVector3Array = big[1].v
+			for i in big[2]:
+				var x_: float = (pv[i].x - m.x) * co + (pv[i].z - m.z) * si; lo = minf(lo, x_); hi = maxf(hi, x_)
+			if hi - lo < thin - 0.0005 or (hi - lo < thin + 0.0005 and absf(t) < absf(turn)): thin = hi - lo; turn = t
+		var R := Basis(Vector3.UP, turn if absf(turn) > 0.035 else 0.0); var to := Vector3(m.x, rad, m.z)
+		if absf(turn) > 0.035 or absf(m.y - rad) > 0.012:
+			for p in parts:
+				var r: PackedByteArray = p.rim; var v: PackedVector3Array = p.v; var nn: PackedVector3Array = p.n
+				for i in v.size(): if r[i] == w + 1: v[i] = R * (v[i] - m) + to; nn[i] = R * nn[i]
+				p.v = v; p.n = nn
+			b = AABB(big[1].v[big[2][0]], Vector3.ZERO); for i in big[2]: b = b.expand(big[1].v[i])
+			print("  straightened ", w, " by ", snappedf(rad_to_deg(turn), 0.1), " degrees, down ", snappedf(m.y - rad, 0.001))
+		m = to; W[w] = [m, rad, maxf(b.size.x * 0.5 + 0.01, minf(was[2], 0.17))]; print("  wheel %d %.3v r%.3f w%.3f -> %.3v r%.3f w%.3f, %d pieces" % [w, was[0], was[1], was[2], m, b.size.y * 0.5, b.size.x * 0.5, n])
 # finds the four tyres: they are what touches the ground, and their outline is a circle resting on it
 func wheels(parts: Array, L: float) -> Array:
 	var out := []; var pts := PackedVector3Array()
@@ -385,20 +483,56 @@ func material(m: Material, o: Dictionary, wheel := false) -> ShaderMaterial:
 	s.shader = WHEEL if wheel else SOLID; s.set_meta("kind", "solid")
 	for q in o.get("cols", {}):   # files that come without colours
 		if b and rx(q).search(n): b = StandardMaterial3D.new(); b.albedo_color = o.cols[q][0]; b.roughness = o.cols[q][1]; b.metallic = o.cols[q][2]; break
+	if b and o.has("srgb"): b = b.duplicate(); b.albedo_color = b.albedo_color.srgb_to_linear()   # files that wrote screen colours where light belongs: everything dark came out grey
 	if b:
 		s.set_shader_parameter("col", Color(b.albedo_color, 1)); s.set_shader_parameter("rough", clampf(b.roughness, 0.08, 1.0)); s.set_shader_parameter("metal", b.metallic)
 		if b.albedo_texture: s.set_shader_parameter("alb", tex(b.albedo_texture, false, lim))
 		if b.normal_texture: s.set_shader_parameter("nor", tex(b.normal_texture, true, lim)); s.set_shader_parameter("nor_on", 1.0)
 		if b.roughness_texture: s.set_shader_parameter("orm", tex(b.roughness_texture, false, lim))
+	if o.has("trim") and b and not wheel and not b.albedo_texture and b.albedo_color.s < 0.14 and b.metallic < 0.3:   # files whose bright trim, plastics and lamps are all flat white or grey
+		var v := b.albedo_color.v
+		if v > 0.70 and b.roughness < 0.25: s.set_shader_parameter("col", Color(0.80, 0.82, 0.84)); s.set_shader_parameter("metal", 0.9); s.set_shader_parameter("rough", 0.12); s.set_shader_parameter("ribs", 1.0); s.set_shader_parameter("coat", 1.0)
+		elif v > 0.70: s.set_shader_parameter("col", Color(0.66, 0.67, 0.69)); s.set_shader_parameter("metal", 0.95); s.set_shader_parameter("rough", 0.17)
+		elif v > 0.12: s.set_shader_parameter("col", Color(v, v, v * 1.02) * 0.34); s.set_shader_parameter("rough", 0.62)
 	if wheel and (o.has("tyres") or not (b and b.albedo_texture)): s.set_shader_parameter("tyre", 1.0)
 	if not wheel and o.paint != "" and rx(o.paint).search(n):
 		s.set_meta("kind", "paint"); s.set_shader_parameter("paint_on", float(o.mode)); s.set_shader_parameter("coat", 1.0); s.set_shader_parameter("gain", o.get("gain", 1.6))
+		if o.has("clean") and b and b.albedo_texture: s.set_shader_parameter("alb", clean(b.albedo_texture, o.clean)); s.set_shader_parameter("paint_on", 5.0)
 		if o.mode == 1: s.set_shader_parameter("rough", 0.32); s.set_shader_parameter("metal", 0.25)
 	if rx("mirror_(left|right)|zrcat").search(n): s.set_shader_parameter("col", Color(0.62, 0.64, 0.66)); s.set_shader_parameter("metal", 1.0); s.set_shader_parameter("rough", 0.04)
 	if o.has("van"): s.set_shader_parameter("van", 1.0)
 	if o.has("clear") and rx(o.clear).search(n): s.set_shader_parameter("coat", 1.0)   # lamps behind clear plastic
 	if rx(o.get("brake", "brake_light|stoplamp|rearlight|red_brake|headlights_red|backlight")).search(n): s.set_meta("kind", "brake"); s.set_shader_parameter("light_col", Color(1, 0.03, 0.02)); s.set_shader_parameter("lamp_tex", float(o.mode == 4))
 	return s
+# an old car's picture without its rust, mud and blotches: alpha = where the paint is, grey = light and dark of it.
+# hue: [from, to, least brightness] of what counts as paint; dirt of any other warm colour turns into dark underbody
+func clean(t: Texture2D, hue: Array) -> Texture2D:
+	var i := t.get_image()
+	if i.is_compressed(): i.decompress()
+	i.convert(Image.FORMAT_RGBA8); var w := i.get_width(); var h := i.get_height(); var vs := []; var on := PackedByteArray(); on.resize(w * h)
+	for y in h:
+		for x in w:
+			var c := i.get_pixel(x, y)
+			if c.s > (hue[3] if hue.size() > 3 else 0.26) and c.v > hue[2] and wrapf(c.h - hue[0], 0.0, 1.0) < hue[1] - hue[0]:
+				on[y * w + x] = 1
+				if (x + y) % 7 == 0: vs.append(c.v)
+	var soft := on.duplicate(); var sum := PackedInt32Array(); sum.resize((w + 1) * (h + 1))   # single squares that fell on the wrong side go with the many around them
+	for y in h:
+		var row := 0
+		for x in w: row += on[y * w + x]; sum[(y + 1) * (w + 1) + x + 1] = sum[y * (w + 1) + x + 1] + row
+	for y in h:
+		for x in w:
+			var x0 := maxi(0, x - 5); var y0 := maxi(0, y - 5); var x1 := mini(w, x + 6); var y1 := mini(h, y + 6); var part := float(sum[y1 * (w + 1) + x1] - sum[y0 * (w + 1) + x1] - sum[y1 * (w + 1) + x0] + sum[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0)); var c := i.get_pixel(x, y)
+			if part > 0.5 and c.v > 0.3 and c.s < 0.3: soft[y * w + x] = 1
+			elif part < 0.25: soft[y * w + x] = 0
+	on = soft; vs.sort(); var mid: float = vs[vs.size() * 6 / 10]; print("  paint ", vs.size() * 700 / (w * h), "% middle ", mid)
+	for y in h:
+		for x in w:
+			var c := i.get_pixel(x, y)
+			if on[y * w + x]: var l := 0.80 * clampf(0.82 + 0.18 * c.v / mid, 0.86, 1.03); i.set_pixel(x, y, Color(l, l, l, 1))
+			elif c.s > 0.22 and c.h < 0.14 and c.v < 0.5: i.set_pixel(x, y, Color(c.v * 0.42, c.v * 0.42, c.v * 0.42, 0))
+			else: var k: float = hue[4] if hue.size() > 4 and c.v < 0.62 else 1.0; i.set_pixel(x, y, Color(c.r * k, c.g * k, c.b * k, 0))   # grey bumpers: dark plastic
+	i.generate_mipmaps(); i.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_GENERIC); return ImageTexture.create_from_image(i)
 func pane(o: Dictionary) -> ShaderMaterial:   # traffic without a cabin gets dark windows nobody can look through
 	var s := ShaderMaterial.new(); s.shader = SOLID if o.has("dark") else GLASS; s.set_meta("kind", "solid" if o.has("dark") else "glass")
 	if o.has("dark"): s.set_shader_parameter("col", Color(0.045, 0.055, 0.06)); s.set_shader_parameter("rough", 0.05); s.set_shader_parameter("metal", 0.35); s.set_shader_parameter("coat", 1.0)

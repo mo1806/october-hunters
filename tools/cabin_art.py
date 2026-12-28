@@ -152,4 +152,4 @@ for k,v in C.items():
     if len(sys.argv)>2 and k not in sys.argv[2:]: continue
     a=Image.new('RGB',(1024,1024)); a.paste(radio(k,v),(0,0)); a.paste(clim(v),(0,360)); a.paste(row(v),(0,600)); a.paste(door(v),(0,720)); a.paste(gate(v),(640,0)); a.paste(badge(v['brand']),(640,384)); a.paste(keys(v,1),(640,640)); a.paste(keys(v,0),(768,640))
     p=P(256,64,(20,20,22)); p.t(128,32,'AIRBAG' if v['btn'] or v['metal'] else v['brand'].upper(),30,(90,90,94),1); a.paste(p.done(),(384,720)); a.save(f'assets/cabin/{k}.webp',quality=90,method=4)
-s=Image.new('RGB',(2048,2048)); [s.paste(Image.open(f'assets/cabin/{k}.webp').resize((512,512)),((i%4)*512,(i//4)*512)) for i,k in enumerate(['e36','x5m','cerato','p3008','w124','mazda3','lada2107b','corolla22','evo9','carens','sentra','logan','aveo','nexia','swift','tucson'])]; s.save(sys.argv[1])
+s=Image.new('RGB',(2048,2048)); [s.paste(Image.open(f'assets/cabin/{k}.webp').resize((512,512)),((i%4)*512,(i//4)*512)) for i,k in enumerate(['e36','x5m','cerato','p3008','w124','mazda3','lada2107b','corolla22','evo9','carens','sentra','logan','aveo','sunny16','swift','tucson'])]; s.save(sys.argv[1])

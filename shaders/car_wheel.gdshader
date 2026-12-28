@@ -11,6 +11,7 @@ uniform float metal = 0.0;
 uniform float nor_on = 0.0;
 uniform float tyre = 0.0;
 uniform float radius = 0.31;
+uniform bool machined=false;
 uniform float light = 0.0;
 uniform vec4 rim = vec4(0.0);      // chosen colour of the rims, w = 1 when chosen
 void vertex() { cp = VERTEX; scrape = 0.0; }
@@ -42,7 +43,23 @@ void fragment() {
 	c=mix(c,vec3(.44,.46,.48),metal_edge*.74);
 	me=mix(me,.78,metal_edge);
 	r=mix(r,.23,metal_edge);
-	ALBEDO = c; ROUGHNESS = clamp(r, 0.05, 1.0); METALLIC = me; AO = m.r;
+	if(machined) {
+		float face=smoothstep(.62,.97,abs(dot(NORMAL,normalize((VIEW_MATRIX*MODEL_MATRIX)[0].xyz))));
+		float edge=max(lip,bolts)*close;
+		vec3 alloy=mix(vec3(.025,.031,.039),vec3(.32,.35,.39),face);
+		alloy*=.73+.22*smoothstep(.11,.49,d)+.045*cos(d*390.)*close;
+		alloy=mix(alloy,vec3(.014,.018,.021),1.-smoothstep(.107,.118+aa,d));
+		float band=1.-smoothstep(.003,.008+aa,abs(d-.098));
+		float fastener=1.-smoothstep(.016,.023+aa,length(vec2(abs(fract(angle*.795775)-.5)*.19,d-.157)));
+		alloy=mix(alloy,vec3(.078,.085,.092),fastener);
+		alloy=mix(alloy,vec3(.69,.71,.74),max(band,edge*.88));
+		alloy+=vec3(.11)*smoothstep(.94,1.,face)*smoothstep(.18,.28,d);
+		float amount=(1.-smoothstep(.69,.721,d))*(1.-in_);
+		c=mix(c,alloy,amount);
+		me=mix(me,.78,amount);
+		r=mix(r,.32-.12*face+.16*du,amount);
+	}	if (rim.w < 0.5 && !machined) { float bright = smoothstep(0.30, 0.55, max(c.r, max(c.g, c.b))) * (1.0 - shoulder); c = mix(c, c * 0.62, bright); me = mix(me, 0.72, bright); r = mix(r, 0.33, bright); }   // silver, not white paper
+	ALBEDO = c; ROUGHNESS = clamp(r, 0.05, 1.0); METALLIC = me; AO = m.r; SPECULAR = mix(0.5, 0.16, shoulder);
 	if (nor_on > 0.5) NORMAL_MAP = texture(nor, UV).rgb;
 	if (dot(NORMAL, VIEW) < 0.0) NORMAL = -NORMAL;   // some files have the tyre inside out
 }

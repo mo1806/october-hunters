@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://sy4o1ad2rtqu"
-path.bptc="res://.godot/imported/nexia.webp-f9d1accbaed752d38fbf8b5bec7a099a.bptc.ctex"
+uid="uid://dfsrbc1ky3xaf"
+path.bptc="res://.godot/imported/sunny16.webp-c05c1c74c6ca29e4d1668dbac282b159.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/ui/cars/nexia.webp"
-dest_files=["res://.godot/imported/nexia.webp-f9d1accbaed752d38fbf8b5bec7a099a.bptc.ctex"]
+source_file="res://assets/ui/cars/sunny16.webp"
+dest_files=["res://.godot/imported/sunny16.webp-c05c1c74c6ca29e4d1668dbac282b159.bptc.ctex"]
 
 [params]
 

@@ -56,11 +56,18 @@ var net := []                   # last state from the host
 var net_hold := 0.0
 var smoke: GPUParticles3D
 
+var kia_shell: MeshInstance3D
+func _stop_lights(on: bool) -> void:
+	if red.visible == on: return
+	red.visible = on
+	if kia_shell: kia_shell.set_instance_shader_parameter("traffic_brake", 2.8 if on else 0.0)
 func setup(kind_: String, paint: Color, i: int) -> void:
 	kind = kind_; info = Garage.TRAFFIC[kind]; index = i; name = "npc%d" % i
 	body = (load("res://assets/cars/%s.scn" % kind) as PackedScene).instantiate(); add_child(body); size = body.get_meta("size"); var W: Array = body.get_meta("wheels")
 	var key := kind + str(paint)
 	if not looks.has(key): looks[key] = {}
+	var kia := kind in ["cerato", "carens"]
+	if kia: preload("res://visual/kia.gd").body(body, kind); kia_shell = body.get_node("Body")
 	var lvl: int = Prefs.d.quality; Car.lighten(body, [26.0, 34.0, 46.0][lvl] if info.has("driver") else [22.0, 26.0, 32.0][lvl])
 	if body.has_node("Far"): body.get_node("Far").visibility_range_end = [260.0, 380.0, 640.0][lvl] * (1.0 if body.get_meta("size").y < 2.3 else 1.5)   # smaller than a few pixels
 	for m: MeshInstance3D in body.get_children():
@@ -72,6 +79,7 @@ func setup(kind_: String, paint: Color, i: int) -> void:
 			if not looks[key].has(a):
 				var c: ShaderMaterial = a.duplicate(); c.set_shader_parameter("dirt", 0.35)
 				if a.get_meta("kind", "") in ["paint", "far"]: c.set_shader_parameter("paint", paint)
+				if kia: preload("res://visual/kia.gd").finish(kind, m.name, k, c)
 				looks[key][a] = c
 			m.set_surface_override_material(k, looks[key][a])
 	Car._plates(body, kind)
@@ -127,7 +135,7 @@ func _rail(on: bool) -> void:   # on rails it needs no ground
 	hilly = false; gravity_scale = 0.0 if on else 1.0; axis_lock_linear_y = on; axis_lock_angular_x = on; axis_lock_angular_z = on; contact_monitor = not on; continuous_cd = not on; angular_damp = 0.0 if on else 0.6; collision_mask = 2 if on else 7
 
 func drive(d: float) -> void:   # called by Traffic about 30 times a second
-	v = maxf(0.0, v + acc * d); s += v * d; red.visible = acc < -1.2 or stop_for > 0.0
+	v = maxf(0.0, v + acc * d); s += v * d; _stop_lights(acc < -1.2 or stop_for > 0.0)
 	if move_t >= 0.8 and move_t < 1.0: blink = 0
 	if move_t < 1.0: move_t = minf(1.0, move_t + d / MOVE); off = lerpf(from_off, path.lane_off(lane), smoothstep(0, 1, move_t))
 	var t := path.frame(s + v * d, off); var side := (path.lane_off(lane) - from_off) / MOVE * 6.0 * move_t * (1.0 - move_t) if move_t < 1.0 else 0.0
@@ -166,7 +174,7 @@ func knock(dv: Vector3, at: Vector3) -> void:   # dv = change of this car's spee
 	if not loose:
 		loose = true; loose_t = 0.0; _rail(false); linear_velocity = -global_basis.z * v
 	loose_t = 0.0; linear_velocity += dv + Vector3.UP * minf(0.6, dv.length() * 0.05); var arm := at - global_position; arm.y = clampf(arm.y, -0.1, 0.35); var twist := global_basis.inverse() * arm.cross(dv); angular_velocity += global_basis * Vector3(clampf(twist.x * 0.05, -0.5, 0.5), clampf(twist.y * 0.42, -4.5, 4.5), clampf(twist.z * 0.10, -1.2, 1.2))   # mostly spins, rolls only when hit hard from the side
-	angular_velocity = angular_velocity.limit_length(5.5); red.visible = (global_basis.inverse() * dv).z > -2.0; dent(at, dv)
+	angular_velocity = angular_velocity.limit_length(5.5); _stop_lights((global_basis.inverse() * dv).z > -2.0); dent(at, dv)
 	if dv.length() > 5.5 and not smoke and size.y < 3.5 and not tough: smoke = Fx.steam(get_parent().get_parent(), self, Vector3(0, 0.95, -size.z * 0.33))
 	if smoke and dv.length() > 5.5: smoke.emitting = true
 static var knobs := {}            # shader -> its parameter names

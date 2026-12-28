@@ -278,6 +278,7 @@ func _preview(id := "", force := false) -> void:
 	seen = now
 	if show_car: show_car.queue_free()
 	var mo := Car.model(id, Garage.PAINTS[paint], 0.03); show_car = mo.node; world.add_child(show_car); var trm := Prefs.trim(id); Car.fit(show_car, mo.mats, trm); Car.people(show_car, id, Prefs.d.look, Prefs.d.mate_look if Prefs.d.mate else "")
+	if not Prefs.phone_like(): var cab := Cabin.new(); show_car.add_child(cab); cab.build(show_car, id)   # seats and dashboard behind the glass
 	for m in mo.mats:
 		if m.get_meta("kind", "") in ["paint", "glass"]: m.set_shader_parameter("studio", inside)
 		if m.get_meta("kind", "") == "glass": m.set_shader_parameter("alpha", .51 if inside else .44)

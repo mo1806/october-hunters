@@ -14,6 +14,7 @@ uniform float coat = 0.0;
 uniform float light = 0.0;         // glow of lamps
 uniform vec3 light_col : source_color = vec3(1.0);
 uniform float nor_on = 0.0;
+uniform float ribs = 0.0;          // 1: the fluted glass of an old headlamp
 uniform float gain = 1.6;
 uniform bool old_sticker=false;
 uniform bool double_lens=false;
@@ -21,6 +22,7 @@ uniform bool evo_optics = false;
 uniform float lamp_tex = 0.0;      // 1: only the red part of the picture glows
 uniform float art = 0.0;           // drawing on the paint: 1 stripes, 2 side line, 3 two colours, 4 checks, 5 flames
 uniform float matt = 0.0;          // 1: no lacquer
+#include "kia.gdshaderinc"
 varying vec3 on;                   // normal in car space
 float vn(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(ah(i.x + i.y * 57.0), ah(i.x + 1.0 + i.y * 57.0), f.x), mix(ah(i.x + (i.y + 1.0) * 57.0), ah(i.x + 1.0 + (i.y + 1.0) * 57.0), f.x), f.y); }
 vec4 drawn(vec3 p, vec3 n, vec3 base) {   // colour and how much of it
@@ -60,9 +62,10 @@ void fragment() {
 	vec4 t = texture(alb, UV); vec3 c = t.rgb * col; vec3 m = texture(orm, UV).rgb;
 	float r = m.g * rough; float me = m.b * metal; float cc = coat; float pm = step(0.5, paint_on);
 	if (paint_on > 0.5 && paint_on < 1.5) c = paint;
-	if (paint_on > 3.5) { float l = dot(c, vec3(0.3, 0.5, 0.2)); float s = smoothstep(0.035, 0.16, l) * smoothstep(0.3, 0.7, t.a); c = mix(c, paint * min(l * gain, 1.1), s); cc *= s; pm *= s; }   // a scan of a silver car: keep its light and dark
+	if (paint_on > 4.5) { float s = smoothstep(0.35, 0.65, t.a); c = mix(c * (1.0 - s), paint * min(t.g * 1.7, 1.1), s); cc *= s; pm *= s; r = mix(r, 0.3, s); me = mix(me, 0.25, s); }   // cleaned at build time
+	else if (paint_on > 3.5) { float l = dot(c, vec3(0.3, 0.5, 0.2)); float s = smoothstep(0.035, 0.16, l) * smoothstep(0.3, 0.7, t.a); c = mix(c, paint * min(l * gain, 1.1), s); cc *= s; pm *= s; }   // a scan of a silver car: keep its light and dark
 	else if (paint_on > 2.5) c *= paint;
-	else if (paint_on > 1.5) { float mx = max(c.r, max(c.g, c.b)); float mn = min(c.r, min(c.g, c.b)); float s = smoothstep(0.12, 0.38, (mx - mn) / max(mx, 0.001)); c = mix(c, paint * clamp(mx * gain, 0.0, 1.15), s); cc *= s; pm *= s; }
+	else if (paint_on > 1.5) { float mx = max(c.r, max(c.g, c.b)); float mn = min(c.r, min(c.g, c.b)); float s = smoothstep(0.12, 0.38, (mx - mn) / max(mx, 0.001)) * smoothstep(0.035, 0.075, mx - mn); c = mix(c, paint * clamp(mx * gain, 0.0, 1.15), s); cc *= s; pm *= s; }
 	if (art > 0.5 && pm > 0.0) { vec4 w = drawn(cp, normalize(on), paint); c = mix(c, w.rgb, w.a * pm); }
 	if (matt > 0.5) { cc *= 1.0 - 0.94 * pm; r = mix(r, 0.62, pm); }
 	if (van > 0.5) {
@@ -122,5 +125,17 @@ void fragment() {
 			ALBEDO *= .43;
 		}
 	}
+	if (kia_part!=0) {
+		if((kia_part==11 || kia_part==21) && pm>.5 && matt<.5){
+			// Widen sharp specular highlights at discontinuities in the scanned paint.
+			float spread=clamp(length(fwidth(NORMAL))*.72,0.,.28);
+			ROUGHNESS+=spread;
+			CLEARCOAT_ROUGHNESS+=spread;
+			float shoulder=smoothstep(.34,.93,cp.y)*(1.-smoothstep(.95,1.34,cp.y));
+			ALBEDO*=.87+.28*shoulder;
+		}
+		kia_light(cp,pm,ALBEDO,METALLIC,ROUGHNESS,CLEARCOAT,EMISSION);
+	}
+	if (ribs > 0.5 && FRONT_FACING) { float g = cp.x * 330.0; float fine = 1.0 - smoothstep(0.4, 1.6, fwidth(g)); NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(cos(g) * 0.42 * fine, 0.0, 0.0, 0.0)).xyz); ALBEDO *= 0.62 + 0.38 * mix(0.5, 0.5 + 0.5 * sin(g), fine); }
 	if (nor_on > 0.5) NORMAL_MAP = texture(nor, UV).rgb;
 }

@@ -14,7 +14,7 @@ func run(t: float, each := Callable()) -> void:
 func ang() -> float: var l := c.global_basis.inverse() * c.linear_velocity; return rad_to_deg(atan2(l.x, maxf(-l.z, 0.01)))
 func _ready() -> void:
 	Engine.time_scale = 8; Engine.physics_ticks_per_second = 480; Engine.max_physics_steps_per_frame = 64
-	var b := StaticBody3D.new(); var cs := CollisionShape3D.new(); cs.shape = WorldBoundaryShape3D.new(); b.add_child(cs); add_child(b); var a := OS.get_cmdline_user_args(); var ids := a if a.size() else PackedStringArray(["evo9", "nexia", "vaz2104", "e36", "gclass"])
+	var b := StaticBody3D.new(); var cs := CollisionShape3D.new(); cs.shape = WorldBoundaryShape3D.new(); b.add_child(cs); add_child(b); var a := OS.get_cmdline_user_args(); var ids := a if a.size() else PackedStringArray(["evo9", "sunny16", "vaz2104", "e36", "gclass"])
 	print("car mode | lane change 100: t, overshoot deg | 150 | hold turn 100 for 2s: max slide, yaw/s, speed kept | handbrake: angle, recover s | shove: recover s, swing | 0-100 s | 100-0 m")
 	for id in ids:
 		for e in [false, true]:

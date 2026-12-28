@@ -241,7 +241,7 @@ func build(n: Node3D, id: String) -> void:
 	fine = false
 	if v.arm == 1: box(Vector3(0, con + 0.055, z0 + 0.17), Vector3(0.080, 0.045, 0.17), 0.030, sk if sk != 10 else 1, seat); fine = true; box(Vector3(0, con + 0.050, z0 + 0.0), Vector3(0.020, 0.008, 0.006), 0.004, 0, dark, Vector3.ZERO, 2); fine = false
 	# ---- floor, foot room, pedals ----
-	box(Vector3(0, fl - 0.02, z0 + 0.10), Vector3(w + 0.06, 0.02, 1.20), 0.01, 3, rug); box(Vector3(0, fl + 0.22, z0 - 1.06), Vector3(w - 0.06, 0.30, 0.02), 0.01, 3, rug, Vector3(-0.30, 0, 0))
+	box(Vector3(0, fl - 0.005, z0 + 0.10), Vector3(w - 0.01, 0.005, 1.20), 0.004, 3, rug); box(Vector3(0, fl + 0.22, z0 - 1.06), Vector3(w - 0.06, 0.30, 0.02), 0.01, 3, rug, Vector3(-0.30, 0, 0))
 	for e in [-1.0, 1.0]: beam(Vector3(e * (w - 0.10), (fl + top) * 0.5 - 0.06, z0 - 1.14), Vector3(e * (w + 0.01), (fl + top) * 0.5 - 0.06, z0 - 0.76), 0.018, (top - fl) * 0.5, 3, rug); box(Vector3(e * sx, fl + 0.006, z0 - 0.62), Vector3(0.21, 0.006, 0.26), 0.005, 11, black)
 	if id == "amggt":   # wheel wells of the model leave slits beside the feet
 		box(Vector3(0, fl + 0.22, z0 - 1.10), Vector3(w + 0.02, 0.32, 0.01), 0.005, 2, black, Vector3.ZERO, 1)
@@ -259,7 +259,7 @@ func build(n: Node3D, id: String) -> void:
 		for k in 3:
 			var one := ArrayMesh.new(); one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, trim.surface_get_arrays(k)); var kc: Color = [roof * 0.62 if not old else dark, roof, black][k]; put(one, 9 if k < 2 and not (old and k == 0) else 0, kc, Transform3D()); dyed.erase([one, 9 if k < 2 and not (old and k == 0) else 0, kc])
 		var hol: Array = trim.get_meta("hol")   # under the glass our dashboard hides what the model has; in front of the glass stands its bonnet
-		var gone: float = {"amggt": 0.24, "nexia": 0.16}.get(id, 0.0)   # ragged ends of the bonnet in front of the glass
+		var gone: float = {"amggt": 0.24}.get(id, 0.0)   # ragged ends of the bonnet in front of the glass
 		hollow = [Vector4(hol[0] - gone, hol[1], hol[2], hol[3]), Vector4(hol[4], hol[5], hol[6], hol[7]), Vector4(hol[8], hol[9] + 0.03, z0 - 1.45, z0 + 1.05)]
 		if trim.get_surface_count() > 3:
 			var pane := ArrayMesh.new(); pane.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, trim.surface_get_arrays(3)); var gi := MeshInstance3D.new(); gi.mesh = pane; gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; gi.visibility_range_end = 60.0; add_child(gi)
