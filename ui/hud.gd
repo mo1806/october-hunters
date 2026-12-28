@@ -8,12 +8,13 @@ var spots: Array = []           # stains on the glass: [place 0..1, size, colour
 var font: Font
 var shown_n := 0.0
 var aim := Vector2.ZERO
+var swap_was := false
 var fps_t := 0.0
 func _ready() -> void: font = race.world.font; mouse_filter = MOUSE_FILTER_IGNORE; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 func say(t: String, c: Color, long := 1.6) -> void:
 	lines.push_front([t, c, long, long])
 	if lines.size() > 4: lines.pop_back()
-const GOO := {"egg": [Color(0.86, 0.52, 0.05), Color(1.0, 0.80, 0.36), 1.0], "tomato": [Color(0.42, 0.015, 0.01), Color(0.80, 0.10, 0.04), 1.0]}
+const GOO := {"egg": [Color(0.86, 0.52, 0.05), Color(1.0, 0.80, 0.36), 1.0], "tomato": [Color(0.42, 0.015, 0.01), Color(0.80, 0.10, 0.04), 1.0], "flour": [Color(0.86, 0.84, 0.80), Color(0.97, 0.96, 0.93), 0.0]}
 const CLEAR := 0.9              # seconds for the cover to run off after the blind time
 var goo: ColorRect
 var goo_t := 99.0
@@ -25,7 +26,7 @@ func _cover(d: float) -> void:
 func stain(kind: String) -> void:
 	if not goo: goo = ColorRect.new(); goo.show_behind_parent = true; goo.mouse_filter = MOUSE_FILTER_IGNORE; goo.set_anchors_preset(PRESET_FULL_RECT); var n := ShaderMaterial.new(); n.shader = preload("res://shaders/goo.gdshader"); goo.material = n; add_child(goo)
 	var g: Array = GOO[kind]; var m: ShaderMaterial = goo.material; m.set_shader_parameter("tint", g[0]); m.set_shader_parameter("thick", g[1]); m.set_shader_parameter("shine", g[2]); m.set_shader_parameter("seed", randf()); goo_t = 0.0; _cover(0.0)
-	for i in 5: spots.append([Vector2(randf_range(0.12, 0.88), randf_range(0.08, 0.75)), randf_range(0.28, 0.62), Color(0.95, 0.72, 0.16) if kind == "egg" else Color(0.62, 0.04, 0.02), 3.4 + randf(), kind == "egg"])
+	for i in 5: spots.append([Vector2(randf_range(0.12, 0.88), randf_range(0.08, 0.75)), randf_range(0.28, 0.62), {"egg": Color(0.95, 0.72, 0.16), "flour": Color(0.93, 0.91, 0.87)}.get(kind, Color(0.62, 0.04, 0.02)), 3.4 + randf(), kind == "egg"])
 # ---------- the name of a landmark, on the side it stands ----------
 static var spots_on_road: Array = []
 var chips: Array = []           # [name, side, seconds left]
@@ -116,7 +117,9 @@ func _strip(W: float, H: float, k: float) -> void:   # all the keys, while waiti
 	for i in list.size():
 		var q: Array = list[list.size() - 1 - i]; var s := key(q[0]); var w := maxf(46 * k, font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * k)).x + 24 * k); cap(Vector2(x + i * cell + (cell - w) / 2, y), s, k, r.brain is Driver and (r.brain as Driver).on(q[0])); t(q[1], Vector2(x + i * cell, y + 86 * k), int(22 * k), Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, cell)
 func _passenger(d: float) -> void:   # mouse or second pad: free aim
-	var mid := size / 2; var pad := 1 if race.cfg.get("mode") == "crew" else 0; var st := Vector2(Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y))
+	var mid := size / 2; var pad := int(not race.flipped) if race.cfg.get("mode") == "crew" else 0; var sw := race.net != null and (Input.is_physical_key_pressed(KEY_T) or Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_DOWN))
+	if sw and not swap_was and not r.brain: race.swap(r)
+	swap_was = sw; var st := Vector2(Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y))
 	if st.length() > 0.15: aim += st * d * 1100
 	else: aim = get_local_mouse_position() - mid if Input.get_last_mouse_velocity().length() > 1 or aim == Vector2.ZERO else aim
 	aim = aim.clamp(-mid * 0.95, mid * 0.95); var hit := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT) > 0.5; var back := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
@@ -148,15 +151,16 @@ func _draw() -> void:
 			var mw := 620.0 * k; var mh := 145.0 * k; var mr := Rect2((W - mw) / 2, 16 * k, mw, mh); drop = 158.0 * k; draw_style_box(_frame(), mr.grow(5 * k)); draw_set_transform(Vector2(mr.end.x, mr.position.y), 0, Vector2(-1, 1)); draw_texture_rect(Rear.now.get_texture(), Rect2(0, 0, mw, mh), false); draw_set_transform(Vector2.ZERO)
 	if flash > 0: draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, flash * 0.75))
 	# place, distance, progress along the road
-	t("%d" % r.place, Vector2(46, 128) * k, int(118 * k), Color(1, 0.84, 0.35) if r.place == 1 else Color.WHITE); t("/ %d" % race.racers.size(), Vector2(118, 128) * k, int(42 * k), Color(1, 1, 1, 0.75))
+	t("%d" % r.place, Vector2(46, 128) * k, int(118 * k), Color(1, 0.84, 0.35) if r.place == 1 else Color.WHITE); t("/ %d" % race.runners(), Vector2(118, 128) * k, int(42 * k), Color(1, 1, 1, 0.75))
 	t("%d نقطة" % r.score, Vector2(50, 178) * k, int(30 * k), Color(1, 1, 1, 0.85)); var mm := int(race.clock) / 60; t("%d:%05.2f" % [mm, fmod(race.clock, 60)], Vector2(W - 250 * k, 66 * k), int(40 * k), Color.WHITE)
 	var bar := Rect2(W * 0.28, 40 * k + drop, W * 0.44, 6 * k); draw_rect(bar, Color(1, 1, 1, 0.25))
 	for q: Racer in race.racers:
-		var f := clampf((q.s - Race.START) / (Race.FINISH - Race.START), 0, 1); draw_circle(bar.position + Vector2(bar.size.x * f, 3 * k), (11 if q == r else 7) * k, Color(1, 0.75, 0.15) if q == r else Color(0.95, 0.3, 0.2) if not q.human else Color(0.3, 0.8, 1))
+		var f := clampf((q.s - Race.START) / (Race.FINISH - Race.START), 0, 1); draw_circle(bar.position + Vector2(bar.size.x * f, 3 * k), (11 if q == r else 7) * k, Color(1, 0.75, 0.15) if q == r else (Color(0.15, 0.35, 1) if fmod(race.clock, 0.6) < 0.3 else Color(1, 0.1, 0.1)) if q.cop else Color(0.95, 0.3, 0.2) if not q.human else Color(0.3, 0.8, 1))
 	t("هايبر وان  %.1f كم" % maxf(0, (Race.FINISH - r.s) / 1000.0), bar.position + Vector2(0, 42 * k), int(24 * k), Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, bar.size.x)
 	# tool in hand
 	var box := Rect2(46 * k, H - 190 * k, 250 * k, 118 * k); draw_style_box(_panel(), box)
-	if r.item != "": t(Items.ALL[r.item].title + ("  ×%d" % r.left if r.left > 1 else ""), box.position + Vector2(0, 56 * k), int(42 * k), Color(1, 0.85, 0.4), HORIZONTAL_ALIGNMENT_CENTER, box.size.x); t("%s قدام    %s ورا" % [key("fwd"), key("back")], box.position + Vector2(0, 96 * k), int(22 * k), Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+	if r.fx.has("shield"): t("الدرع شغال", box.position + Vector2(0, -16 * k), int(26 * k), Color(0.5, 0.85, 1.0), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+	if r.item != "": t(Items.ALL[r.item].title + ("  ×%d" % r.left if r.left > 1 else ""), box.position + Vector2(0, 56 * k), int(42 * k), Color(1, 0.85, 0.4), HORIZONTAL_ALIGNMENT_CENTER, box.size.x); t("%s قدام    %s ورا" % [key("fwd"), key("back")] if r.item != "shield" else "%s شغّله" % key("fwd"), box.position + Vector2(0, 96 * k), int(22 * k), Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
 	else: t("مفيش أداة", box.position + Vector2(0, 56 * k), int(30 * k), Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, box.size.x); t("خد صندوق أو 5 غرز", box.position + Vector2(0, 94 * k), int(22 * k), Color(1, 1, 1, 0.45), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
 	if r.combo > 1: t("غرز ×%d" % r.combo, Vector2(0, 178 * k + drop), int(54 * k), Color(1, 0.8, 0.25, clampf(r.combo_t, 0.2, 1)), HORIZONTAL_ALIGNMENT_CENTER, W)
 	var y := H * 0.30
@@ -167,7 +171,7 @@ func _draw() -> void:
 		var g := r.s - q.s
 		if q != r and g > 2 and g < ng: near = q; ng = g
 	if near: t("▼ %s  %d م" % [near.name, ng], Vector2(W / 2 + clampf((r.off - near.off) * 70 * k, -W * 0.25, W * 0.25) - 150 * k, H - 40 * k), int(26 * k), Color(1, 0.5, 0.4), HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
-	for e in r.fx: t({"flat": "الكاوتش نايم", "oil": "زيت", "wet": "العربية عايمة", "cough": "الموتور بيقطّع", "blind": ""}.get(e, ""), Vector2(0, H * 0.80), int(34 * k), Color(1, 0.4, 0.25), HORIZONTAL_ALIGNMENT_CENTER, W)
+	for e in r.fx: t({"flat": "الكاوتش نايم", "oil": "زيت", "wet": "العربية عايمة", "cough": "الموتور بيقطّع", "shove": "اتزقيت"}.get(e, ""), Vector2(0, H * 0.80), int(34 * k), Color(1, 0.4, 0.25), HORIZONTAL_ALIGNMENT_CENTER, W)
 	_draw_landmarks(W, H, k); _lesson(W, H, k)
 	if race.state == "count" and r.brain is Driver and Prefs.d.tips < 2 and not OS.has_feature("mobile"): _strip(W, H, k)
 	if race.state == "count":
@@ -177,6 +181,7 @@ func _draw() -> void:
 	if r.away > 0.35:
 		t("ارجع! الاتجاه غلط" if r.why == "against" else "ارجع للطريق", Vector2(0, H * 0.40), int(64 * k), Color(1, 0.25, 0.15), HORIZONTAL_ALIGNMENT_CENTER, W)
 		t(str(maxi(1, ceili(Race.PATIENCE - r.away))), Vector2(0, H * 0.40 + 150 * k), int(150 * k), Color(1, 0.8, 0.25), HORIZONTAL_ALIGNMENT_CENTER, W)
+	if r.held > 0.2 and r.time == 0: t("الشرطة بتمسكك! اتحرك", Vector2(0, H * 0.40), int(60 * k), Color(1, 0.25, 0.15), HORIZONTAL_ALIGNMENT_CENTER, W); t(str(maxi(1, ceili(Race.CUFFS - r.held))), Vector2(0, H * 0.40 + 150 * k), int(150 * k), Color(1, 0.8, 0.25), HORIZONTAL_ALIGNMENT_CENTER, W)
 	if race.mate_seat == r:
 		var m := size / 2 + aim; draw_arc(m, 20 * k, 0, TAU, 24, Color(1, 1, 1, 0.9), 3 * k, true); draw_circle(m, 3.5 * k, Color(1, 0.3, 0.2))
 	if race.cfg.get("fps", false): t("%d fps" % Engine.get_frames_per_second(), Vector2(50 * k, H - 24 * k), int(22 * k), Color(0.7, 1, 0.7))

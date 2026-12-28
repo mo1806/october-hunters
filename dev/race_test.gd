@@ -7,8 +7,11 @@ func _ready() -> void:
 	for i in 5: await get_tree().process_frame
 	var ids := Garage.SPECS.keys(); var list := []
 	for i in n + 1: list.append({"name": "R%d" % i, "human": i == 0, "car": ids[i % ids.size()], "paint": i % 9})
+	var chase := a.has("--chase")
+	if chase:
+		for i in 3: list.append({"name": "COP%d" % i, "human": false, "cop": true, "car": ["corolla22", "logan", "lancermid"][i], "paint": 1})
 	AudioServer.add_bus(); AudioServer.set_bus_name(1, "Cars")
-	var r := Race.new(); add_child(r); r.setup(w, {"seed": 7, "traffic": tr, "auto": true}, list); r.start(); var t0 := Time.get_ticks_msec(); var f0 := Engine.get_physics_frames(); var knocks := [0]; r.traffic.knocked.connect(func(_n): knocks[0] += 1)
+	var r := Race.new(); add_child(r); r.setup(w, {"seed": int(a[3]) if a.size() > 3 and a[3].is_valid_int() else 7, "traffic": tr, "auto": true, "chase": chase}, list); r.start(); var t0 := Time.get_ticks_msec(); var f0 := Engine.get_physics_frames(); var knocks := [0]; r.traffic.knocked.connect(func(_n): knocks[0] += 1)
 	for q in r.racers:
 		q.car.crashed.connect(func(sp, _a, o, _d): if sp > 2.0: print("  hit %.1fs %s %s s%.0f o%.1f %.0fkm/h dv%.1f with %s goal %.1f free %.0f" % [r.clock, q.name, q.info.car, q.s, q.off, q.car.speed * 3.6, sp, o.name if o else "?", q.brain.goal, q.brain.free]))
 	var seen := {}; var idle := {}
@@ -29,7 +32,7 @@ func _ready() -> void:
 		if r.clock > say:
 			say += 20.0; var live := 0; var loose := 0
 			for q in r.traffic.cars: live += int(q.live); loose += int(q.loose)
-			print("t %3.0f  live %d loose %d  " % [r.clock, live, loose], r.racers.map(func(q): return "%s s%.0f o%.1f %.0fkm/h h%.2f r%d%s" % [q.name, q.s, q.off, q.car.speed * 3.6, q.car.health, q.resets, " T%.1f" % q.time if q.time > 0 else ""]))
+			print("t %3.0f  live %d loose %d  " % [r.clock, live, loose], r.racers.map(func(q): return "%s s%.0f o%.1f %.0fkm/h h%.2f r%d%s" % [q.name, q.s, q.off, q.car.speed * 3.6, q.car.health, q.resets, " T%.1f" % q.time if q.time > 0 else " HELD%.1f" % q.held if q.held > 0 else ""]))
 	var ms := Time.get_ticks_msec() - t0; var fr := Engine.get_physics_frames() - f0
 	print("lifted %d" % r.sunk); print("lane changes %d" % r.traffic.moves); print("END knocks %d  %.2f ms per physics step" % [knocks[0], float(ms) / fr])
 	for q in r.racers: print("%s %s place %d time %.1f s %.0f crashes %d resets %d best combo %d score %d" % [q.name, q.info.car, q.place, q.time, q.s, q.crashes, q.resets, q.best, q.score])

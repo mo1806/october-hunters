@@ -100,7 +100,7 @@ static func tail_lamps(z: Vector3) -> MeshInstance3D:
 		var g := GradientTexture2D.new(); g.fill = GradientTexture2D.FILL_RADIAL; g.fill_from = Vector2(0.5, 0.5); g.fill_to = Vector2(0.5, 0.0); g.gradient = Gradient.new(); g.gradient.set_color(0, Color(1, 0.22, 0.12)); g.gradient.set_color(1, Color(0, 0, 0)); g.gradient.add_point(0.25, Color(0.7, 0.03, 0.015)); glow_mat.albedo_texture = g; glow_mat.albedo_color = Color(2, 2, 2)
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for x in ([] if lamp_mesh.has(z) else [-1.0, 1.0]):
-		var c := Vector3(x * z.x * 0.36, minf(z.y * 0.52, 1.0), z.z * 0.5 + 0.03); var h := 0.15
+		var c := Vector3(x * z.x * 0.30, minf(z.y * 0.52, 1.0), z.z * 0.5 + 0.03); var h := 0.15
 		for q: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1)]: st.set_uv(q * 0.5 + Vector2(0.5, 0.5)); st.set_normal(Vector3.BACK); st.add_vertex(c + Vector3(q.x * h * 1.3, q.y * h, 0))
 	if not lamp_mesh.has(z): lamp_mesh[z] = st.commit()
 	var m := MeshInstance3D.new(); m.mesh = lamp_mesh[z]; m.material_override = glow_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; m.visibility_range_end = 350.0; return m

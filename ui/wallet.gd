@@ -29,9 +29,11 @@ static func price(id: String) -> int:
 static func buy(id: String) -> bool:
 	if has(id) or coins < price(id): return false
 	coins -= price(id); owned.append(id); save(); return true
+static func gift(n: int) -> void: coins += n; save()
 # what a finished race pays: [[what for, coins]...]
-static func pay(place: int, of: int, level: int, score: int, fines: int) -> Array:
+static func pay(place: int, of: int, level: int, score: int, fines: int, chase := false) -> Array:
 	var a := [["وصلت", 150]]
+	if chase: a.append(["هربت من الشرطة", 300])
 	if of > 1: a.append(["سبقت %d" % (of - place), int((of - place) * 90 * [0.8, 1.0, 1.3][clampi(level, 0, 2)])])
 	if of > 1 and place == 1: a.append(["المركز الأول", 250])
 	if score > 0: a.append(["الغرز", mini(400, score / 25)])

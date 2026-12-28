@@ -26,18 +26,20 @@ var ending := false
 
 func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	world = w; cfg = cfg_; net = net_; rng.seed = cfg.get("seed", 1); lane = Lane.make(Array(world.rt), 4, 0.10); add_child(traffic); traffic.remote = net != null and not net.host; traffic.setup(world, cfg.get("traffic", 70), rng.randi())
-	tough = not cfg.get("damage", true); Npc.tough = tough; add_child(items); items.race = self; items.setup(rng.randi()); var me := 0
+	tough = not cfg.get("damage", true); Npc.tough = tough; add_child(items); items.race = self; items.setup(rng.randi()); var me := 0; var cops := 0
 	for i in list.size():
-		var q: Dictionary = list[i]; var r := Racer.new(); racers.append(r); r.name = q.name; r.human = q.human; r.peer = q.get("peer", 1); r.local = net == null or (r.peer == net.id if r.human else net.host); r.bot_mate = q.get("mate", false); r.info = q; var looks := Person.LOOKS; var mine: String = q.get("look", looks[(i * 2 + cfg.get("seed", 1)) % 5]); var his: String = q.get("mate_look", looks[(i * 2 + 1 + cfg.get("seed", 1)) % 5]) if r.bot_mate or q.has("mate_look") else ""
+		var q: Dictionary = list[i]; var r := Racer.new(); racers.append(r); r.name = q.name; r.human = q.human; r.peer = q.get("peer", 1); r.local = net == null or (r.peer == net.id if r.human else net.host); r.bot_mate = q.get("mate", false); r.info = q; r.cop = q.get("cop", false); var looks := Person.LOOKS; var mine: String = q.get("look", looks[(i * 2 + cfg.get("seed", 1)) % 5]); var his: String = q.get("mate_look", looks[(i * 2 + 1 + cfg.get("seed", 1)) % 5]) if r.bot_mate or q.has("mate_look") else ""
 		var c := Car.make(q.car, Garage.PAINTS[q.paint], 0.12 if r.human else 0.3); c.name = "racer%d" % i; c.tough = tough; c.easy = r.human and Prefs.d.handling == 0 and not cfg.get("auto", false); r.car = c; add_child(c); c.crew(mine if looks.has(mine) else looks[0], his if looks.has(his) or his == "" else looks[1]); c.remote = not r.local; r.off = lane.lane_off(1 + i % 2) if list.size() > 1 else -1.8; r.s = cfg.get("from", START) - (i / 2) * 7.5 - (i % 2) * 3.0; r.place = i + 1
+		if r.cop: r.s = cfg.get("from", START) - 78.0 - 9.0 * cops; r.off = lane.lane_off(cops % 4); cops += 1
 		c.put(lane.frame(r.s, r.off)); c.position.y = 0.12; c.crashed.connect(_crash.bind(r)); traffic.racers.append(c); traffic.place[c] = [r.s, r.off]
 		if r.human: traffic.humans.append(c)
 		var lamp := Npc.tail_lamps(c.size); c.add_child(lamp); c.set_meta("red", lamp)
+		if r.cop: Cop.dress(c)
 		if r.local:
 			if r.human:
 				var d := Driver.new(); d.race = self; d.r = r; r.seat = me; d.pad = me; d.alone = cfg.get("mode") != "split"; r.brain = d; me += 1
 			else:
-				var b := Rival.new(); b.race = self; b.r = r; b.skill = rng.randf_range(0.86, 1.0) * [0.90, 1.0, 1.08][cfg.get("level", 1)]; r.brain = b
+				var b: Rival = Cop.new() if r.cop else Rival.new(); b.race = self; b.r = r; b.skill = rng.randf_range(0.86, 1.0) * [0.90, 1.0, 1.08][cfg.get("level", 1)]; r.brain = b
 			add_child(r.brain)
 	var shown := []
 	for r in racers:
@@ -109,7 +111,7 @@ func _physics_process(d: float) -> void:
 	if state == "go": clock += d
 	for r in racers:
 		var f := lane.find(r.car.global_position, r.s); r.s = f.x; r.off = f.y; var c := r.car
-		_astray(r, d)
+		_astray(r, d); _hold(r, d)
 		if not r.local: continue
 		if c.easy: var rd := lane.dir(r.s); c.road_yaw = atan2(-rd.x, -rd.z)
 		if c.trip: c.trip.edge = signf(r.off) if absf(r.off) > 3.6 else 0.0
@@ -119,7 +121,11 @@ func _physics_process(d: float) -> void:
 			c.put(up); c.linear_velocity = Vector3(v0.x, 0, v0.z); c.angular_velocity = w0 * 0.3; sunk += 1
 		for k in r.fx.keys():
 			r.fx[k] -= d
-			if r.fx[k] <= 0: r.fx.erase(k)
+			if r.fx[k] <= 0:
+				r.fx.erase(k)
+				if k == "shield":
+					c.shell(0.0)
+					if net: net.stain(racers.find(r), "shield", 0.0)
 		c.grip = 0.09 if r.fx.has("oil") else 0.16 if r.fx.has("wet") else 0.84 if r.fx.has("flat") else 1.0; c.power_cut = c.get_meta("boost", 1.0) * (0.45 if r.fx.has("flat") else 0.0 if r.fx.has("wet") or r.fx.has("cough") or r.fx.has("oil") else 1.0)
 		if not r.fx.has("flat"): c.flat = -1
 		c.drag_extra = 0.9 if r.fx.has("flat") else 0.0
@@ -130,7 +136,8 @@ func _physics_process(d: float) -> void:
 			r.combo_t -= d
 			if r.combo_t <= 0: r.combo = 0
 		if state == "go" and r.time == 0:
-			if r.s >= FINISH: _finish(r, clock)
+			if r.s >= FINISH and r.cop: r.time = 9999.0
+			elif r.s >= FINISH: _finish(r, clock)
 			if c.global_position.y < -4 or c.global_position.y > 30 or absf(r.off) > 260: reset(r)
 			if c.global_basis.y.y < 0.3 and c.linear_velocity.length() < 2.5: r.stuck += d * 2
 			elif r.human and c.speed > 3: r.stuck = 0.0
@@ -147,14 +154,29 @@ func _astray(r: Racer, d: float) -> void:
 	r.away += d; r.why = "out" if out else "against"
 	if r.away > PATIENCE and r.local: r.away = 0.0; reset(r)
 var sunk := 0                    # how often a car had to be lifted back onto the road
+const CUFFS := 3.0               # seconds beside the police without moving
+func _hold(r: Racer, d: float) -> void:
+	if state != "go" or r.cop or r.time > 0 or not cfg.get("chase", false): return
+	var near := false
+	for q in racers:
+		if q.cop and absf(q.s - r.s) < 12.0 and q.car.global_position.distance_to(r.car.global_position) < 8.0: near = true
+	r.shadowed = near
+	r.held = r.held + d if near and r.car.linear_velocity.length() < 3.0 and clock > 6.0 else maxf(0.0, r.held - d * 2.0)
+	if r.held < CUFFS or not r.local: return
+	r.caught = true; r.time = 9998.0
+	if net: net.finished(racers.find(r), r.time)
+	if r.human: say(r, "اتمسكت!", Color(1, 0.3, 0.2), 4.0); snd("beep", null)
+	_check_over()
 func _crowded(c: Car) -> bool:
 	for n in traffic.cars:
 		if n.live and n.global_position.distance_to(c.global_position) < 5.5: return true
 	for r in racers:
 		if r.car != c and r.car.global_position.distance_to(c.global_position) < 5: return true
 	return false
+func rank(r: Racer) -> float: return r.time - 1e6 if r.time > 0 and r.time < 9000 else r.time * 10.0 - r.s if r.time > 0 else -r.s   # arrived, still driving, caught or gone
 func _order() -> void:
-	var a := racers.duplicate(); a.sort_custom(func(x, y): return x.time < y.time if x.time > 0 and y.time > 0 else x.time > 0 if x.time > 0 or y.time > 0 else x.s > y.s)
+	var a := racers.duplicate(); a.sort_custom(func(x, y): return rank(x) < rank(y))
+	a = a.filter(func(x): return not x.cop)
 	for i in a.size(): a[i].place = i + 1
 func _finish(r: Racer, t: float) -> void:
 	r.time = t; _order()
@@ -172,10 +194,12 @@ func _end_soon() -> void:
 	ending = true; var e := create_tween(); e.tween_interval(3.0); e.tween_callback(func(): state = "done"; _guess(); over.emit())
 func _guess() -> void:   # those still driving get the time they would need
 	for r in racers:
+		if r.time == 0 and r.cop: r.time = 9999.0
 		if r.time == 0: r.time = clock + (FINISH - r.s) / clampf(r.s / maxf(clock, 1), 15, 60)
 	_order()
 
 func _process(_d: float) -> void:
+	offer = maxf(0.0, offer - _d)
 	Npc.eyes.clear()
 	for k in cams: Npc.eyes.append(cams[k].global_position)
 	for r in racers:
@@ -200,6 +224,29 @@ func _folk(r: Racer) -> void:   # what the people in the car do
 	if cams.has(r) and c.pilot:
 		var own: bool = (r.brain.view if r.brain is Driver else Prefs.d.view) == 3; var me: Person = c.pilot if r.brain or not c.mate else c.mate
 		me.headless(own); c.cabin.live(own, c)
+# ---------- driver and passenger change places ----------
+var offer := 0.0                 # seconds left to say yes to the other one
+var flipped := false             # same computer: which pad drives
+func swap(r: Racer) -> void:     # somebody in this car pressed the key
+	if cfg.get("mode") == "crew":
+		flipped = not flipped
+		if r.brain is Driver: r.brain.pad = int(flipped)
+		say(r, "بدّلتوا الدراعات" if Input.get_connected_joypads().size() > 1 else "بدّلوا الأماكن", Color(0.6, 1, 0.7)); return
+	if not net or state != "go" or r.time > 0: return
+	if offer > 0.0: offer = 0.0; net.swap_yes(racers.find(r))
+	elif net.swap_ask(racers.find(r)): say(r, "طلبت التبديل. مستني الموافقة", Color.WHITE)
+func offered(r: Racer) -> void: offer = 7.0; say(r, "صاحبك عايز يبدّل مكانك. دوس T للموافقة", Color(0.6, 1, 0.7), 6.0)
+func seats(r: Racer, now: int) -> void:   # from this moment `now` drives, on every computer
+	r.peer = now; offer = 0.0; var c := r.car; var mine: bool = now == net.id; var was := r.local; r.local = mine; r.immune = 1.0
+	if mine == was: return
+	c.net_pos = c.global_transform; c.net_v = c.linear_velocity; c.remote = not mine; c.steer = 0.0; c.throttle = 0.0; c.brake = 0.0; c.easy = mine and Prefs.d.handling == 0
+	if r.brain: r.brain.queue_free(); r.brain = null
+	if mine: var b := Driver.new(); b.race = self; b.r = r; r.brain = b; add_child(b); mate_seat = null
+	else: mate_seat = r
+	if cams.has(r): cams[r].driver = r.brain; cams[r].aboard = r.brain == null
+	for p: Person in [c.pilot, c.mate]:
+		if p: p.headless(false)
+	say(r, "إنت اللي سايق!" if mine else "بقيت الراكب. ارمي بالماوس", Color(0.6, 1, 0.7), 2.5)
 # ---------- tyre marks ----------
 var marks: MultiMesh
 var mark_i := 0
@@ -240,8 +287,10 @@ func _near(car: Car, _n: Npc, gap: float, fast: float) -> void:
 		say(r, ("غرزة" if gap > 0.55 else "غرزة على الشعرة") + ("  ×%d" % r.combo if r.combo > 1 else "") + "   +%d" % p, Color(1, 0.8, 0.25))
 		if randf() < 0.45: snd("horn_bus" if _n.size.y > 2.3 else "horn" if randf() < 0.6 else "horn_small", null, _n.global_position)
 		if r.combo % 5 == 0 and r.item == "": items.give(r)
+func runners() -> int: return racers.filter(func(x): return not x.cop).size()
 func reset(r: Racer) -> void:
-	r.stuck = 0.0; r.away = 0.0; r.resets += 1; r.combo = 0; r.fx.clear(); var best := lane.lane_off(1); var room := -1.0
+	if r.shadowed and r.human and r.held > 0.0: say(r, "مش وإنت محاصر", Color(1, 0.5, 0.3), 1.0); return
+	r.stuck = 0.0; r.away = 0.0; r.resets += 1; r.combo = 0; var guard: float = r.fx.get("shield", 0.0); r.fx.clear(); var best := lane.lane_off(1); var room := -1.0
 	for i in 4:   # the emptiest lane
 		var o := lane.lane_off(i); var free := 99.0
 		for n in traffic.cars:
@@ -249,6 +298,7 @@ func reset(r: Racer) -> void:
 				var d := n.global_position.distance_to(lane.at(r.s, o)); free = minf(free, d)
 		if free > room + 0.5: room = free; best = o
 	var c := r.car; c.put(lane.frame(clampf(r.s, 20, 5880), best), 9.0); c.position.y = 0.16; c.collision_mask = 1; c.collision_layer = 0; ghost[r] = 1.5
+	if guard > 0: r.fx["shield"] = guard
 	if c.health < 0.7: c.repair(); c.health = 0.75
 func horn(r: Racer) -> void:
 	snd("horn", null, r.car.global_position + r.car.global_basis.z * -2)
@@ -257,11 +307,11 @@ func horn(r: Racer) -> void:
 func say(r: Racer, t: String, c: Color, long := 1.6) -> void:
 	if huds.has(r): huds[r].say(t, c, long)
 func stain_screen(r: Racer, kind: String) -> void:
-	if not kind in ["egg", "tomato"]: return
+	if not kind in Items.BLINDS: return
 	if huds.has(r): huds[r].stain(kind)
 	if net and r.local: net.stain(racers.find(r), kind, 0.0)   # a passenger on another computer
 func tripped(r: Racer, kind: String, way: float) -> void:   # sound and, for the other computers, the look of it
-	snd({"oil": "skid", "nails": "burst", "water": "wave", "smoke": "choke"}[kind], null, r.car.global_position + Vector3.UP * 0.5, 1.6)
+	snd({"oil": "skid", "nails": "burst", "water": "wave", "smoke": "choke", "melon": "crash1"}[kind], null, r.car.global_position + Vector3.UP * 0.5, 1.6)
 	if net and r.local: net.stain(racers.find(r), kind, way)
 func snd(n: String, r: Racer = null, at := Vector3.INF, loud := 1.0) -> void:
 	if r and not huds.has(r) and at == Vector3.INF: return

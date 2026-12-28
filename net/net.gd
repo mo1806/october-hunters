@@ -111,7 +111,7 @@ func _left(p: int) -> void:
 @rpc("any_peer", "reliable") func hello(me: Dictionary, v: int) -> void:
 	var p := multiplayer.get_remote_sender_id()
 	if not host: return
-	if v != VERSION or race != null:
+	if v != VERSION or (race != null and race.state != "done"):
 		refused.rpc_id(p, "محتاجين كلكم نفس النسخة من اللعبة" if v != VERSION else "السباق بدأ. ادخل لما يخلص"); await get_tree().create_timer(0.6).timeout
 		if on and multiplayer.get_peers().has(p): multiplayer.multiplayer_peer.disconnect_peer(p)
 		return
@@ -193,6 +193,33 @@ func ask_throw(i: int, dir: float, aim: Vector3) -> void:   # a passenger throws
 @rpc("any_peer", "reliable") func asked(i: int, dir: float, aim: Vector3) -> void:
 	var r := _who(i); var p := multiplayer.get_remote_sender_id()
 	if r and r.local and people.get(p, {"ride": 0}).ride == r.peer: race.items.throw(r, dir, aim.limit_length(1.0)); race.net_item(r)
+func swap_ask(i: int) -> bool:   # the driver asks the first passenger, a passenger asks the driver
+	var r := _who(i); var to := 0
+	if r.peer != id: to = r.peer
+	else:
+		for p in people:
+			if people[p].ride == id: to = p; break
+	if to: swap_asked.rpc_id(to, i)
+	return to != 0
+@rpc("any_peer", "reliable") func swap_asked(i: int) -> void:
+	var r := _who(i); var p := multiplayer.get_remote_sender_id()
+	if r and people.has(p) and (r.peer == p and ride == p or r.peer == id and people[p].ride == id): asker = p; race.offered(r)
+var asker := 0
+func swap_yes(i: int) -> void:
+	var r := _who(i)
+	if not r or not people.has(asker): return
+	if r.peer == id: swapped.rpc(i, asker); _swap(i, id, asker)
+	else: swap_agreed.rpc_id(r.peer, i)
+@rpc("any_peer", "reliable") func swap_agreed(i: int) -> void:   # only the one who drives may hand over the wheel
+	var r := _who(i); var p := multiplayer.get_remote_sender_id()
+	if r and r.peer == id and people.has(p) and people[p].ride == id: swapped.rpc(i, p); _swap(i, id, p)
+@rpc("any_peer", "reliable") func swapped(i: int, now: int) -> void:
+	var r := _who(i); var p := multiplayer.get_remote_sender_id()
+	if r and r.human and r.peer == p and people.has(now) and people[now].ride == p: _swap(i, p, now)
+func _swap(i: int, old: int, now: int) -> void:
+	for p in people:
+		if people[p].ride == old: people[p].ride = now
+	people[now].ride = 0; people[old].ride = now; ride = people[id].ride; race.seats(_who(i), now)
 func box(i: int) -> void: boxed.rpc(i)
 @rpc("any_peer", "reliable") func boxed(i: int) -> void:
 	if race and i >= 0 and i < race.items.boxes.size(): race.items.boxes[i].wait = 7.0
@@ -200,7 +227,10 @@ func stain(i: int, k: String, way: float) -> void: stained.rpc(i, k, way)
 @rpc("any_peer", "reliable") func stained(i: int, k: String, way: float) -> void:
 	var r := _who(i)
 	if not _owns(r) or not Items.EFFECT.has(k): return
-	if not k in ["egg", "tomato"]: Trip.hit(r.car, k, way); race.tripped(r, k, way)
+	if k == "shield":
+		r.car.shell(way, way == 0.0); r.fx.erase("shield")
+		if way > 0: r.fx["shield"] = 999.0
+	elif not k in Items.BLINDS: Trip.hit(r.car, k, way); race.tripped(r, k, way)
 	elif race.huds.has(r): race.huds[r].stain(k)
 func scored(by: int, who: int) -> void:
 	var r := _who(by)

@@ -2,8 +2,13 @@ class_name Items extends Node3D
 # Tools: eggs, tomatoes, oil, nails, water, smoke. Boxes along the road hold them.
 const ALL := {
 	"egg": {"title": "بيض", "n": 4, "say": "بيض على الإزاز!"}, "tomato": {"title": "طماطم", "n": 3, "say": "طماطم على الإزاز!"}, "oil": {"title": "زيت", "n": 1, "say": "زيت! العربية بتزحلق"},
-	"nails": {"title": "مسامير", "n": 1, "say": "كاوتش نايم!"}, "water": {"title": "جردل ميه", "n": 2, "say": "الأرض مبلولة!"}, "smoke": {"title": "دخان", "n": 1, "say": "دخان!"}}
-const EFFECT := {"egg": ["blind", 1.5], "tomato": ["blind", 1.5], "oil": ["oil", 1.5], "nails": ["flat", 4.5], "water": ["wet", 1.5], "smoke": ["cough", 1.5]}
+	"nails": {"title": "مسامير", "n": 1, "say": "كاوتش نايم!"}, "water": {"title": "جردل ميه", "n": 2, "say": "الأرض مبلولة!"}, "smoke": {"title": "دخان", "n": 1, "say": "دخان!"},
+	"flour": {"title": "كيس دقيق", "n": 2, "say": "دقيق! مش شايف"}, "melon": {"title": "بطيخة", "n": 1, "say": "بطيخة! العربية اتزقت"}, "shield": {"title": "درع", "n": 1, "say": "الدرع صدّها"}}
+const THROWN := ["egg", "tomato", "flour", "melon"]   # these must hit the car itself
+const BLINDS := ["egg", "tomato", "flour"]            # these cover the glass
+const COLS := {"egg": Color(0.95, 0.65, 0.05), "tomato": Color(0.7, 0.03, 0.01), "flour": Color(0.92, 0.90, 0.86), "melon": Color(0.80, 0.05, 0.06)}
+const SHIELD := 20.0            # seconds, or until it has stopped one hit
+const EFFECT := {"egg": ["blind", 1.5], "tomato": ["blind", 1.5], "oil": ["oil", 1.5], "nails": ["flat", 4.5], "water": ["wet", 1.5], "smoke": ["cough", 1.5], "flour": ["blind", 1.5], "melon": ["shove", 1.0], "shield": ["shield", SHIELD]}
 const BLIND := 1.5              # seconds without sight after an egg or a tomato
 var race: Node
 var shots: Array = []           # flying things
@@ -35,6 +40,7 @@ func throw(r: Racer, dir: float, aim := Vector3.ZERO) -> void:
 	if r.item == "" or r.wait > 0 or r.left <= 0: return
 	var kind = r.item; r.left -= 1; r.wait = 0.75
 	if r.left == 0: r.item = ""
+	if kind == "shield": raise_shield(r); race.net_item(r); return
 	var p: Person = r.car.mate if r.car.mate else r.car.pilot
 	if p:
 		var w: Vector3 = aim
@@ -52,10 +58,10 @@ func _let_go(r: Racer, kind: String, dir: float, aim: Vector3) -> void:
 		if t: v = lead(from, t.car, c.linear_velocity)
 	else:
 		v = c.linear_velocity * 0.55 - fw * 3.0 + Vector3.UP * 2.0; from = c.to_global(Vector3(0, 0.7, c.size.z * 0.5 + 0.3))
-		if kind in ["egg", "tomato"]:
+		if kind in THROWN:
 			var t = target(r, -1.0, 35.0)
 			v = lead(from, t.car, c.linear_velocity) if t else c.linear_velocity - fw * 18.0 + Vector3.UP * 3.0
-	if p and (aim != Vector3.ZERO or dir > 0 or kind in ["egg", "tomato"]): from = p.hand()
+	if p and (aim != Vector3.ZERO or dir > 0 or kind in THROWN): from = p.hand()
 	race.net_throw(r, kind, from, v); launch(r, kind, from, v)
 func lead(from: Vector3, t: Car, own: Vector3) -> Vector3:
 	var to := t.global_position + Vector3.UP * 0.9 - from; var time := clampf(to.length() / 30.0, 0.15, 1.6); to += t.linear_velocity * time
@@ -76,18 +82,25 @@ static var made := {}
 static func mesh_of(kind: String) -> Mesh:
 	if made.has(kind): return made[kind]
 	var m: Mesh
-	if kind in ["egg", "tomato"]:
+	if kind == "melon":
+		var s := SphereMesh.new(); s.radius = 0.14; s.height = 0.33; s.radial_segments = 24; s.rings = 12; m = s
+	elif kind == "flour":
+		var s := CapsuleMesh.new(); s.radius = 0.10; s.height = 0.30; s.radial_segments = 14; m = s
+	elif kind in ["egg", "tomato"]:
 		var s := SphereMesh.new(); s.radius = 0.055 if kind == "egg" else 0.065; s.height = 0.14 if kind == "egg" else 0.115; s.radial_segments = 20; s.rings = 10; m = s
 	else:
 		var b := CylinderMesh.new(); b.top_radius = 0.13; b.bottom_radius = 0.10; b.height = 0.26; b.radial_segments = 24; m = b
 		if kind == "smoke": b.top_radius = 0.05; b.bottom_radius = 0.05; b.height = 0.20
 	made[kind] = m; return m
 static func mat_of(kind: String) -> Material:
-	if not made.has("_" + kind): made["_" + kind] = Build.flat({"egg": Color(0.85, 0.72, 0.58), "tomato": Color(0.6, 0.02, 0.01), "oil": Color(0.02, 0.02, 0.02), "nails": Color(0.4, 0.4, 0.42), "water": Color(0.05, 0.2, 0.5), "smoke": Color(0.25, 0.27, 0.2)}[kind], 0.4 if kind == "egg" else 0.3)
+	if kind == "melon" and not made.has("_melon"): made["_melon"] = Build.shader("res://shaders/melon.gdshader", {})
+	if not made.has("_" + kind): made["_" + kind] = Build.flat({"egg": Color(0.85, 0.72, 0.58), "tomato": Color(0.6, 0.02, 0.01), "oil": Color(0.02, 0.02, 0.02), "nails": Color(0.4, 0.4, 0.42), "water": Color(0.05, 0.2, 0.5), "smoke": Color(0.25, 0.27, 0.2), "flour": Color(0.80, 0.76, 0.68), "shield": Color(0.2, 0.5, 0.9)}[kind], 0.4 if kind == "egg" else 0.3)
 	return made["_" + kind]
 func bot(r: Racer) -> void:
 	var f = target(r, 1.0, 32.0); var b = target(r, -1.0, 28.0)
-	if r.item in ["egg", "tomato"]:
+	if r.item == "shield":
+		if b or f: throw(r, 1.0)
+	elif r.item in THROWN:
 		if f: throw(r, 1.0)
 		elif b: throw(r, -1.0)
 	elif b: throw(r, -1.0)
@@ -121,16 +134,18 @@ func _process(d: float) -> void:
 		b.n.rotation.y += d * 1.6; b.wait -= d; b.n.visible = b.wait <= 0
 		if b.wait > 0: continue
 		for r: Racer in race.racers:
-			if absf(r.s - b.s) < 14 and r.local and r.car.global_position.distance_to(b.n.position) < 2.1:
+			if absf(r.s - b.s) < 14 and r.local and not r.cop and r.car.global_position.distance_to(b.n.position) < 2.1:
 				b.wait = 7.0; race.net_box(boxes.find(b))
 				if r.item == "": give(r)
 				else: r.car.nitro = minf(1, r.car.nitro + 0.2)
 				break
 func _land(q: Dictionary, h: Dictionary) -> void:
 	var o: Object = h.collider; var at: Vector3 = h.position; var kind: String = q.kind
-	if kind in ["egg", "tomato"]:
-		Fx.splash(race, at, Color(0.95, 0.65, 0.05) if kind == "egg" else Color(0.7, 0.03, 0.01), 0.04); race.snd("splat", null, at)
-		stain(o, at, h.normal, kind)
+	if kind in THROWN:
+		Fx.splash(race, at, COLS[kind], 0.04 if kind != "melon" else 0.09); race.snd("splat", null, at)
+		if kind == "flour": Fx.once(race, at, Fx.cloud(Color(0.95, 0.94, 0.91), 70, 1.5, 0.7, 4.2, 0.95), 1.7)
+		if kind == "melon": Fx.once(race, at, Fx.bits(Color(0.05, 0.22, 0.04), 16, 1.1, Vector3(0.12, 0.02, 0.09), 6.0), 1.4)
+		if not (o is Car and race.of(o) and race.of(o).fx.has("shield")): stain(o, at, h.normal, kind)
 		if o is Car:
 			var r: Racer = race.of(o)
 			if r and r.local: hurt(r, kind, q.by)
@@ -139,7 +154,7 @@ func _land(q: Dictionary, h: Dictionary) -> void:
 	at.y = 0.11; var f: Vector2 = race.lane.find(at); lay(kind, at, f, q.by)
 func stain(o: Object, at: Vector3, n: Vector3, kind: String) -> void:
 	if not o is Node3D: return
-	var m := MeshInstance3D.new(); var p := QuadMesh.new(); p.size = Vector2.ONE * randf_range(0.5, 0.75); m.mesh = p; var s := StandardMaterial3D.new(); s.albedo_texture = splat_tex(); s.albedo_color = Color(0.95, 0.70, 0.10) if kind == "egg" else Color(0.55, 0.03, 0.01); s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; s.alpha_scissor_threshold = 0.35; s.roughness = 0.12; s.cull_mode = BaseMaterial3D.CULL_DISABLED; m.material_override = s
+	var m := MeshInstance3D.new(); var p := QuadMesh.new(); p.size = Vector2.ONE * randf_range(0.5, 0.75); m.mesh = p; var s := StandardMaterial3D.new(); s.albedo_texture = splat_tex(); s.albedo_color = {"egg": Color(0.95, 0.70, 0.10), "flour": Color(0.90, 0.88, 0.84), "melon": Color(0.70, 0.05, 0.05)}.get(kind, Color(0.55, 0.03, 0.01)); s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; s.alpha_scissor_threshold = 0.35; s.roughness = 0.12; s.cull_mode = BaseMaterial3D.CULL_DISABLED; m.material_override = s
 	(o as Node3D).add_child(m); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.global_transform = Transform3D(Basis.looking_at(-n, Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT), at + n * 0.03); var e := m.create_tween(); e.tween_interval(14); e.tween_callback(m.queue_free)
 static var splat: ImageTexture
 static func splat_tex() -> ImageTexture:
@@ -167,12 +182,20 @@ func lay(kind: String, at: Vector3, f: Vector2, by: Racer) -> void:
 		"smoke":
 			var p := Fx.smoke_wall(); p.emitting = true; n = p; r = 3.4; life = 9.0; var e := create_tween(); e.bind_node(p); e.tween_interval(4.5); e.tween_callback(p.set_emitting.bind(false))
 	add_child(n); n.global_position = at + Vector3.UP * 0.02; race.snd("splat" if kind != "smoke" else "hiss", null, at); slicks.append({"kind": kind, "at": at, "s": f.x, "off": f.y, "r": r, "t": life, "age": 0.0, "by": by, "n": n})
+func raise_shield(r: Racer) -> void:
+	r.fx["shield"] = SHIELD; r.car.shell(1.0); race.snd("shield", null, r.car.global_position)
+	if race.net: race.net.stain(race.racers.find(r), "shield", 1.0)
 func hurt(r: Racer, kind: String, by: Racer) -> void:
 	if r == by: return   # what you throw never comes back to you
 	var e: Array = EFFECT[kind]
 	if r.immune > 0 or r.time > 0: return
+	if r.fx.has("shield"):   # one hit is stopped, then it is gone
+		r.fx.erase("shield"); r.immune = 1.2; race.snd("shield", null, r.car.global_position, 1.4); r.car.shell(0.0, true)
+		if race.net: race.net.stain(race.racers.find(r), "shield", 0.0)
+		if r.human: race.say(r, ALL.shield.say, Color(0.5, 0.85, 1.0))
+		return
 	r.immune = 3.0 + e[1] * 0.5; r.fx[e[0]] = e[1]; var way: float = [-1.0, 1.0][randi() % 2] if absf(r.off) < 1.5 else signf(r.off)   # never thrown off the road
-	if not kind in ["egg", "tomato"]: Trip.hit(r.car, kind, way); race.tripped(r, kind, way)
+	if not kind in BLINDS: Trip.hit(r.car, kind, way); race.tripped(r, kind, way)
 	if r.human: race.say(r, ALL[kind].say, Color(1, 0.55, 0.3)); race.stain_screen(r, kind)
 	if by and by != r:
 		if by.human and by.local: by.score += 250; by.car.cheer(); by.car.nitro = minf(1, by.car.nitro + 0.15); race.say(by, "إصابة! " + r.name, Color(0.5, 1, 0.5))

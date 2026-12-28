@@ -107,7 +107,7 @@ func _box(x: float, y: float, w: float, plain := false) -> VBoxContainer:
 	if plain: _put(v, x, y, w); return v
 	var p := PanelContainer.new(); p.layout_direction = Control.LAYOUT_DIRECTION_RTL; _put(p, x, y, w); p.add_child(v); return v
 func _mid(w: float) -> VBoxContainer:   # one panel in the middle of the screen
-	var p := PanelContainer.new(); page.add_child(p); p.layout_direction = Control.LAYOUT_DIRECTION_RTL; p.set_anchors_preset(Control.PRESET_CENTER); p.custom_minimum_size.x = w * _k(); p.grow_horizontal = Control.GROW_DIRECTION_BOTH; p.grow_vertical = Control.GROW_DIRECTION_BOTH; var v := VBoxContainer.new(); p.add_child(v); return v
+	var o := CenterContainer.new(); o.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); o.mouse_filter = Control.MOUSE_FILTER_IGNORE; page.add_child(o); var p := PanelContainer.new(); o.add_child(p); p.layout_direction = Control.LAYOUT_DIRECTION_RTL; p.custom_minimum_size.x = w * _k(); var v := VBoxContainer.new(); p.add_child(v); return v
 func _text(v: Node, s: String, size := 27, c := Color.WHITE, mid := false, fat := false) -> Label:
 	var l := Label.new(); l.text = s; l.add_theme_font_size_override("font_size", int(size * _k())); l.add_theme_color_override("font_color", c); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if mid else HORIZONTAL_ALIGNMENT_RIGHT; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.text_direction = Control.TEXT_DIRECTION_RTL; l.layout_direction = Control.LAYOUT_DIRECTION_LTR; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if fat: l.add_theme_font_override("font", heavy)
@@ -224,13 +224,13 @@ func _friends() -> void:
 	_sign(v, "أونلاين أو واي فاي", func(): lobby = true; _lobby(), true, 104, "كل واحد على جهازه، بكود الأوضة"); _sign(v, "شاشة مقسومة", func(): _ready_to("split"), false, 104, "لاعبين على نفس الجهاز، كل واحد بعربيته"); _sign(v, "سواق وراكب", func(): _ready_to("crew"), false, 104, "نفس العربية: واحد يسوق والتاني يرمي")
 	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _ready_to(mode: String) -> void:   # the rules, then go
-	who = 0; _page(0.0, "solo"); _preview(); _head({"solo": "العب لوحدك", "split": "شاشة مقسومة", "crew": "سواق وراكب"}[mode], _menu if mode == "solo" else _friends); var v := _box(64, 140, 820); _rules(v, true, mode != "crew")
-	var w := _box(64, 680 if mode != "crew" else 610, 820, true); w.add_theme_constant_override("separation", int(12 * _k()))
+	who = 0; _page(0.0, "solo"); _preview(); _head({"solo": "العب لوحدك", "split": "شاشة مقسومة", "crew": "سواق وراكب"}[mode], _menu if mode == "solo" else _friends); var v := _box(64, 134, 820); _rules(v, true, mode != "crew")
+	var w := _box(64, 740 if mode != "crew" else 670, 820, true); w.add_theme_constant_override("separation", int(12 * _k()))
 	if mode == "split":
 		for i in 2: _btn(w, "لاعب %d: %s" % [i + 1, Garage.SPECS[Prefs.d["car" if i == 0 else "car2"]].title], func(): who = i; _garage(func(): _ready_to(mode)))
 	_go_btn(w, "ابدأ السباق", func(): _go(mode)); _hints([["← →", "غيّر"], ["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _rules(v: Node, first := false, mate := true) -> void:
-	_row(v, "المنافسين", range(8), Prefs.d.rivals, func(i): Prefs.d.rivals = i, first, v is GridContainer); _row(v, "مستواهم", ["سهل", "متوسط", "صعب"], Prefs.d.level, func(i): Prefs.d.level = i); _row(v, "الزحمة", ["خفيفة", "عادية", "ساعة ذروة"], Prefs.d.traffic, func(i): Prefs.d.traffic = i)
+	_row(v, "النوع", ["سباق", "بطولة 3", "بطولة 5", "مطاردة"], Prefs.d.kind, func(i): Prefs.d.kind = i, first); _row(v, "المنافسين", range(8), Prefs.d.rivals, func(i): Prefs.d.rivals = i, false, v is GridContainer); _row(v, "مستواهم", ["سهل", "متوسط", "صعب"], Prefs.d.level, func(i): Prefs.d.level = i); _row(v, "الزحمة", ["خفيفة", "عادية", "ساعة ذروة"], Prefs.d.traffic, func(i): Prefs.d.traffic = i)
 	if not v is GridContainer: _row(v, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i)
 	_yes(v, "تكسير العربيات", "damage", ["شغال", "مقفول"]); _yes(v, "رادارات السرعة", "radar", ["شغالة", "مقفولة"])
 	if mate: _yes(v, "راكب كمبيوتر بيرمي معاك", "mate", ["أيوه", "لأ"], func(): _preview())
@@ -368,6 +368,10 @@ func _go(mode: String, auto := false) -> void:
 	var da := OS.get_cmdline_user_args(); var cfg := {"mode": mode, "seed": randi() % 100000, "traffic": Prefs.CROWD[Prefs.d.traffic], "level": Prefs.d.level, "damage": Prefs.d.damage, "radar": Prefs.d.radar, "auto": auto, "from": float(da[da.find("--from") + 1]) if da.has("--from") else Race.START, "fps": Prefs.d.fps or auto}; var bots := []; var ids := Garage.SPECS.keys(); ids.shuffle(); var names := ["حودة", "كيمو", "الأسطى عبده", "بوجي", "زيزو", "شيكا", "تامر", "ميدو"]; names.shuffle(); var top: int = Garage.SPECS[Prefs.d.car].price
 	ids.sort_custom(func(a, b): return absi(Garage.SPECS[a].price - top) < absi(Garage.SPECS[b].price - top))
 	for i in Prefs.d.rivals: bots.append({"name": names[i], "car": ids[i % 5], "paint": randi() % Garage.PAINTS.size(), "human": false, "mate": true})
+	if Prefs.d.kind in [1, 2]: cfg["cup"] = {"of": [3, 5][Prefs.d.kind - 1], "at": 1, "pts": {}}
+	if Prefs.d.kind == 3:
+		cfg["chase"] = true
+		for i in [2, 3, 4][Prefs.d.level]: bots.append({"name": "شرطة %d" % (i + 1), "car": ["corolla22", "logan", "lancermid", "tucson"][i], "paint": 1, "human": false, "mate": false, "cop": true, "look": "cop"})
 	if mode == "net": net.begin(cfg, bots); return
 	var list := [{"name": Prefs.d.name, "car": Prefs.d.car, "paint": Prefs.d.paint, "human": true, "mate": Prefs.d.mate and mode == "solo", "look": Prefs.d.look}]
 	if list[0].mate or mode == "crew": list[0]["mate_look"] = Prefs.d.mate_look
@@ -396,20 +400,34 @@ func _resume() -> void: _clear(); get_tree().paused = false; Input.mouse_mode = 
 func _quit_race() -> void:
 	if net.on: net.stop()
 	_end_race(); _menu()
+const CUP := [10, 7, 5, 3, 2, 1, 0]
 func _results() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; _page(0.4); var v := _mid(980); var a := race.racers.duplicate(); a.sort_custom(func(x, y): return x.place < y.place); var me: Racer
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; _page(0.4); var v := _mid(980); var a := race.racers.filter(func(x): return not x.cop); a.sort_custom(func(x, y): return x.place < y.place); var me: Racer
 	for r: Racer in a:
 		if r.human and r.local and (me == null or r.place < me.place): me = r
-	_text(v, "كسبت السباق!" if me and me.place == 1 else "المركز %d" % me.place if me else "السباق خلص", 58, YELLOW, true, true); var g := GridContainer.new(); g.columns = 6; g.layout_direction = Control.LAYOUT_DIRECTION_RTL; g.add_theme_constant_override("h_separation", int(26 * _k())); v.add_child(g)
-	for t in ["", "السواق", "العربية", "الوقت", "أحسن غرزة", "نقط"]: _text(g, t, 22, Color(1, 1, 1, 0.5))
+	_text(v, "اتمسكت!" if me and me.caught else "هربت من الشرطة!" if me and last.cfg.get("chase", false) and me.time < 9000 else "كسبت السباق!" if me and me.place == 1 else "المركز %d" % me.place if me else "السباق خلص", 58, YELLOW, true, true); var g := GridContainer.new(); var cup: Dictionary = last.cfg.get("cup", {}); g.columns = 7 if cup else 6; g.layout_direction = Control.LAYOUT_DIRECTION_RTL; g.add_theme_constant_override("h_separation", int(26 * _k())); v.add_child(g)
+	for t in ["", "السواق", "العربية", "الوقت", "أحسن غرزة", "نقط"] + (["البطولة"] if cup else []): _text(g, t, 22, Color(1, 1, 1, 0.5))
+	var tot: Dictionary = cup.get("pts", {}).duplicate()
+	for r: Racer in a: tot[r.name] = int(tot.get(r.name, 0)) + (CUP[mini(r.place - 1, 6)] if r.time < 9000 else 0)
 	for r: Racer in a:
 		var c := GOLD if r.human and r.local else Color.WHITE
-		for t in [str(r.place), r.name, Garage.SPECS[r.info.car].title, "%d:%05.2f" % [int(r.time) / 60, fmod(r.time, 60)] if r.time < 9000 else "خرج", "×%d" % r.best if r.best > 0 else "-", str(r.score) if r.human else "-"]: _text(g, t, 25, c)
+		for t in [str(r.place), r.name, Garage.SPECS[r.info.car].title, "%d:%05.2f" % [int(r.time) / 60, fmod(r.time, 60)] if r.time < 9000 else "اتمسك" if r.time == 9998.0 else "خرج", "×%d" % r.best if r.best > 0 else "-", str(r.score) if r.human else "-"] + ([str(tot[r.name])] if cup else []): _text(g, t, 25, c)
 	if me and me.time < 9000 and not last.cfg.get("auto", false):
-		var pay := Wallet.pay(me.place, a.size(), last.cfg.get("level", 1), me.score, me.fines); var sum := 0; var why := PackedStringArray()
+		var pay := Wallet.pay(me.place, a.size(), last.cfg.get("level", 1), me.score, me.fines, last.cfg.get("chase", false)); var sum := 0; var why := PackedStringArray()
 		for q in pay: sum += q[1]; why.append("%s %+d" % [q[0], q[1]])
 		_text(v, "كسبت %s كوينز. معاك %s" % [_n(sum), _n(Wallet.coins)], 34, YELLOW, true, true); _text(v, "، ".join(why), 23, SOFT, true)
-	if not net.on: _go_btn(v, "سباق تاني", func(): last.cfg.seed = randi() % 100000; _launch(last.cfg, last.list), true); _btn(v, "القايمة", _quit_race)
+	var more: bool = cup and cup.at < cup.of
+	if cup:
+		var top := tot.keys(); top.sort_custom(func(x, y): return tot[x] > tot[y]); var line := "، ".join(range(mini(3, top.size())).map(func(i): return "%d. %s %d" % [i + 1, top[i], tot[top[i]]]))
+		_text(v, "السباق %d من %d. الترتيب: %s" % [cup.at, cup.of, line] if more else "بطل البطولة: %s.   %s" % [top[0], line], 30 if more else 36, PALE if more else YELLOW, true, true)
+		if not more and me and top[0] == me.name and not last.cfg.get("auto", false): Wallet.gift(300 * cup.of); _text(v, "جايزة البطولة %s كوينز" % _n(300 * cup.of), 30, YELLOW, true, true)
+	var next := func() -> void:   # same people, same rivals, the points so far
+		last.cfg.seed = randi() % 100000; last.cfg.cup = {"of": cup.of, "at": cup.at + 1, "pts": tot}
+		if net.on: net.begin(last.cfg, last.list.filter(func(q): return not q.human))
+		else: _launch(last.cfg, last.list)
+	if more and (not net.on or net.host): _go_btn(v, "السباق الجاي", next, true); _btn(v, "سيب البطولة", _quit_race if not net.on else func(): net.back.rpc(); net.back())
+	elif cup and not net.on: _go_btn(v, "بطولة جديدة", func(): last.cfg.seed = randi() % 100000; last.cfg.cup = {"of": cup.of, "at": 1, "pts": {}}; _launch(last.cfg, last.list), true); _btn(v, "القايمة", _quit_race)
+	elif not net.on: _go_btn(v, "سباق تاني", func(): last.cfg.seed = randi() % 100000; _launch(last.cfg, last.list), true); _btn(v, "القايمة", _quit_race)
 	elif net.host: _go_btn(v, "رجوع للأوضة", func(): net.back.rpc(); net.back(), true)
 	else: _text(v, "مستنيين صاحب الأوضة", 25, Color(1, 1, 1, 0.6), true); _btn(v, "اخرج", _quit_race)
 	print("RESULTS ", a.map(func(r): return "%s %s %d %.1fs best%d score%d crashes%d resets%d" % [r.name, r.info.car, r.place, r.time, r.best, r.score, r.crashes, r.resets]))

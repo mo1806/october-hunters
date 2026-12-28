@@ -4,6 +4,10 @@ var name := ""
 var car: Car
 var brain: Node                 # Driver or Rival, only on the computer that drives this car
 var human := false
+var cop := false               # police: chases, never placed
+var held := 0.0                # seconds the police has had this car boxed in
+var caught := false
+var shadowed := false          # police right beside
 var local := true
 var peer := 1
 var seat := 0                   # which local player (0 / 1)

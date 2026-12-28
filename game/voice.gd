@@ -7,7 +7,7 @@ var skid := AudioStreamPlayer3D.new()
 var wind := AudioStreamPlayer3D.new()
 var gas := AudioStreamPlayer3D.new()
 var load_ := 0.0
-const LOOPS := ["eng_four_low", "eng_four_high", "eng_six_low", "eng_six_high", "eng_turbo_low", "eng_turbo_high", "skid", "wind", "nitro", "city", "music"]
+const LOOPS := ["eng_four_low", "eng_four_high", "eng_six_low", "eng_six_high", "eng_turbo_low", "eng_turbo_high", "skid", "wind", "nitro", "city", "music", "siren"]
 static func sound(n: String) -> AudioStream:
 	var f := "res://assets/sound/%s.wav" % n
 	if not ResourceLoader.exists(f): return null

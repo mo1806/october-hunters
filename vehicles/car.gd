@@ -138,6 +138,14 @@ func _people(d: float) -> void:
 	if not pilot: return
 	_push = lerpf(_push, clampf((speed - _was) / maxf(d, 0.001) / 9.81, -1.3, 1.3), 0.2); _was = speed; var g := Vector2(clampf(angular_velocity.y * speed / 9.81, -1.3, 1.3), -_push); pilot.steer = clampf(-steer_now * 3.2, -1.6, 1.6); pilot.sway = g; cabin.turn(-steer_now * 3.2 * 1.5); cabin.swing(g, d)
 	if mate: mate.sway = g
+var dome: MeshInstance3D
+func shell(on: float, burst := false) -> void:   # the shield: a thin glassy skin around the car
+	if not dome:
+		dome = MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = 0.5; s.height = 1.0; s.radial_segments = 32; s.rings = 16; dome.mesh = s; dome.scale = Vector3(size.x * 1.55, size.y * 1.7, size.z * 1.32); dome.position.y = size.y * 0.45; dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; dome.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; dome.material_override = Build.shader("res://shaders/shield.gdshader", {}); dome.material_override = dome.material_override.duplicate(); add_child(dome); dome.set_meta("k", 0.0)
+	var e := dome.create_tween(); dome.visible = true; var m: ShaderMaterial = dome.material_override
+	if burst: m.set_shader_parameter("hit", 1.0); e.tween_method(func(x: float): m.set_shader_parameter("hit", x); m.set_shader_parameter("on", x), 1.0, 0.0, 0.45)
+	else: m.set_shader_parameter("hit", 0.0); e.tween_method(func(x: float): m.set_shader_parameter("on", x), 1.0 - on, on, 0.35)
+	e.tween_callback(func(): dome.visible = on > 0.0)
 func cheer(t := 1.3) -> void:
 	if mate: mate.cheer = t
 var _push := 0.0

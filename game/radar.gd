@@ -17,7 +17,7 @@ func _physics_process(_d: float) -> void:
 	if race.state != "go": return
 	for r: Racer in race.racers:
 		var o: float = was.get(r, r.s); was[r] = r.s
-		if r.time > 0: continue
+		if r.time > 0 or r.cop: continue
 		for i in AT.size():
 			if o < AT[i] and r.s >= AT[i] and r.s - o < 12.0 and r.car.linear_velocity.length() * 3.6 > LIMIT + 5.0: _caught(r, i)
 func hidden(r: Racer) -> bool:   # something tall right beside, on the camera's side, or close behind it

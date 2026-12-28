@@ -29,6 +29,9 @@ func start(kind_: String, way_: float) -> void:
 			for i in 4:
 				var s := signf(car.wheels[i].at.x); var p := Fx.spray(Color(0.86, 0.92, 0.96), 260, 0.75, 0.024, 9.0); (p.process_material as ParticleProcessMaterial).direction = Vector3(s * 1.0, 0.75, 0.25); (p.process_material as ParticleProcessMaterial).spread = 24; _jet("w%d" % i, p, car.wheels[i].at - Vector3(0, 0.22, 0))
 				var m := Fx.cloud(Color(0.88, 0.93, 0.96), 34, 0.8, 0.6, 2.8, 0.34); m.process_material.direction = Vector3(s, 0.8, 0.2); m.process_material.initial_velocity_max = 6.0; m.process_material.initial_velocity_min = 3.0; _jet("m%d" % i, m, car.wheels[i].at)
+		"melon":
+			Fx.once(car.get_parent(), car.to_global(Vector3(-way * car.size.x * 0.5, 0.8, 0)), Fx.bits(Color(0.80, 0.05, 0.06), 50, 1.2, Vector3(0.07, 0.05, 0.07), 7.0), 1.5)
+			if not car.remote: car.linear_velocity += Vector3(cos(base), 0, -sin(base)) * way * 5.5
 		"smoke":
 			var p := Fx.cloud(Color(0.13, 0.13, 0.14), 200, 1.3, 0.8, 3.4, 1.0); p.process_material.initial_velocity_min = 1.5; p.process_material.initial_velocity_max = 3.6; _jet("hood", p, Vector3(0, car.size.y * 0.62, -car.size.z * 0.36))
 			_jet("pipe", Fx.cloud(Color(0.05, 0.05, 0.055), 120, 1.2, 0.5, 3.2, 1.0), Vector3(car.size.x * 0.28, 0.32, car.size.z * 0.5))
@@ -62,6 +65,7 @@ func _move(d: float) -> void:
 		var out := -car.global_basis.x if kind != "oil" else Vector3(-cos(base), 0, sin(base)); out *= edge; car.apply_central_force(-out * car.mass * (4.0 + maxf(0.0, v.dot(out)) * 5.0)); base += edge * -0.10 * d
 		if kind == "nails": way = edge
 	match kind:
+		"melon": _face(base - way * 0.30 * sin(minf(x * 1.6, 1.0) * PI) * fast, 0.4)
 		"oil": _face(base - way * TAU * ease_ - way * TAU * 6.0 * x * (1.0 - x) / LONG / 14.0, 0.7); car.linear_velocity = v * (1.0 - 0.22 * d)
 		"nails":   # pulls hard to the burst side and shudders on the rim
 			_face(base - way * 0.17 * sin(x * PI) * fast + sin(t * 44.0) * 0.02, 0.4); car.apply_torque(car.global_basis.z * sin(t * 57.0) * car.mass * 3.6 * fast); car.apply_central_force(-v.normalized() * car.mass * 3.4 * fast)

@@ -50,7 +50,7 @@ for bar in range(4):
     for e in range(8): add(pluck(55 * 2 ** ((sc[[0, 0, 1, 0, 2, 1, 0, 6][e]] - (12 if [0, 0, 1, 0, 2, 1, 0, 6][e] == 6 else 0)) / 12), .42), bar * 4 + e * .5, .30)
 for i, (at, d) in enumerate(((0, 4), (1, 3), (1.5, 2), (2, 1), (4, 2), (5, 1), (6, 0), (8, 5), (9, 4), (9.5, 3), (10, 2), (12, 1), (13, 2), (14, 0))): add(pluck(220 * 2 ** (sc[d] / 12), .7), at, .16)
 save('music', np.tanh(m * 1.2), True, .7)
-open(f'{O}/loops.txt', 'w').write('\n'.join(loops)); print(len(os.listdir(O)) - 1, 'sounds, loops:', loops)
+print(len(os.listdir(O)) - 1, 'sounds, loops:', loops)
 # a tyre bursting, a wave under the floor, an engine choking and firing back
 n = int(R * 1.5); tt = np.arange(n) / R; save('burst', np.tanh((np.sin(2 * np.pi * 70 * tt) * np.exp(-tt / .06) * 2 + band(noise(1.5)[:n], 120, 9000, .6) * env(n, .0008, .05) * 22 + band(noise(1.5)[:n], 60, 900) * np.exp(-tt / .7) * (np.sin(2 * np.pi * 13 * tt) > .2) * 3) / 2))
 save('wave', band(noise(1.5)[:n], 250, 7500, .6) * np.minimum(1, tt / .05) * np.exp(-tt / .55) + .5 * band(noise(1.5)[:n], 60, 300) * np.exp(-tt / .3))
@@ -78,3 +78,6 @@ u = np.arange(int(R * 1.3)) / R; put(band(noise(1.3)[:len(u)], 500, 7000, .5) * 
 put(boom(3.5), 15.6, 1.7)
 for d in (0, 2, 4): put(pluck(110 * 2 ** (sc[d] / 12), 3.8), 15.62, .30); put(pluck(220 * 2 ** (sc[d] / 12), 3.8), 15.64, .16)
 save('intro', np.tanh(m[:N] * 1.1), False, .75)
+n = int(R * .9); tt = np.arange(n) / R; save('shield', sum(np.sin(2 * np.pi * f * tt + 2 * np.sin(2 * np.pi * 5 * tt)) * np.exp(-tt / .28) / (i + 1) for i, f in enumerate((520, 780, 1170, 1755))) + .5 * band(noise(.9)[:n], 2000, 9000) * np.exp(-tt / .1), peak=.6)
+n = R * 4; tt = np.arange(n) / R; f = 700 + 420 * np.sin(2 * np.pi * tt / 4 - np.pi / 2); ph = 2 * np.pi * np.cumsum(f) / R; ph *= round(ph[-1] / (2 * np.pi)) * 2 * np.pi / ph[-1]; save('siren', band(np.tanh(2.2 * np.sin(ph)), 350, 4200), True, .5)
+open(f'{O}/loops.txt', 'w').write('\n'.join(loops))

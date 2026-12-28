@@ -24,13 +24,16 @@ func _ready() -> void:
 		if m.race.state == "done": break
 		var r: Racer = m.race.racers[0]; print("shot %d: clock %.0f fps %.1f slowest %.0f ms  s %.0f speed %.0f place %d draws %d prims %.1fM physics %.1f ms script %.1f" % [n - 1, s, (Engine.get_frames_drawn() - f0) * 1000.0 / (Time.get_ticks_msec() - t0), slow * 1000, r.s, r.car.speed * 3.6, r.place, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000, Performance.get_monitor(Performance.TIME_PROCESS) * 1000]); slow = 0
 	if a.has("--hits"):   # every thrown thing on the driver, pictures at 0.4, 0.8, 1.2 and 1.9 s; views 0 outside, 3 inside
-		for kind: String in ["oil", "nails", "water", "smoke"]:
+		for kind: String in (["oil", "nails", "water", "smoke"] if not a.has("--new") else ["flour", "melon", "shield"]):
 			var r: Racer = m.race.racers[0]; r.immune = 0.0; r.fx.clear(); m.race.reset(r); r.car.put(m.race.lane.frame(r.s + 40, 0), 26.0); var w0: float = m.race.clock
 			while m.race.clock < w0 + 0.8: await get_tree().process_frame
-			m.race.items.hurt(r, kind, null); var h0: float = m.race.clock; var o0 := r.off; var v0 := r.car.speed; var turn := 0.0; var was := r.car.global_rotation.y
+			if kind == "shield": m.race.items.raise_shield(r)
+			else: m.race.items.hurt(r, kind, null)
+			var h0: float = m.race.clock; var o0 := r.off; var v0 := r.car.speed; var turn := 0.0; var was := r.car.global_rotation.y
 			for w in [0.4, 0.8, 1.2, 1.9]:
 				while m.race.clock < h0 + w: await get_tree().process_frame; turn += angle_difference(was, r.car.global_rotation.y); was = r.car.global_rotation.y
 				get_viewport().get_texture().get_image().save_png("user://look_hit_%s_%d_%d.png" % [kind, Prefs.d.view, int(w * 10)])
+			if kind == "shield": r.immune = 0.0; m.race.items.hurt(r, "melon", null); print("shield left after a hit: ", r.fx)
 			print("%s: turned %.0f deg, sideways %.1f m, %.0f -> %.0f km/h" % [kind, rad_to_deg(turn), r.off - o0, v0 * 3.6, r.car.speed * 3.6])
 	while a.has("--end") and m.race.state != "done": await get_tree().process_frame
 	if a.has("--end"):
