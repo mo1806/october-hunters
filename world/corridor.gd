@@ -385,6 +385,11 @@ func _gantry(s: float, panels: Array) -> void:
 		text("↑" if p[2] == 1 else "↗", 0.6, t, o + Vector3(0, -0.86, 0.09), Color(0.95, 0.95, 0.95))
 
 # ---------- planting ----------
+# trunk and leaves as one piece: half as many things to go through for every picture
+func whole(p: Array, wood: Material, leaf: Material) -> ArrayMesh:
+	var o := ArrayMesh.new()
+	for i in 2: o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (p[i] as ArrayMesh).surface_get_arrays(0)); o.surface_set_material(i, [wood, leaf][i])
+	return o
 func _green() -> void:
 	var bark := Build.shader("res://shaders/bark.gdshader", {"noise": noise}); var wood := Build.shader("res://shaders/bark.gdshader", {"noise": noise, "rings": 0.0}); var palm := Build.shader("res://shaders/leaf.gdshader", {})
 	var leaf := Build.shader("res://shaders/leaf.gdshader", {"young": Color(0.085, 0.125, 0.036), "tip": Color(0.150, 0.200, 0.065)})
@@ -395,16 +400,15 @@ func _green() -> void:
 		for v in variants:
 			var xf: Array[Transform3D] = []
 			for i in range(v, src.size(), variants): xf.append(spin(src[i], y))
-			var a: Array = near.call(v); var a0 := spread(a[0], bark if m == palm else wood, xf, 0, swap, 70); var a1 := spread(a[1], m, xf, 0, swap, 70)
+			var trunk: Material = bark if m == palm else wood; var a := spread(whole(near.call(v), trunk, m), null, xf, 0, swap, 70)
 			if far_.is_valid():
-				var b: Array = far_.call(v)
-				for q in [[a1, b[1], m], [a0, b[0], bark if m == palm else wood]]:   # the shadow comes from the light version: same shape on the ground, a tenth of the leaves
-					for n in q[0].values(): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					for n in spread(q[1], q[2], xf, 0, 230.0, 70).values(): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; n.set_meta("shade", true)
-				hand_over(a1, spread(b[1], m, xf, swap, end, 140, false), swap); hand_over(a0, spread(b[0], bark if m == palm else wood, xf, swap, end, 140, false), swap)
+				var b := whole(far_.call(v), trunk, m)   # the shadow comes from the light version: same shape on the ground, a tenth of the leaves
+				for n in a.values(): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				for n in spread(b, null, xf, 0, 280.0, 140).values(): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; n.set_meta("shade", true)
+				hand_over(a, spread(b, null, xf, swap, end, 140, false), swap)
 	kind.call(W.palms, 3, func(v): return Build.palm(v + 3, 5.4 + v * 0.9), func(v): return Build.palm(v + 3, 5.4 + v * 0.9, 3), palm, 190.0, 1000.0, -0.05)
-	kind.call(W.trees, 3, func(v): return Build.tree(40 + v, 2.2 + v * 0.3, Vector3(1.9, 1.6, 1.9), 13, 4200, 0.17), func(v): return Build.tree(40 + v, 2.2 + v * 0.3, Vector3(1.9, 1.6, 1.9), 13, 420, 0.52), leaf, 130.0, 900.0, -0.05)
-	kind.call(W.ball, 2, func(v): return Build.tree(60 + v, 1.5, Vector3(1.0, 0.95, 1.0), 16, 3600, 0.10), func(v): return Build.tree(60 + v, 1.5, Vector3(1.0, 0.95, 1.0), 16, 420, 0.30), clip, 120.0, 600.0, 0.0)
+	kind.call(W.trees, 3, func(v): return Build.tree(40 + v, 2.2 + v * 0.3, Vector3(1.9, 1.6, 1.9), 13, 4200, 0.17), func(v): return Build.tree(40 + v, 2.2 + v * 0.3, Vector3(1.9, 1.6, 1.9), 13, 420, 0.52), leaf, 175.0, 900.0, -0.05)
+	kind.call(W.ball, 2, func(v): return Build.tree(60 + v, 1.5, Vector3(1.0, 0.95, 1.0), 16, 3600, 0.10), func(v): return Build.tree(60 + v, 1.5, Vector3(1.0, 0.95, 1.0), 16, 420, 0.30), clip, 155.0, 600.0, 0.0)
 	kind.call(W.bush, 3, func(v): return Build.tree(70 + v, 0.05, Vector3(0.6, 0.4, 0.6), 7, 800, 0.09), Callable(), dry, 230.0, 0.0, 0.24)
 
 # ---------- ordinary buildings ----------

@@ -133,7 +133,11 @@ func _physics_process(d: float) -> void:
 		if r.bot_mate and r.local and r.item != "" and r.wait == 0 and race.state == "go" and randf() < d * 0.8: bot(r)
 func _process(d: float) -> void:
 	for b in boxes:
-		b.n.rotation.y += d * 1.6; b.wait -= d; b.n.visible = b.wait <= 0
+		b.wait -= d; var near := false
+		for r: Racer in race.racers: if absf(r.s - b.s) < 220.0: near = true; break
+		if not near: continue   # nobody can see it turn
+		b.n.rotation.y += d * 1.6
+		if b.n.visible != (b.wait <= 0): b.n.visible = b.wait <= 0
 		if b.wait > 0: continue
 		for r: Racer in race.racers:
 			if absf(r.s - b.s) < 14 and r.local and not r.cop and r.car.global_position.distance_to(b.n.position) < 2.1:

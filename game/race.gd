@@ -147,7 +147,7 @@ func _physics_process(d: float) -> void:
 			if c.global_basis.y.y < 0.3 and c.linear_velocity.length() < 2.5: r.stuck += d * 2
 			elif r.human and c.speed > 3: r.stuck = 0.0
 			if r.human and r.stuck > 5: reset(r)
-	_order()
+	if Engine.get_physics_frames() % 4 == 0: _order()
 	if film and state == "go": film.tick()
 	if net:
 		send_t += 1

@@ -77,11 +77,11 @@ static func apply(w: Node3D, vp: Viewport) -> void:
 	if phone: Engine.max_fps = [30, 45, 60][q]
 	if not w: return
 	for n in w.get_children():
-		if n.has_meta("swap"): n.visibility_range_begin = n.get_meta("swap") * [0.45, 0.65, 1.0][q]
+		if n.has_meta("swap"): n.visibility_range_begin = n.get_meta("swap") * [0.34, 0.50, 1.0][q]
 		# what never ends (all but the skyline, which throws no shadow) stops in the haze on the lighter levels
 		if n is GeometryInstance3D and (n.has_meta("endless") or n.visibility_range_end == 0.0 and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON): n.set_meta("endless", true); n.visibility_range_end = [1000.0, 1900.0, 0.0][q]
 		if n is WorldEnvironment:
 			var e: Environment = n.environment; e.sdfgi_enabled = desk and q == 2 and d.gi; e.sdfgi_cascades = 4; e.ssr_enabled = desk and q == 2; e.ssr_max_steps = 40; e.ssao_enabled = desk and q == 2; e.ssil_enabled = desk and q == 2 and d.gi; e.glow_enabled = desk or q > 0
 			e.ambient_light_energy = 1.0 if e.sdfgi_enabled else 0.85
-		if n is DirectionalLight3D and n.layers != 1 << 19: n.directional_shadow_max_distance = ([60, 100, 180] if desk else [45, 70, 110])[q]; n.directional_shadow_mode = ([0, 0, 2] if desk else [0, 0, 1])[q]; n.shadow_enabled = desk or q > 0
+		if n is DirectionalLight3D and n.layers != 1 << 19: n.directional_shadow_max_distance = ([55, 80, 180] if desk else [45, 70, 110])[q]; n.directional_shadow_mode = ([0, 0, 2] if desk else [0, 0, 1])[q]; n.shadow_enabled = desk or q > 0
 	Weather.apply(w, Weather.kind)
