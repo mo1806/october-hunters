@@ -9,6 +9,7 @@ func _ready() -> void:
 		if p == "--sky": break
 		if p in ["solo", "split", "crew"]: m._ready_to(p)
 		elif p == "garage": m._garage(m._menu)
+		elif p.begins_with("car:"): Prefs.d.car = p.substr(4); p = "car_" + p.substr(4); m._garage(m._menu)
 		elif p.begins_with("mods"): var id: String = p.substr(5); Prefs.d.paint = {"e36": 1, "corolla22": 2, "evo9": 0, "aveo": 3}.get(id, 5); Prefs.d.trims[id] = {"e36": {"art": 1, "rim": 3, "low": 1}, "corolla22": {"art": 5, "rim": 4}, "evo9": {"art": 4, "rim": 6, "low": 2}, "aveo": {"art": 3, "matt": 1, "rim": 1}}.get(id, {"art": 2, "rim": 1}); Prefs.d.plate = "أبو علي ٧"; m._mods(id, m._menu)
 		elif p == "lobby": m.lobby = true; m._lobby()
 		elif p == "friends": m._friends()
