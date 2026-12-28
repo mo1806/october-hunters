@@ -7,6 +7,7 @@ func _ready() -> void:
 	var m: Node = load("res://ui/main.tscn").instantiate(); add_child(m)
 	for k in ["kind", "sky", "traffic", "rivals"]: if a.has("--" + k): Prefs.d[k] = int(a[a.find("--" + k) + 1])
 	if a.has("--tough"): Prefs.d.damage = false
+	if a.has("--real"): Prefs.d.handling = 1; Prefs.d.damage = true
 	if a.has("--fit"): Prefs.d.car = "aveo" if me == "HOST" else "swift"; Prefs.d.trims = {"aveo": {"rim": 3, "low": 1, "art": 2, "horn": 1, "matt": 1}, "swift": {"rim": 2, "low": 2, "art": 1, "horn": 3, "matt": 0}}; Prefs.d.plate = "OCT " + me[0]; m.net.update()
 	if a.has("--by"): Link.only = a[a.find("--by") + 1]
 	if a.has("--code"):   # over the room server: the host writes its code to a file, the other one reads it
@@ -23,6 +24,10 @@ func _ready() -> void:
 	var r: Race = m.race; print(me, " in race, waiting"); print("%s STATE sky %d grip %.2f chase %s damage off %s cops %d | " % [me, Weather.kind, Weather.grip(), r.cfg.get("chase", false), r.tough, r.racers.filter(func(q): return q.cop).size()], r.racers.map(func(q): return "%s:%s:%s" % [q.name, q.info.get("car", "?"), JSON.stringify(q.info.get("trim", {}))]))
 	if a.has("--cup"): await cup(m, me); return
 	if a.has("--ride"): ride(m, r)
+	if a.has("--mend"):   # the host's car, broken, goes through a petrol station: the other computer must see it whole again
+		print(me, " MEND stations open ", r.pit.open.size() if r.pit else -1)
+		if me == "HOST": get_tree().create_timer(9.0).timeout.connect(func(): var c: Car = r.racers[0].car; c.health = 0.3; c.put(r.lane.frame(6845.0, -27.2), 14.0))
+		var peek := Timer.new(); add_child(peek); peek.wait_time = 1.0; peek.start(); peek.timeout.connect(func(): if is_instance_valid(r): print("%s MEND %.0f %s health %.2f s%.0f o%.1f" % [me, r.clock, r.racers[0].name, r.racers[0].car.health, r.racers[0].s, r.racers[0].off]))
 	if a.has("--host") and a.has("--give"): get_tree().create_timer(3.0).timeout.connect(func(): r.items.give(r.racers[0], "egg"))
 	if a.has("--hit") and a.has("--host"):   # our car is hit twice: everybody must see it
 		for q in [[4.0, "oil"], [9.0, "egg"]]: get_tree().create_timer(q[0]).timeout.connect(func(): r.racers[0].immune = 0; r.items.hurt(r.racers[0], q[1], null); print("HOST hit by ", q[1]))
