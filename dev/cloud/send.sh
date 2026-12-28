@@ -12,7 +12,8 @@ pack() {   # name, folder the paths start from; paths come on stdin
 	if ! grep -qx $p <<< $have; then (cd $from; tar --no-xattrs -cf - -T $f | gzip -1 > $T/$p); echo "sending $p $(du -h $T/$p | cut -f1)"; $H release upload files $T/$p -R $repo --clobber; rm $T/$p; else echo "already there: $p"; fi
 }
 own() { git ls-files -o -i --exclude-standard assets | grep -vE '^assets/(cars/src/|models/|cars/CarConcept)|_disp|\.DS_Store|"' }
-own | grep '^assets/cars/' | pack cars $R; own | grep '^assets/tex/' | pack pictures $R; own | grep -vE '^assets/(cars|tex)/' | pack rest $R || true
+NEW='^assets/cars/(elantra|xlv)\.'   # cars that came after the big pack: a small pack of their own, so the big one is not sent again
+own | grep '^assets/cars/' | grep -vE $NEW | pack cars $R; own | grep -E $NEW | pack cars2 $R; own | grep '^assets/tex/' | pack pictures $R; own | grep -vE '^assets/(cars|tex)/' | pack rest $R || true
 K=$T/kit; mkdir -p $K/win/plain; cp -c ~/Games/tools/src/eng/bin/godot.windows.template_release.x86_64.llvm.exe $K/engine.exe 2>/dev/null || cp ~/Games/tools/src/eng/bin/godot.windows.template_release.x86_64.llvm.exe $K/engine.exe
 cp ~/Games/tools/dl/templates/templates/windows_release_x86_64.exe $K/win/plain/OctoberHunters.exe; cp ~/Games/tools/dl/streamline/* $K/win/; cp ~/Games/tools/dl/templates/templates/android_release.apk $K/
 (cd $K; find . -type f) | pack engines $K
