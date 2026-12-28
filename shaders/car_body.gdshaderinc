@@ -89,6 +89,9 @@ void fragment() {
 		c *= mix(1.,.68+.38*smoothstep(.12,.87,cp.y),pm);
 		shine = w.rgb * w.a * f * cc; c *= 1.0 - 0.45 * f * cc; RADIANCE = vec4(w.rgb, w.a * 0.36 * cc); cc *= 1.0 - w.a;
 	}
+#if CURRENT_RENDERER == RENDERER_MOBILE
+	{ float edge = smoothstep(0.12, 0.6, length(fwidth(NORMAL))); r = mix(r, 0.75, edge); me *= 1.0 - edge; cc *= 1.0 - edge; shine *= 1.0 - edge; RADIANCE.a *= 1.0 - edge; c *= 1.0 - 0.75 * edge; }   // the rim of a panel, thinner than a dot of the screen: no white sparks along the doors
+#endif
 	ALBEDO = c; ROUGHNESS = clamp(r, 0.04, 1.0); METALLIC = me; AO = m.r;
 #ifdef LEAN
 	SPECULAR = mix(0.5, 0.8, cc); ROUGHNESS = mix(ROUGHNESS, 0.17, cc * 0.75);   // one shine instead of paint and lacquer apart
