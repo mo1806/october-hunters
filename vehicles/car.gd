@@ -82,12 +82,19 @@ static func fit(n: Node3D, ms: Array, t: Dictionary) -> void:
 		var k: String = a.get_meta("kind", "")
 		if k == "paint": a.set_shader_parameter("art", float(t.art)); a.set_shader_parameter("matt", float(t.matt))
 		elif a.shader.resource_path.ends_with("car_wheel.gdshader"): var c: Color = Garage.RIMS[t.rim]; a.set_shader_parameter("rim", Vector4(c.r, c.g, c.b, c.a))
-	if t.plate == "": return
+	tag(n, t.plate)
+static func tag(n: Node3D, text: String) -> void:   # the owner's number, or the one the car came with
 	for e in 2:
 		var p := n.get_node_or_null("Plate%d" % e) as MeshInstance3D
 		if not p: continue
-		p.set_instance_shader_parameter("no", 15.0); var l := Label3D.new(); l.text = t.plate; l.font = plate_font(); l.font_size = 96; l.outline_size = 0; l.modulate = Color(0.012, 0.013, 0.016); l.shaded = true; l.no_depth_test = false; l.double_sided = false; l.render_priority = 1; l.visibility_range_end = 32.0; l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		var w := l.font.get_string_size(t.plate, HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x; l.pixel_size = minf(0.33 / maxf(w, 1.0), 0.00125); l.position = Vector3(0, -0.028, 0.004); p.add_child(l)
+		for c in p.get_children(): p.remove_child(c); c.queue_free()
+		if not p.has_meta("no"): p.set_meta("no", p.get_instance_shader_parameter("no"))
+		p.set_instance_shader_parameter("no", 15.0 if text != "" else p.get_meta("no"))
+		if text == "": continue
+		var bar := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.0025, 0.098); bar.mesh = q; bar.material_override = Build.flat(Color(0.02, 0.021, 0.024), 0.8); bar.position = Vector3(0.004, -0.030, 0.002); bar.visibility_range_end = 32.0; bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; p.add_child(bar)
+		for h in 2:   # digits on the left, letters on the right, each letter by itself
+			var l := Label3D.new(); l.text = Garage.digits(text) if h == 0 else " ".join(Garage.letters(text).split("")); l.font = plate_font(); l.font_size = 128; l.outline_size = 0; l.modulate = Color(0.012, 0.013, 0.016); l.shaded = true; l.double_sided = false; l.render_priority = 1; l.visibility_range_end = 32.0; l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			var w := l.font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 128).x; l.pixel_size = minf(0.158 / maxf(w, 1.0), 0.00092 if h == 0 else 0.00074); l.position = Vector3(-0.090 if h == 0 else 0.094, -0.030 if h == 0 else -0.024, 0.004); p.add_child(l)
 static var pf: FontVariation
 static func plate_font() -> Font:
 	if not pf: pf = FontVariation.new(); pf.base_font = load("res://assets/fonts/Cairo.ttf"); pf.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 800}

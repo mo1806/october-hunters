@@ -46,11 +46,14 @@ func _args() -> void:   # used by the automatic checks: --go solo|split|crew  --
 		_go("net", auto)
 	if a.has("--go"): _go(a[a.find("--go") + 1], auto)
 # where the camera stands for each page: [from the car: right, up, forward], [looks at], angle of view
-const POSES := {"mods": [Vector3(-5.6, 1.15, 5.6), Vector3(-1.75, 0.70, -1.9), 41.0], "main": [Vector3(-3.6, 0.75, 5.2), Vector3(-0.87, 0.72, -0.75), 40.0], "solo": [Vector3(-5.2, 0.7, 4.6), Vector3(-1.3, 0.70, -1.5), 42.0], "garage": [Vector3(-4.7, 1.15, 4.6), Vector3(-0.9, 0.22, -0.9), 41.0],
+const POSES := {"plate": [Vector3(-1.9, 0.95, 4.9), Vector3(-0.72, 0.50, 1.7), 30.0], "mods": [Vector3(-5.6, 1.15, 5.6), Vector3(-1.75, 0.70, -1.9), 41.0], "main": [Vector3(-3.6, 0.75, 5.2), Vector3(-0.87, 0.72, -0.75), 40.0], "solo": [Vector3(-5.2, 0.7, 4.6), Vector3(-1.3, 0.70, -1.5), 42.0], "garage": [Vector3(-4.7, 1.15, 4.6), Vector3(-0.9, 0.22, -0.9), 41.0],
 	"friends": [Vector3(-3.0, 1.5, 6.2), Vector3(-1.2, 0.8, -0.55), 42.0], "lobby": [Vector3(3.0, 1.1, 6.4), Vector3(-0.8, 0.8, 0), 44.0], "set": [Vector3(-5.0, 1.0, -3.6), Vector3(1.1, 0.7, -1.5), 42.0]}
 var pose := "main"
 var eye := [Vector3.ZERO, Vector3.ZERO, 0.0]
+var best := false               # the menu is drawn at the highest level, a race at the chosen one
 func _process(d: float) -> void:
+	var fine := show_car != null and not race and not film and not (page_name == "set" and tab_now == 0)   # the graphics page shows what was chosen
+	if fine != best and world: best = fine; Prefs.apply(world, get_viewport(), best); _lens()
 	if race or film or not show_car: return
 	spin += d; var q: Array = POSES[pose]; var f := 1.0 - exp(-d * 4.0)
 	if eye[2] == 0.0: f = 1.0
@@ -208,10 +211,17 @@ func _preview(id := "", force := false) -> void:
 		if m.get_meta("kind", "") == "glass": m.set_shader_parameter("alpha", 0.40)
 	show_car.global_transform = world.lane_frame(SPOT, -1.8); show_car.position.y = 0.10 - Garage.LOWS[trm.low]; for w in ["FL", "FR", "RL", "RR"]: if show_car.has_node(w): show_car.get_node(w).position.y += Garage.LOWS[trm.low]
 	cam.make_current(); _shine()
+func _lens() -> void:   # in the menu the far side of the road goes soft, like through a real lens
+	var a: CameraAttributesPractical = null
+	if best and not Prefs.phone_like(): a = CameraAttributesPractical.new(); a.dof_blur_far_enabled = true; a.dof_blur_far_distance = 13.0; a.dof_blur_far_transition = 30.0; a.dof_blur_amount = 0.055
+	cam.attributes = a
 func _shine() -> void:   # by night the car on show gets its lamps and a light above
 	if not show_car: return
 	for n in show_car.get_children(): if n.has_meta("shine"): n.queue_free()
-	if Weather.night == 0.0: return
+	if Weather.night == 0.0:   # by day: a soft box in front, a warm edge from behind
+		for q in [[Vector3(-3.4, 2.6, -5.2), Color(1.0, 0.97, 0.92), 3.6, 9.0], [Vector3(-3.8, 2.2, 3.4), Color(1.0, 0.80, 0.58), 2.6, 8.0]]:
+			var o := OmniLight3D.new(); o.position = q[0]; o.light_color = q[1]; o.light_energy = q[2]; o.omni_range = q[3]; o.light_size = 1.2; o.light_specular = 0.12; o.light_cull_mask = Weather.OUT; o.set_meta("shine", true); show_car.add_child(o)
+		return
 	var z: Vector3 = show_car.get_meta("size"); var a := [Weather.beam(z), Weather.headlights(z, true), OmniLight3D.new(), OmniLight3D.new()]
 	for i in [2, 3]: a[i].light_color = Color(1.0, 0.84, 0.66) if i == 2 else Color(0.62, 0.74, 1.0); a[i].light_energy = 5.0; a[i].omni_range = 11.0; a[i].light_specular = 0.15; a[i].position = Vector3(3.2, 3.6, -2.6) if i == 2 else Vector3(-3.0, 3.2, 2.8); a[i].light_cull_mask = Weather.OUT
 	for n in a: n.set_meta("shine", true); show_car.add_child(n)
@@ -305,9 +315,43 @@ func _mods(id: String, back: Callable) -> void:   # shine, rims, height, drawing
 		_row(v, q[0], q[2], t[q[1]], func(i):
 			t[q[1]] = i; Prefs.d.trims[id] = t.duplicate(); _preview(id, true)
 			if q[1] == "horn": _once(Garage.HORNS[i]), first); first = false
-	_paints(v, pk, [id]); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", int(12 * _k())); v.add_child(h); _text(h, "كلام النمرة", 27); var e := LineEdit.new(); e.text = Prefs.d.plate; e.max_length = 9; e.placeholder_text = "نمرة عادية"; e.custom_minimum_size.x = 330 * _k(); h.add_child(e); e.text_submitted.connect(func(_t): e.release_focus())
-	e.text_changed.connect(func(x: String): Prefs.d.plate = x.strip_edges(); _preview(id, true))
+	_paints(v, pk, [id]); _btn(v, "النمرة: " + (Prefs.d.plate if Prefs.d.plate != "" else "عادية"), func(): _plate(id, back))
 	_hints([["← →", "غيّر"], ["↑ ↓", "اختار"], ["Esc", "رجوع"]])
+func _plate(id: String, back: Callable) -> void:   # the player's own number: up to three letters and four digits; rare ones cost more
+	_page(0.0, "plate"); var home := func() -> void: Prefs.trying = ""; Prefs.save(); net.update(); _mods(id, back)
+	_head("النمرة", home); _preview(id, true); var v := _box(64, 150, 760); v.add_theme_constant_override("separation", int(12 * _k())); _text(v, "اكتب لحد ٣ حروف و٤ أرقام. كل ما النمرة تقصر أو تتكرر أرقامها تغلى", 24, SOFT)
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", int(16 * _k())); v.add_child(h); var ed := []
+	for i in 2:
+		var e := LineEdit.new(); e.placeholder_text = ["حروف", "أرقام"][i]; e.alignment = HORIZONTAL_ALIGNMENT_CENTER; e.max_length = 6; e.custom_minimum_size = Vector2(0, 96) * _k(); e.size_flags_horizontal = Control.SIZE_EXPAND_FILL; e.add_theme_font_override("font", heavy); e.add_theme_font_size_override("font_size", int(50 * _k())); e.add_theme_color_override("font_color", INK); e.add_theme_color_override("caret_color", INK); e.add_theme_color_override("font_placeholder_color", Color(0, 0, 0, 0.35)); e.add_theme_stylebox_override("normal", _flat(PALE, 8, 0, PALE, 12)); e.add_theme_stylebox_override("focus", _flat(Color(0, 0, 0, 0), 8, 5, YELLOW, 12))
+		if i == 1: e.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+		h.add_child(e); ed.append(e)
+	var say := _text(v, "", 30, YELLOW, true, true); var go := _go_btn(v, "", func(): pass); var now := [""]; var ask := [""]
+	var show_ := func() -> void:
+		now[0] = Garage.plate(ed[0].text + ed[1].text); Prefs.trying = now[0]; ask[0] = ""; var p := Garage.plate_price(now[0]); var mine: bool = Prefs.d.plates.has(now[0])
+		if show_car: Car.tag(show_car, now[0] if now[0] != "" else Prefs.d.plate)
+		say.text = "ناقص حروف أو أرقام" if now[0] == "" else "نمرتك" if mine else "نمرة %s: %s كوينز" % [Garage.plate_rank(p), _n(p)]; go.text = "ركّبها" if mine or now[0] == "" else "اشتريها"; go.disabled = now[0] == ""
+	for i in 2:
+		ed[i].text_changed.connect(func(x: String):
+			var c: String = Garage.letters(x) if i == 0 else Garage.digits(x)
+			if c != x: ed[i].text = c; ed[i].caret_column = c.length()
+			show_.call())
+		ed[i].text_submitted.connect(func(_t): (ed[1] if i == 0 else go).grab_focus())
+	go.pressed.connect(func():
+		var n: String = now[0]; var p := Garage.plate_price(n)
+		if n == "": return
+		if not Prefs.d.plates.has(n):
+			if Wallet.coins < p: say.text = "محتاج %s كوينز كمان. اكسب سباقات وغرّز أكتر" % _n(p - Wallet.coins); return
+			if ask[0] != n: ask[0] = n; go.text = "دوس تاني عشان تأكد: %s كوينز" % _n(p); return
+			Prefs.d.plates.append(n); Prefs.d.plate = n; Wallet.gift(-p)
+		Prefs.d.plate = n; Prefs.trying = ""; Prefs.save(); net.update(); _plate(id, back))
+	var own := HFlowContainer.new(); own.layout_direction = Control.LAYOUT_DIRECTION_RTL; own.add_theme_constant_override("h_separation", int(10 * _k())); own.add_theme_constant_override("v_separation", int(10 * _k())); v.add_child(own)
+	for n: String in [""] + Prefs.d.plates.slice(-9):
+		var b := Button.new(); b.text = n if n != "" else "النمرة العادية"; b.add_theme_font_size_override("font_size", int(26 * _k())); b.focus_entered.connect(_tick); b.pressed.connect(func(): _click(); Prefs.trying = ""; Prefs.d.plate = n; Prefs.save(); net.update(); _plate(id, back)); own.add_child(b)
+		if n == Prefs.d.plate: b.add_theme_stylebox_override("normal", _flat(PALE)); b.add_theme_color_override("font_color", INK)
+	if Prefs.d.plate != "": ed[0].text = Garage.letters(Prefs.d.plate); ed[1].text = Garage.digits(Prefs.d.plate)
+	show_.call(); _coins()
+	if not Prefs.phone_like(): ed[0].grab_focus.call_deferred()
+	_hints([["Tab", "الخانة اللي بعدها"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _once(n: String) -> void:
 	var p := AudioStreamPlayer.new(); p.stream = Voice.sound(n); p.volume_db = -7; add_child(p); p.finished.connect(p.queue_free); p.play()
 func _garage(back: Callable) -> void:
@@ -367,10 +411,15 @@ func _settings(tab := 0) -> void:
 		_row(v, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i, true); _text(v, "أركيد: العربية تروح مكان ما توجّهها وتظبط نفسها. واقعية: زي النسخة 0.2", 22, SOFT)
 		_row(v, "الكاميرا", Prefs.VIEWS, Prefs.d.view, func(i): Prefs.d.view = i); _row(v, "التعليمات وإنت سايق", ["شغالة", "مقفولة"], Prefs.d.tips - 1 if Prefs.d.tips > 0 else 0, func(i): Prefs.d.tips = i + 1; Prefs.d.learned = []); _yes(v, "اسم المكان وإنت معدّي عليه", "names")
 	else:
-		for q in ([["الدركسيون", "حط صباعك الشمال على الشاشة وحرّكه يمين وشمال"], ["بنزين / فرامل / يد", "على اليمين تحت"], ["نيترو", "فوق الفرامل"], ["قدام / ورا", "ترمي الأداة قدامك أو وراك"], ["كلاكس", "الزحمة توسّعلك"], ["رجوع", "يرجّعك للطريق لو علّقت"], ["كاميرا / راديو / وقفة", "فوق في النص"], ["بدّل", "تبديل السواق والراكب، مع صحابك"], ["دراع بلوتوث", "شغال برضو"]] if Prefs.phone_like() else [["بنزين / فرامل", "W / S أو ↑ / ↓"], ["دركسيون", "A / D أو ← / →"], ["فرامل يد", "المسافة"], ["نيترو", "Shift"], ["ارمي قدام / ورا", "E / Q"], ["رجّعني للطريق", "R"], ["الكاميرا / بص ورا", "C / X"], ["كلاكس / المراية", "H / V"], ["الراديو / تبديل السواق", "N / T"], ["الراكب", "الماوس: شمال قدام، يمين ورا"], ["دراع", "RT / LT، وA يد، وB نيترو، وRB / LB رمي"]]):
+		if Prefs.phone_like(): _touch_rows(v, true)
+		for q in ([["قدام / ورا", "ترمي الأداة قدامك أو وراك"], ["رجوع / كلاكس", "يرجّعك للطريق، والزحمة توسّعلك"], ["بدّل", "تبديل السواق والراكب، مع صحابك"], ["دراع بلوتوث", "شغال برضو"]] if Prefs.phone_like() else [["بنزين / فرامل", "W / S أو ↑ / ↓"], ["دركسيون", "A / D أو ← / →"], ["فرامل يد", "المسافة"], ["نيترو", "Shift"], ["ارمي قدام / ورا", "E / Q"], ["رجّعني للطريق", "R"], ["الكاميرا / بص ورا", "C / X"], ["كلاكس / المراية", "H / V"], ["الراديو / تبديل السواق", "N / T"], ["الراكب", "الماوس: شمال قدام، يمين ورا"], ["دراع", "RT / LT، وA يد، وB نيترو، وRB / LB رمي"]]):
 			var g := HBoxContainer.new(); g.custom_minimum_size.y = 50 * _k(); v.add_child(g); _text(g, q[0], 26); _text(g, q[1], 26, YELLOW).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_hints([["Tab", "القسم اللي بعده"], ["← →", "غيّر"], ["Esc", "رجوع"]])
 var tab_now := 0
+func _touch_rows(v: Node, first := false) -> void:   # how a phone is steered
+	var about := ["حط صباعك على الشاشة وحرّكه يمين وشمال", "سهم يمين وسهم شمال", "لف الدركسيون بصباعك، وبيرجع لوحده", "ميّل الموبايل يمين وشمال كأنه دركسيون"]; var l := [null]
+	_row(v, "طريقة التحكم", Touch.WAYS, Prefs.d.touch_way, func(i): Prefs.d.touch_way = i; l[0].text = about[i], first); l[0] = _text(v, about[Prefs.d.touch_way], 22, SOFT)
+	_yes(v, "بنزين لوحده", "touch_gas"); _row(v, "حساسية الدركسيون", Touch.FEELS, Prefs.d.touch_feel, func(i): Prefs.d.touch_feel = i); _row(v, "حجم الزراير", Touch.SIZES, Prefs.d.touch_size, func(i): Prefs.d.touch_size = i); _yes(v, "البنزين", "touch_flip", ["شمال", "يمين"])
 func _keys() -> void: _settings(3)
 func _name_field(h: Node) -> void:
 	var e := LineEdit.new(); e.text = Prefs.d.name; e.max_length = 16; e.custom_minimum_size.x = 320 * _k(); h.add_child(e); e.text_submitted.connect(func(_t): e.release_focus())
@@ -460,7 +509,10 @@ func _end_race() -> void:
 func _pause() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; get_tree().paused = not net.on; _page(0.45); page_name = ""; var v := _mid(560); _text(v, "وقفة", 48, PALE, true, true); _sign(v, "كمل", _resume, true, 78)
 	if not net.on: _sign(v, "من الأول", func(): _launch(last.cfg, last.list), false, 78)
+	if pads: _sign(v, "طريقة التحكم", _pause_touch, false, 78)
 	_sign(v, "القايمة", _quit_race, false, 78)
+func _pause_touch() -> void:
+	_page(0.45); page_name = ""; var v := _mid(1060); _text(v, "طريقة التحكم", 40, PALE, true, true); _touch_rows(v, true); _sign(v, "كمل", func(): pads.clear(); _resume(), false, 78)
 func _resume() -> void: _clear(); get_tree().paused = false; Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 func _quit_race() -> void:
 	if net.on: net.stop()

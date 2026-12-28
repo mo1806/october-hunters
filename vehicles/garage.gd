@@ -52,8 +52,38 @@ static func trim(q: Variant) -> Dictionary:   # from the settings or another com
 	if not q is Dictionary: return o
 	var top := {"matt": 1, "rim": RIMS.size() - 1, "low": 2, "art": ART_NAMES.size() - 1, "horn": HORNS.size() - 1}
 	for k in top: if (q as Dictionary).get(k) is int or q.get(k) is float: o[k] = clampi(int(q[k]), 0, top[k])
-	if q.get("plate") is String: o.plate = (q.plate as String).strip_edges().left(9)
+	if q.get("plate") is String: o.plate = plate(q.plate)
 	return o
+# ---- number plates: one to three letters and one to four digits, kept as "نبص ٤٦٢٩" ----
+const LETTERS := "ابجدرسصطعفقلمنهوي"          # the letters real plates use
+const DIGITS := "٠١٢٣٤٥٦٧٨٩"
+static func letters(s: String) -> String:
+	var o := ""; var same := {"أ": "ا", "إ": "ا", "آ": "ا", "ى": "ي", "ة": "ه", "ئ": "ي", "ؤ": "و"}
+	for c in s:
+		c = same.get(c, c)
+		if LETTERS.contains(c) and o.length() < 3: o += c
+	return o
+static func digits(s: String) -> String:
+	var o := ""
+	for c in s:
+		var i := "0123456789".find(c); if i < 0: i = "۰۱۲۳۴۵۶۷۸۹".find(c)
+		if i >= 0: c = DIGITS[i]
+		if DIGITS.contains(c) and o.length() < 4 and not (o == "" and c == "٠"): o += c
+	return o
+static func plate(s: String) -> String: var a := letters(s); var b := digits(s); return a + " " + b if a != "" and b != "" else ""
+static func plate_price(s: String) -> int:   # fewer signs and nicer patterns cost more
+	var a := letters(s); var b := digits(s); var n := b.length()
+	if a == "" or n == 0: return 0
+	var p: float = [9000.0, 3500.0, 1200.0, 500.0][n - 1] * [2.2, 1.5, 1.0][a.length() - 1]; var v := Array(b.split("")).map(func(c): return DIGITS.find(c)); var up := n > 2; var down := n > 2; var one := n > 1; var twin: bool = n == 4 and (v[0] == v[1] and v[2] == v[3] or v[0] == v[2] and v[1] == v[3])
+	for i in range(1, n): up = up and v[i] == v[i - 1] + 1; down = down and v[i] == v[i - 1] - 1; one = one and v[i] == v[0]
+	if one: p *= 5.0
+	elif up or down: p *= 3.5
+	elif n > 1 and int("".join(v.slice(1))) == 0: p *= 3.0                    # 7000, 500, 20
+	elif twin: p *= 2.4
+	elif n > 2 and b == b.reverse(): p *= 2.0
+	if a.length() > 1 and a.count(a[0]) == a.length(): p *= 1.8
+	return int(snappedf(minf(p, 60000.0), 100.0))
+static func plate_rank(p: int) -> String: return "عادية" if p < 1000 else "مميزة" if p < 4000 else "نادرة" if p < 12000 else "أسطورية"
 # traffic: weight = how common, v = usual speed m/s, tough = how hard it is to knock out of its lane
 const TRAFFIC := {
 	"hiace": {"mass": 1700.0, "w": 5, "v": 23.0, "paints": [Color(0.75, 0.75, 0.73)], "stops": true},

@@ -3,7 +3,7 @@ class_name Account extends Node
 # (guest) and without the internet: what was earned meanwhile is added when the server can be reached again.
 signal changed                   # something to show is different
 signal swapped                   # the coins or cars themselves came from the server
-const LOOK := ["trims", "plate", "car", "car2", "paint", "paint2", "look", "mate_look"]
+const LOOK := ["trims", "plates", "plate", "car", "car2", "paint", "paint2", "look", "mate_look"]
 static var me: Account
 static var dir := "user://"      # tests use their own folder
 static var title := ""           # name of the account, empty for a guest
@@ -42,7 +42,7 @@ static func whole(v: Variant) -> Variant:   # JSON turns every number into a fra
 	return v
 static func wear(l: Variant) -> void:   # only what this version knows, and only cars that are ours
 	if l is Dictionary:
-		for k in LOOK: if l.has(k) and typeof(l[k]) == typeof(Prefs.d[k]): Prefs.d[k] = l[k].duplicate(true) if l[k] is Dictionary else l[k]
+		for k in LOOK: if l.has(k) and typeof(l[k]) == typeof(Prefs.d[k]): Prefs.d[k] = l[k].duplicate(true) if l[k] is Dictionary or l[k] is Array else l[k]
 	for k in Prefs.d.trims.keys(): if not Garage.SPECS.has(k) or not Prefs.d.trims[k] is Dictionary: Prefs.d.trims.erase(k)
 	for k in ["paint", "paint2"]: Prefs.d[k] = clampi(Prefs.d[k], 0, Garage.PAINTS.size() - 1)
 	Prefs.sane()
@@ -95,6 +95,7 @@ func _meet(s: Dictionary, r: int) -> void:
 	if base.is_empty() or text() == synced: Wallet.coins = theirs.coins; Wallet.races = theirs.races; Wallet.wins = theirs.wins; Wallet.own(own, true); wear(l); synced = text()
 	else:   # both sides moved on: add what happened here to what happened there
 		Wallet.coins = maxi(0, theirs.coins + Wallet.coins - num(base, "coins")); Wallet.races = maxi(0, theirs.races + Wallet.races - num(base, "races")); Wallet.wins = maxi(0, theirs.wins + Wallet.wins - num(base, "wins")); Wallet.own(own, false); synced = ""
+		if l is Dictionary and l.get("plates") is Array: Prefs.d.plates = Prefs.d.plates + l.plates
 		if l is Dictionary and l.get("trims") is Dictionary: var t: Dictionary = l.trims.duplicate(true); t.merge(Prefs.d.trims, true); Prefs.d.trims = t
 		wear({})
 	base = theirs; sent = {}; rev = r; Wallet.save(); swapped.emit()

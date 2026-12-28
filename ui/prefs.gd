@@ -3,7 +3,7 @@ class_name Prefs
 static var save_off := false
 const FILE := "user://settings3.cfg"   # apart from 0.2, which would drop what it does not know
 const OLD := "user://settings.cfg"
-static var d := {"quality": 2, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "kind": 0, "sky": 0, "trims": {}, "plate": "", "radio": "", "traffic": 1, "level": 1, "damage": true, "names": true, "radar": true, "steady": true, "mirror": true,  "handling": 0, "picked": false, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "frames": false, "gi": false, "intro": false, "v": 2}
+static var d := {"quality": 2, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "kind": 0, "sky": 0, "trims": {}, "plate": "", "plates": [], "touch_way": 0, "touch_gas": false, "touch_size": 1, "touch_feel": 1, "touch_flip": false, "radio": "", "traffic": 1, "level": 1, "damage": true, "names": true, "radar": true, "steady": true, "mirror": true,  "handling": 0, "picked": false, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "frames": false, "gi": false, "intro": false, "v": 2}
 const LEVELS := ["ضعيف", "متوسط", "قوي"]
 # what each level needs. Measured here on an RTX 3050 at 1080p; the other cards are placed by their known strength next to it
 const NEEDS := ["كارت GTX 1050 أو RX 560 أو كارت داخلي حديث، ورامات 8 جيجا. تقليل في الضل والمسافات عشان السرعة.", "كارت GTX 1660 أو RTX 3050 أو RX 5600، ورامات 16 جيجا. الصورة كاملة من غير الانعكاسات التقيلة.", "كارت RTX 3060 Ti أو RTX 4060 أو RX 6700 وأعلى، ورامات 16 جيجا. كل حاجة شغالة: انعكاسات وضل بعيد وتفاصيل أكتر."]
@@ -44,9 +44,15 @@ static func read() -> void:
 static func sane() -> void:
 	if not Wallet.has(d.car): d.car = Wallet.FIRST[0]
 	if not Wallet.has(d.car2): d.car2 = Wallet.FIRST[1]
+	var own := []   # number plates: only real ones, only bought ones
+	for x in d.plates: if x is String and Garage.plate(x) != "" and not own.has(Garage.plate(x)): own.append(Garage.plate(x))
+	d.plates = own; d.plate = Garage.plate(str(d.plate))
+	if not own.has(d.plate): d.plate = ""
+	for k in {"touch_way": 3, "touch_size": 2, "touch_feel": 2}: d[k] = clampi(int(d[k]), 0, {"touch_way": 3, "touch_size": 2, "touch_feel": 2}[k])
 	if not Person.LOOKS.has(d.look): d.look = "sport"
 	if not Person.LOOKS.has(d.mate_look): d.mate_look = "hoodie"
-static func trim(id: String) -> Dictionary: var t := Garage.trim(d.trims.get(id, {})); t.plate = d.plate; return Garage.trim(t)
+static var trying := ""           # a number plate on show that is not bought yet
+static func trim(id: String) -> Dictionary: var t := Garage.trim(d.trims.get(id, {})); t.plate = trying if trying != "" else d.plate; return Garage.trim(t)
 static func save() -> void:
 	if save_off: return
 	var c := ConfigFile.new()
@@ -73,8 +79,8 @@ static func halve(w: Node3D) -> void:   # two pictures at once: shorter shadows,
 		if n is WorldEnvironment: n.environment.ssr_enabled = false; n.environment.sdfgi_enabled = false; n.environment.ssil_enabled = false
 static func phone_like() -> bool: return OS.has_feature("mobile") or (OS.is_debug_build() and OS.get_cmdline_user_args().has("--phone"))   # --phone: how it looks on a phone, tried on the computer
 static var scale := 1.0          # share of the screen the 3D picture is drawn at
-static func apply(w: Node3D, vp: Viewport) -> void:
-	var q: int = d.quality; var phone := phone_like(); var desk := RenderingServer.get_current_rendering_method() == "forward_plus"; var gen: bool = d.frames and can_make_frames(vp)
+static func apply(w: Node3D, vp: Viewport, stage := false) -> void:   # stage: the menu, where one car stands still, gets the best this machine has
+	var phone := phone_like(); var q: int = d.quality if not stage else (mini(d.quality + 1, 2) if phone else 2); var desk := RenderingServer.get_current_rendering_method() == "forward_plus"; var gen: bool = d.frames and can_make_frames(vp)
 	if not phone and DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if d.vsync or gen else DisplayServer.VSYNC_DISABLED); var want := DisplayServer.WINDOW_MODE_FULLSCREEN if d.full else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want: DisplayServer.window_set_mode(want)
@@ -84,7 +90,8 @@ static func apply(w: Node3D, vp: Viewport) -> void:
 		if gen and not (up == 6 and nv_frames()): up = 7   # where NVIDIA's frames are not available AMD's way works
 		vp.use_taa = false; vp.scaling_3d_mode = up as Viewport.Scaling3DMode; vp.scaling_3d_scale = ([0.60, 0.74, 0.85] if up == 1 else [0.50, 0.59, 0.67])[q]
 		vp.fsr_sharpness = 0.35; vp.screen_space_aa = (Viewport.SCREEN_SPACE_AA_FXAA if q == 0 else Viewport.SCREEN_SPACE_AA_SMAA) if up == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
-		if "frame_generation" in vp: vp.set("frame_generation", gen)
+		if stage and up in [1, 2]: vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2; vp.scaling_3d_scale = 1.0; vp.fsr_sharpness = 0.2; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		if "frame_generation" in vp: vp.set("frame_generation", gen and not stage)
 	else: vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; vp.scaling_3d_scale = [0.55, 0.72, 0.90][q]; vp.use_taa = false; vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X][q]
 	scale = vp.scaling_3d_scale
 	vp.mesh_lod_threshold = ([3.5, 2.0, 1.2] if desk else [6.0, 4.0, 2.5])[q]
@@ -97,7 +104,7 @@ static func apply(w: Node3D, vp: Viewport) -> void:
 		# what never ends (all but the skyline, which throws no shadow) stops in the haze on the lighter levels
 		if n is GeometryInstance3D and (n.has_meta("endless") or n.visibility_range_end == 0.0 and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON): n.set_meta("endless", true); n.visibility_range_end = [1000.0, 1900.0, 0.0][q]
 		if n is WorldEnvironment:
-			var e: Environment = n.environment; e.sdfgi_enabled = desk and q == 2 and d.gi; e.sdfgi_cascades = 4; e.ssr_enabled = desk and q == 2; e.ssr_max_steps = 40; e.ssao_enabled = desk and q == 2; e.ssil_enabled = desk and q == 2 and d.gi; e.glow_enabled = desk or q > 0
+			var e: Environment = n.environment; e.sdfgi_enabled = desk and q == 2 and d.gi; e.sdfgi_cascades = 4; e.ssr_enabled = desk and q == 2; e.ssr_max_steps = 40; e.ssao_enabled = desk and q == 2; e.ssil_enabled = desk and q == 2 and (d.gi or stage); e.glow_enabled = desk or q > 0
 			e.ambient_light_energy = 1.0 if e.sdfgi_enabled else 0.85
 		if n is DirectionalLight3D and n.layers != 1 << 19: n.directional_shadow_max_distance = ([55, 80, 180] if desk else [45, 70, 110])[q]; n.directional_shadow_mode = ([0, 0, 2] if desk else [0, 0, 1])[q]; n.shadow_enabled = desk or q > 0
 	Weather.apply(w, Weather.kind)

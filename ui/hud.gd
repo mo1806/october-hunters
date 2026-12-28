@@ -46,7 +46,7 @@ func _draw_landmarks(W: float, H: float, k: float) -> void:
 	var z := int(28 * k)
 	for q in chips:
 		var s: String = q[0]; var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x + 64 * k; var a := clampf(minf(q[2] * 3, (3.0 - q[2]) * 6), 0, 1); var x := 46 * k - (1 - a) * 40 * k if q[1] > 0 else W - 46 * k - w + (1 - a) * 40 * k; var at_: float = y[q[1]]
-		draw_rect(Rect2(x, at_, w, 48 * k), Color(0.02, 0.02, 0.025, 0.55 * a)); draw_rect(Rect2(x if q[1] > 0 else x + w - 6 * k, at_, 6 * k, 48 * k), Color(1, 0.76, 0.22, a))
+		draw_rect(Rect2(x, at_, w, 48 * k), Color(0.02, 0.02, 0.025, (0.88 if Prefs.phone_like() else 0.70) * a)); draw_rect(Rect2(x if q[1] > 0 else x + w - 6 * k, at_, 6 * k, 48 * k), Color(1, 0.76, 0.22, a))
 		draw_string(font, Vector2(x + 32 * k, at_ + 34 * k), s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, Color(1, 1, 1, a)); y[q[1]] += 56 * k
 func _process(d: float) -> void:
 	flash = maxf(0.0, flash - d * 3.0)
