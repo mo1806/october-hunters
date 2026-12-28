@@ -130,6 +130,30 @@ func _passenger(d: float) -> void:   # mouse or second pad: free aim
 func t(s: String, p: Vector2, z: int, c := Color.WHITE, al := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0) -> void:
 	if z < 4: return
 	draw_string_outline(font, p, s, al, w, z, maxi(3, z / 7), Color(0, 0, 0, 0.55)); draw_string(font, p, s, al, w, z, c)
+func _tool(H: float, k: float) -> void:
+	var box := Rect2(46 * k, H - 190 * k, 250 * k, 118 * k); draw_style_box(_panel(), box)
+	if r.fx.has("shield"): t("الدرع شغال", box.position + Vector2(0, -16 * k), int(26 * k), Color(0.5, 0.85, 1.0), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+	if r.item != "": t(Items.ALL[r.item].title + ("  ×%d" % r.left if r.left > 1 else ""), box.position + Vector2(0, 56 * k), int(42 * k), Color(1, 0.85, 0.4), HORIZONTAL_ALIGNMENT_CENTER, box.size.x); t("%s قدام    %s ورا" % [key("fwd"), key("back")] if r.item != "shield" else "%s شغّله" % key("fwd"), box.position + Vector2(0, 96 * k), int(22 * k), Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+	else: t("مفيش أداة", box.position + Vector2(0, 56 * k), int(30 * k), Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, box.size.x); t("خد صندوق أو 5 غرز", box.position + Vector2(0, 94 * k), int(22 * k), Color(1, 1, 1, 0.45), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+func _fare(W: float, H: float, k: float, drop: float) -> void:   # the job: who is inside, the money, the next stop
+	var f := race.fare; var p := Rect2(40 * k, 40 * k, 400 * k, 178 * k); draw_style_box(_panel(), p); var x := p.position.x + 22 * k; var w := p.size.x - 44 * k
+	t("%d كوينز" % f.total(), Vector2(x, p.position.y + 50 * k), int(42 * k), Color(1, 0.82, 0.3), HORIZONTAL_ALIGNMENT_RIGHT, w); t("%d / %d راكب" % [f.aboard(), Fare.SEATS], Vector2(x, p.position.y + 92 * k), int(28 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, w)
+	for i in Fare.SEATS:
+		var c := Color(1, 1, 1, 0.16)
+		if i < f.riders.size(): var l: float = f.riders[i].left; c = Color(0.4, 0.9, 0.45) if l > 15 else Color(1, 0.75, 0.2) if l > 0 else Color(1, 0.3, 0.2)
+		draw_circle(Vector2(p.end.x - (32 + i * 25) * k, p.position.y + 118 * k), 8 * k, c)
+	var u := f.hurry()
+	if f.aboard(): t("أقرب معاد: %d ث" % int(u) if u > 0 else "في راكب متأخر", Vector2(x, p.position.y + 160 * k), int(25 * k), Color.WHITE if u > 12 else Color(1, 0.5, 0.3), HORIZONTAL_ALIGNMENT_RIGHT, w)
+	else: t("العربية فاضية", Vector2(x, p.position.y + 160 * k), int(25 * k), Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_RIGHT, w)
+	if f.at >= f.stops.size() - 1: return
+	var g := f.left_to(f.at); var off := f.getting_off(f.at); var on_: int = f.stops[f.at].wait.size(); var y := 118 * k + drop
+	if g > 300 or r.time > 0: return
+	var s := "%s بعد %d م" % [f.next_name(), int(maxf(0, g))] if g > Fare.ZONE else "اقف جوه الخط الأصفر" if absf(r.car.speed) > 1.0 or r.off > -3.3 else "استنى"; var more := PackedStringArray()
+	if off: more.append("%d نازل" % off)
+	if on_: more.append("%d راكب" % on_)
+	if more.is_empty(): more.append("مفيش حد، كمّل")
+	var z := int(36 * k); var tw := maxf(font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x, 260 * k) + 60 * k; var b := Rect2((W - tw) / 2, y, tw, 100 * k); draw_style_box(_panel(), b); t(s, b.position + Vector2(0, 42 * k), z, Color(1, 0.82, 0.3), HORIZONTAL_ALIGNMENT_CENTER, tw); t("، ".join(more) + ("     خليك في أقصى اليمين" if r.off > -3.3 and g > Fare.ZONE else ""), b.position + Vector2(-100 * k, 82 * k), int(26 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, tw + 200 * k)
+	if f.park > 0: draw_rect(Rect2(b.position.x + 14 * k, b.end.y - 8 * k, (tw - 28 * k) * minf(1, f.park / 0.5), 4 * k), Color(0.4, 0.9, 0.45))
 func _draw() -> void:
 	var W := size.x; var H := size.y; var k := H / 1080.0 * (1.5 if small else 1.0); var c := r.car
 	for q in spots:
@@ -151,19 +175,17 @@ func _draw() -> void:
 			var mw := 620.0 * k; var mh := 145.0 * k; var mr := Rect2((W - mw) / 2, 16 * k, mw, mh); drop = 158.0 * k; draw_style_box(_frame(), mr.grow(5 * k)); draw_set_transform(Vector2(mr.end.x, mr.position.y), 0, Vector2(-1, 1)); draw_texture_rect(Rear.now.get_texture(), Rect2(0, 0, mw, mh), false); draw_set_transform(Vector2.ZERO)
 	if flash > 0: draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, flash * 0.75))
 	# place, distance, progress along the road
-	t("%d" % r.place, Vector2(46, 128) * k, int(118 * k), Color(1, 0.84, 0.35) if r.place == 1 else Color.WHITE); t("/ %d" % race.runners(), Vector2(118, 128) * k, int(42 * k), Color(1, 1, 1, 0.75))
-	t("%d نقطة" % r.score, Vector2(50, 178) * k, int(30 * k), Color(1, 1, 1, 0.85)); var mm := int(race.clock) / 60; t("%d:%05.2f" % [mm, fmod(race.clock, 60)], Vector2(W - 250 * k, 66 * k), int(40 * k), Color.WHITE)
+	if race.fare: _fare(W, H, k, drop)
+	else: t("%d" % r.place, Vector2(46, 128) * k, int(118 * k), Color(1, 0.84, 0.35) if r.place == 1 else Color.WHITE); t("/ %d" % race.runners(), Vector2(118, 128) * k, int(42 * k), Color(1, 1, 1, 0.75)); t("%d نقطة" % r.score, Vector2(50, 178) * k, int(30 * k), Color(1, 1, 1, 0.85))
+	var mm := int(race.clock) / 60; t("%d:%05.2f" % [mm, fmod(race.clock, 60)], Vector2(W - 250 * k, 66 * k), int(40 * k), Color.WHITE)
 	var bar := Rect2(W * 0.28, 40 * k + drop, W * 0.44, 6 * k); draw_rect(bar, Color(1, 1, 1, 0.25))
 	for q: Racer in race.racers:
 		var f := clampf((q.s - Race.START) / (Race.FINISH - Race.START), 0, 1); draw_circle(bar.position + Vector2(bar.size.x * f, 3 * k), (11 if q == r else 7) * k, Color(1, 0.75, 0.15) if q == r else (Color(0.15, 0.35, 1) if fmod(race.clock, 0.6) < 0.3 else Color(1, 0.1, 0.1)) if q.cop else Color(0.95, 0.3, 0.2) if not q.human else Color(0.3, 0.8, 1))
 	t("هايبر وان  %.1f كم" % maxf(0, (Race.FINISH - r.s) / 1000.0), bar.position + Vector2(0, 42 * k), int(24 * k), Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, bar.size.x)
 	# tool in hand
-	var box := Rect2(46 * k, H - 190 * k, 250 * k, 118 * k); draw_style_box(_panel(), box)
-	if r.fx.has("shield"): t("الدرع شغال", box.position + Vector2(0, -16 * k), int(26 * k), Color(0.5, 0.85, 1.0), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
-	if r.item != "": t(Items.ALL[r.item].title + ("  ×%d" % r.left if r.left > 1 else ""), box.position + Vector2(0, 56 * k), int(42 * k), Color(1, 0.85, 0.4), HORIZONTAL_ALIGNMENT_CENTER, box.size.x); t("%s قدام    %s ورا" % [key("fwd"), key("back")] if r.item != "shield" else "%s شغّله" % key("fwd"), box.position + Vector2(0, 96 * k), int(22 * k), Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
-	else: t("مفيش أداة", box.position + Vector2(0, 56 * k), int(30 * k), Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, box.size.x); t("خد صندوق أو 5 غرز", box.position + Vector2(0, 94 * k), int(22 * k), Color(1, 1, 1, 0.45), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+	if not race.fare: _tool(H, k)
 	if r.combo > 1: t("غرز ×%d" % r.combo, Vector2(0, 178 * k + drop), int(54 * k), Color(1, 0.8, 0.25, clampf(r.combo_t, 0.2, 1)), HORIZONTAL_ALIGNMENT_CENTER, W)
-	var y := H * 0.30
+	var y := H * (0.42 if race.fare else 0.30)
 	for l in lines: t(l[0], Vector2(0, y), int(44 * k), Color(l[1], clampf(l[2] * 3, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER, W); y += 56 * k
 	# who is close behind
 	var near: Racer; var ng := 60.0

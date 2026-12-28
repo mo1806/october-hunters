@@ -73,7 +73,7 @@ var trip: Trip                # hit by oil, nails, water or smoke
 var flat := -1                # the wheel without air
 
 static func make(id_: String, colour: Color, dirt := 0.2) -> Car:
-	var c := Car.new(); c.id = id_; c.spec = Garage.SPECS[id_]; c.name = id_
+	var c := Car.new(); c.id = id_; c.spec = Garage.spec(id_); c.name = id_
 	c._build(colour, dirt); return c
 
 const NEAR := 46.0              # beyond this a car is one light piece
@@ -123,6 +123,7 @@ var cabin: Cabin
 var mate: Person
 # puts people in the seats; an empty name leaves the seat empty
 func crew(driver_look: String, mate_look := "") -> void:
+	if spec.get("closed", false): return
 	var a := people(body, id, driver_look, mate_look); pilot = a[0]; mate = a[1]; cabin = Cabin.new(); body.add_child(cabin); cabin.build(body, id)
 	for m in mats:
 		if m.get_meta("kind", "") == "glass": m.set_shader_parameter("alpha", 0.46)

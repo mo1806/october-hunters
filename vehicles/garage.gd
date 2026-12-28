@@ -26,6 +26,11 @@ const SPECS := {
 	"lada2107b": {"title": "لادا 2107", "mass": 1030.0, "torque": 178.0, "redline": 6300.0, "gears": [3.67, 2.10, 1.36, 1.0, 0.82], "final": 3.9, "drive": "rwd", "lsd": 0.05, "mu": 1.05, "brake": 9.8, "front": 0.53, "cg": 0.52, "cda": 0.86, "hz": 1.5, "sound": "four", "price": 1},
 	"vaz2104": {"title": "لادا 2104 ستيشن", "mass": 1060.0, "torque": 178.0, "redline": 6300.0, "gears": [3.67, 2.10, 1.36, 1.0, 0.82], "final": 4.1, "drive": "rwd", "lsd": 0.05, "mu": 1.05, "brake": 9.7, "front": 0.50, "cg": 0.54, "cda": 0.88, "hz": 1.5, "sound": "four", "price": 1},
 }
+# work vehicles: driven only in their own kind of race, never bought. closed = nobody is seen through the glass, no cabin
+const WORK := {
+	"hiace": {"title": "تويوتا هايس", "mass": 2150.0, "torque": 330.0, "redline": 4800.0, "gears": [4.4, 2.5, 1.55, 1.0, 0.82], "final": 3.9, "drive": "rwd", "mu": 1.08, "brake": 10.2, "front": 0.52, "cg": 0.55, "cda": 1.15, "hz": 1.7, "bar": 1.5, "sound": "four", "price": 1, "closed": true},
+}
+static func spec(id: String) -> Dictionary: return SPECS.get(id, WORK.get(id, {}))
 const PAINTS := [Color(0.40, 0.006, 0.008), Color(0.72, 0.73, 0.74), Color(0.012, 0.012, 0.014), Color(0.012, 0.055, 0.30), Color(0.75, 0.33, 0.01), Color(0.30, 0.31, 0.33), Color(0.02, 0.16, 0.07), Color(0.70, 0.52, 0.02), Color(0.16, 0.03, 0.22)]
 # traffic: weight = how common, v = usual speed m/s, tough = how hard it is to knock out of its lane
 const TRAFFIC := {

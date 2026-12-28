@@ -16,8 +16,10 @@ var slicks: Array = []          # things lying on the road
 var boxes: Array = []
 var soon: Array = []            # throws whose arm is still swinging: [racer, kind, dir, aim, seconds]
 var rng := RandomNumberGenerator.new()
-func setup(seed_: int) -> void:
-	rng.seed = seed_; var m := BoxMesh.new(); m.size = Vector3(0.85, 0.62, 0.6); var red := Build.flat(Color(0.62, 0.02, 0.02), 0.35); red.emission_enabled = true; red.emission = Color(0.8, 0.05, 0.02); red.emission_energy_multiplier = 0.8; m.material = red
+func setup(seed_: int, with_boxes := true) -> void:
+	rng.seed = seed_
+	if not with_boxes: return
+	var m := BoxMesh.new(); m.size = Vector3(0.85, 0.62, 0.6); var red := Build.flat(Color(0.62, 0.02, 0.02), 0.35); red.emission_enabled = true; red.emission = Color(0.8, 0.05, 0.02); red.emission_energy_multiplier = 0.8; m.material = red
 	var lid := BoxMesh.new(); lid.size = Vector3(0.90, 0.10, 0.65); lid.material = Build.flat(Color(0.75, 0.75, 0.74), 0.3, 0.6)
 	for s in range(420, 5650, 260):
 		for k in 2:

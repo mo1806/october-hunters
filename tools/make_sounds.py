@@ -80,4 +80,10 @@ for d in (0, 2, 4): put(pluck(110 * 2 ** (sc[d] / 12), 3.8), 15.62, .30); put(pl
 save('intro', np.tanh(m[:N] * 1.1), False, .75)
 n = int(R * .9); tt = np.arange(n) / R; save('shield', sum(np.sin(2 * np.pi * f * tt + 2 * np.sin(2 * np.pi * 5 * tt)) * np.exp(-tt / .28) / (i + 1) for i, f in enumerate((520, 780, 1170, 1755))) + .5 * band(noise(.9)[:n], 2000, 9000) * np.exp(-tt / .1), peak=.6)
 n = R * 4; tt = np.arange(n) / R; f = 700 + 420 * np.sin(2 * np.pi * tt / 4 - np.pi / 2); ph = 2 * np.pi * np.cumsum(f) / R; ph *= round(ph[-1] / (2 * np.pi)) * 2 * np.pi / ph[-1]; save('siren', band(np.tanh(2.2 * np.sin(ph)), 350, 4200), True, .5)
+# a sliding van door with its slam; four more horns
+n = int(R * .75); tt = np.arange(n) / R; save('door', band(noise(.75)[:n], 200, 2600, .5) * np.minimum(1, tt / .05) * (tt < .5) * (.6 + .4 * np.sin(2 * np.pi * 38 * tt)) * 1.2 + np.where(tt > .5, np.sin(2 * np.pi * 95 * tt) * np.exp(-np.maximum(0, tt - .5) / .05) * 2 + band(noise(.75)[:n], 300, 5000, .5) * np.exp(-np.maximum(0, tt - .5) / .025) * 6, 0), peak=.6)
+horn('horn_deep', (311, 370), .6); horn('horn_old', (350, 357), .4); horn('horn_sport', (440, 554, 659), .5)
+n = int(R * 1.5); tt = np.arange(n) / R; x = np.zeros(n)
+for i, f in enumerate((523, 659, 784, 1047, 784, 1047)): a = int(i * .2 * R); u = np.arange(int(R * .19)) / R; x[a:a + len(u)] += sum(np.tanh(3 * np.sin(2 * np.pi * g * u)) for g in (f / 2, f / 2 * 1.26)) * np.minimum(1, np.minimum(u / .008, (.19 - u) / .02))
+save('horn_tune', band(x, 250, 5500), peak=.7)
 open(f'{O}/loops.txt', 'w').write('\n'.join(loops))

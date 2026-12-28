@@ -23,10 +23,11 @@ var rng := RandomNumberGenerator.new()
 var send_t := 0
 var tough := false               # the host chose that cars do not break
 var ending := false
+var fare: Fare                  # the microbus job
 
 func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	world = w; cfg = cfg_; net = net_; rng.seed = cfg.get("seed", 1); lane = Lane.make(Array(world.rt), 4, 0.10); add_child(traffic); traffic.remote = net != null and not net.host; traffic.setup(world, cfg.get("traffic", 70), rng.randi())
-	tough = not cfg.get("damage", true); Npc.tough = tough; add_child(items); items.race = self; items.setup(rng.randi()); var me := 0; var cops := 0
+	tough = not cfg.get("damage", true); Npc.tough = tough; add_child(items); items.race = self; items.setup(rng.randi(), not cfg.get("fare", false)); var me := 0; var cops := 0
 	for i in list.size():
 		var q: Dictionary = list[i]; var r := Racer.new(); racers.append(r); r.name = q.name; r.human = q.human; r.peer = q.get("peer", 1); r.local = net == null or (r.peer == net.id if r.human else net.host); r.bot_mate = q.get("mate", false); r.info = q; r.cop = q.get("cop", false); var looks := Person.LOOKS; var mine: String = q.get("look", looks[(i * 2 + cfg.get("seed", 1)) % 5]); var his: String = q.get("mate_look", looks[(i * 2 + 1 + cfg.get("seed", 1)) % 5]) if r.bot_mate or q.has("mate_look") else ""
 		var c := Car.make(q.car, Garage.PAINTS[q.paint], 0.12 if r.human else 0.3); c.name = "racer%d" % i; c.tough = tough; c.easy = r.human and Prefs.d.handling == 0 and not cfg.get("auto", false); r.car = c; add_child(c); c.crew(mine if looks.has(mine) else looks[0], his if looks.has(his) or his == "" else looks[1]); c.remote = not r.local; r.off = lane.lane_off(1 + i % 2) if list.size() > 1 else -1.8; r.s = cfg.get("from", START) - (i / 2) * 7.5 - (i % 2) * 3.0; r.place = i + 1
@@ -55,6 +56,7 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	_views(shown)
 	for r in racers:
 		var v := Voice.new(); v.car = r.car; v.mine = shown.has(r); r.car.add_child(v); voices[r] = v; _dress(r)
+	if cfg.get("fare", false): fare = Fare.new(); add_child(fare); fare.begin(self, racers[0])
 	if cfg.get("radar", true): var rad := Radar.new(); rad.race = self; add_child(rad)
 	traffic.passed.connect(_near); traffic.begin(); _arch(START + 5.0, "البداية", "مول العرب"); _arch(FINISH, "النهاية", "هايبر وان")
 func _arch(s: float, big: String, small: String) -> void:   # inflatable-looking gate and a chequered line on the asphalt
@@ -180,10 +182,11 @@ func _order() -> void:
 	for i in a.size(): a[i].place = i + 1
 func _finish(r: Racer, t: float) -> void:
 	r.time = t; _order()
+	if fare: fare.arrive()
 	for p: Person in [r.car.pilot, r.car.mate]:
 		if p and (p.rides or r.place == 1): p.cheer = 3.5
 	if net: net.finished(racers.find(r), t)
-	if r.human and r.local: snd("win", null); say(r, "وصلت! المركز %d" % r.place, Color(1, 0.85, 0.3), 4.0)
+	if r.human and r.local: snd("win", null); say(r, "وصلت آخر الخط!" if fare else "وصلت! المركز %d" % r.place, Color(1, 0.85, 0.3), 4.0)
 	_check_over()
 func _check_over() -> void:
 	for r in racers:
@@ -286,7 +289,7 @@ func _near(car: Car, _n: Npc, gap: float, fast: float) -> void:
 		snd("near", r, Vector3.INF, 0.5); snd("whoosh", null, _n.global_position)
 		say(r, ("غرزة" if gap > 0.55 else "غرزة على الشعرة") + ("  ×%d" % r.combo if r.combo > 1 else "") + "   +%d" % p, Color(1, 0.8, 0.25))
 		if randf() < 0.45: snd("horn_bus" if _n.size.y > 2.3 else "horn" if randf() < 0.6 else "horn_small", null, _n.global_position)
-		if r.combo % 5 == 0 and r.item == "": items.give(r)
+		if r.combo % 5 == 0 and r.item == "" and not fare: items.give(r)
 func runners() -> int: return racers.filter(func(x): return not x.cop).size()
 func reset(r: Racer) -> void:
 	if r.shadowed and r.human and r.held > 0.0: say(r, "مش وإنت محاصر", Color(1, 0.5, 0.3), 1.0); return

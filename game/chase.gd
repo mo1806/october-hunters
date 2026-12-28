@@ -18,8 +18,10 @@ func _process(d: float) -> void:
 	yaw = lerp_angle(yaw, head, 1.0 - exp(-d * 7.0)) if absf(angle_difference(yaw, head)) < 2.0 else head
 	if target.trip and target.trip.on(): kick = maxf(kick, {"nails": 0.75, "smoke": 0.45, "water": 0.15}.get(target.trip.kind, 0.1))
 	var shake := Vector3(sin(t * 61.0), sin(t * 73.0 + 1.0), sin(t * 53.0 + 2.0)) * (kick * 0.07 + fast * fast * 0.004)
+	if view == 3 and not target.pilot: view = 2
 	if view < 2:
 		var b := Basis(Vector3.UP, yaw + (PI if back else 0.0)); var z: float = [5.7, 4.5][view]; var y: float = [1.85, 1.35][view]
+		if target.spec.get("closed", false): z += 1.4; y += 0.75
 		sway = lerpf(sway, clampf(-target.angular_velocity.y * 0.55, -0.6, 0.6), 1.0 - exp(-d * 4.0))
 		var at := x.origin + b * Vector3(sway, y, z + fast * 0.5); var q := PhysicsRayQueryParameters3D.create(x.origin + Vector3.UP * 1.5, at, 1); var h := get_world_3d().direct_space_state.intersect_ray(q)
 		if h: at = h.position + (x.origin + Vector3.UP * 1.5 - h.position).normalized() * 0.3

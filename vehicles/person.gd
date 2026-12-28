@@ -19,6 +19,9 @@ var look := 0.0
 var cheer := 0.0
 var want_look := 0.0
 var clock := 0.0
+var stands := false             # on the pavement instead of in a seat
+var hails := false              # one arm up for a microbus
+var stance := 0                 # 0 arms down, 1 phone, 2 hands on the hips, 3 arms crossed
 var skip := 0
 var _st := 0.0
 var _sw := Vector2.ZERO
@@ -124,8 +127,27 @@ func _limb(a: String, b: String, c: String, to: Vector3, pole: Vector3, end: Vec
 	_put(a); var o: Vector3 = G[ix[a]].origin; var l1: float = L[ix[b]].origin.length(); var l2: float = L[ix[c]].origin.length(); var v := to - o; var r := clampf(v.length(), absf(l1 - l2) + 0.02, l1 + l2 - 0.004); v = v.normalized()
 	var k := (l1 * l1 + r * r - l2 * l2) / (2 * r); var h := sqrt(maxf(0, l1 * l1 - k * k)); var p := (pole - v * pole.dot(v)).normalized(); var e := o + v * k + p * h
 	_aim(a, e - o); _put(b); _aim(b, o + v * r - (G[ix[b]] as Transform3D).origin); _aim(c, end)
+func _stand() -> void:   # weight on one leg, small movements; the origin is between the feet
+	var br := sin(clock * 1.6) * 0.006; var way := sin(clock * 0.37); var r0: int = ix[""]; var g0: Transform3D = L[r0]
+	g0.origin = Vector3.ZERO; G[r0] = g0; _put("Pelvis"); _put("Spine"); _put("L Thigh"); var foot := 0.09; var long: float = (L[ix["L Calf"]] as Transform3D).origin.length() + (L[ix["L Foot"]] as Transform3D).origin.length(); var top: float = (G[ix["L Thigh"]] as Transform3D).origin.y
+	g0.origin = Vector3(way * 0.035, long + foot - top - 0.012, 0); G[r0] = g0; _put("Pelvis"); _spin("Pelvis", Vector3.UP, way * 0.05)
+	for b in ["Spine", "Spine1", "Spine2"]: _aim(b, Vector3(-way * 0.02, 1.0, -0.03 + br))
+	_aim("Neck", Vector3(0, 1.0, 0.16)); var face := sin(clock * 0.23 + 1.0) * 0.5; _aim("Head", Vector3(0, 1.0, 0.10 + (0.28 if stance == 1 else 0.0))); _spin("Head", Vector3.UP, 0.0 if stance == 1 else face)
+	for s in [["L", 1.0], ["R", -1.0]]:
+		var n: String = s[0]; var m: float = s[1]
+		_limb(n + " Thigh", n + " Calf", n + " Foot", Vector3(m * 0.115, foot, 0.0 if m > 0 else 0.05), Vector3(m * 0.12, 0, 1), Vector3.DOWN); _put(n + " Foot"); var fi: int = ix[n + " Foot"]; var fg: Transform3D = G[fi]; fg.basis = Basis(Vector3.UP, m * 0.16) * skel.get_bone_global_rest(fi).basis; G[fi] = fg
+		_put(n + " Clavicle"); var sh: Vector3 = ((G[ix[n + " Clavicle"]] as Transform3D) * (L[ix[n + " UpperArm"]] as Transform3D)).origin; var to := sh + Vector3(m * 0.13, -0.52, 0.05); var pole := Vector3(m * 0.5, 0, -1); var end := Vector3(-m * 0.05, -1, 0.12)
+		if hails and m < 0: to = sh + Vector3(m * 0.30, 0.22 + 0.05 * sin(clock * 5.0), 0.34); pole = Vector3(m, -0.6, -0.2); end = Vector3(m * 0.1, 0.5 + 0.35 * sin(clock * 5.0), 0.7)
+		elif stance == 1 and m < 0: to = sh + Vector3(0.10, -0.20, 0.30); pole = Vector3(m * 0.6, -1, -0.2); end = Vector3(0.4, 0.55, 0.4)
+		elif stance == 2: to = sh + Vector3(m * 0.06, -0.44, 0.06); pole = Vector3(m, 0, -0.5); end = Vector3(-m * 0.7, -0.5, 0.4)
+		elif stance == 3: to = sh + Vector3(-m * 0.24, -0.24 - (0.04 if m > 0 else 0.0), 0.22 + (0.04 if m > 0 else 0.0)); pole = Vector3(m, -0.7, 0); end = Vector3(-m, 0.12, 0.1)
+		_limb(n + " UpperArm", n + " Forearm", n + " Hand", to, pole, end)
+	for i in G:
+		if i == r0: skel.set_bone_pose_position(i, g0.origin)
+		var pb: Basis = (G[P[i]] as Transform3D).basis if P[i] >= 0 else Basis(); skel.set_bone_pose_rotation(i, (pb.inverse() * (G[i] as Transform3D).basis).get_rotation_quaternion())
 func pose(d: float) -> void:
 	if not skel: return
+	if stands: _stand(); return
 	_st = lerpf(_st, steer, 1 - exp(-d * 9)); _sw = _sw.lerp(sway, 1 - exp(-d * 5)); look = lerpf(look, want_look, 1 - exp(-d * 6))
 	var sd := -1.0 if rides else 1.0                                   # which side the window is
 	var act := t_throw < 0.95; var reach := 1.0 if act else (0.45 if holding != "" and rides else 0.0); out = move_toward(out, reach, d * (9.0 if act else 2.2))
