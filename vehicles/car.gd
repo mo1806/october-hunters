@@ -58,6 +58,8 @@ var pull := 0.0              # bent steering
 var grip := 1.0              # changed by oil, water, nails
 var drag_extra := 0.0
 var power_cut := 1.0
+const Loss := preload("res://vehicles/loss.gd")
+var lost := Vector4.ZERO       # bumpers and mirrors, see loss.gd
 var dents: Array = []        # [place, radius, push, scrape]
 var mats: Array[ShaderMaterial] = []
 var body: Node3D
@@ -274,7 +276,7 @@ func _build(colour: Color, dirt: float) -> void:
 		var hz: float = spec.get("hz", 1.65) * (1.0 if front else 1.08); var k := pow(TAU * hz, 2) * load_ / 9.81
 		var n: Node3D = body.get_node_or_null(["FL", "FR", "RL", "RR"][i])
 		var x := Wheel.new(); x.at = Vector3(signf(w[0].x) * (absf(W[i][0].x) + absf(W[i ^ 1][0].x)) * 0.5, w[0].y, (W[i][0].z + W[i ^ 1][0].z) * 0.5); x.r = w[1]; x.front = front; x.k = k; x.c = 2.0 * sqrt(k * load_ / 9.81); x.rest = load_ / k; x.node = n; x.load = load_; wheels.append(x)
-	body_entered.connect(_touched); ray.exclude = [get_rid()]; ray.collision_mask = 1
+	Loss.fit(self); body_entered.connect(_touched); ray.exclude = [get_rid()]; ray.collision_mask = 1
 
 func _physics_process(d: float) -> void:
 	if remote: _follow(d); return
@@ -484,6 +486,7 @@ func hit(at: Vector3, dv: Vector3, who: Object = null) -> void:
 	var s := dv.length(); var into := global_basis.inverse() * dv
 	if tough: crashed.emit(s, at, who, dv); return
 	add_dent(skin(to_local(at), into, size) if absf(into.y) < s * 0.7 else to_local(at), into)
+	Loss.judge(self)
 	health = maxf(0.0, health - maxf(0.0, s - 1.5) * 0.020)
 	var l := to_local(at)
 	if l.z < -size.z * 0.25 and s > 3.0: pull = clampf(pull + signf(l.x) * s * 0.0011, -0.035, 0.035)
@@ -516,7 +519,7 @@ func _send_dents() -> void:
 		for q in dents:
 			if w.node and (q[0] as Vector3).distance_to(w.at) < 0.75 and q[2].length() > 0.16: w.node.rotation.z = 0.14 * signf(w.at.x)
 func repair() -> void:
-	dents.clear(); health = 1.0; pull = 0.0; grip = 1.0; drag_extra = 0.0; power_cut = 1.0; _send_dents()
+	lost = Vector4.ZERO; Loss.tell(self); dents.clear(); health = 1.0; pull = 0.0; grip = 1.0; drag_extra = 0.0; power_cut = 1.0; _send_dents()
 
 func put(t: Transform3D, v := 0.0) -> void:
 	global_transform = t; linear_velocity = -t.basis.z * v; angular_velocity = Vector3.ZERO; last_v = linear_velocity; hit_wait = 0.3; gear = 1; steer_now = 0.0
