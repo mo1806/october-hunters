@@ -17,5 +17,5 @@ K=$T/kit; mkdir -p $K/win/plain; cp -c ~/Games/tools/src/eng/bin/godot.windows.t
 cp ~/Games/tools/dl/templates/templates/windows_release_x86_64.exe $K/win/plain/OctoberHunters.exe; cp ~/Games/tools/dl/streamline/* $K/win/; cp ~/Games/tools/dl/templates/templates/android_release.apk $K/
 (cd $K; find . -type f) | pack engines $K
 if ! cmp -s $T/list $L; then cp $T/list $L; git add $L; git -c user.name="October Hunters" -c user.email="dev@localhost" commit -qm "Packs for the cloud builds" -- $L; fi
-rm -rf $T; git -c credential.helper= -c credential.helper="!$H auth git-credential" push -q https://github.com/$repo.git HEAD:main; echo "code sent"
+rm -rf $T; git -c http.postBuffer=209715200 -c credential.helper= -c credential.helper="!$H auth git-credential" push -q https://github.com/$repo.git HEAD:main; echo "code sent"
 [[ $2 == nobuild ]] || { $H workflow run build.yml -R $repo --ref main; echo "build started"; }
