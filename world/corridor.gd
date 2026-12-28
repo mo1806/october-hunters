@@ -36,7 +36,7 @@ func _ready() -> void:
 	W = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
 	for p: Array in W.route:
 		rs.append(0.0 if rt.is_empty() else rs[-1] + rt[-1].distance_to(Vector2(p[0], p[1]))); rt.append(Vector2(p[0], p[1]))
-	Places.room(self)
+	Homes.room(self); Places.room(self)
 	_sky()
 	for n in get_children():
 		if n is WorldEnvironment: n.environment.fog_sun_scatter = 0.06; n.environment.fog_density = 0.0006
@@ -432,26 +432,7 @@ func plaster(win: Vector2, fh := 3.2) -> ShaderMaterial:
 	return Build.shader("res://shaders/facade.gdshader", {"wall": Build.tex("concrete_wall_009_diff"), "wall_n": Build.tex("concrete_wall_009_nor"), "noise": noise, "tint": Color(1, 1, 1), "floor_h": fh, "win": win})
 
 func _houses() -> void:
-	var g := {}; var tints := [Color(0.92, 0.80, 0.62), Color(0.88, 0.72, 0.54), Color(0.84, 0.64, 0.46), Color(0.95, 0.90, 0.80), Color(0.82, 0.76, 0.66), Color(0.90, 0.84, 0.74)]
-	for b: Dictionary in W.infill:
-		var k := Vector2i(floori(b.p[0][0] / 260), floori(b.p[0][1] / 260))
-		if not g.has(k): g[k] = []
-		g[k].append(b)
-	var mats := [plaster(Vector2(0.38, 0.46)), plaster(Vector2(0.52, 0.50)), plaster(Vector2(0.44, 0.56))]; var tank: Array[Transform3D] = []; var i := 0
-	for k in g:
-		var st := start(); var rf := start(); i += 1
-		for b: Dictionary in g[k]:
-			var p: Array = ccw(b.p); var h: float = b.floors * 3.2; var c: Color = tints[rng.randi() % 6]
-			wall(st, p, h + 0.9, c); cap(rf, p, h)
-			var o := (v3(p[0]) + v3(p[2])) * 0.5; var e := (v3(p[1]) - v3(p[0])); var t := Transform3D(Basis(Vector3.UP, atan2(-e.z, e.x)), o); var w := e.length(); var d := v3(p[1]).distance_to(v3(p[2]))
-			bx(rf, t, Vector3(w * 0.22, h + 1.4, -d * 0.15), Vector3(3.6, 2.9, 4.4))
-			if rng.randf() < 0.7: tank.append(t * Transform3D(Basis.IDENTITY, Vector3(-w * 0.25, h + 0.9, d * rng.randf_range(-0.25, 0.25))))
-			if b.d < 230:   # balconies
-				for f in range(1, int(b.floors)):
-					for x in [-w * 0.27, w * 0.27]:
-						for z in [-1.0, 1.0]: bx(rf, t, Vector3(x, f * 3.2 + 0.42, z * (d * 0.5 + 0.55)), Vector3(3.2, 1.0, 1.1))
-		done(st, mats[i % 3]); done(rf, Build.pbr("concrete_wall_009", 2.4, [Color(0.95, 0.82, 0.66), Color(0.86, 0.74, 0.60)][i % 2]), 0, false)
-	spread(cyl(0.7, 0.7, 1.7, 14), Build.flat(Color(0.55, 0.58, 0.60), 0.5), tank, 0, 500, 260)
+	Homes.build(self)
 	# mapped buildings without a model of their own
 	var own := ["جالريا 40", "أركان بلازا مول", "Crown Plaza Hotel - West Cairo", "هايبر وان Hyper One", "Nile University", "Sheikh Zayed", "موبيل 1", "هيئة المجتمعات العمرانية الجديدة"]
 	for b: Dictionary in W.buildings:

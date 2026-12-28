@@ -34,14 +34,16 @@ static func run(w: Node3D) -> void:
 		var a := m.mesh.surface_get_arrays(0); var coloured: bool = a[Mesh.ARRAY_COLOR] != null and a[Mesh.ARRAY_COLOR].size() > 0; var mk := [m.material_override, coloured]
 		if not known.has(mk): known[mk] = look(m.material_override, coloured)
 		var q: Array = known[mk]; var b := m.global_transform * m.get_aabb(); var tang: bool = a[Mesh.ARRAY_TANGENT] != null and a[Mesh.ARRAY_TANGENT].size() > 0; var uv: bool = a[Mesh.ARRAY_TEX_UV] != null and a[Mesh.ARRAY_TEX_UV].size() > 0
-		for x in [Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]: a[x] = null
+		var uv2: bool = m.material_override is ShaderMaterial and m.material_override.shader.resource_path.contains("/home")   # their second UV says what each wall is
+		if not uv2: a[Mesh.ARRAY_TEX_UV2] = null
+		for x in [Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]: a[x] = null
 		if not a[Mesh.ARRAY_INDEX] or a[Mesh.ARRAY_INDEX].is_empty(): a[Mesh.ARRAY_INDEX] = PackedInt32Array(range(a[Mesh.ARRAY_VERTEX].size()))   # joined with a mesh that has a list of corners, one without it would silently not be drawn
 		if q[1] != null:
 			var c := PackedColorArray(); c.resize(a[Mesh.ARRAY_VERTEX].size()); c.fill(q[1] if m.material_override is StandardMaterial3D else (q[1] as Color).srgb_to_linear()); a[Mesh.ARRAY_COLOR] = c
 		var long := maxf(b.size.x, maxf(b.size.y, b.size.z)); var end := m.visibility_range_end
 		for z in [[5.0, 350.0], [18.0, 800.0], [40.0, 1500.0]]:   # small things stop where they are a few pixels
 			if long <= z[0]: end = z[1] if end == 0.0 else minf(end, z[1]); break
-		var base := [q[0], end, m.visibility_range_begin, m.cast_shadow, m.gi_mode, coloured, tang, uv]; was += 1
+		var base := [q[0], end, m.visibility_range_begin, m.cast_shadow, m.gi_mode, coloured, tang, uv, uv2]; was += 1
 		var pieces := {}
 		if b.size.x <= CELL and b.size.z <= CELL: var e := b.get_center(); pieces[Vector2i(floori(e.x / CELL), floori(e.z / CELL))] = a
 		else:   # cut by triangle
@@ -56,7 +58,7 @@ static func run(w: Node3D) -> void:
 					if not u.has(i): u[i] = from.size(); from.append(i)
 					idx.append(u[i])
 				var o := []; o.resize(Mesh.ARRAY_MAX); o[Mesh.ARRAY_INDEX] = idx
-				for x in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV]:
+				for x in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
 					if a[x] == null or a[x].size() == 0: continue
 					var z: Variant = a[x].duplicate(); z.resize(from.size())
 					for i in from.size(): z[i] = a[x][from[i]]

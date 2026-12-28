@@ -13,6 +13,11 @@ SIZE={'show':(34,20,7.5),'food':(20,13,5.4),'bank':(22,15,9),'fuel':(46,30,6),'s
 Wh,Bk='#f2f2ee','#101114'
 # s, off (+ left of the road), kind, Arabic, sign, board colour, letter colour, second colour
 P=[
+(293,-34,'gate','القرية السياحية السادسة','القرية السياحية السادسة\nTourist Village 6','#7d6a4c',Wh,'#e0cda8'),
+(2560,-150,'gate','فرست هايتس','First Heights\nفرست هايتس','#2c3038',Wh,'#e6e3dc'),
+(2780,-150,'gate','بريما هايتس','Prima Heights\nبريما هايتس','#4a3a2a',Wh,'#e8e2d6'),
+(4330,-92,'gate','حي الخمائل','الخمائل\nKHAMAYL','#7a3f22',Wh,'#e6c79c'),
+(4640,-92,'gate','حي الخمائل بوابة 2','الخمائل\nKHAMAYL','#7a3f22',Wh,'#e6c79c'),
 (128,56,'gate','مول العرب بوابة 1','Mall of Arabia\nGate 1','#2a2a2c',Wh,'#b8894a'),
 (480,134,'bank','البنك التجاري الدولي','CIB','#0b3f7a',Wh,'#f08a1c'),
 (556,139,'shop','مكتبات ألف','ألف Alef','#c4161c',Wh,'#2a2a2c'),

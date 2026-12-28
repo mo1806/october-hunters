@@ -92,6 +92,7 @@ func _all() -> void:
 			if e.length() > ax.length(): ax = e
 		for x in [-42.0, -14.0, 14.0, 42.0]: box(Transform3D(Basis(Vector3.UP, atan2(-ax.z, ax.x)), c) * Transform3D(Basis.IDENTITY, Vector3(x, 3, 0)), Vector3(2.4, 6, 5.5))
 	for b: Dictionary in D.buildings + D.infill:
+		if b.has("gone"): continue
 		if not _near(b.p[0][0], b.p[0][1], 170): continue
 		var f := PackedVector3Array()
 		for i in b.p.size():
