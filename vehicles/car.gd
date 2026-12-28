@@ -299,7 +299,7 @@ func _engine(d: float) -> void:
 	var r := ratio(gear); var road := absf(spin * r) * 60.0 / TAU
 	if gear > 0 and shift_wait == 0:
 		var est: float = maxf(speed, 0.0) / wheels[2].r
-		if est * ratio(gear) * 60 / TAU > red * 0.955 and gear < spec.gears.size() and road > red * 0.9: gear += 1; shift_wait = spec.get("shift", 0.22); shifted.emit()
+		if est * ratio(gear) * 60 / TAU > red * (0.84 if road > red * 0.985 else 0.955) and gear < spec.gears.size() and road > red * 0.9: gear += 1; shift_wait = spec.get("shift", 0.22); shifted.emit()
 		elif gear > 1 and est * ratio(gear - 1) * 60 / TAU < red * lerpf(0.50, 0.80, gas): gear -= 1; shift_wait = 0.14; shifted.emit()
 	var clutch := clampf(road / 1600.0, 0.0, 1.0); var target := maxf(lerpf(900.0 + gas * 2300.0, road, clutch), 900.0)
 	rpm = lerpf(rpm, clampf(target, 850.0, red * 1.03), 1.0 - exp(-d * 16.0))
