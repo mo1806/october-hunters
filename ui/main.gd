@@ -204,8 +204,9 @@ func _sign(v: Node, s: String, f: Callable, first := false, high := 92.0, about 
 	var b := _btn(v, s, f, first); b.custom_minimum_size.y = high * _k(); b.layout_direction = Control.LAYOUT_DIRECTION_LTR; b.alignment = HORIZONTAL_ALIGNMENT_RIGHT; b.text_direction = Control.TEXT_DIRECTION_RTL; b.add_theme_font_override("font", heavy); b.add_theme_font_size_override("font_size", int(high * 0.40 * _k()))
 	b.add_theme_stylebox_override("normal", _flat(Color("101d2deb"), 7, 1.5, Color("c2dae750"), 30)); b.add_theme_stylebox_override("hover", _flat(Color("24374d"), 7, 2, YELLOW, 30)); var fs := _flat(YELLOW, 7, 1.5, YELLOW, 30); fs.expand_margin_left = 23 * _k(); b.add_theme_stylebox_override("focus", fs)
 	if about != "":
-		var h := Label.new(); h.text = about; h.text_direction = Control.TEXT_DIRECTION_RTL; h.layout_direction = Control.LAYOUT_DIRECTION_LTR; h.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; h.add_theme_font_size_override("font_size", int(22 * _k())); h.add_theme_color_override("font_color", INK); b.add_child(h); h.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); h.offset_right = -30 * _k(); h.offset_top = -40 * _k(); h.offset_bottom = -4 * _k(); h.visible = false; fs.content_margin_bottom = 36 * _k(); fs.content_margin_top = 0
-		b.focus_entered.connect(func(): h.show(); b.add_theme_font_size_override("font_size", int(30 * _k()))); b.focus_exited.connect(func(): h.hide(); b.add_theme_font_size_override("font_size", int(high * 0.40 * _k())))
+		var h := Label.new(); h.text = about; h.text_direction = Control.TEXT_DIRECTION_RTL; h.layout_direction = Control.LAYOUT_DIRECTION_LTR; h.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; h.add_theme_font_size_override("font_size", int(22 * _k())); h.add_theme_color_override("font_color", INK); b.add_child(h); h.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); h.offset_right = -30 * _k(); h.offset_top = -44 * _k(); h.offset_bottom = -5 * _k(); h.visible = false; h.mouse_filter = Control.MOUSE_FILTER_IGNORE; fs.content_margin_bottom = 40 * _k(); fs.content_margin_top = 0
+		var rest: Array = [b.get_theme_stylebox("normal"), b.get_theme_stylebox("hover")]   # the place of the words comes from these two, not from the focus frame
+		b.focus_entered.connect(func(): h.show(); b.add_theme_font_size_override("font_size", int(29 * _k())); b.add_theme_stylebox_override("normal", fs); b.add_theme_stylebox_override("hover", fs)); b.focus_exited.connect(func(): h.hide(); b.add_theme_font_size_override("font_size", int(high * 0.40 * _k())); b.add_theme_stylebox_override("normal", rest[0]); b.add_theme_stylebox_override("hover", rest[1]))
 	var a := Label.new(); a.text = "←"; b.add_child(a); a.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE); a.offset_left = 28 * _k(); a.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; a.add_theme_font_size_override("font_size", int(high * 0.44 * _k())); a.add_theme_color_override("font_color", PALE)
 	b.focus_entered.connect(func(): a.add_theme_color_override("font_color", INK)); b.focus_exited.connect(func(): a.add_theme_color_override("font_color", PALE)); return b
 func _go_btn(v: Node, s: String, f: Callable, first := false) -> Button:   # the one yellow button that starts things
@@ -478,23 +479,59 @@ func _garage(back: Callable) -> void:
 	if who == 0:
 		var names := {"hoodie": "أبو كنيش", "sport": "كابتن", "tee": "روك", "white": "الحاج", "hijab": "الأبلة"}; var words := Person.LOOKS.map(func(x): return names[x])
 		for q in [["السواق", "look"], ["الراكب", "mate_look"]]: _row(v, q[0], words, Person.LOOKS.find(Prefs.d[q[1]]), func(i): Prefs.d[q[1]] = Person.LOOKS[i]; _preview(view[0]); net.update(), false, true)
-	# the row of cars
-	var sc := ScrollContainer.new(); sc.layout_direction = Control.LAYOUT_DIRECTION_RTL; sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; sc.follow_focus = true; _put(sc, 64, 800, _wide() - 128, 190); var row := HBoxContainer.new(); row.layout_direction = Control.LAYOUT_DIRECTION_RTL; sc.add_child(row)
+	# the row of cars: a drag moves it, a tap shows a car, the yellow button takes it
+	var sc := ScrollContainer.new(); sc.layout_direction = Control.LAYOUT_DIRECTION_RTL; sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; sc.scroll_deadzone = int(14 * _k()); _put(sc, 64, 800, _wide() - 128, 190); var row := HBoxContainer.new(); row.layout_direction = Control.LAYOUT_DIRECTION_RTL; row.mouse_filter = Control.MOUSE_FILTER_PASS; sc.add_child(row)
+	var glass := Prefs.phone_like(); var cards := {}; var names_ := {}; var get_ := Button.new(); get_.focus_mode = Control.FOCUS_NONE
+	var paint_card := func(id: String) -> void:
+		var on: bool = id == view[0]; cards[id].add_theme_stylebox_override("normal", _flat(YELLOW if on else Color(0.30, 0.34, 0.41, 0.94), 10, 4, INK if on else PALE if id == Prefs.d[key] else Color(1, 1, 1, 0.10), 6, 4)); names_[id].add_theme_color_override("font_color", INK if on else PALE)
+	var word := func() -> void:   # what the yellow button does with the car on show
+		var id: String = view[0]; var can: bool = Wallet.has(id) or Wallet.coins >= Wallet.price(id); get_.text = "سوق دي" if id == Prefs.d[key] else "خدها" if Wallet.has(id) else ("متأكد؟ اشتري بـ %s" if ask[0] == id else "اشتري بـ %s") % _n(Wallet.price(id)) if can else "ناقصك %s" % _n(Wallet.price(id) - Wallet.coins); get_.modulate.a = 1.0 if can else 0.6
+	var show_it := func(id: String, slide: bool) -> void:
+		if not is_instance_valid(sc): return
+		var old: String = view[0]; view[0] = id; ask[0] = ""; paint_card.call(old); paint_card.call(id); tell.call(); word.call()
+		if old != id: _tick(); _preview(id)
+		var c: Control = cards[id]; var to := clampf(c.position.x + c.size.x * 0.5 - sc.size.x * 0.5, 0.0, maxf(0.0, row.size.x - sc.size.x))   # into the middle of the row
+		if slide: create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_property(sc, "scroll_horizontal", int(to), 0.25)
+		else: sc.scroll_horizontal = int(to)
+	var take := func() -> void:
+		var id: String = view[0]; _click()
+		if not Wallet.has(id):
+			if Wallet.coins < Wallet.price(id): sub.text = "محتاج %s كوينز كمان. اكسب سباقات وغرّز أكتر" % _n(Wallet.price(id) - Wallet.coins); return
+			if ask[0] != id: ask[0] = id; sub.text = "تشتريها بـ %s كوينز؟ دوس تاني عشان تأكد" % _n(Wallet.price(id)); word.call(); return
+			Wallet.buy(id)
+		Prefs.d[key] = id; Prefs.save(); net.update(); leave.call()
+	var step := func(n: int) -> void:
+		var id: String = ids[clampi(ids.find(view[0]) + n, 0, ids.size() - 1)]
+		if glass: show_it.call(id, true)
+		else: cards[id].grab_focus()
 	for id: String in ids:
-		var b := Button.new(); b.custom_minimum_size = Vector2(244, 178) * _k(); b.clip_contents = true; b.add_theme_stylebox_override("normal", _flat(Color(0.30, 0.34, 0.41, 0.94), 10, 4, PALE if id == mine else Color(1, 1, 1, 0.10), 6, 4)); b.add_theme_stylebox_override("hover", _flat(Color(0.42, 0.47, 0.55, 0.95), 10, 4, PALE, 6, 4)); b.add_theme_stylebox_override("focus", _flat(YELLOW, 10, 4, INK, 6, 4)); row.add_child(b)
+		var b := Button.new(); b.custom_minimum_size = Vector2(244, 178) * _k(); b.clip_contents = true; b.mouse_filter = Control.MOUSE_FILTER_PASS; b.focus_mode = Control.FOCUS_NONE if glass else Control.FOCUS_ALL; cards[id] = b; b.add_theme_stylebox_override("hover", _flat(Color(0.42, 0.47, 0.55, 0.95), 10, 4, PALE, 6, 4)); b.add_theme_stylebox_override("focus", _flat(YELLOW, 10, 4, INK, 6, 4)); row.add_child(b)
 		var im := TextureRect.new(); im.layout_direction = Control.LAYOUT_DIRECTION_LTR; im.texture = load("res://assets/ui/cars/%s.webp" % id); im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; im.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; im.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(im); im.position = Vector2(6, 4) * _k(); im.size = Vector2(232, 130) * _k()
-		var l := _text(b, (Garage.SPECS[id].title as String).replace("ميتسوبيشي ", "").replace("بي إم دبليو", "بي إم"), 21, PALE, true); l.position = Vector2(4, 134) * _k(); l.size = Vector2(236, 38) * _k(); l.clip_text = true; l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.focus_entered.connect(func(): _tick(); l.add_theme_color_override("font_color", INK); view[0] = id; tell.call(); _preview(id)); b.focus_exited.connect(func(): l.add_theme_color_override("font_color", PALE))
-		b.pressed.connect(func():
-			_click()
-			if not Wallet.has(id):
-				if Wallet.coins < Wallet.price(id): sub.text = "محتاج %s كوينز كمان. اكسب سباقات وغرّز أكتر" % _n(Wallet.price(id) - Wallet.coins); return
-				if ask[0] != id: ask[0] = id; sub.text = "تشتريها بـ %s كوينز؟ دوس تاني عشان تأكد" % _n(Wallet.price(id)); return
-				Wallet.buy(id)
-			Prefs.d[key] = id; Prefs.save(); net.update(); leave.call())
+		var l := _text(b, (Garage.SPECS[id].title as String).replace("ميتسوبيشي ", "").replace("بي إم دبليو", "بي إم"), 21, PALE, true); l.position = Vector2(4, 134) * _k(); l.size = Vector2(236, 38) * _k(); l.clip_text = true; l.mouse_filter = Control.MOUSE_FILTER_IGNORE; names_[id] = l
+		b.focus_entered.connect(func(): show_it.call(id, true)); b.pressed.connect(func():
+			if not glass and not Input.is_action_pressed("ui_accept"): return   # the mouse only looks; Enter and A take
+			if glass: show_it.call(id, true)
+			else: take.call())
 		if not Wallet.has(id): im.modulate = Color(0.62, 0.65, 0.70); var pl := _text(b, _n(Wallet.price(id)), 22, INK, true, true); pl.add_theme_stylebox_override("normal", _flat(YELLOW if Wallet.coins >= Wallet.price(id) else PALE.darkened(0.2), 6, 0, PALE, 8, 0)); pl.position = Vector2(8, 8) * _k(); pl.size = Vector2(96, 34) * _k(); pl.mouse_filter = Control.MOUSE_FILTER_IGNORE; pl.text_direction = Control.TEXT_DIRECTION_LTR
-		if id == mine: b.grab_focus.call_deferred()
-	_coins(); tell.call(); _hints([["← →", "عربية تانية"], ["Enter", "خدها"], ["↑", "اللون واللبس"], ["Esc", "رجوع"]])
+		paint_card.call(id)
+	# the car itself: a swipe over it goes to the next one, the arrows too
+	var pad := Control.new(); _put(pad, -1, 130, _wide() - 64 - 660 - 20, 650); page.move_child(pad, 1); var from := [-1.0]
+	pad.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed: from[0] = e.position.x
+			elif from[0] >= 0.0:
+				var way: float = e.position.x - from[0]; from[0] = -1.0
+				if absf(way) > 70 * _k(): step.call(1 if way > 0 else -1))   # the row runs from right to left: what comes next waits on the left
+	for q in [["‹", 1, -40.0], ["›", -1, -(_wide() - 64 - 660 - 20 - 116)]]:
+		var a := Button.new(); a.text = q[0]; a.focus_mode = Control.FOCUS_NONE; a.add_theme_font_override("font", heavy); a.add_theme_font_size_override("font_size", int(72 * _k())); a.add_theme_stylebox_override("normal", _flat(Color(0.063, 0.114, 0.176, 0.80), 12, 2, Color(1, 1, 1, 0.25), 8, 0)); a.pressed.connect(func(): step.call(q[1])); _put(a, q[2], 400, 96, 130)
+	get_.add_theme_font_override("font", heavy); get_.add_theme_font_size_override("font_size", int(34 * _k())); for q in ["normal", "hover", "pressed"]: get_.add_theme_stylebox_override(q, _flat(YELLOW if q == "normal" else YELLOW.lightened(0.25), 10, 0, INK, 20, 6))
+	for q in ["font_color", "font_hover_color", "font_pressed_color"]: get_.add_theme_color_override(q, INK)
+	get_.pressed.connect(take); _put(get_, -64, 694, 460, 88)
+	_coins(); tell.call(); word.call(); _hints([["← →", "عربية تانية"], ["Enter", "خدها"], ["↑", "اللون واللبس"], ["Esc", "رجوع"]])
+	await get_tree().process_frame; await get_tree().process_frame   # the row knows its width now
+	if not is_instance_valid(sc) or not sc.is_inside_tree(): return
+	show_it.call(view[0], false)
+	if not glass: cards[view[0]].grab_focus()
 # ---------- settings ----------
 func _settings(tab := 0) -> void:
 	_page(0.62, "set"); _head("الإعدادات", func(): Prefs.save(); _menu()); var ap := func() -> void: Prefs.apply(world, get_viewport())

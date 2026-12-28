@@ -15,7 +15,9 @@ func _ready() -> void:
 		for k in shots:
 			if shots[k] is Array: c.position = shots[k][0]; c.look_at(shots[k][1])
 			else: c.position = shots[k] * (1.0 if one else maxf(big.z, big.y * 2.7) / 4.4 * 1.13); c.look_at(Vector3(0, big.y * 0.45, 0))
-			for i in 8: await RenderingServer.frame_post_draw
+			for i in 8:
+				await get_tree().process_frame
+				if not DisplayServer.window_can_draw(): RenderingServer.force_draw(false)
 			var g := v.get_texture().get_image()
 			if one: g.save_png("user://ca_%s_%s.png" % [id, k])
 			else: g.resize(320, 180, Image.INTERPOLATE_LANCZOS); g.save_webp("res://assets/ui/cars/%s.webp" % id, true, 0.88)

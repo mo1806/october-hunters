@@ -39,6 +39,8 @@ lc200=c(brand='toyota',up=(50,44,38),low=(162,142,112),ins=(88,54,30),insk=6,sea
 trackhawk=c(brand='jeep',up=(28,28,30),low=(34,33,34),ins=(66,68,72),insk=7,seat=(32,31,32),seat2=(112,16,20),seatk=10,roof=(48,47,48),dial='big',radio='nav',lit=(255,60,45),clim='digital',vent='rect',r=.19,gear='auto',stack='slope',hb='button'),
 amggt=c(brand='mercedes',up=(28,28,30),low=(34,33,34),ins=(70,72,76),insk=7,seat=(32,31,32),seat2=(120,18,20),seatk=10,roof=(52,51,52),hood='low',dial='twin',radio='tablet',lit=(230,235,245),clim='digital',vent='round',r=.18,gear='sport',stack='slope',hb='button',bucket=1),
 elantra=c(brand='hyundai',up=(40,40,43),low=(150,138,120),ins=(136,139,144),insk=8,seat=(158,146,126),seat2=(138,126,106),seatk=2,roof=(188,182,168),hood='twin',dial='twin',radio='din2',lit=(90,170,255),clim='digital',vent='slim',gear='auto',stack='slope',toy=['fresh']),
+elantrahd=c(brand='hyundai',up=(58,58,60),low=(166,154,134),ins=(112,80,50),insk=6,seat=(160,148,128),seat2=(142,130,110),seatk=2,roof=(192,186,172),hood='arch',dial='twin',radio='din2',lit=(110,200,130),clim='knob3',vent='rect',spokes=4,gear='man',toy=['tissue','beads']),
+jact5=c(brand='jac',up=(34,34,37),low=(40,40,44),ins=(140,143,148),insk=8,seat=(38,38,42),seat2=(120,50,18),seatk=1,roof=(168,165,158),hood='twin',dial='twin',radio='tablet',lit=(235,240,250),clim='digital',vent='rect',gear='auto',stack='slope',toy=['fresh']),
 xlv=c(brand='ssangyong',up=(32,32,35),low=(38,38,42),ins=(18,18,20),insk=5,seat=(38,38,42),seat2=(96,24,26),seatk=1,roof=(170,166,158),hood='twin',dial='twin',radio='nav',lit=(255,70,50),clim='digital',vent='rect',r=.184,gear='auto',stack='slope'),
 )
 for k in ('cerato','carens'): C[k]['pillar']=.055

@@ -35,6 +35,7 @@ const SPECS := {
 	"sunny16": {"title": "نيسان صني N16", "mass": 1110.0, "torque": 178.0, "redline": 6500.0, "gears": [3.33, 1.96, 1.29, 0.98, 0.78], "final": 4.3, "drive": "fwd", "mu": 1.10, "brake": 10.3, "front": 0.61, "cg": 0.50, "cda": 0.66, "hz": 1.6, "sound": "four", "price": 1},
 	"sunny17": {"roof": 1.13, "title": "نيسان صني N17", "mass": 1070.0, "torque": 182.0, "redline": 6500.0, "gears": [3.73, 2.05, 1.39, 1.03, 0.82], "final": 4.2, "drive": "fwd", "mu": 1.11, "brake": 10.5, "front": 0.61, "cg": 0.51, "cda": 0.64, "hz": 1.6, "sound": "four", "price": 2},
 	"elantra": {"title": "هيونداي النترا MD 2016", "mass": 1225.0, "torque": 200.0, "redline": 6800.0, "gears": [3.77, 2.05, 1.37, 1.04, 0.84, 0.69], "final": 4.2, "drive": "fwd", "mu": 1.13, "brake": 10.7, "front": 0.61, "cg": 0.49, "cda": 0.60, "hz": 1.7, "sound": "four", "price": 2},
+	"jact5": {"roof": 1.05, "title": "جاك T5", "mass": 1325.0, "torque": 225.0, "redline": 6000.0, "gears": [3.92, 2.30, 1.52, 1.13, 0.86, 0.69], "final": 4.4, "drive": "fwd", "mu": 1.10, "brake": 10.5, "front": 0.59, "cg": 0.56, "cda": 0.78, "hz": 1.6, "sound": "four", "price": 2},
 	"xlv": {"roof": 1.12, "title": "تيفولي XLV 2018", "mass": 1405.0, "torque": 212.0, "redline": 6300.0, "gears": [4.04, 2.37, 1.56, 1.16, 0.85, 0.67], "final": 4.2, "drive": "fwd", "mu": 1.10, "brake": 10.5, "front": 0.59, "cg": 0.56, "cda": 0.80, "hz": 1.6, "sound": "four", "price": 2},
 }
 # work vehicles: driven only in their own kind of race, never bought. closed = nobody is seen through the glass, no cabin
@@ -92,6 +93,7 @@ const TRAFFIC := {
 	"hiace": {"mass": 1700.0, "w": 5, "v": 23.0, "paints": [Color(0.75, 0.75, 0.73)], "stops": true},
 	"sunny16": {"driver": true, "mass": 1140.0, "w": 5, "v": 22.0, "paints": [Color(0.62, 0.63, 0.64), Color(0.75, 0.75, 0.74), Color(0.02, 0.06, 0.22), Color(0.35, 0.02, 0.02)]},
 	"sunny17": {"roof": 1.13, "driver": true, "mass": 1100.0, "w": 5, "v": 23.0, "paints": [Color(0.75, 0.75, 0.74), Color(0.45, 0.46, 0.48), Color(0.03, 0.03, 0.035), Color(0.33, 0.015, 0.02)]},
+	"jact5": {"roof": 1.05, "driver": true, "mass": 1360.0, "w": 2, "v": 24.0, "paints": [Color(0.75, 0.75, 0.74), Color(0.45, 0.46, 0.48), Color(0.55, 0.12, 0.01)]},
 	"logan": {"driver": true, "mass": 1080.0, "w": 5, "v": 22.0, "paints": [Color(0.75, 0.75, 0.74), Color(0.40, 0.41, 0.43), Color(0.30, 0.015, 0.02), Color(0.03, 0.03, 0.035), Color(0.55, 0.50, 0.40)]},
 	"corolla80": {"driver": true, "mass": 930.0, "w": 1, "v": 18.0, "paints": [Color(0.75, 0.75, 0.72), Color(0.30, 0.02, 0.02), Color(0.45, 0.42, 0.30)]},
 	"passatb3": {"roof": 1.0, "driver": true, "mass": 1250.0, "w": 1, "v": 23.0, "paints": [Color(0.1, 0.1, 0.2)]},
