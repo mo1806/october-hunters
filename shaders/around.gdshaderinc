@@ -28,4 +28,26 @@ vec4 around_(vec3 p, vec3 r) {
 	float b = 1.0 - smoothstep(0.80, 1.0, y1); c = mix(c, vec3(0.66, 0.60, 0.50), b); o = max(o, b);
 	return vec4(c, o * (1.0 - smoothstep(200.0, 600.0, t2) * 0.5));
 }
-vec4 around(vec3 p, vec3 r) { vec4 a = around_(p, r); a.rgb *= mix(mix(1.0, 0.55, wet), 0.045, night); return a; }
+uniform bool studio = false;
+vec4 around(vec3 p, vec3 r) {
+	if (studio) {
+		// Reflected light banks on the walls and roof of the bay, in vehicle space.
+		vec2 d = vec2(6.0) - sign(r.xz) * p.xz;
+		vec2 t = d / max(abs(r.xz), vec2(.001));
+		float wall = min(t.x, t.y);
+		float ceiling = (4.9-p.y)/max(.001,r.y);
+		vec3 q = p + r*min(wall,ceiling);
+		vec3 lit = mix(vec3(.022,.029,.04),vec3(.16,.2,.24),smoothstep(-.2, .6, r.y));
+		if(ceiling < wall){
+			vec2 uv=abs(q.xz);
+			float bar = 1.-smoothstep(.13,.21,abs(uv.x-1.75));
+			bar += 1.-smoothstep(.09,.16,abs(uv.x-2.18));
+			lit += vec3(3.6,4.,4.5)*bar*(1.-smoothstep(3.0,3.4,uv.y));
+		} else {
+			lit += vec3(2.7,3.1,3.6)*(1.-smoothstep(.06,.13,abs(q.y-3.25)));
+			lit += vec3(1.4,.62,.09)*(1.-smoothstep(.03,.08,abs(q.y-1.85)));
+		}
+		return vec4(lit,.89);
+	}
+	vec4 a = around_(p, r);
+	a.rgb *= mix(vec3(.52,.57,.61),vec3(.81,.87,.96),smoothstep(-.12,.28,r.y)); a.rgb *= mix(mix(1.0, 0.55, wet), 0.045, night); return a; }

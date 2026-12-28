@@ -39,7 +39,7 @@ func begin(m: Node) -> void:
 	cabin = Cabin.new(); cars.cerato.node.add_child(cabin); cabin.build(cars.cerato.node, "cerato")
 	egg.mesh = Items.mesh_of("egg"); egg.material_override = Items.mat_of("egg"); egg.scale = Vector3.ONE * 1.5; world.add_child(egg); egg.visible = false
 	for n in world.get_children():
-		if n is DirectionalLight3D and n.layers != 1 << 19: sun = n; kept = [n.light_color, n.light_energy]; break
+		if n is DirectionalLight3D and Weather.is_sun(n): sun = n; kept = [n.light_color, n.light_energy]; break
 	song.stream = Voice.sound("intro"); song.bus = "Music"; add_child(song); song.play()
 	cam.make_current(); cam.near = 0.05
 func fix(c: Control, ax: float, ay: float, x: float, y: float, w: float, h: float) -> void:   # design pixels from an anchor

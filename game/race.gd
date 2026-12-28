@@ -1,6 +1,7 @@
 class_name Race extends Node3D
 # One race on the corridor: grid, countdown, rules, scoring, results. `setup` gives the world and who takes part.
 signal over
+var drive
 var START := 135.0              # metres along the whole road, set from the chosen stretch
 var FINISH := 5790.0
 var stretch := {}
@@ -29,11 +30,23 @@ var fare: Fare                  # the microbus job
 
 func from() -> float: return START - 135.0 + cfg.get("from", 135.0)   # the checks may begin further along
 func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
-	world = w; cfg = cfg_; net = net_; rng.seed = cfg.get("seed", 1); stretch = world.STAGES[clampi(cfg.get("stage", 0), 0, world.STAGES.size() - 1)]; START = stretch.a; FINISH = stretch.b; lane = world.lane(); add_child(traffic); traffic.remote = net != null and not net.host; traffic.setup(world, cfg.get("traffic", 70), rng.randi())
-	tough = not cfg.get("damage", true); Npc.tough = tough; add_child(items); items.race = self; items.setup(rng.randi(), not cfg.get("fare", false)); var me := 0; var cops := 0
+	world = w; cfg = cfg_; net = net_; rng.seed = cfg.get("seed", 1); stretch = world.STAGES[clampi(cfg.get("stage", 0), 0, world.STAGES.size() - 1)]
+	if cfg.get("preview",false):
+		stretch = {"name":"شروق في زايد","a":7065.2,"b":7365.2,"from":"زايد","to":"نهاية التجربة"}
+	if cfg.has("route"): stretch=cfg.route
+	START = stretch.a; FINISH = stretch.b; lane = world.lane(); add_child(traffic); traffic.remote = net != null and not net.host; traffic.setup(world, cfg.get("traffic", 70), rng.randi())
+	tough = not cfg.get("damage", true); Npc.tough = tough; add_child(items); items.race = self; items.setup(rng.randi(), not cfg.get("fare", false) and not cfg.get("roam",false)); var me := 0; var cops := 0
 	for i in list.size():
 		var q: Dictionary = list[i]; var r := Racer.new(); racers.append(r); r.name = q.name; r.human = q.human; r.peer = q.get("peer", 1); r.local = net == null or (r.peer == net.id if r.human else net.host); r.bot_mate = q.get("mate", false); r.info = q; r.cop = q.get("cop", false); var looks := Person.LOOKS; var mine: String = q.get("look", looks[(i * 2 + cfg.get("seed", 1)) % 5]); var his: String = q.get("mate_look", looks[(i * 2 + 1 + cfg.get("seed", 1)) % 5]) if r.bot_mate or q.has("mate_look") else ""
 		var c := Car.make(q.car, Garage.PAINTS[q.paint], 0.12 if r.human else 0.3); c.name = "racer%d" % i; c.tough = tough; c.easy = r.human and Prefs.d.handling == 0 and not cfg.get("auto", false); r.car = c; add_child(c); c.suit(Garage.trim(q.get("trim"))); c.crew(mine if looks.has(mine) else looks[0], his if looks.has(his) or his == "" else looks[1]); c.remote = not r.local; r.off = lane.lane_off(1 + i % 2) if list.size() > 1 else -1.8; r.s = from() - (i / 2) * 7.5 - (i % 2) * 3.0; r.place = i + 1
+		if q.has("tuning"):
+			var a=q.tuning
+			c.spec=c.spec.duplicate(true)
+			c.spec.torque*= (1.20 if a[0] else 1.)*(1.03 if a[3] else 1.)*(.76+.0024*q.get("condition",100))
+			if a[1]: c.spec.final*=1.085; c.spec.shift=.115
+			if a[2]:
+				for wheel in c.wheels: wheel.k*=1.24; wheel.rest/=1.24; wheel.c*=1.16
+			if a[3]: c.set_meta("sports_pipe",true)
 		if r.cop: r.s = from() - 78.0 - 9.0 * cops; r.off = lane.lane_off(cops % 4); cops += 1
 		c.put(lane.frame(r.s, r.off)); c.position.y += 0.02; c.crashed.connect(_crash.bind(r)); traffic.racers.append(c); traffic.place[c] = [r.s, r.off]
 		if r.human: traffic.humans.append(c)
@@ -60,10 +73,16 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	_views(shown)
 	for r in racers:
 		var v := Voice.new(); v.car = r.car; v.mine = shown.has(r); r.car.add_child(v); voices[r] = v; _dress(r)
-	if shown.size(): film = Replay.new(); add_child(film); film.begin(self, racers.find(shown[0])); film.set_process(false)
+	if shown.size() and not cfg.get("roam",false): film = Replay.new(); add_child(film); film.begin(self, racers.find(shown[0])); film.set_process(false)
 	if cfg.get("fare", false): fare = Fare.new(); add_child(fare); fare.begin(self, racers[0])
 	if cfg.get("radar", true): var rad := Radar.new(); rad.race = self; add_child(rad)
-	traffic.passed.connect(_near); traffic.begin(); _arch(START + 5.0, "البداية", stretch.from); _arch(FINISH, "النهاية", stretch.to)
+	traffic.passed.connect(_near); traffic.begin()
+	if cfg.get("cinema",false) and shown.size()==1:
+		drive=preload("res://visual/drive.gd").new()
+		add_child(drive)
+		drive.start(self)
+	if cfg.get("roam",false): return
+	_arch(START + 5.0, "البداية", stretch.from); _arch(FINISH, "النهاية", stretch.to)
 func _arch(s: float, big: String, small: String) -> void:   # inflatable-looking gate and a chequered line on the asphalt
 	var f := lane.frame(s); var g := Node3D.new(); add_child(g); g.global_transform = f; g.position.y -= 0.10; var red := Build.flat(Color(0.45, 0.01, 0.012), 0.45); var dark := Build.flat(Color(0.02, 0.02, 0.024), 0.5)
 	for q in [[Vector3(-9.1, 3.3, 0), Vector3(1.0, 6.6, 1.0), red], [Vector3(9.1, 3.3, 0), Vector3(1.0, 6.6, 1.0), red], [Vector3(0, 7.2, 0), Vector3(19.2, 1.9, 1.0), dark]]:
@@ -145,7 +164,7 @@ func _physics_process(d: float) -> void:
 			if r.combo_t <= 0: r.combo = 0
 		if state == "go" and r.time == 0:
 			if r.s >= FINISH and r.cop: r.time = 9999.0
-			elif r.s >= FINISH: _finish(r, clock)
+			elif r.s >= FINISH and not cfg.get("roam",false): _finish(r, clock)
 			if over_ < -4 or over_ > 30 or absf(r.off) > 260: reset(r)
 			if c.global_basis.y.y < 0.3 and c.linear_velocity.length() < 2.5: r.stuck += d * 2
 			elif r.human and c.speed > 3: r.stuck = 0.0
@@ -158,6 +177,7 @@ func _physics_process(d: float) -> void:
 # off the road or driving against the traffic: three seconds to put it right, then back on the road
 const PATIENCE := 3.0
 func _astray(r: Racer, d: float) -> void:
+	if cfg.get("roam",false): return
 	var c := r.car; var along := c.linear_velocity.dot(lane.dir(r.s)); var out := absf(r.off) > 8.2; var against := along < -3.0
 	if state != "go" or r.time > 0 or not (out or against): r.away = 0.0; r.why = ""; return
 	r.away += d; r.why = "out" if out else "against"

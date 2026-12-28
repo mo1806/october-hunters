@@ -131,11 +131,12 @@ func _step(quick: bool) -> void:
 			var g: Node = going[0]
 			if g.get_child_count(): g.get_child(-1).free()
 			else: g.queue_free(); going.pop_front()
+var showcase:=false
 var beat := 0
 func _process(_d: float) -> void:
 	if hold or rt.is_empty(): return
 	_step(false); beat += 1
-	if beat % 20: return
+	if showcase or beat % 20: return
 	wanted.clear(); var c := get_viewport().get_camera_3d(); var see: Array = eyes.duplicate()
 	for p in Npc.eyes: see.append(p)
 	if see.is_empty() and c: see.append(c.global_position)

@@ -133,8 +133,18 @@ func _think(n: Npc, row: Array, i: int, d: float) -> void:
 	var v0 := n.want
 	n.stop_in -= d
 	if n.stop_in < 0.0:   # the microbus sees a passenger
-		n.stop_for += d; v0 = 0.01; n.acc = -4.5 if n.v > 0.3 else 0.0; n.v = n.v if n.v > 0.3 else 0.0
-		if n.stop_for > 6.5: n.stop_for = 0.0; n.stop_in = rng.randf_range(15, 50)
+		n.stop_for += d
+		n.acc = -5.8 if n.v > .3 else 0.
+		if n.v<=.3:
+			n.v=0.
+			if not n.unloading:
+				n.unloading=true
+				n.stop_for=.01
+				if _sees(n.global_position)<135: _passengers(n)
+			if n.stop_for>3.9:
+				n.stop_for=0.
+				n.unloading=false
+				n.stop_in=rng.randf_range(15,50)
 		return
 	var star := 2.2 + maxf(0.0, n.v * 1.05 + n.v * (n.v - lv) / (2.0 * sqrt(1.7 * 2.6)))
 	n.acc = clampf(1.7 * (1.0 - pow(n.v / v0, 4) - pow(star / maxf(gap, 0.3), 2)), -8.5, 1.7)
@@ -208,3 +218,23 @@ func _follow(d: float) -> void:
 		if e.w < 0: e = -e
 		n.angular_velocity = Vector3(e.x, e.y, e.z) * 2.0 * 7.0
 		_watch(n)
+
+func _passengers(n:Npc):
+	for j in 2:
+		var guest=Person.make(Person.LOOKS[(n.index+j)%5],false)
+		guest.stands=true
+		guest.walking=true
+		guest.stance=0
+		add_child(guest)
+		guest.global_transform=n.global_transform*Transform3D(Basis(Vector3.UP,PI*.5),Vector3(n.size.x*.44,.19,.1))
+		guest.hide()
+		var path=create_tween().bind_node(guest)
+		path.tween_interval(.18+.83*j)
+		path.tween_callback(guest.show)
+		path.tween_property(guest,"global_position",n.to_global(Vector3(n.size.x*.5+.49,.02,.1)),.41)
+		path.tween_property(guest,"global_position",n.to_global(Vector3(2.13,.02,.59-1.06*j)),.82)
+		path.tween_property(guest,"rotation:y",n.rotation.y+(PI if j else 0),.29)
+		path.tween_property(guest,"global_position",n.to_global(Vector3(2.13,.02,6.-12.*j)),4.3)
+		path.tween_callback(func(): guest.walking=false)
+		path.tween_interval(4.)
+		path.tween_callback(guest.queue_free)

@@ -1,7 +1,7 @@
 class_name Weather extends Node3D
 # Day, night, fog and rain. Two numbers every shader can read (`night`, `wet`), the sky, the sun and the haze, and what only exists then:
 # street lamps, lamps of the cars, falling rain.
-const NAMES := ["نهار", "ليل", "شبورة", "مطر", "ليل ومطر"]
+const NAMES := ["نهار", "ليل", "شبورة", "مطر", "ليل ومطر", "شروق"]
 const IN := 1 << 1               # what is inside a car: street and car lamps have no shadows, so they would shine through the roof
 const OUT := 0xFFFFFFFF & ~IN
 static var kind := 0
@@ -9,23 +9,45 @@ static var night := 0.0
 static var wet := 0.0
 static var now: Weather
 static var day := {}            # how the world looks by day, read once
+# The mirror has a dedicated sun on layer 20. Fill light stays on both cameras.
+static func is_sun(n: DirectionalLight3D) -> bool:
+	return n.layers != 1 << 19 and n.name != &"DawnFill"
 static func grip() -> float: return 0.86 if wet > 0.0 else 1.0
 # called for every level change and every race: the world, and which weather
 static func apply(w: Node3D, k: int) -> void:
-	kind = clampi(k, 0, 4); night = float(kind in [1, 4]); wet = float(kind in [3, 4]); RenderingServer.global_shader_parameter_set("night", night); RenderingServer.global_shader_parameter_set("wet", wet)
+	kind = clampi(k, 0, NAMES.size()-1); night = float(kind in [1, 4]); wet = float(kind in [3, 4]); RenderingServer.global_shader_parameter_set("night", night); RenderingServer.global_shader_parameter_set("wet", wet)
 	var e: Environment; var sun: DirectionalLight3D; var probe: ReflectionProbe
 	for n in w.get_children():
 		if n is WorldEnvironment: e = n.environment
-		elif n is DirectionalLight3D and n.layers != 1 << 19: sun = n
+		elif n is DirectionalLight3D and Weather.is_sun(n): sun = n
 		elif n is ReflectionProbe: probe = n
 	if not e or not sun: return
-	if day.is_empty(): day = {"sun": sun.light_energy, "col": sun.light_color, "fog": e.fog_density, "fogc": e.fog_light_color, "sat": e.adjustment_saturation, "con": e.adjustment_contrast, "aer": e.fog_aerial_perspective, "sky": e.fog_sky_affect, "scat": e.fog_sun_scatter, "glow": e.glow_intensity, "bloom": e.glow_bloom, "turn": sun.transform}
+	if day.is_empty(): day = {"sun": sun.light_energy, "col": sun.light_color, "fog": e.fog_density, "fogc": e.fog_light_color, "sat": e.adjustment_saturation, "con": e.adjustment_contrast, "aer": e.fog_aerial_perspective, "sky": e.fog_sky_affect, "scat": e.fog_sun_scatter, "glow": e.glow_intensity, "bloom": e.glow_bloom, "turn": sun.transform, "rotation": e.sky_rotation}
 	var v: Dictionary = [
 		{},
 		{"sun": 0.16, "col": Color(0.55, 0.66, 1.0), "fog": 0.0011, "fogc": Color(0.050, 0.042, 0.038), "aer": 0.0, "sky": 0.0, "scat": 0.0, "glow": 0.7, "bloom": 0.06, "sat": 1.05},
 		{"sun": 1.1, "col": Color(1.0, 0.95, 0.88), "fog": 0.0125, "fogc": Color(0.66, 0.66, 0.65), "aer": 0.0, "sky": 0.97, "scat": 0.10, "sat": 0.88, "con": 1.02},
 		{"sun": 0.75, "col": Color(0.86, 0.92, 1.0), "fog": 0.0030, "fogc": Color(0.42, 0.45, 0.48), "aer": 0.0, "sky": 0.45, "scat": 0.0, "sat": 0.92, "con": 1.08},
-		{"sun": 0.07, "col": Color(0.55, 0.66, 1.0), "fog": 0.0032, "fogc": Color(0.040, 0.036, 0.036), "aer": 0.0, "sky": 0.2, "scat": 0.0, "glow": 0.8, "bloom": 0.08, "sat": 1.05}][kind]
+		{"sun": 0.07, "col": Color(0.55, 0.66, 1.0), "fog": 0.0032, "fogc": Color(0.040, 0.036, 0.036), "aer": 0.0, "sky": 0.2, "scat": 0.0, "glow": 0.8, "bloom": 0.08, "sat": 1.05},
+		{"sun": 4.5, "col": Color(1.0,0.74,0.49), "fog": .0018, "fogc": Color(.97,.72,.49), "aer": .36, "sky": .022, "scat": .085, "sat": 1.16, "con": 1.12, "glow": .43, "bloom": .014}][kind]
+	var bounce := w.get_node_or_null("DawnFill") as DirectionalLight3D
+	if kind==5 and not bounce:
+		bounce=DirectionalLight3D.new()
+		bounce.name="DawnFill"
+		bounce.layers=1
+		bounce.light_color=Color("c1dbff")
+		bounce.light_specular=0.0
+		bounce.light_energy=1.12
+		bounce.sky_mode=DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+		w.add_child(bounce)
+		bounce.look_at_from_position(Vector3(-.86,.37,.35),Vector3.ZERO)
+	if bounce: bounce.visible = kind==5
+	e.ambient_light_energy = 1.19 if kind==5 else (1.0 if e.sdfgi_enabled else .85)
+	sun.transform=day.turn
+	e.sky_rotation=day.rotation
+	if kind==5:
+		e.sky_rotation=Vector3.ZERO
+		sun.look_at_from_position(Vector3(.97,.143,-.227).normalized(),Vector3.ZERO)
 	var g := func(n: String) -> Variant: return v.get(n, day[n])
 	sun.light_energy = g.call("sun"); sun.light_color = g.call("col"); e.fog_density = g.call("fog"); e.fog_light_color = g.call("fogc"); e.fog_aerial_perspective = g.call("aer"); e.fog_sky_affect = g.call("sky"); e.fog_sun_scatter = g.call("scat")
 	e.glow_intensity = g.call("glow"); e.glow_bloom = g.call("bloom"); e.adjustment_saturation = g.call("sat"); e.adjustment_contrast = g.call("con"); (e.sky.sky_material as ShaderMaterial).set_shader_parameter("kind", kind)
@@ -41,7 +63,7 @@ static func _letters(w: Node3D) -> void:   # by night the signs shine
 var of := 0
 var pour: MeshInstance3D
 var veil: ShaderMaterial
-var sound := AudioStreamPlayer.new()
+var sound: AudioStreamPlayer
 var fell := 0.0
 func _ready() -> void:
 	physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF
@@ -49,6 +71,7 @@ func _ready() -> void:
 		for p: Node3D in get_parent().pieces.values(): _lamps(p)
 	if wet > 0:
 		pour = MeshInstance3D.new(); pour.mesh = _cones(); veil = Build.shader("res://shaders/rain.gdshader", {}); pour.material_override = veil; pour.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; pour.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; pour.custom_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40)); add_child(pour)
+		sound = AudioStreamPlayer.new()
 		sound.stream = Voice.sound("rain"); sound.volume_db = -9.0; add_child(sound)
 		if sound.stream: sound.play()
 func _exit_tree() -> void:
@@ -61,6 +84,18 @@ static func greet(p: Node3D) -> void:   # a piece of the road has just come
 		if l is Label3D and l.shaded: l.set_meta("day", true); l.shaded = night == 0.0
 func _lamps(p: Node3D) -> void:   # every pole: two warm lights that fade out with distance, and a glow that is seen from far
 	var W: Dictionary = p.W; var home := Node3D.new(); p.add_child(home); lit.append(home); var glow := glow_quad(Color(1.0, 0.66, 0.32), 1.5); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = glow; var at: Array[Vector3] = []
+	for pos:Vector3 in W.get("isle_lights",[]):
+		var warm:=OmniLight3D.new()
+		warm.position=pos
+		warm.light_color=Color("ffd398")
+		warm.light_energy=18
+		warm.light_specular=.17
+		warm.light_cull_mask=OUT
+		warm.omni_range=10.5
+		warm.distance_fade_enabled=true
+		warm.distance_fade_begin=82.0
+		warm.distance_fade_length=40.0
+		home.add_child(warm)
 	for q: Array in W.lamps:
 		var b := Basis(Vector3.UP, q[2]); var o := Vector3(q[0], 0, q[1])
 		for s in [-1.0, 1.0]: at.append(o + b * Vector3(s * 2.15, 12.45, 0))

@@ -70,8 +70,33 @@ void fragment() {
 	c = mix(c, vec3(0.36, 0.29, 0.20) * (0.8 + 0.4 * n3), sand * 0.55);
 	rough = mix(rough, 0.95, sand);
 	float dep = mix(0.9, 0.35, max(paint, sand * 0.6)); float sp = 0.45;
+	// Cool binder, burnished wheel paths, patched joints and faded hard-shoulder pigment.
+	float lane_mask=inside*painted*(1.0-paint)*(1.0-sand);
+	c*=mix(vec3(1.),vec3(.55,.62,.72)*(1.14-.25*track),lane_mask);
+	float seam=band(dl-.245+.085*(n1-.5)+.02*(n3-.5),.019);
+	float oldedge=smoothstep(half_width-.18,half_width+.12,abs(m.x))*painted;
+	c*=1.-.42*seam*lane_mask;
+	c=mix(c,vec3(.8,.38,.052),edge*oldedge*.85);
+	rough=mix(rough,clamp(rough*.83-.082*track-.051*n2,.41,.78),lane_mask);
+	sp+=.035*lane_mask;
+	dep*=.74;
+	if(close && painted>.5){
+		vec2 drain=vec2(abs(m.x)-half_width+.41,mod(m.y,51.)-8.);
+		float edgebox=max(abs(drain.x)-.231,abs(drain.y)-.37);
+		float slot=step(.51,fract(drain.y*12.))*step(edgebox,-.038);
+		c=mix(c,vec3(.072-.061*slot),1.-smoothstep(-.009,.012,edgebox));
+		float section=floor(m.y/79.);
+		float at=fract(sin(section*17.82)*4671.6);
+		vec2 q=vec2(m.x-(at-.5)*half_width*1.65,mod(m.y,79.)-43.);
+		float rim=max(abs(q.x)-.86,abs(q.y)-1.34)+.08*(n3-.5);
+		c*=.98-.25*(1.-smoothstep(-.015,.022,rim))-.28*band(rim,.022);
+		float rut=length((q-vec2(.48,2.))*vec2(1.,.72))+.092*(n2-.5);
+		float hole=1.-smoothstep(.18,.265,rut);
+		c*=1.-.72*hole+.22*band(rut-.268,.032);
+		rough=mix(rough,.92,hole);
+	}
 	if (wet > 0.0) {   // a film of water, standing in the ruts and at the edges
-		float low = texture(noise, m / vec2(7.0, 26.0) + 0.37).r; float pool = smoothstep(0.50, 0.66, low * 0.75 + 0.28 * track + 0.35 * sand); c *= mix(0.62, 0.42, pool); rough = mix(max(0.16, rough * 0.42), 0.035, pool); dep *= mix(0.55, 0.04, pool); sp = 0.6;
+		float low = texture(noise, m / vec2(7.0, 26.0) + 0.37).r; float pool = smoothstep(0.50, 0.66, low * 0.75 + 0.28 * track + 0.35 * sand); vec3 dry=c; float dry_r=rough; c *= mix(0.62, 0.42, pool); rough = mix(max(0.16, rough * 0.42), 0.035, pool); dep *= mix(0.55, 0.04, pool); sp = mix(sp,.6,wet); rough=mix(dry_r,rough,wet); c=mix(dry,c,wet);
 		if (close && -VERTEX.z < 14.0) { vec2 rp = m * 7.0; vec2 ri = floor(rp); float rh = fract(sin(dot(ri, vec2(12.99, 78.23))) * 43758.5); float t = fract(TIME * 1.7 + rh); float d = length(fract(rp) - 0.5 - 0.25 * (vec2(rh, fract(rh * 57.0)) - 0.5)); float ring = smoothstep(0.05, 0.0, abs(d - t * 0.42)) * (1.0 - t) * step(0.45, fract(rh * 23.0)) * smoothstep(14.0, 6.0, -VERTEX.z); c += 0.018 * ring; rough += 0.10 * ring; }
 	}
 	if (close && painted > 0.5) {   // reflectors between the dashes: they throw the headlights back

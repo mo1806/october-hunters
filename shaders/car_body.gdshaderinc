@@ -15,6 +15,9 @@ uniform float light = 0.0;         // glow of lamps
 uniform vec3 light_col : source_color = vec3(1.0);
 uniform float nor_on = 0.0;
 uniform float gain = 1.6;
+uniform bool old_sticker=false;
+uniform bool double_lens=false;
+uniform bool evo_optics = false;
 uniform float lamp_tex = 0.0;      // 1: only the red part of the picture glows
 uniform float art = 0.0;           // drawing on the paint: 1 stripes, 2 side line, 3 two colours, 4 checks, 5 flames
 uniform float matt = 0.0;          // 1: no lacquer
@@ -46,7 +49,10 @@ void vertex() {
 #ifdef HOLLOW
 	eye = room((inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz, 0.0) ? 1.0 : 0.0;
 #endif
-	cp = VERTEX; on = NORMAL; float sc = 0.0; vec3 n = NORMAL; VERTEX = dent(VERTEX, n, sc); NORMAL = n; scrape = sc; home = transpose(mat3(normalize(MODELVIEW_MATRIX[0].xyz), normalize(MODELVIEW_MATRIX[1].xyz), normalize(MODELVIEW_MATRIX[2].xyz))); }
+	cp = VERTEX; on = NORMAL; float sc = 0.0; vec3 n = NORMAL; VERTEX = dent(VERTEX, n, sc); float mirror = smoothstep(.89,.96,abs(cp.x)/half_car.x)*smoothstep(.78,.94,cp.y)*(1.-smoothstep(.32,.55,abs(cp.z/half_car.y+.26)));
+	VERTEX.y-=mirror*sc*.195;
+	VERTEX.z+=mirror*sc*.16;
+	NORMAL = n; scrape = sc; home = transpose(mat3(normalize(MODELVIEW_MATRIX[0].xyz), normalize(MODELVIEW_MATRIX[1].xyz), normalize(MODELVIEW_MATRIX[2].xyz))); }
 void fragment() {
 #ifdef HOLLOW
 	if (eye > 0.5 && room(cp, hol_more)) discard;
@@ -73,13 +79,48 @@ void fragment() {
 	vec3 shine = vec3(0.0);
 	if (cc > 0.01) {   // the lacquer: what stands around the car hides the sky in it
 		float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); float f = mix(0.07, 1.0, pow(1.0 - nv, 5.0)); vec4 w = around(cp, home * reflect(-VIEW, NORMAL));
-		c *= mix(1.0, mix(0.34, 0.66, nv) * mix(1.5, 1.0, smoothstep(0.02, 0.35, dot(c, vec3(0.3, 0.6, 0.1)))), step(0.5, paint_on)); me = max(me, 0.45 * step(0.5, paint_on) * (1.0 - matt)); r = mix(r, mix(0.26, 0.55, matt), step(0.5, paint_on));   // metallic paint: deep where it turns away
-		shine = w.rgb * w.a * f * cc; c *= 1.0 - 0.45 * f * cc; RADIANCE = vec4(w.rgb, w.a * 0.85 * cc); cc *= 1.0 - w.a;
+		c *= mix(1.0, mix(0.34, 0.66, nv) * mix(1.5, 1.0, smoothstep(0.02, 0.35, dot(c, vec3(0.3, 0.6, 0.1)))), step(0.5, paint_on)); me = max(me, 0.45 * step(0.5, paint_on) * (1.0 - matt)); r = mix(r, mix(0.195, 0.55, matt), step(0.5, paint_on));   // metallic paint: deep where it turns away
+		c *= mix(vec3(1.),mix(vec3(.8),vec3(1.14),smoothstep(vec3(.025),vec3(.34),c)),pm);
+		float flake = fract(sin(dot(floor((cp.xy+cp.z*vec2(.47,.85))*710.),vec2(38.1,74.4)))*412.42);
+		c *= 1.+.052*(flake-.5)*pm*(1.-smoothstep(1.5,6.,-VERTEX.z));
+		c *= mix(1.,.68+.38*smoothstep(.12,.87,cp.y),pm);
+		shine = w.rgb * w.a * f * cc; c *= 1.0 - 0.45 * f * cc; RADIANCE = vec4(w.rgb, w.a * 0.36 * cc); cc *= 1.0 - w.a;
 	}
-	ALBEDO = c; ROUGHNESS = clamp(r, 0.04, 1.0); METALLIC = me; CLEARCOAT = cc; CLEARCOAT_ROUGHNESS = 0.04; AO = m.r;
+	ALBEDO = c; ROUGHNESS = clamp(r, 0.04, 1.0); METALLIC = me; CLEARCOAT = cc; CLEARCOAT_ROUGHNESS = 0.19; AO = m.r;
 #ifdef HOLLOW
 	if (eye > 0.5 && abs(cp.x) > 0.82 && on.z > 0.25) { ROUGHNESS = max(ROUGHNESS, 0.5); METALLIC = 0.0; SPECULAR = 0.15; CLEARCOAT = 0.0; ALBEDO *= 0.30; }   // rims of the door mirrors: headlights behind must not turn them into lamps
 #endif
 	EMISSION = light_col * light * mix(1.0, smoothstep(0.15, 0.6, (t.r - t.b) / max(t.r, 0.01)), lamp_tex) + shine;
+	if(old_sticker && cp.z < -1.91 && cp.y<.46 && cp.x<-.22){
+		ALBEDO=vec3(.017,.019,.021); ROUGHNESS=.57; EMISSION=vec3(0.);
+	}
+	if(double_lens && cp.z < -1.84 && abs(cp.x)<.627){
+		float d=length(vec2(abs(abs(cp.x)-.502)-.062,cp.y-.571));
+		float halo=1.-smoothstep(.003,.008,abs(d-.042));
+		ALBEDO*=.12;
+		EMISSION=vec3(.98,.93,.8)*(halo*1.8+.55*(1.-smoothstep(.006,.037,d)));
+	}
+	if (evo_optics) {
+		// Local projector and tail reflector centres on the supplied Evo IX mesh.
+		vec2 xy = vec2(abs(cp.x),cp.y);
+		EMISSION = vec3(0.);
+		if(cp.z > 2.0){
+			float d = min(length(xy-vec2(.61138,.85331))/.0566, length(xy-vec2(.72322,.84602))/.0487);
+			float ring = 1.-smoothstep(.14,.26,abs(d-.71));
+			vec3 red = vec3(1.,.012,.001);
+			ALBEDO = mix(vec3(.11,.012,.008),red*.44,ring);
+			EMISSION = red*(.24+ring*3.3+light*1.9)*(1.-smoothstep(.95,1.03,d));
+		} else if(cp.z < -1.68){
+			float d = min(length(xy-vec2(.5825,.658))/.05,length(xy-vec2(.477,.6327))/.038);
+			float disc = 1.-smoothstep(.06,.82,d);
+			float flutes=pow(abs(cos(12.*atan(xy.y-.658,xy.x-.5825+.00001))),6.);
+			disc*=.71+.23*flutes+.15*cos(d*26.);
+			ROUGHNESS=.09;
+			METALLIC=.6;
+			float ring = 1.-smoothstep(.065,.19,abs(d-.88));
+			EMISSION=vec3(.73,.87,1.)*(disc*(3.4+night*4.)+ring*1.65);
+			ALBEDO *= .43;
+		}
+	}
 	if (nor_on > 0.5) NORMAL_MAP = texture(nor, UV).rgb;
 }

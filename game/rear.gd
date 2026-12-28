@@ -13,7 +13,7 @@ var bare: DirectionalLight3D
 # The engine would draw all the sun's shadows again for this small picture (over half its price). So it gets a sun of its own without shadows, which no other camera sees.
 func no_shadows(world: Node, cams: Array) -> void:
 	for n in world.get_children():
-		if n is DirectionalLight3D: sun = n
+		if n is DirectionalLight3D and Weather.is_sun(n): sun = n
 		# With the shared sky the engine works the whole sky out again for every mirror picture (3 ms), because its sun and exposure differ. Its own haze and sky avoid that; darker, as it looks into the sun.
 		if n is WorldEnvironment: var e: Environment = n.environment.duplicate(); e.sky = n.environment.sky.duplicate(); e.sky.radiance_size = Sky.RADIANCE_SIZE_32; e.fog_sun_scatter = 0.0; e.glow_enabled = false; e.ssr_enabled = false; e.ssao_enabled = false; e.ssil_enabled = false; e.sdfgi_enabled = false; e.tonemap_exposure *= 0.55; eye.environment = e
 	if not sun: return
@@ -24,6 +24,15 @@ func _exit_tree() -> void:
 	if bare: bare.queue_free(); bare = null
 	if is_instance_valid(sun): sun.layers = 1
 func _process(d: float) -> void:   # about 15, 20 or 30 pictures a second by the graphics level, never two frames in a row
+	if wanted and is_instance_valid(bare) and is_instance_valid(sun):
+		bare.transform=sun.transform
+		bare.light_color=sun.light_color
+		bare.light_energy=sun.light_energy
+		var env:=find_world_3d().environment
+		if env and eye.environment:
+			eye.environment.fog_light_color=env.fog_light_color
+			eye.environment.fog_density=env.fog_density
+			eye.environment.sky_rotation=env.sky_rotation
 	beat += 1; since += d
 	if not wanted or beat < 2 or since < [0.062, 0.046, 0.030][Prefs.d.quality]: return
 	beat = 0; since = 0.0

@@ -19,6 +19,29 @@ void fragment() {
 	float in_ = rim.w * (1.0 - smoothstep(0.66, 0.70, d)) * smoothstep(0.008, 0.05, dot(c, vec3(0.33))); c = mix(c, rim.rgb * mix(0.75, 1.15, smoothstep(0.03, 0.6, dot(c, vec3(0.33)))), in_); r = mix(r, 0.26, in_); me = mix(me, 0.30, in_);
 	float t = tyre * smoothstep(0.68, 0.70, d); c = mix(min(c, vec3(mix(1.0, 0.50, tyre))), vec3(0.022), t); r = mix(max(r, 0.22 * tyre), 0.88, t); me *= 1.0 - t;
 	float du = clamp(dirt * 0.7, 0.0, 0.6); c = mix(c, vec3(0.30, 0.25, 0.18), du * 0.55); r = mix(r, 0.9, du);
+	// Moulded sidewall beads and tread. Filter fine detail when a wheel becomes small.
+	float aa=fwidth(d)+.001;
+	float close=1.-smoothstep(.046,.16,aa);
+	float shoulder=smoothstep(.717,.78,d);
+	float bead=1.-smoothstep(.004,.009+aa,abs(d-.795));
+	float ridge=1.-smoothstep(.004,.009+aa,abs(d-.935));
+	float angle=atan(cp.y,cp.z+.00001);
+	float tread=step(.85,sin(angle*66.+abs(cp.x)*61.))*smoothstep(.94,.97,d);
+	float lettering=smoothstep(.34,.88,sin(angle*12.))*step(.25,cos(angle*96.))*(1.-smoothstep(.012,.023+aa,abs(d-.86)));
+	float relief=close*(bead*.52+ridge*.29+lettering*.22-tread*.25);
+	c=mix(c,vec3(.014,.016,.019)*(1.+relief)+vec3(.025)*du,shoulder);
+	r=mix(r,.78-relief*.14,shoulder);
+	me*=1.-shoulder;
+	float rim_area=(1.-smoothstep(.69,.73,d))*(1.-in_);
+	c=mix(c,max(c,vec3(.057,.065,.084)),rim_area*.74);
+	me=mix(me,.57,rim_area*.74);
+	r=mix(r,.31,rim_area*.75);
+	float lip=1.-smoothstep(.008,.015+aa,abs(d-.694));
+	float bolts=1.-smoothstep(.017,.029+aa,length(vec2(abs(fract(angle*.795775)-.5)*.21,d-.162)));
+	float metal_edge=max(lip,bolts)*close;
+	c=mix(c,vec3(.44,.46,.48),metal_edge*.74);
+	me=mix(me,.78,metal_edge);
+	r=mix(r,.23,metal_edge);
 	ALBEDO = c; ROUGHNESS = clamp(r, 0.05, 1.0); METALLIC = me; AO = m.r;
 	if (nor_on > 0.5) NORMAL_MAP = texture(nor, UV).rgb;
 	if (dot(NORMAL, VIEW) < 0.0) NORMAL = -NORMAL;   // some files have the tyre inside out

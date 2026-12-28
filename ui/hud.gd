@@ -177,7 +177,8 @@ func _draw() -> void:
 			var mw := 620.0 * k; var mh := 145.0 * k; var mr := Rect2((W - mw) / 2, 16 * k, mw, mh); drop = 158.0 * k; draw_style_box(_frame(), mr.grow(5 * k)); draw_set_transform(Vector2(mr.end.x, mr.position.y), 0, Vector2(-1, 1)); draw_texture_rect(Rear.now.get_texture(), Rect2(0, 0, mw, mh), false); draw_set_transform(Vector2.ZERO)
 	if flash > 0: draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, flash * 0.75))
 	# place, distance, progress along the road
-	if race.fare: _fare(W, H, k, drop)
+	if race.cfg.get("roam",false): t("جولة حرة   •   P تصوير",Vector2(46,88)*k,int(32*k),Color(1,.84,.35))
+	elif race.fare: _fare(W, H, k, drop)
 	else: t("%d" % r.place, Vector2(46, 128) * k, int(118 * k), Color(1, 0.84, 0.35) if r.place == 1 else Color.WHITE); t("/ %d" % race.runners(), Vector2(118, 128) * k, int(42 * k), Color(1, 1, 1, 0.75)); t("%d نقطة" % r.score, Vector2(50, 178) * k, int(30 * k), Color(1, 1, 1, 0.85))
 	var mm := int(race.clock) / 60; t("%d:%05.2f" % [mm, fmod(race.clock, 60)], Vector2(W - 250 * k, 66 * k), int(40 * k), Color.WHITE)
 	var bar := Rect2(W * 0.28, 40 * k + drop, W * 0.44, 6 * k); draw_rect(bar, Color(1, 1, 1, 0.25))
@@ -185,7 +186,7 @@ func _draw() -> void:
 		var f := clampf((q.s - race.START) / (race.FINISH - race.START), 0, 1); draw_circle(bar.position + Vector2(bar.size.x * f, 3 * k), (11 if q == r else 7) * k, Color(1, 0.75, 0.15) if q == r else (Color(0.15, 0.35, 1) if fmod(race.clock, 0.6) < 0.3 else Color(1, 0.1, 0.1)) if q.cop else Color(0.95, 0.3, 0.2) if not q.human else Color(0.3, 0.8, 1))
 	t(race.stretch.to + "  %.1f كم" % maxf(0, (race.FINISH - r.s) / 1000.0), bar.position + Vector2(0, 42 * k), int(24 * k), Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, bar.size.x)
 	# tool in hand
-	if not race.fare: _tool(H, k)
+	if not race.fare and not race.cfg.get("roam",false): _tool(H, k)
 	if r.combo > 1: t("غرز ×%d" % r.combo, Vector2(0, 178 * k + drop), int(54 * k), Color(1, 0.8, 0.25, clampf(r.combo_t, 0.2, 1)), HORIZONTAL_ALIGNMENT_CENTER, W)
 	var y := H * (0.42 if race.fare else 0.30)
 	for l in lines: t(l[0], Vector2(0, y), int(44 * k), Color(l[1], clampf(l[2] * 3, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER, W); y += 56 * k

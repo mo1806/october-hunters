@@ -39,6 +39,7 @@ var acc := 0.0
 var loose := false
 var loose_t := 0.0
 var stop_in := 1e9              # microbus: seconds until it pulls up
+var unloading := false
 var stop_for := 0.0
 var live := false
 var index := 0
@@ -110,7 +111,7 @@ static func tail_lamps(z: Vector3) -> MeshInstance3D:
 func rest() -> void:   # waiting to be used again
 	live = false; loose = false; visible = false; freeze = true; process_mode = PROCESS_MODE_DISABLED; position = Vector3(0, -40 - index * 4, 0)
 func enter(p: Lane, st: int, l: int, s_: float) -> void:
-	path = p; stream = st; lane = l; s = s_; off = p.lane_off(l); from_off = off; move_t = 1.0; blink = 0; blink_t = 0.0; live = true; visible = true; freeze = false; process_mode = PROCESS_MODE_INHERIT; was.clear(); loose = false; loose_t = 0.0; stop_for = 0.0; horn_wait = 0.0
+	path = p; stream = st; lane = l; s = s_; off = p.lane_off(l); from_off = off; move_t = 1.0; blink = 0; blink_t = 0.0; live = true; visible = true; freeze = false; process_mode = PROCESS_MODE_INHERIT; was.clear(); loose = false; loose_t = 0.0; stop_for = 0.0; unloading=false; horn_wait = 0.0
 	want = info.v * randf_range(0.82, 1.22) * (1.0 + 0.06 * l); v = want; stop_in = randf_range(8.0, 40.0) if info.get("stops", false) and l == 0 else 1e9
 	if dents.size(): dents.clear(); _send()
 	if smoke: smoke.emitting = false

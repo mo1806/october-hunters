@@ -4,4 +4,4 @@ B=/Users/mohamedhany/Games/tools/src/godot-4.8-stable/bin/godot.macos.editor.x86
 export DYLD_LIBRARY_PATH=/Library/GPUBundles/nvmtl
 export VK_ICD_FILENAMES=/Library/GPUBundles/nvmtl/nvk_icd.json
 export VK_DRIVER_FILES=$VK_ICD_FILENAMES
-exec $B --path /Users/mohamedhany/Games/OctoberHunters --rendering-driver vulkan "$@"
+exec $B --path "${0:A:h:h}" --rendering-driver vulkan "$@"

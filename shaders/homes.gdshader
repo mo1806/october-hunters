@@ -70,7 +70,7 @@ void fragment() {
 	float frm = 1.0 - smoothstep(fw_ - px * 0.5, fw_ + px * 0.5, bar);
 	vec3 gl = mix(vec3(0.018, 0.024, 0.030), vec3(0.055, 0.065, 0.075), r); float gr = 0.06 + 0.05 * r; float sp = 0.9;
 	if (k != 3 && k != 4 && s != 2) {
-		float cur = step(0.45, r) * step(abs(fract(r * 7.0)) * h.x, abs(q.x)); vec3 cc = mix(vec3(0.42, 0.38, 0.30), vec3(0.26, 0.17, 0.12), step(0.75, r)); gl = mix(gl, cc * (0.55 + 0.20 * sin(q.x * 42.0) * near), cur * 0.8);
+		float cur = step(0.45, r) * step(abs(fract(r * 7.0)) * h.x, abs(q.x)); vec3 cc = mix(vec3(0.42, 0.38, 0.30), vec3(0.26, 0.17, 0.12), step(0.75, r)); cc = mix(cc, mix(vec3(.08,.18,.22),vec3(.36,.116,.08),step(.5,fract(r*53.))),step(.61,fract(r*21.))); gl = mix(gl, cc * (0.55 + 0.20 * sin(q.x * 42.0) * near), cur * 0.8);
 		float down = fract(r * 13.0); bool shut = k != 8 && (s == 5 || s == 0 || s == 1 || s == 4);   // wooden and metal blinds, half down on many
 		if (shut && down > 0.5 && q.y > h.y - (down - 0.5) * 4.4 * h.y) { vec3 sc = house < 0.33 ? vec3(0.10, 0.17, 0.11) : (house < 0.66 ? vec3(0.24, 0.13, 0.07) : vec3(0.52, 0.50, 0.45)); gl = sc * (1.0 - 0.4 * near * smoothstep(0.25, 0.5, abs(fract(q.y / 0.07) - 0.5))); gr = 0.6; sp = 0.4; frm *= 0.4; }
 	} else if (k == 4 && id.y < 0.5) gl = mix(vec3(0.02), vec3(0.30, 0.25, 0.16), step(0.5, r) * (0.4 + 0.6 * texture(noise, UV * 0.9).r));

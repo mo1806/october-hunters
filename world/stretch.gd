@@ -16,7 +16,11 @@ var concrete := Build.pbr("concrete_wall_008", 3.2, Color(0.84, 0.88, 0.95))
 var concrete2 := Build.pbr("concrete_wall_009", 2.4, Color(0.80, 0.80, 0.80))
 var steel := Build.flat(Color(0.50, 0.52, 0.53), 0.42, 0.85)
 var font: FontVariation
-var cam := Camera3D.new()
+# Streamed road pieces never use the standalone review camera.
+var cam: Camera3D:
+	get:
+		if not is_instance_valid(cam): cam = Camera3D.new()
+		return cam
 var shots := {
 	"chase": [Vector3(2.0, 1.75, 7.4), Vector3(0.6, 1.25, -12), 58.0],
 	"hero": [Vector3(-3.0, 0.85, -5.4), Vector3(1.5, 0.62, -0.2), 42.0],

@@ -46,6 +46,9 @@ func build() -> void:
 	Places.room(self); var log_ := ""
 	for f in [["_ground", 0.06], ["_streets", 0.12], ["_line", 0.18], ["_furniture", 0.24], ["_rails", 0.28], ["_green", 0.33], ["_houses", 0.55], ["_town", 0.62], ["_landmarks", 0.68], ["_places", 0.72], ["_boards", 0.75]]:
 		var t := Time.get_ticks_msec(); call(f[0]); share_ = f[1]; log_ += "%s %d  " % [f[0], Time.get_ticks_msec() - t]
+	if first:
+		preload("res://visual/avenue.gd").build(self)
+		preload("res://visual/district.gd").new().make(self)
 	var t1 := Time.get_ticks_msec(); Merge.run(self); share_ = 0.95; log_ += "merge %d  " % (Time.get_ticks_msec() - t1); t1 = Time.get_ticks_msec(); Colliders.build(self); log_ += "colliders %d  " % (Time.get_ticks_msec() - t1); t1 = Time.get_ticks_msec(); Walkers.build(self); share_ = 1.0
 	print("piece %d: %d ms, %d nodes   %s" % [number, Time.get_ticks_msec() - t0, get_child_count(), log_])
 func hold_on(n: Node, by: Node) -> void: n.set_meta("by", by)   # shown only while `by` lets it; set once both are in the tree
@@ -89,7 +92,13 @@ func start() -> SurfaceTool:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); return st
 func done(st: SurfaceTool, mat: Material, far := 0.0, tangents := true) -> MeshInstance3D:
 	if tangents: st.generate_tangents()
-	var m := Build.add(self, null, mat); m.visibility_range_end = far; m.set_meta("arrays", st.commit_to_arrays()); return m   # the card gets it only once, after everything has been joined
+	var data:=st.commit_to_arrays()
+	var mesh:=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+	var m:=Build.add(self,mesh,mat)
+	m.set_meta("source_arrays",data)
+	m.visibility_range_end=far
+	return m
 func bx(st: SurfaceTool, t: Transform3D, c: Vector3, s: Vector3) -> void:
 	var h := s * 0.5
 	for f: Array in [[Vector3.BACK, Vector3.RIGHT, s.x, s.y, h.z, h.x, h.y], [Vector3.FORWARD, Vector3.LEFT, s.x, s.y, h.z, h.x, h.y], [Vector3.RIGHT, Vector3.FORWARD, s.z, s.y, h.x, h.z, h.y], [Vector3.LEFT, Vector3.BACK, s.z, s.y, h.x, h.z, h.y]]:
@@ -164,6 +173,15 @@ func _ground() -> void:
 		done(st, Build.flat(Color(0.30, 0.22, 0.17), 0.4, 0.7), 600.0, false)
 	tri.call(W.paths, 0.04, Build.pbr("concrete_pavement", 1.6, Color(1.0, 0.90, 0.76)))
 func _parked() -> void:
+	if first:
+		var mall:=face(300,122).affine_inverse()
+		var hyper:=face(5796,184).affine_inverse()
+		var fuel:=face(866,-44,0,PI).affine_inverse()
+		W.slots=W.slots.filter(func(q):
+			var p=mall*v3(q)
+			var f=fuel*v3(q)
+			var h=hyper*v3(q)
+			return not ((p.z<44 and p.z>0 and (absf(p.x-60)<35 or absf(p.x+95)<31)) or (absf(f.x)<22 and absf(f.z)<18) or (absf(h.x-8)<21 and absf(h.z)<24)))
 	var paints := [Color(0.62, 0.63, 0.64), Color(0.30, 0.31, 0.33), Color(0.018, 0.018, 0.020), Color(0.70, 0.70, 0.68), Color(0.24, 0.015, 0.018), Color(0.03, 0.06, 0.15)]; var lines: Array[Transform3D] = []
 	for kind in 2:
 		var m := Build.filler_car(kind); var all: Array[Transform3D] = []; var g := StandardMaterial3D.new(); g.albedo_color = Color(0.015, 0.02, 0.024); g.roughness = 0.05; g.metallic_specular = 0.8; g.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -289,12 +307,6 @@ func _line() -> void:
 			Build.quad(st, Vector3(a.x, a.y, d), Vector3(a.x, a.y, -d), Vector3(b.x, b.y, -d), Vector3(b.x, b.y, d), Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
 		spread(st.commit(), cast, by[k], 0, 0, 300)
 
-	var st := start()
-	for q: Array in W.get("portals", []):   # where the line passes over the asphalt: a leg on each side and a beam between them
-		var a := Vector3(q[0], 0, q[1]); var b := Vector3(q[2], 0, q[3]); var h: float = q[4]; var d := b - a; var t := Transform3D(Basis(Vector3.UP, atan2(-d.z, d.x)), a)
-		for x in [0.0, d.length()]: bx(st, t, Vector3(x, (h - 1.0) * 0.5, 0), Vector3(1.5, h - 1.0, 1.7))
-		bx(st, t, Vector3(d.length() * 0.5, h - 1.0, 0), Vector3(d.length() + 2.4, 2.0, 2.0))
-	if W.get("portals", []).size(): done(st, cast)
 func _catwalk(steel: Material) -> void:   # the walkway for the workers between the two beams, with its railing
 	if W.get("two", []).size() < 2: return
 	var two := Mono.tracks(W); var mid := PackedVector3Array(); var j := 0; var runs := []; var post: Array[Transform3D] = []; var arm: Array[Transform3D] = []; var stop: Array[Vector3] = []
@@ -459,6 +471,9 @@ func _houses() -> void:
 	# mapped buildings without a model of their own
 	var own := ["جالريا 40", "أركان بلازا مول", "Crown Plaza Hotel - West Cairo", "هايبر وان Hyper One", "Nile University", "Sheikh Zayed", "موبيل 1", "هيئة المجتمعات العمرانية الجديدة"]
 	for b: Dictionary in W.buildings:
+		if first and b.id == 1559853880.0:
+			preload("res://visual/isle.gd").new().build(self,b)
+			continue
 		if b.name in own or b.name in P.own or b.id == 1319214387.0 or b.id == 1319212822.0: continue
 		var p: Array = ccw(b.p); var mall: bool = b.name != "" or b.id in [1470403447.0, 1470398449.0, 1470398458.0]; var small := _area(p) < 260
 		if b.name == "": _shell(p, 0, 3 if not small else 2, 3.8, 5.0, {}) if mall else _plain(p, 10.0 if not small else 6.4) if not b.has("floors") else _plain(p, b.floors * 3.2 + 0.8, Color(0.62, 0.36, 0.25) if W.get("brick", false) and int(b.id) % 2 else Color(0.9, 0.84, 0.74))
@@ -746,7 +761,13 @@ func _boards() -> void:
 		var d := Vector3(cos(b[2]), 0, -sin(b[2])); var yaw := atan2(d.x, d.z) + (0.0 if b[4] > 0 else PI)
 		for flip in [0.0, PI]:
 			var t := Transform3D(Basis(Vector3.UP, yaw + flip), o)
-			solid(t, Vector3(0, 13.2, 0.42), Vector3(14.6, 6.8, 0.1), Build.shader("res://shaders/sign.gdshader", {"col": ad[2]})); text(ad[0], 1.45, t, Vector3(0, 14.7, 0.50), Color(0.97, 0.97, 0.97), 1300); text(ad[1], 1.15, t, Vector3(0, 11.8, 0.50), ad[3], 1300)
+			solid(t, Vector3(0, 13.2, 0.42), Vector3(14.6, 6.8, 0.1), Build.shader("res://shaders/sign.gdshader", {"col": ad[2]}))
+			var screen=preload("res://visual/board.gd").new()
+			screen.ads=ads
+			screen.index=int(b[3])%4
+			screen.timer=4.+screen.index
+			screen.lines=[text(ad[0],1.27,t,Vector3(0,14.7,.5),Color.WHITE,1300,1.),text(ad[1],1.01,t,Vector3(0,11.8,.5),Color("ffdc89"),1300,1.)]
+			screen.lines[0].add_child(screen)
 		var t := Transform3D(Basis(Vector3.UP, yaw), o)
 		solid(t, Vector3(0, 13.2, 0), Vector3(15, 7.2, 0.7), dark); solid(t, Vector3(0, 9.5, 0), Vector3(12, 0.5, 1.8), dark)
 		var leg := MeshInstance3D.new(); leg.mesh = cyl(0.62, 0.55, 9.8, 24); leg.material_override = dark; leg.position = o + Vector3.UP * 4.9; add_child(leg)

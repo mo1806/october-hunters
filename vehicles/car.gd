@@ -101,7 +101,9 @@ static func plate_font() -> Font:
 	return pf
 func suit(t: Dictionary) -> void:
 	fit(body, mats, t); var d: float = Garage.LOWS[t.low]
-	for w in wheels: w.at.y += d
+	var points:Array=body.get_meta("wheels")
+	for i in wheels.size(): wheels[i].at.y=points[i][0].y+d
+	body.get_node("Under").position.y=.028+d
 const NEAR := 46.0              # beyond this a car is one light piece
 static func lighten(n: Node3D, near := NEAR) -> void:
 	if not n.has_node("Far"): return
@@ -109,9 +111,35 @@ static func lighten(n: Node3D, near := NEAR) -> void:
 		if m.name == "Far": m.visibility_range_begin = near; m.visibility_range_begin_margin = 2.0
 		elif m.name == "Shade": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.visibility_range_end = near; m.visibility_range_end_margin = 2.0
 		else: m.visibility_range_end = near; m.visibility_range_end_margin = 2.0; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+# Some imported wheels are off-centre. Correct the geometry once for both the
+# garage and the spinning wheel, without changing the suspension hard points.
+static var aligned := {}
+static func _align(n:Node3D, id_:String) -> void:
+	if id_ not in ["astra","punto"]: return
+	var axles:Array=n.get_meta("wheels")
+	for i in 4:
+		var node:=n.get_node(["FL","FR","RL","RR"][i]) as MeshInstance3D
+		var key:=id_+str(i)
+		if not aligned.has(key):
+			var m:=ArrayMesh.new()
+			var bounds:=node.get_aabb()
+			var center:=bounds.get_center()
+			var rad:float=axles[i][1]
+			for j in node.mesh.get_surface_count():
+				var a:=node.mesh.surface_get_arrays(j)
+				var vs:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
+				for k in vs.size():
+					vs[k]=Vector3(vs[k].x,(vs[k].y-center.y)*2.0*rad/bounds.size.y,(vs[k].z-center.z)*2.0*rad/bounds.size.z)
+				a[Mesh.ARRAY_VERTEX]=vs
+				m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+				m.surface_set_material(j,node.mesh.surface_get_material(j))
+			aligned[key]=m
+		node.mesh=aligned[key]
+
 static func model(id_: String, colour: Color, dirt := 0.2, own := true) -> Dictionary:
 	# the picture part only, also used by traffic and the menu
 	var n: Node3D = (load("res://assets/cars/%s.scn" % id_) as PackedScene).instantiate(); var ms: Array[ShaderMaterial] = []; var br: Array[ShaderMaterial] = []; var seen := {}
+	_align(n,id_)
 	lighten(n)
 	for m: MeshInstance3D in n.get_children():
 		m.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
@@ -122,6 +150,12 @@ static func model(id_: String, colour: Color, dirt := 0.2, own := true) -> Dicti
 				if not seen.has(a): seen[a] = a.duplicate(); ms.append(seen[a])
 				a = seen[a]; m.set_surface_override_material(i, a)
 			var k: String = a.get_meta("kind", ""); if k == "paint" or k == "glass": a.set_shader_parameter("half_car", Vector2(n.get_meta("size").x, n.get_meta("size").z) * 0.5)
+			if id_ == "e36" and m.name == "Body":
+				if i==2: a.set_shader_parameter("old_sticker",true)
+				if i==0: a.set_shader_parameter("double_lens",true)
+			if id_ == "evo9" and m.name == "Body" and i == 1:
+				a.set_shader_parameter("evo_optics", true)
+				if not br.has(a): br.append(a)
 			a.set_shader_parameter("dirt", dirt)
 			if k == "paint" or k == "far": a.set_shader_parameter("paint", colour)
 			if k == "brake" and not br.has(a):
@@ -129,22 +163,27 @@ static func model(id_: String, colour: Color, dirt := 0.2, own := true) -> Dicti
 				if own and a.get_shader_parameter("alb"): a.set_shader_parameter("col", Color(0.5, 0.42, 0.42))   # a deep lens, not pink plastic
 	if id_ in ["cerato", "sportage"] and ResourceLoader.exists("res://assets/cabin/%s_roof.res" % id_):   # holes in the roofs of these two models (dev/roof_patch.gd)
 		var pm := MeshInstance3D.new(); pm.mesh = load("res://assets/cabin/%s_roof.res" % id_); pm.name = "Roof"; var of: Array = pm.mesh.get_meta("of"); pm.material_override = (n.get_node(NodePath(of[0])) as MeshInstance3D).get_active_material(of[1]); pm.visibility_range_end = 60.0; pm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(pm)
-	_plates(n, id_); return {"node": n, "mats": ms, "brake": br}
+	if own: preload("res://visual/brakes.gd").fit(n)
+	_plates(n, id_,own); return {"node": n, "mats": ms, "brake": br}
 static var PLATES: Dictionary = {}
 static var plate_no := 0
-static func _plates(n: Node3D, id_: String) -> void:   # number plates on both ends and the dark contact shade under the car
+static func _plates(n: Node3D, id_: String, personal:=false) -> void:   # number plates on both ends and the dark contact shade under the car
 	if PLATES.is_empty():
 		PLATES = JSON.parse_string(FileAccess.get_file_as_string("res://data/plates.json")); var q := QuadMesh.new(); q.size = Vector2(0.37, 0.185); q.material = Build.shader("res://shaders/plate.gdshader", {"alb": load("res://assets/ui/plates.webp")}); PLATES["mesh"] = q
 		var g := PlaneMesh.new(); g.size = Vector2(1, 1); g.material = Build.shader("res://shaders/under.gdshader", {}); g.material.render_priority = -1; PLATES["under"] = g
 	var size: Vector3 = n.get_meta("size"); plate_no += 7
 	var no := 24 + plate_no % 4 if id_ in ["dump", "kamaz", "garbage", "tanker"] else 28 + plate_no % 4 if id_ in ["bus", "ambulance"] else 16 + plate_no % 8 if id_ in ["hiace", "lada2107b", "sprinter2"] else plate_no % 15
+	if personal and no < 15: no = posmod(id_.hash(),15)
 	for e in 2:
 		var a: Array = PLATES.get(id_, [[], []])[e]
 		if a.is_empty(): continue
 		var m := MeshInstance3D.new(); m.mesh = PLATES.mesh; m.name = "Plate%d" % e; m.position = Vector3(0, a[0], a[1]); m.rotation = Vector3(atan(a[2]) if e == 0 else atan(a[2]), PI if e == 0 else 0.0, 0)
 		m.scale = Vector3(a[3], 1.0 if a[3] < 1.2 else 1.08, 1); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.visibility_range_end = 32.0; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; m.set_instance_shader_parameter("no", float(no)); n.add_child(m)
-	var u := MeshInstance3D.new(); u.mesh = PLATES.under; u.name = "Under"; u.scale = Vector3(size.x + 0.9, 1, size.z + 0.9); u.position.y = 0.05; u.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; u.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	u.visibility_range_end = 90.0; u.set_instance_shader_parameter("box", Vector2(size.x, size.z)); n.add_child(u)
+	var u := MeshInstance3D.new(); u.mesh = PLATES.under; u.name = "Under"; u.scale = Vector3(size.x + 0.9, 1, size.z + 0.9); u.position.y = 0.028; u.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; u.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	u.visibility_range_end = 90.0; u.set_instance_shader_parameter("box", Vector2(size.x, size.z))
+	var wh: Array=n.get_meta("wheels")
+	u.set_instance_shader_parameter("axles",Vector4(absf(wh[0][0].x),wh[0][0].z,absf(wh[2][0].x),wh[2][0].z))
+	n.add_child(u)
 
 var pilot: Person
 var cabin: Cabin
@@ -185,6 +224,7 @@ var shiny: Array[ShaderMaterial] = []   # paint and glass: the street slides ove
 var _was := 0.0
 
 func _build(colour: Color, dirt: float) -> void:
+	grime=dirt
 	var m := model(id, colour, dirt); body = m.node; mats = m.mats; lamps = m.brake; add_child(body); shiny.assign(mats.filter(func(q): return q.get_meta("kind", "") in ["paint", "glass"]))
 	size = body.get_meta("size"); var W: Array = body.get_meta("wheels")
 	mass = spec.mass; center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
@@ -314,13 +354,21 @@ func _engine(d: float) -> void:
 	var n := 1.0
 	if nitro_on and nitro > 0.0 and gas > 0.3 and not back: n = 1.55; nitro = maxf(0.0, nitro - d * 0.17)
 	else: nitro_on = false
-	var out = (tq * gas * n * lerpf(0.45, 1.0, health) * power_cut - spec.torque * 0.16 * x * (1.0 - gas)) * r * 0.88 if shift_wait == 0.0 else 0.0
+	# The clutch disengages at idle. Engine drag can slow a driven wheel, never drive it backwards.
+	var coupled := smoothstep(650.0, 1500.0, road) if spin * r > 0.0 else 0.0
+	var drag: float = spec.torque * .16 * x * (1.0 - gas) * coupled
+	var out: float = (tq * gas * n * lerpf(.45, 1.0, health) * power_cut - drag) * r * .88 if shift_wait == 0.0 else 0.0
 	# the slower wheel of a pair gets the larger share (limited slip); all-wheel drive splits front and rear
 	for a in [0, 2]:
 		var on: bool = front if a == 0 else rear; var share := 0.0
 		if on: share = 1.0 if front != rear else (spec.get("split", 0.45) if a == 0 else 1.0 - spec.get("split", 0.45))
-		var L := wheels[a]; var R := wheels[a + 1]; var lock: float = clampf((L.spin - R.spin) * spec.get("lsd", 0.05), -0.42, 0.42)
-		L.torque = out * share * (0.5 - lock); R.torque = out * share * (0.5 + lock)
+		var L := wheels[a]; var R := wheels[a + 1]; var axle := out * share
+		# Transfer torque to the slower wheel without reversing the speed difference in one tick.
+		var bias: float = minf(absf(axle)*spec.get("lsd",.05), .4*(10.35*L.r*L.r+.9)/d)
+		var limit := absf(axle)*.42
+		var transfer := clampf((L.spin-R.spin)*bias,-limit,limit)
+		L.torque = axle*.5 - transfer
+		R.torque = axle*.5 + transfer
 	for w in wheels:
 		w.braking = stop * spec.brake * mass * w.r * (0.62 if w.front else 0.38) * 0.5
 		if handbrake and not w.front: w.braking += mass * 9.0 * w.r * 0.5
@@ -360,12 +408,26 @@ func _lamps(on: bool) -> void:
 func _air(w: Wheel, d: float) -> void:
 	w.spin += w.torque / 3.0 * d; w.spin = move_toward(w.spin, 0.0, (w.braking / 2.0 + 0.5) * d); w.slip = 0.0; w.loud = 0.0
 
+var brake_heat:=0.
+var grime:=.12
+var last_grime:=-1.
 func _show(d: float) -> void:
+	var v:=absf(speed)
+	var load_brake:=brake if gear>=0 else throttle
+	brake_heat=clampf(brake_heat+d*(maxf(load_brake-.19,0.)*v*.018-.047-.0007*v-Weather.wet*.10),0.,1.)
+	var sandy:=wheels[2].surf<.8 or wheels[3].surf<.8
+	grime=clampf(grime+d*v*((.0016 if sandy else .000028)-.00024*Weather.wet),.02,.86)
+	if absf(grime-last_grime)>.008:
+		last_grime=grime
+		for mat in shiny: mat.set_shader_parameter("dirt",grime)
 	_people(d); _way = fmod(_way + speed * d, 11700.0)
 	for m in shiny: m.set_shader_parameter("way", _way)
 	for w in wheels:
 		if not w.node: continue
 		w.turn = fmod(w.turn - w.spin * d, TAU)
+		if w.node.has_node("Rotor"):
+			w.node.get_node("Rotor").set_instance_shader_parameter("heat",brake_heat*(1. if w.front else .78))
+			w.node.get_node("Carrier").rotation.x=-w.turn
 		w.node.position = w.at + Vector3(0, w.press, 0)
 		w.node.basis = Basis(Vector3.UP, -steer_now if w.front else 0.0) * Basis(Vector3.RIGHT, w.turn)
 
@@ -421,6 +483,8 @@ func _send_dents() -> void:
 	for i in dents.size():
 		var q: Array = dents[i]; a[i] = Vector4(q[0].x, q[0].y, q[0].z, q[1]); b[i] = Vector4(q[2].x, q[2].y, q[2].z, q[3])
 	for m in mats: m.set_shader_parameter("dent_at", a); m.set_shader_parameter("dent_by", b)
+	for mat in shiny:
+		if mat.get_meta("kind","")=="glass": mat.set_shader_parameter("crack",clampf((.8-health)*.63,0.,.46))
 	for i in 4:   # a wheel close to a deep dent bends too
 		var w := wheels[i]
 		for q in dents:
@@ -430,7 +494,11 @@ func repair() -> void:
 
 func put(t: Transform3D, v := 0.0) -> void:
 	global_transform = t; linear_velocity = -t.basis.z * v; angular_velocity = Vector3.ZERO; last_v = linear_velocity; hit_wait = 0.3; gear = 1; steer_now = 0.0
-	for w in wheels: w.spin = v / w.r; w.press = 0.0
+	shift_wait = 0.0
+	speed = v
+	while gear < spec.gears.size() and absf(v)*ratio(gear)*60.0/TAU/wheels[0].r > spec.redline*.93: gear += 1
+	rpm = clampf(absf(v)*ratio(gear)*60.0/TAU/wheels[0].r,900,spec.redline)
+	for w in wheels: w.spin = v / w.r; w.press = 0.0; w.slip = 0.0; w.ratio = 0.0
 	if trip: trip.stop()
 	flat = -1; reset_physics_interpolation()
 

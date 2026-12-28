@@ -8,7 +8,24 @@ float h3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yx
 float puff(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h3(vec3(i, 1.0)), h3(vec3(i + vec2(1.0, 0.0), 1.0)), f.x), mix(h3(vec3(i + vec2(0.0, 1.0), 1.0)), h3(vec3(i + vec2(1.0, 1.0), 1.0)), f.x), f.y); }
 void sky() {
 	vec3 c; vec3 g = ground; float y = EYEDIR.y;
-	if (kind == 0) c = texture(panorama, SKY_COORDS).rgb;
+	if (kind == 5) {
+		vec3 ray=normalize(vec3(.97,.143,-.227));
+		float sun=length(EYEDIR-ray);
+		float warm=exp(-sun*1.75);
+		float elev=max(0.0,y);
+		vec3 high=vec3(.035,.15,.31);
+		vec3 dust=mix(vec3(.77,.54,.41),vec3(2.4,1.04,.29),warm);
+		c=mix(dust,high,1.-exp(-elev*5.3));
+		vec2 uv=EYEDIR.xz/(elev+.058)*vec2(1.0,2.15);
+		float a=puff(uv*.69)*.49+puff(uv*1.82+5.)*.26+puff(uv*3.4+1.0)*.14+puff(uv*8.3+6.)*.08+puff(uv*18.4)*.03;
+		float cl=smoothstep(.46,.68,a)*smoothstep(.03,.24,elev);
+		c=mix(c,mix(vec3(1.14,.73,.49),vec3(.17,.21,.28),smoothstep(.52,.70,a))* (.65+warm*1.8), cl*.79);
+		c+=vec3(1.0,.47,.12)*(.24*exp(-sun*2.7)+1.85*exp(-sun*8.0)+4.1*exp(-sun*33.0));
+		c+=vec3(1.,.84,.49)*(1.-smoothstep(.013,.0155,sun))*(AT_CUBEMAP_PASS?14.:55.);
+		g=vec3(.16,.121,.11);
+		if(AT_CUBEMAP_PASS)c=mix(c,vec3(.18,.275,.47),.30)*.73;
+	}
+	else if (kind == 0) c = texture(panorama, SKY_COORDS).rgb;
 	else {
 		vec2 q = EYEDIR.xz / max(0.12, y + 0.12); float cl = puff(q * 1.3) * 0.5 + puff(q * 2.9 + 7.0) * 0.3 + puff(q * 6.1) * 0.2;
 		if (kind == 2) { c = vec3(0.66, 0.66, 0.65) * mix(1.0, 1.15, smoothstep(0.0, 0.6, y)); g = vec3(0.34, 0.32, 0.29); }

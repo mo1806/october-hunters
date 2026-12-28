@@ -93,7 +93,7 @@ func _all() -> void:
 			c += w.v3(s.p[i]) / n; var e: Vector3 = w.v3(s.p[i + 1]) - w.v3(s.p[i])
 			if e.length() > ax.length(): ax = e
 		for x in [-42.0, -14.0, 14.0, 42.0]: box(Transform3D(Basis(Vector3.UP, atan2(-ax.z, ax.x)), c) * Transform3D(Basis.IDENTITY, Vector3(x, 3, 0)), Vector3(2.4, 6, 5.5))
-	for b: Dictionary in D.buildings + D.infill:
+	for b: Dictionary in D.buildings + D.infill + D.get("isle_units", []):
 		if b.has("gone"): continue
 		if not _near(b.p[0][0], b.p[0][1], 170 if w.first else 45): continue
 		var f := PackedVector3Array()

@@ -19,6 +19,7 @@ var look := 0.0
 var cheer := 0.0
 var want_look := 0.0
 var clock := 0.0
+var walking:=false
 var stands := false             # on the pavement instead of in a seat
 var hails := false              # one arm up for a microbus
 var stance := 0                 # 0 arms down, 1 phone, 2 hands on the hips, 3 arms crossed
@@ -136,8 +137,9 @@ func _stand() -> void:   # weight on one leg, small movements; the origin is bet
 	_aim("Neck", Vector3(0, 1.0, 0.16)); var face := sin(clock * 0.23 + 1.0) * 0.5; _aim("Head", Vector3(0, 1.0, 0.10 + (0.28 if stance == 1 else 0.0))); _spin("Head", Vector3.UP, 0.0 if stance == 1 else face)
 	for s in [["L", 1.0], ["R", -1.0]]:
 		var n: String = s[0]; var m: float = s[1]
-		_limb(n + " Thigh", n + " Calf", n + " Foot", Vector3(m * 0.115, foot, 0.0 if m > 0 else 0.05), Vector3(m * 0.12, 0, 1), Vector3.DOWN); _put(n + " Foot"); var fi: int = ix[n + " Foot"]; var fg: Transform3D = G[fi]; fg.basis = Basis(Vector3.UP, m * 0.16) * skel.get_bone_global_rest(fi).basis; G[fi] = fg
+		_limb(n + " Thigh", n + " Calf", n + " Foot", Vector3(m*.115,foot+(.12*maxf(0.,m*cos(clock*6.4)) if walking else 0.),.235*m*sin(clock*6.4) if walking else (.0 if m>0 else .05)), Vector3(m * 0.12, 0, 1), Vector3.DOWN); _put(n + " Foot"); var fi: int = ix[n + " Foot"]; var fg: Transform3D = G[fi]; fg.basis = Basis(Vector3.UP, m * 0.16) * skel.get_bone_global_rest(fi).basis; G[fi] = fg
 		_put(n + " Clavicle"); var sh: Vector3 = ((G[ix[n + " Clavicle"]] as Transform3D) * (L[ix[n + " UpperArm"]] as Transform3D)).origin; var to := sh + Vector3(m * 0.13, -0.52, 0.05); var pole := Vector3(m * 0.5, 0, -1); var end := Vector3(-m * 0.05, -1, 0.12)
+		if walking: to.z-=m*.19*sin(clock*6.4)
 		if hails and m < 0: to = sh + Vector3(m * 0.30, 0.22 + 0.05 * sin(clock * 5.0), 0.34); pole = Vector3(m, -0.6, -0.2); end = Vector3(m * 0.1, 0.5 + 0.35 * sin(clock * 5.0), 0.7)
 		elif stance == 1 and m < 0: to = sh + Vector3(0.10, -0.20, 0.30); pole = Vector3(m * 0.6, -1, -0.2); end = Vector3(0.4, 0.55, 0.4)
 		elif stance == 2: to = sh + Vector3(m * 0.06, -0.44, 0.06); pole = Vector3(m, 0, -0.5); end = Vector3(-m * 0.7, -0.5, 0.4)

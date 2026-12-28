@@ -9,6 +9,40 @@ var font: FontVariation
 var race: Race
 var cam := Camera3D.new()
 var show_car: Node3D
+const Bay := preload("res://visual/bay.gd")
+var bay: Bay
+var inside := false
+var club=preload("res://visual/club.gd").new()
+var lab := OS.get_cmdline_user_args().has("--lab")
+var suns: Array[DirectionalLight3D] = []
+func _studio(on: bool) -> void:
+	if inside == on: return
+	inside = on
+	eye[2] = 0.0
+	if on:
+		var fresh := not is_instance_valid(bay)
+		if fresh:
+			bay = Bay.new()
+			add_child(bay)
+		bay.global_transform = world.lane_frame(world.spot(), -1.8)
+		bay.position.y += .10 + Bay.HEIGHT
+		if fresh: bay.build(heavy)
+		bay.show()
+		for n in world.get_children():
+			if n is DirectionalLight3D and n.visible:
+				suns.append(n)
+				n.hide()
+		cam.environment = bay.env
+		cam.far = 28
+		cam.attributes = null
+	else:
+		bay.hide()
+		for light in suns: light.show()
+		suns.clear()
+		cam.environment = null
+		cam.far = 5000
+		_lens()
+
 var who := 0                    # which player is choosing: 0 or 1
 var spin := 0.0
 var music := AudioStreamPlayer.new()
@@ -20,9 +54,16 @@ var pads: Control
 func _ready() -> void:
 	get_tree().quit_on_go_back = false
 	_pads()
+	club.m=self
+	add_child(club)
 	var da := OS.get_cmdline_user_args(); var di := da.find("--dev")
 	if di >= 0 and get_parent() == get_tree().root: get_tree().change_scene_to_file.call_deferred("res://dev/%s.tscn" % da[di + 1]); return   # checks inside the exported game
-	Prefs.read(); get_tree().auto_accept_quit = true; get_tree().paused = false; process_mode = PROCESS_MODE_ALWAYS
+	Prefs.read(); get_tree().auto_accept_quit = not lab; get_tree().paused = false; process_mode = PROCESS_MODE_ALWAYS
+	if lab:
+		Prefs.save_off = true
+		Prefs.d.merge({"name":"صقر 26", "car":"evo9", "paint":0, "sky":5, "quality":1, "full":false, "stage":0}, true)
+		Wallet.coins = 12500
+		Wallet.owned = Garage.SPECS.keys()
 	for b in ["Cars", "Music"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
 	font = FontVariation.new(); font.base_font = load("res://assets/fonts/Cairo.ttf"); font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}; heavy = FontVariation.new(); heavy.base_font = font.base_font; heavy.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 900}
 	net.name = "Net"; add_child(net); net.changed.connect(func(): if lobby and not race: _lobby()); net.launch.connect(_launch); net.lost.connect(func(w): _lost(w)); add_child(acc); acc.swapped.connect(func(): if page_name == "main": _menu()); add_child(ui); ui.layer = 5; _loading(); Prefs.sound()
@@ -32,7 +73,9 @@ func _ready() -> void:
 	Prefs.apply(world, get_viewport()); add_child(cam); cam.far = 5000; cam.fov = 42; cam.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF; cam.make_current(); add_child(Radio.new(music)); music.stream = Voice.sound("music"); music.bus = "Music"; add_child(music); music.play()
 	var city := AudioStreamPlayer.new(); city.stream = Voice.sound("city"); city.volume_db = -14; add_child(city); city.play()
 	if Prefs.d.name == "": Prefs.d.name = ["نمس", "صقر", "فهد", "ديب", "غزال"].pick_random() + " " + str(randi_range(10, 99))
-	net.listen(); _menu(); _args()
+	if not lab: net.listen()
+	_menu()
+	if not lab: _args()
 	if not Prefs.d.intro and OS.get_cmdline_user_args().is_empty() and get_parent() == get_tree().root and not net.testing(): _intro()
 func _args() -> void:   # used by the automatic checks: --go solo|split|crew  --auto  --host  --join
 	var a := OS.get_cmdline_user_args(); var auto := a.has("--auto")
@@ -62,10 +105,10 @@ func _process(d: float) -> void:
 	var fine := show_car != null and not race and not film and not (page_name == "set" and tab_now == 0)   # the graphics page shows what was chosen
 	if fine != best and world: best = fine; Prefs.apply(world, get_viewport(), best); _lens(); slow = Vector2.ZERO
 	if best: _keep_up(d)
-	if race or film or not show_car: return
+	if race or film or not show_car or page_name in ["walk","meet","service","visits"]: return
 	spin += d; var q: Array = POSES[pose]; var f := 1.0 - exp(-d * 4.0)
 	if eye[2] == 0.0: f = 1.0
-	eye[0] = (eye[0] as Vector3).lerp(q[0], f); eye[1] = (eye[1] as Vector3).lerp(q[1], f); eye[2] = lerpf(eye[2], q[2], f); var b: Transform3D = world.lane_frame(world.spot(), -1.8); b.origin.y += 0.10
+	eye[0] = (eye[0] as Vector3).lerp(q[0], f); eye[1] = (eye[1] as Vector3).lerp(q[1], f); eye[2] = lerpf(eye[2], q[2], f); var b: Transform3D = world.lane_frame(world.spot(), -1.8); b.origin.y += 0.10 + (Bay.HEIGHT if inside else 0.0)
 	var o: Vector3 = eye[0].rotated(Vector3.UP, sin(spin * 0.13) * 0.10); cam.fov = eye[2]; cam.global_position = b * Vector3(o.x, o.y + sin(spin * 0.21) * 0.05, -o.z); cam.look_at(b * Vector3(eye[1].x, eye[1].y, -eye[1].z))
 func _pads() -> void:   # make sure a pad can walk the menus: A, B, the cross and the left stick
 	for q in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B], ["ui_up", JOY_BUTTON_DPAD_UP], ["ui_down", JOY_BUTTON_DPAD_DOWN], ["ui_left", JOY_BUTTON_DPAD_LEFT], ["ui_right", JOY_BUTTON_DPAD_RIGHT]]:
@@ -74,12 +117,24 @@ func _pads() -> void:   # make sure a pad can walk the menus: A, B, the cross an
 func _input(e: InputEvent) -> void:   # before the page takes Tab as "next item"
 	if page_name == "set" and page and not race and (e.is_action_pressed("ui_focus_next") or (e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER])): _click(); _settings(posmod(tab_now + (-1 if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_LEFT_SHOULDER else 1), 4)); get_viewport().set_input_as_handled()
 func _back() -> void:   # Esc, Start, the phone's own back key, the pause button on the glass
+	if club.shooting: club.leave_photo(); return
+	if page and page_name=="loading_map": return
 	if race and race.state != "done":
 		if page: _resume()
 		else: _pause()
 	elif not race and page and on_back.is_valid(): _click(); on_back.call()
 	elif not race and page_name == "main" and OS.has_feature("mobile"): get_tree().quit()
+var quitting:=false
+func _close_lab():
+	if quitting: return
+	quitting=true
+	if world:
+		world.showcase=true
+		world.wanted.clear()
+		while world.thread and world.thread.is_alive(): await get_tree().process_frame
+	get_tree().quit()
 func _notification(w: int) -> void:
+	if w==NOTIFICATION_WM_CLOSE_REQUEST and lab: _close_lab(); return
 	if w == NOTIFICATION_WM_GO_BACK_REQUEST: _back()
 	elif w == NOTIFICATION_APPLICATION_PAUSED and OS.has_feature("mobile") and race and race.state != "done" and not page: _pause()   # a call came in
 func _unhandled_input(e: InputEvent) -> void:
@@ -112,6 +167,8 @@ func _theme() -> Theme:
 	t.set_stylebox("background", "ProgressBar", _flat(Color(1, 1, 1, 0.13), 3)); t.set_stylebox("fill", "ProgressBar", _flat(YELLOW, 3)); t.set_stylebox("panel", "PanelContainer", _flat(Color(0.055, 0.067, 0.094, 0.90), 14, 0, PALE, 32, 22))
 	t.set_constant("separation", "VBoxContainer", int(8 * _k())); t.set_constant("separation", "HBoxContainer", int(14 * _k())); return t
 func _page(dim := 0.0, name_ := "") -> Control:
+	_studio(name_ in ["garage","mods","plate","service"])
+	if world: world.showcase=name_ in ["visits","meet"]
 	page_name = name_; _clear(); page = Control.new(); page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.theme = _theme(); page.layout_direction = Control.LAYOUT_DIRECTION_LTR; ui.add_child(page)
 	if POSES.has(name_): pose = name_
 	var g := TextureRect.new(); var gt := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0, Color(0.043, 0.055, 0.082, dim if name_ != "main" and name_ != "solo" and name_ != "garage" and name_ != "friends" else 0.0)); gr.set_color(1, Color(0.043, 0.055, 0.082, maxf(dim, 0.80))); gr.set_offset(0, 0.42)
@@ -137,7 +194,7 @@ func _btn(v: Node, s: String, f: Callable, first := false) -> Button:
 	return b
 func _sign(v: Node, s: String, f: Callable, first := false, high := 92.0, about := "") -> Button:   # a blue plate with an arrow
 	var b := _btn(v, s, f, first); b.custom_minimum_size.y = high * _k(); b.layout_direction = Control.LAYOUT_DIRECTION_LTR; b.alignment = HORIZONTAL_ALIGNMENT_RIGHT; b.text_direction = Control.TEXT_DIRECTION_RTL; b.add_theme_font_override("font", heavy); b.add_theme_font_size_override("font_size", int(high * 0.40 * _k()))
-	b.add_theme_stylebox_override("normal", _flat(BLUE, 12, 4, PALE, 30)); b.add_theme_stylebox_override("hover", _flat(BLUE.lightened(0.16), 12, 4, PALE, 30)); var fs := _flat(YELLOW, 12, 4, INK, 30); fs.expand_margin_left = 34 * _k(); b.add_theme_stylebox_override("focus", fs)
+	b.add_theme_stylebox_override("normal", _flat(Color("101d2deb"), 7, 1.5, Color("c2dae750"), 30)); b.add_theme_stylebox_override("hover", _flat(Color("24374d"), 7, 2, YELLOW, 30)); var fs := _flat(YELLOW, 7, 1.5, YELLOW, 30); fs.expand_margin_left = 23 * _k(); b.add_theme_stylebox_override("focus", fs)
 	if about != "":
 		var h := Label.new(); h.text = about; h.text_direction = Control.TEXT_DIRECTION_RTL; h.layout_direction = Control.LAYOUT_DIRECTION_LTR; h.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; h.add_theme_font_size_override("font_size", int(22 * _k())); h.add_theme_color_override("font_color", INK); b.add_child(h); h.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); h.offset_right = -30 * _k(); h.offset_top = -40 * _k(); h.offset_bottom = -4 * _k(); h.visible = false; fs.content_margin_bottom = 36 * _k(); fs.content_margin_top = 0
 		b.focus_entered.connect(func(): h.show(); b.add_theme_font_size_override("font_size", int(30 * _k()))); b.focus_exited.connect(func(): h.hide(); b.add_theme_font_size_override("font_size", int(high * 0.40 * _k())))
@@ -209,21 +266,23 @@ func _loading() -> void:
 var seen := ["", -1, "", "", false]
 func _preview(id := "", force := false) -> void:
 	if id == "": id = Prefs.d["car" if who == 0 else "car2"]
-	var paint: int = Prefs.d["paint" if who == 0 else "paint2"]; var now := [id, paint, Prefs.d.look, Prefs.d.mate_look, Prefs.d.mate]
+	var paint: int = Prefs.d["paint" if who == 0 else "paint2"]; var now := [id, paint, Prefs.d.look, Prefs.d.mate_look, Prefs.d.mate, inside]
 	if show_car and now == seen and not force: return
 	seen = now
 	if show_car: show_car.queue_free()
 	var mo := Car.model(id, Garage.PAINTS[paint], 0.03); show_car = mo.node; world.add_child(show_car); var trm := Prefs.trim(id); Car.fit(show_car, mo.mats, trm); Car.people(show_car, id, Prefs.d.look, Prefs.d.mate_look if Prefs.d.mate else "")
 	for m in mo.mats:
-		if m.get_meta("kind", "") == "glass": m.set_shader_parameter("alpha", 0.40)
-	show_car.global_transform = world.lane_frame(world.spot(), -1.8); show_car.position.y += 0.10 - Garage.LOWS[trm.low]; for w in ["FL", "FR", "RL", "RR"]: if show_car.has_node(w): show_car.get_node(w).position.y += Garage.LOWS[trm.low]
+		if m.get_meta("kind", "") in ["paint", "glass"]: m.set_shader_parameter("studio", inside)
+		if m.get_meta("kind", "") == "glass": m.set_shader_parameter("alpha", .51 if inside else .44)
+	show_car.global_transform = world.lane_frame(world.spot(), -1.8); show_car.position.y += 0.10 + (Bay.HEIGHT if inside else 0.0) - Garage.LOWS[trm.low]; for w in ["FL", "FR", "RL", "RR"]: if show_car.has_node(w): show_car.get_node(w).position.y += Garage.LOWS[trm.low]
+	show_car.get_node("Under").position.y = .028 + Garage.LOWS[trm.low]
 	cam.make_current(); _shine()
 func _lens() -> void:   # in the menu the far side of the road goes soft, like through a real lens
 	var a: CameraAttributesPractical = null
-	if best and not Prefs.phone_like(): a = CameraAttributesPractical.new(); a.dof_blur_far_enabled = true; a.dof_blur_far_distance = 13.0; a.dof_blur_far_transition = 30.0; a.dof_blur_amount = 0.055
+	if best and not inside and not Prefs.phone_like(): a = CameraAttributesPractical.new(); a.dof_blur_far_enabled = true; a.dof_blur_far_distance = 13.0; a.dof_blur_far_transition = 30.0; a.dof_blur_amount = 0.055
 	cam.attributes = a
 func _shine() -> void:   # by night the car on show gets its lamps and a light above
-	if not show_car: return
+	if not show_car or inside: return
 	for n in show_car.get_children(): if n.has_meta("shine"): n.queue_free()
 	if Weather.night == 0.0:   # by day: a soft box in front, a warm edge from behind
 		for q in [[Vector3(-3.4, 2.6, -5.2), Color(1.0, 0.97, 0.92), 3.0, 9.0], [Vector3(-3.8, 2.2, 3.4), Color(1.0, 0.80, 0.58), 2.2, 8.0]]:
@@ -232,14 +291,45 @@ func _shine() -> void:   # by night the car on show gets its lamps and a light a
 	var z: Vector3 = show_car.get_meta("size"); var a := [Weather.beam(z), Weather.headlights(z, true), OmniLight3D.new(), OmniLight3D.new()]
 	for i in [2, 3]: a[i].light_color = Color(1.0, 0.84, 0.66) if i == 2 else Color(0.62, 0.74, 1.0); a[i].light_energy = 5.0; a[i].omni_range = 11.0; a[i].light_specular = 0.15; a[i].position = Vector3(3.2, 3.6, -2.6) if i == 2 else Vector3(-3.0, 3.2, 2.8); a[i].light_cull_mask = Weather.OUT
 	for n in a: n.set_meta("shine", true); show_car.add_child(n)
+func _walk(mode:=5) -> void:
+	if world.ready_for != 0:
+		show_car.queue_free()
+		show_car=null
+		await _travel(0)
+		_preview()
+	_page(0.0,"walk")
+	page.get_child(0).hide()
+	show_car.hide()
+	Weather.apply(world,mode)
+	cam.attributes=null
+	cam.make_current()
+	cam.fov=54
+	var a:Transform3D=world.face(6009.2+1269.0,47.5)
+	cam.global_position=a*Vector3(-11,2.15,23.5)
+	cam.look_at(a*Vector3(1.6,3.52,0))
+	_head("ممشى زايد", _menu)
+	var row:=HBoxContainer.new()
+	_put(row,(_wide()-642)*.5,942,642,70)
+	for sky in [0,5,1]:
+		_btn(row,Weather.NAMES[sky],func(): _walk(sky),mode==sky)
 func _menu() -> void:
-	if world and Weather.kind: Weather.apply(world, 0); _shine()
+	if page_name=="walk":
+		show_car.show()
+		_lens()
+		eye[2]=0.0
+	if world and Weather.kind != 5: Weather.apply(world, 5); _shine()
 	lobby = false; who = 0; on_back = Callable(); get_tree().paused = false; _page(0.0, "main"); _preview(); var t := _box(64, 60, 640, true); t.add_theme_constant_override("separation", 0); _logo(t, 96); _text(t, "صيادين أكتوبر", 30, PALE)
 	var v := _box(64, 330, 600, true); v.add_theme_constant_override("separation", int(14 * _k()))
-	_sign(v, "العب لوحدك", func(): _ready_to("solo"), true, 92, "سباق سريع من مول العرب لهايبر وان"); _sign(v, "العب مع صحابك", _friends, false, 92, "أونلاين، أو على نفس الجهاز"); _sign(v, "الجراج", func(): _garage(_menu), false, 92, "%d عربية، واللون واللبس" % Garage.SPECS.size()); _sign(v, "الإعدادات", func(): _settings(), false, 92, "الجرافيك والصوت واللعب")
-	var h := HBoxContainer.new(); h.layout_direction = Control.LAYOUT_DIRECTION_RTL; v.add_child(h); _btn(h, "حسابي", _account); _btn(h, "المفاتيح", func(): _settings(3))
+	if lab: _sign(v, "جرّب الطريق", _tour, true, 92, "شروق في زايد  •  ٣٠٠ متر")
+	_sign(v, "العب لوحدك", func(): _ready_to("solo"), not lab, 92, "سباق سريع من مول العرب لهايبر وان")
+	if not lab: _sign(v, "العب مع صحابك", _friends, false, 92, "أونلاين، أو على نفس الجهاز")
+	_sign(v, "الجراج", func(): _garage(_menu), false, 92, "%d عربية، واللون واللبس" % Garage.SPECS.size()); _sign(v, "الإعدادات", func(): _settings(), false, 92, "الجرافيك والصوت واللعب")
+	var h := HBoxContainer.new(); h.layout_direction = Control.LAYOUT_DIRECTION_RTL; v.add_child(h); _btn(h, "لاعبين" if lab else "حسابي", _friends if lab else _account); _btn(h, "المفاتيح", func(): _settings(3))
 	_btn(h, "الإنترو", _intro)
-	if not Prefs.phone_like(): _btn(h, "خروج", func(): get_tree().quit())
+	if not Prefs.phone_like(): _btn(h, "خروج", _close_lab)
+	if lab:
+		_btn(v,"نادي أكتوبر  •  المشوار والجولة الحرة",club.home)
+		_btn(v,"شوف ممشى زايد",_walk)
 	var w := VBoxContainer.new(); w.layout_direction = Control.LAYOUT_DIRECTION_LTR; _put(w, -64, 60, 560)
 	for q in [[Prefs.d.name, 32], [Garage.SPECS[Prefs.d.car].title, 25], [_n(Wallet.coins) + " كوينز", 28]]: var l := _text(w, q[0], q[1], PALE); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5)); l.add_theme_constant_override("outline_size", int(6 * _k()))
 	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["F11", "ملء الشاشة"]])
@@ -282,7 +372,8 @@ func _account() -> void:   # name and secret, or what is kept in the account
 	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _friends() -> void:
 	_page(0.0, "friends"); _preview(); _head("العب مع صحابك", _menu); var v := _box(64, 170, 660, true); v.add_theme_constant_override("separation", int(14 * _k()))
-	_sign(v, "أونلاين أو واي فاي", func(): lobby = true; _lobby(), true, 104, "كل واحد على جهازه، بكود الأوضة"); _sign(v, "شاشة مقسومة", func(): _ready_to("split"), false, 104, "لاعبين على نفس الجهاز، كل واحد بعربيته"); _sign(v, "سواق وراكب", func(): _ready_to("crew"), false, 104, "نفس العربية: واحد يسوق والتاني يرمي")
+	if not lab: _sign(v, "أونلاين أو واي فاي", func(): lobby = true; _lobby(), true, 104, "كل واحد على جهازه، بكود الأوضة")
+	_sign(v, "شاشة مقسومة", func(): _ready_to("split"), lab, 104, "لاعبين على نفس الجهاز، كل واحد بعربيته"); _sign(v, "سواق وراكب", func(): _ready_to("crew"), false, 104, "نفس العربية: واحد يسوق والتاني يرمي")
 	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _ready_to(mode: String) -> void:   # the rules, then go
 	who = 0; rules_for = mode; _page(0.0, "solo"); _preview(); _head({"solo": "العب لوحدك", "split": "شاشة مقسومة", "crew": "سواق وراكب"}[mode], _menu if mode == "solo" else _friends); var v := _box(64, 134, 820); _rules(v, true, mode != "crew")
@@ -484,6 +575,10 @@ func _lost(w: String) -> void:
 	if race: _end_race()
 	lobby = true; _lobby(); var l := _text(page, w, 32, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW)); _put(l, -(_wide() - 900) / 2, 40, 900, 70)
 # ---------- race ----------
+func _tour(auto := false) -> void:
+	var config := {"mode":"solo", "seed":26, "traffic":Prefs.CROWD[1], "level":1, "damage":false, "radar":false, "stage":0, "sky":5, "auto":auto, "preview":true}
+	var player := {"name":Prefs.d.name, "car":Prefs.d.car, "paint":Prefs.d.paint, "trim":Prefs.trim(Prefs.d.car), "human":true, "mate":Prefs.d.mate, "mate_look":Prefs.d.mate_look, "look":Prefs.d.look}
+	_launch(config, [player])
 func _go(mode: String, auto := false) -> void:
 	var da := OS.get_cmdline_user_args(); var cfg := {"mode": mode, "seed": randi() % 100000, "traffic": Prefs.CROWD[Prefs.d.traffic], "level": Prefs.d.level, "damage": Prefs.d.damage, "radar": Prefs.d.radar, "stage": int(da[da.find("--stage") + 1]) if da.has("--stage") else Prefs.d.stage, "sky": Prefs.d.sky, "auto": auto, "from": float(da[da.find("--from") + 1]) if da.has("--from") else 135.0, "fps": Prefs.d.fps or auto}; var bots := []; var ids := Garage.SPECS.keys(); ids.shuffle(); var names := ["حودة", "كيمو", "الأسطى عبده", "بوجي", "زيزو", "شيكا", "تامر", "ميدو"]; names.shuffle(); var top: int = Garage.SPECS[Prefs.d.car].price
 	ids.sort_custom(func(a, b): return absi(Garage.SPECS[a].price - top) < absi(Garage.SPECS[b].price - top))
@@ -500,11 +595,16 @@ func _go(mode: String, auto := false) -> void:
 	_launch(cfg, list + bots)
 func _launch(cfg: Dictionary, list: Array) -> void:
 	if list.is_empty(): _end_race(); lobby = true; _lobby(); return
+	_studio(false)
 	_end_race(); last = {"cfg": cfg, "list": list}; _clear()
 	if show_car: show_car.queue_free(); show_car = null
 	if world.ready_for != cfg.get("stage", 0): await _travel(cfg.get("stage", 0))
 	else: world.home()
 	if last.get("cfg") != cfg: return   # something else was started or stopped meanwhile
+	if lab and cfg.mode=="solo" and not cfg.get("fare",false):
+		cfg.cinema=club.cinema and not cfg.get("preview",false)
+		list[0].tuning=club.parts(cfg.get("career",false),list[0].car)
+		if cfg.get("career",false): list[0].condition=club.profile.cars[list[0].car]
 	Weather.apply(world, cfg.get("sky", 0)); race = Race.new(); race.process_mode = PROCESS_MODE_PAUSABLE; add_child(race); cfg.fps = Prefs.d.fps or cfg.auto; race.setup(world, cfg, list, net if cfg.mode == "net" else null); race.over.connect(_results); music.volume_db = -16
 	if Radio.now.at >= 0: Radio.now.play()
 	if Prefs.phone_like(): pads = Touch.new(); pads.crew = cfg.mode in ["crew", "net"]; pads.stop.connect(_back); ui.add_child(pads)
@@ -518,9 +618,12 @@ func _travel(n: int) -> void:   # the road of another stretch has to be built fi
 func _end_race() -> void:
 	if pads: pads.queue_free(); pads = null
 	get_tree().paused = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; music.volume_db = 0; Radio.now.stop(); net.race = null
-	if race: race.queue_free(); race = null
+	if race and race.drive: race.drive.stop()
+	if race: race.queue_free(); race = null; Npc.eyes.clear()
 func _pause() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; get_tree().paused = not net.on; _page(0.45); page_name = ""; var v := _mid(560); _text(v, "وقفة", 48, PALE, true, true); _sign(v, "كمل", _resume, true, 78)
+	if race.cfg.get("roam",false): _sign(v,"انتقال على المحور",club.map_page,false,78)
+	if lab and race.cfg.mode=="solo": _sign(v,"تصوير   •   P",club.photo,false,78)
 	if not net.on: _sign(v, "من الأول", func(): _launch(last.cfg, last.list), false, 78)
 	if pads: _sign(v, "طريقة التحكم", _pause_touch, false, 78)
 	_sign(v, "القايمة", _quit_race, false, 78)
@@ -529,7 +632,9 @@ func _pause_touch() -> void:
 func _resume() -> void: _clear(); get_tree().paused = false; Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 func _quit_race() -> void:
 	if net.on: net.stop()
+	var paid=race.cfg.get("career",false) if race else false
 	_end_race(); _menu()
+	if paid: club.career()
 func _again() -> void:   # the best moments once more, then back to the results
 	var had := page; had.visible = false; get_viewport().gui_release_focus(); race.film.set_process(true); race.film.at = -1; race.film.clips.clear(); Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	race.film.over.connect(func():
@@ -564,7 +669,10 @@ func _results() -> void:
 	for r: Racer in a:
 		var c := GOLD if r.human and r.local else Color.WHITE
 		for t in [str(r.place), r.name, Garage.spec(r.info.car).title, "%d:%05.2f" % [int(r.time) / 60, fmod(r.time, 60)] if r.time < 9000 else "اتمسك" if r.time == 9998.0 else "خرج", "×%d" % r.best if r.best > 0 else "-", str(r.score) if r.human else "-"] + ([str(tot[r.name])] if cup else []): _text(g, t, 25, c)
-	if me and me.time < 9000 and not last.cfg.get("auto", false):
+	if me and last.cfg.get("career",false) and me.time<9000 and not last.cfg.auto:
+		if not race.has_meta("award"): race.set_meta("award",club.award(me))
+		_text(v,race.get_meta("award"),30,YELLOW,true,true)
+	elif me and me.time < 9000 and not last.cfg.get("auto", false):
 		var pay := Wallet.pay(me.place, a.size(), last.cfg.get("level", 1), me.score, me.fines, last.cfg.get("chase", false)); var sum := 0; var why := PackedStringArray()
 		for q in pay: sum += q[1]; why.append("%s %+d" % [q[0], q[1]])
 		_text(v, "كسبت %s كوينز. معاك %s" % [_n(sum), _n(Wallet.coins)], 34, YELLOW, true, true); _text(v, "، ".join(why), 23, SOFT, true)
@@ -579,6 +687,7 @@ func _results() -> void:
 		else: _launch(last.cfg, last.list)
 	if more and (not net.on or net.host): _go_btn(v, "السباق الجاي", next, true); _btn(v, "سيب البطولة", _quit_race if not net.on else func(): net.back.rpc(); net.back())
 	elif cup and not net.on: _go_btn(v, "بطولة جديدة", func(): last.cfg.seed = randi() % 100000; last.cfg.cup = {"of": cup.of, "at": 1, "pts": {}}; _launch(last.cfg, last.list), true); _btn(v, "القايمة", _quit_race)
+	elif last.cfg.get("career",false): _go_btn(v,"كمل المشوار",_quit_race,true)
 	elif not net.on: _go_btn(v, "سباق تاني", func(): last.cfg.seed = randi() % 100000; _launch(last.cfg, last.list), true); _btn(v, "القايمة", _quit_race)
 	elif net.host: _go_btn(v, "رجوع للأوضة", func(): net.back.rpc(); net.back(), true)
 	else: _text(v, "مستنيين صاحب الأوضة", 25, Color(1, 1, 1, 0.6), true); _btn(v, "اخرج", _quit_race)

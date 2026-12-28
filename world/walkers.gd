@@ -28,6 +28,7 @@ static func build(w: Node3D) -> void:
 		var c := Vector2(a[0].x, a[0].z)
 		for h in heaps: if c.distance_squared_to(h[0]) < 1600.0 and Geometry2D.is_point_in_polygon(c, h): return false
 		return true)
+	at.append_array(w.W.get("visitors",[]))
 	var groups := {}
 	for a in at:
 		var s: int = 0 if a[2] > 0.0 else rng.randi_range(1, 3); var k := [rng.randi() % 5, s, floori(a[0].x / CELL), floori(a[0].z / CELL)]
@@ -41,7 +42,9 @@ static func build(w: Node3D) -> void:
 	print("people on the pavements: ", at.size(), " in ", groups.size(), " groups")
 static var mats := {}
 static func warm() -> void:   # the figures need the tree, so they are made before the pieces, which are built elsewhere
-	for who in Person.LOOKS.slice(0, 5): for s in 4: figure(who, s)
+	for who in Person.LOOKS.slice(0, 5):
+		Person.still(who)
+		for s in 4: figure(who, s)
 static func figure(who: String, stance: int) -> Mesh:
 	var key := who + str(stance)
 	if mats.has(key): return mats[key]

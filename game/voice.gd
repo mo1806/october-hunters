@@ -27,4 +27,5 @@ func db(x: float) -> float: return linear_to_db(clampf(x, 0.0008, 2.0))
 func _process(d: float) -> void:
 	var x: float = car.rpm / car.spec.redline; load_ = lerpf(load_, car.throttle if not car.remote else 0.8, 1.0 - exp(-d * 10.0)); var g := (0.50 + 0.50 * load_) * (0.45 + 0.55 * x) * (0.75 if mine else 0.7); var m := smoothstep(0.35, 0.68, x)
 	eng[0].volume_db = db(g * sqrt(1.0 - m)); eng[1].volume_db = db(g * sqrt(m)); eng[0].pitch_scale = clampf(car.rpm / 2200.0, 0.35, 3.5); eng[1].pitch_scale = clampf(car.rpm / 5200.0, 0.3, 2.0)
+	if car.get_meta("sports_pipe",false): eng[0].pitch_scale*=.83; eng[1].pitch_scale*=.88
 	skid.volume_db = db(car.skid * 0.5); skid.pitch_scale = lerpf(0.85, 1.15, clampf(absf(car.speed) / 50, 0, 1)); wind.volume_db = db(pow(clampf(absf(car.speed) / 65.0, 0, 1), 1.8) * 0.55 if mine else 0.0); gas.volume_db = db(0.4 if car.nitro_on else 0.0)

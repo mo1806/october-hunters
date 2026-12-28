@@ -24,12 +24,12 @@ func tick() -> void:
 		var q := n.global_basis.get_rotation_quaternion(); var p := n.global_position; a.append_array([float(i), p.x, p.y, p.z, q.x, q.y, q.z, q.w])
 	frames.append(a); times.append(race.clock)
 # ---------- showing ----------
-var cam := Camera3D.new()
+var cam: Camera3D
 var clips: Array = []           # {from, to, mid, i, kind, text}
 var at := -1
 var t := 0.0
 var held := false               # the last picture stands still
-var layer := CanvasLayer.new()
+var layer: CanvasLayer
 var tag: Label
 var keys: Label
 var note: Label
@@ -53,8 +53,10 @@ func play(font: Font) -> void:
 		if race.voices.has(r): race.voices[r].process_mode = PROCESS_MODE_DISABLED
 		for p: Person in [c.pilot, c.mate]: if p: p.headless(false)
 	for n: Npc in race.traffic.cars: n.freeze = true; n.set_physics_process(false); n.collision_layer = 0; n.collision_mask = 0; n.process_mode = PROCESS_MODE_INHERIT
+	cam = Camera3D.new()
+	layer = CanvasLayer.new()
 	cam.attributes = lens
-	for n in race.world.get_children(): if n is DirectionalLight3D: to_sun = n.global_basis.z * float(Weather.kind == 0)
+	for n in race.world.get_children(): if n is DirectionalLight3D and Weather.is_sun(n): to_sun = n.global_basis.z * float(Weather.kind in [0,5])
 	add_child(cam); cam.near = 0.1; cam.far = 5000.0; cam.make_current(); Npc.eyes = PackedVector3Array(); add_child(layer); layer.layer = 4
 	for y in [0.0, 0.89]: var b := ColorRect.new(); b.color = Color.BLACK; b.set_anchors_preset(Control.PRESET_FULL_RECT); b.anchor_top = y; b.anchor_bottom = y + 0.11; layer.add_child(b)
 	var H := get_viewport().get_visible_rect().size.y; tag = _label(font, H * 0.050, 0.895, HORIZONTAL_ALIGNMENT_RIGHT, Color("ffc315")); keys = _label(font, H * 0.028, 0.915, HORIZONTAL_ALIGNMENT_LEFT, Color(1, 1, 1, 0.75)); note = _label(font, H * 0.034, 0.02, HORIZONTAL_ALIGNMENT_CENTER, Color.WHITE); keys.text = "Enter التالي      P صورة      Esc رجوع"; _next()
