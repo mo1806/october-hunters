@@ -1,8 +1,8 @@
 extends SceneTree
 # Where the number plates sit: looks along the car from both ends and finds a flat upright patch as big as a plate -> data/plates.json
 # Hand made corrections: height in metres for [front, back]; 0 = none on that end.
-const FIX := {"aveo": [0.41, -1], "cerato": [0.55, 0.73], "corolla80": [0.43, -1], "hilux": [0.61, 0.63], "logan": [0.45, 0.45], "swift": [-1, 0.53], "e36": [0.45, 0.81], "gclass": [-1, 0.55], "carens": [-1, 0.85], "vaz2104": [0.45, -1], "evo9": [0.55, -1], "w222": [0.45, -1], "passatb3": [0.45, -1]}
-const WIDE := {"cerato": 1.42, "logan": 1.45, "hilux": 1.45, "swift": 1.3, "vaz2104": 1.4, "carens": 1.15}   # covers the plate that came with the model
+const FIX := {"elantra": [0.50, -1], "xlv": [0.63, 0.77], "aveo": [0.41, -1], "cerato": [0.55, 0.73], "corolla80": [0.43, -1], "hilux": [0.61, 0.63], "logan": [0.45, 0.45], "swift": [-1, 0.53], "e36": [0.45, 0.81], "gclass": [-1, 0.55], "carens": [-1, 0.85], "vaz2104": [0.45, -1], "evo9": [0.55, -1], "w222": [0.45, -1], "passatb3": [0.45, -1]}
+const WIDE := {"xlv": 1.15, "cerato": 1.42, "logan": 1.45, "hilux": 1.45, "swift": 1.3, "vaz2104": 1.4, "carens": 1.15}   # covers the plate that came with the model
 const W := 0.40
 const H := 0.17
 func _init() -> void:

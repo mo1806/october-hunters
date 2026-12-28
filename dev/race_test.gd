@@ -7,7 +7,7 @@ func _ready() -> void:
 	var num := func(k: String, d: float) -> float: return float(a[a.find(k) + 1]) if a.has(k) else d
 	var stage := int(num.call("--stage", 0)); if stage: await w.show_stage(stage)
 	for i in 5: await get_tree().process_frame
-	var ids := Garage.SPECS.keys(); var list := []
+	var ids: Array = Array(a[a.find("--cars") + 1].split(",")) if a.has("--cars") else Garage.SPECS.keys(); var list := []
 	for i in n + 1: list.append({"name": "R%d" % i, "human": i == 0, "car": ids[i % ids.size()], "paint": i % 9})
 	var chase := a.has("--chase")
 	if chase:

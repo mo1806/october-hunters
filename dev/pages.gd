@@ -9,6 +9,7 @@ func _ready() -> void:
 		if p.begins_with("--"): break
 		if p in ["solo", "split", "crew"]: m._ready_to(p)
 		elif p == "garage": m._garage(m._menu)
+		elif p in Garage.SPECS: Prefs.d.car = p; m._garage(m._menu)
 		elif p.begins_with("car:"): Prefs.d.car = p.substr(4); p = "car_" + p.substr(4); m._garage(m._menu)
 		elif p.begins_with("mods"): var id: String = p.substr(5); Prefs.d.paint = {"e36": 1, "corolla22": 2, "evo9": 0, "aveo": 3}.get(id, 5); Prefs.d.trims[id] = {"e36": {"art": 1, "rim": 3, "low": 1}, "corolla22": {"art": 5, "rim": 4}, "evo9": {"art": 4, "rim": 6, "low": 2}, "aveo": {"art": 3, "matt": 1, "rim": 1}}.get(id, {"art": 2, "rim": 1}); m._mods(id, m._menu)
 		elif p == "plate": Prefs.d.car = "carens"; Prefs.d.plates = ["نبص ٤٦٢٩", "ك ٧"]; m._plate("carens", m._menu); var ed: Array = m.page.find_children("*", "LineEdit", true, false); ed[0].text = "م"; ed[1].text = "7777"; ed[0].text_changed.emit("م"); ed[1].text_changed.emit("7777")

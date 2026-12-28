@@ -37,6 +37,8 @@ w212=c(brand='mercedes',up=(34,33,33),low=(150,130,102),ins=(84,50,28),insk=6,se
 lc200=c(brand='toyota',up=(50,44,38),low=(162,142,112),ins=(88,54,30),insk=6,seat=(170,150,120),seat2=(150,130,102),seatk=10,roof=(196,188,170),hood='box',dial='twin',radio='nav',lit=(110,200,255),clim='digital',vent='rect',r=.194,gear='auto',stack='slope',toy=['grab','tissue']),
 trackhawk=c(brand='jeep',up=(28,28,30),low=(34,33,34),ins=(66,68,72),insk=7,seat=(32,31,32),seat2=(112,16,20),seatk=10,roof=(48,47,48),dial='big',radio='nav',lit=(255,60,45),clim='digital',vent='rect',r=.19,gear='auto',stack='slope',hb='button'),
 amggt=c(brand='mercedes',up=(28,28,30),low=(34,33,34),ins=(70,72,76),insk=7,seat=(32,31,32),seat2=(120,18,20),seatk=10,roof=(52,51,52),hood='low',dial='twin',radio='tablet',lit=(230,235,245),clim='digital',vent='round',r=.18,gear='sport',stack='slope',hb='button',bucket=1),
+elantra=c(brand='hyundai',up=(40,40,43),low=(150,138,120),ins=(136,139,144),insk=8,seat=(158,146,126),seat2=(138,126,106),seatk=2,roof=(188,182,168),hood='twin',dial='twin',radio='din2',lit=(90,170,255),clim='digital',vent='slim',gear='auto',stack='slope',toy=['fresh']),
+xlv=c(brand='ssangyong',up=(32,32,35),low=(38,38,42),ins=(18,18,20),insk=5,seat=(38,38,42),seat2=(96,24,26),seatk=1,roof=(170,166,158),hood='twin',dial='twin',radio='nav',lit=(255,70,50),clim='digital',vent='rect',r=.184,gear='auto',stack='slope'),
 )
 for k in ('cerato','carens'): C[k]['pillar']=.055
 C['cerato']['glass']=[.74,.98,-.86,.57,1.35,-.28]; C['corolla22']['glass']=[.75,.94,-.86,.57,1.36,-.27]; C['tucson']['glass']=[.76,1.12,-.94,.62,1.50,-.33]; C['evo9']['glass']=[.74,.94,-.90,.58,1.36,-.33]; C['aveo']['glass']=[.75,.97,-.86,.62,1.31,-.28]; C['swift']['pillar']=.035

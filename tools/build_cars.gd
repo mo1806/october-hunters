@@ -26,6 +26,8 @@ const CARS := {
 	"carens": {"tyres": true, "goal": 260000, "lim": 4096, "clear": "headlens|rearred", "axles": [-1.290, 0.330, 1.375, 0.330, 0.735, 0.16], "hollow": 1.07, "turn": 180, "len": 4.545, "paint": "bodypaint", "mode": 4, "gain": 3.6, "glass": "carglass", "brake": "rearred"},
 	"cerato": {"tyres": true, "goal": 60000, "axles": [-1.335, 0.326, 1.284, 0.326, 0.765, 0.13], "hollow": 1.0, "turn": 180, "len": 4.53, "paint": "bodypaint", "mode": 4, "gain": 1.25, "glass": "carglass", "brake": "rearred"},
 	"corolla22": {"goal": 60000, "hollow": 0.99, "turn": 180, "len": 4.63, "paint": "Paint_Color", "mode": 1, "glass": "^Index_0_2$", "brake": "zzz"},
+	"elantra": {"backs": "ff1b1b1b|ff000000", "lining": "ff1f1f1f", "hollow": 0.99, "turn": 180, "len": 4.55, "paint": "ffaae3ff", "mode": 1, "glass": "99252525", "brake": "662d2d2d|ff950004|ffc40005|vehiclelights128", "inner": "ff171717|ff979797", "cols": {"662d2d2d": [Color(0.42, 0.012, 0.012), 0.12, 0.0], "ff1f1f1f": [Color(0.045, 0.045, 0.048), 0.5, 0.0]}},
+	"xlv": {"hollow": 1.12, "turn": 180, "len": 4.202, "long": [1.72, 2.02, 0.85, 1.80, 1.02, 0.238], "paint": "^tivoli23_spadie$", "mode": 1, "glass": "translucent_glass_gray", "brake": "auto_11|auto_21", "cols": {"auto_3": [Color(0.05, 0.05, 0.053), 0.62, 0.0]}},
 	"punto": {"hollow": 1.26, "turn": 180, "len": 3.77, "paint": "gt_body", "mode": 2, "gain": 1.7, "glass": "gt_windows", "brake": "zzz", "drop": "gt_shadow|gt_license"},
 	"golf4": {"hollow": 0.98, "turn": 180, "len": 4.15, "paint": "^paint2$", "mode": 1, "glass": "^glass$|glasstinted|glassblack|glassheater", "brake": "taillightred|^glasstaillight$|taillightinside|redstripes", "drop": "(?i)glassheadlight|license", "inner": "^seat$"},
 	"astra": {"hollow": 1.03, "turn": 180, "len": 4.466, "paint": "bodypaint", "mode": 1, "glass": "^glass$|windshilds", "brake": "red_glass|red_chrome", "drop": "20_-_Default22"},
@@ -85,6 +87,36 @@ func build(name_: String, o: Dictionary) -> void:
 				print("normals made for ", mn, " ", bad, " of ", nn.size())
 			parts.append({"v": v, "n": nn, "u": ar[Mesh.ARRAY_TEX_UV], "i": idx, "m": mt, "flip": (x.basis.determinant() < 0) != o.get("flip", false)})
 			for q in v: box = AABB(q, Vector3.ZERO) if first else box.expand(q); first = false
+	if o.has("backs"):   # a file that has the back of every sheet as a second one in a dark colour: a dark triangle goes when all its corners lie on corners of a coloured sheet
+		var there := {}; var cut := 0; var f_ := 2500.0 / box.size.z
+		for p in parts:
+			if not rx(o.backs).search(p.m.resource_name): for q: int in p.i: there[Vector3i((p.v[q] * f_).round())] = true
+		var on := func(q: Vector3) -> bool:
+			var lo := Vector3i((q * f_ - Vector3.ONE * 0.5).round())
+			for s in 8: if there.has(lo + Vector3i(s & 1, (s >> 1) & 1, s >> 2)): return true
+			return false
+		for p in parts:
+			if not rx(o.backs).search(p.m.resource_name): continue
+			var keep := PackedInt32Array(); var seen := {}
+			for i in range(0, p.i.size() - 2, 3):
+				var all_ := true
+				if minf(p.v[p.i[i]].y, minf(p.v[p.i[i + 1]].y, p.v[p.i[i + 2]].y)) > box.position.y + box.size.y * 0.82: cut += 1; continue   # the lining just under the roof
+				for c_ in 3:
+					var j: int = p.i[i + c_]
+					if not seen.has(j): seen[j] = on.call(p.v[j])
+					all_ = all_ and seen[j]
+				if all_: cut += 1
+				else: keep.append_array([p.i[i], p.i[i + 1], p.i[i + 2]])
+			p.i = keep
+		for p in parts:   # the same lining in the colour of the trims: only the middle of the roof, the window frames stay
+			if not rx(o.get("lining", "^$zz")).search(p.m.resource_name): continue
+			var keep := PackedInt32Array(); var c_ := box.get_center().x
+			for i in range(0, p.i.size() - 2, 3):
+				var m: Vector3 = (p.v[p.i[i]] + p.v[p.i[i + 1]] + p.v[p.i[i + 2]]) / 3.0
+				if m.y > box.position.y + box.size.y * 0.86 and absf(m.x - c_) < box.size.x * (0.31 if absf((p.v[p.i[i + 1]] - p.v[p.i[i]]).cross(p.v[p.i[i + 2]] - p.v[p.i[i]]).normalized().y) > 0.8 else 0.235): cut += 1
+				else: keep.append_array([p.i[i], p.i[i + 1], p.i[i + 2]])
+			p.i = keep
+		print("  backs taken out ", cut)
 	if o.has("twice"):   # a material that repeats the whole car: only what nothing else covers stays, here the glass
 		var there := {}; var mid := func(p: Dictionary, i: int) -> Vector3i: return Vector3i((((p.v[p.i[i]] as Vector3) + p.v[p.i[i + 1]] + p.v[p.i[i + 2]]) / 3.0 / box.size.z * 6000.0).round())
 		for p in parts: if not rx(o.twice).search(p.m.resource_name): for i in range(0, p.i.size() - 2, 3): there[mid.call(p, i)] = true
@@ -121,7 +153,15 @@ func build(name_: String, o: Dictionary) -> void:
 		var v: PackedVector3Array = p.v
 		for i in v.size(): v[i] = (v[i] - Vector3(c.x, y0, c.z)) * k
 		p.v = v
-	var W := wheels(parts, o.len)
+	if o.has("long"):   # [z from, z to below the belt, z from, z to above it, belt height, metres]: the long body of the same car, everything behind the back wheels moves back
+		var lg: Array = o.long
+		for p in parts:
+			var v: PackedVector3Array = p.v
+			for i in v.size():
+				var up := smoothstep(lg[4] - 0.10, lg[4] + 0.10, v[i].y); v[i].z += lg[5] * (clampf(inverse_lerp(lerpf(lg[0], lg[2], up), lerpf(lg[1], lg[3], up), v[i].z), 0.0, 1.0) - 0.5)
+			p.v = v
+		box.size.z += lg[5] / k
+	var W := wheels(parts, o.len + (o.long[5] if o.has("long") else 0.0))
 	if o.has("axles"):   # [z front, radius, z rear, radius, |x|, half width]: read off the file by hand; radius 0 = stays part of the body
 		for q in 4: var ax: Array = o.axles; var r: float = ax[1] if q < 2 else ax[3]; W[q] = [Vector3((-1.0 if q % 2 == 0 else 1.0) * ax[4], r, ax[0] if q < 2 else ax[2]), r, ax[5]]
 	if OS.get_cmdline_user_args().has("--feet"):   # where the tyres really stand

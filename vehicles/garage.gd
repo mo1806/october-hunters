@@ -33,6 +33,8 @@ const SPECS := {
 	"lc200": {"roof": 1.10, "title": "تويوتا لاند كروزر", "mass": 2580.0, "torque": 560.0, "redline": 5900.0, "gears": [3.33, 1.96, 1.35, 1.0, 0.73, 0.59], "final": 3.9, "drive": "awd", "split": 0.42, "lsd": 0.05, "mu": 1.08, "brake": 10.2, "front": 0.52, "cg": 0.70, "cda": 1.15, "hz": 1.55, "bar": 1.2, "sound": "six", "price": 4},
 	"trackhawk": {"roof": 1.10, "title": "جيب تراك هوك", "mass": 2430.0, "torque": 870.0, "redline": 6300.0, "gears": [4.71, 3.14, 2.10, 1.67, 1.29, 1.0, 0.84, 0.67], "final": 3.1, "drive": "awd", "split": 0.40, "lsd": 0.08, "mu": 1.24, "brake": 11.6, "front": 0.55, "cg": 0.62, "cda": 1.0, "down": 0.25, "hz": 1.85, "bar": 1.4, "sound": "turbo", "price": 5},
 	"amggt": {"roof": 0.95, "seat_z": 0.42, "title": "مرسيدس AMG GT", "mass": 1615.0, "torque": 650.0, "redline": 7200.0, "gears": [3.40, 2.19, 1.63, 1.29, 1.03, 0.84, 0.63], "final": 3.67, "drive": "rwd", "lsd": 0.10, "mu": 1.33, "brake": 12.4, "front": 0.47, "cg": 0.43, "cda": 0.70, "down": 0.7, "hz": 2.0, "bar": 1.3, "sound": "turbo", "price": 5},
+	"elantra": {"title": "هيونداي النترا MD 2016", "mass": 1225.0, "torque": 200.0, "redline": 6800.0, "gears": [3.77, 2.05, 1.37, 1.04, 0.84, 0.69], "final": 4.2, "drive": "fwd", "mu": 1.13, "brake": 10.7, "front": 0.61, "cg": 0.49, "cda": 0.60, "hz": 1.7, "sound": "four", "price": 2},
+	"xlv": {"roof": 1.12, "title": "تيفولي XLV 2018", "mass": 1405.0, "torque": 212.0, "redline": 6300.0, "gears": [4.04, 2.37, 1.56, 1.16, 0.85, 0.67], "final": 4.2, "drive": "fwd", "mu": 1.10, "brake": 10.5, "front": 0.59, "cg": 0.56, "cda": 0.80, "hz": 1.6, "sound": "four", "price": 2},
 }
 # work vehicles: driven only in their own kind of race, never bought. closed = nobody is seen through the glass, no cabin
 const WORK := {

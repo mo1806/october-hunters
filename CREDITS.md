@@ -30,6 +30,8 @@
 | Toyota Corolla 2020 | ItsDiyor (CC BY) |
 | Kia Carens 2010 (reduced and split into parts by us) | teenlin3 (CC BY) |
 | Kia Forte 2008, sold in Egypt as the Cerato (reduced and split into parts by us) | teenlin3 (CC BY 4.0), https://sketchfab.com/3d-models/e8222efaf11c48caa4cf59857b46a97a |
+| Hyundai Elantra MD (doubled sheets taken out by us) | SanjithArivoli (CC BY) |
+| SsangYong Tivoli 2023 (made 24 cm longer behind the back wheels by us, as the XLV) | tonielpro520 (CC BY) |
 | Fiat Punto GT 1995 | Lionsharp Studios (CC BY) |
 | Volkswagen Golf R32 | Nick Broad (CC BY) |
 | Opel Astra GTC 2012 | Comrade1280 (CC BY) |
