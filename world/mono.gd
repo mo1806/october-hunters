@@ -1,6 +1,7 @@
 class_name Mono extends Node3D
-# Three driverless trains of four cars on the two monorail beams: they stop at the stations, turn back at the ends and never stop working.
-const TOP := 3.05            # top of the beam above the height kept in the data
+# Three driverless trains of four cars. The right-hand beam runs with the race, the left-hand one against it. They stop at the stations; at the end
+# of the beam a train waits until nobody is near either end, and starts again from the other one.
+const TOP := 2.40            # top of the beam above the height kept in the data
 const PITCH := 12.15         # from the middle of one car to the next
 const FAST := 23.0
 const PULL := 1.1
@@ -22,16 +23,23 @@ class Track:
 		return o
 class Train:
 	var road: Track; var cars: Array[Node3D] = []; var s := 0.0; var v := 0.0; var way := 1.0; var from := 0.0; var to := 0.0; var stops: Array[float] = []; var wait := 0.0; var left := -1.0
-	func step(d: float) -> void:
+	var ahead: Train   # the next one on the same beam, or null
+	func step(d: float, seen := false) -> void:
 		if wait > 0.0: wait -= d; return
 		var goal := to if way > 0 else from
+		if absf(goal - s) < 0.3:   # end of the beam
+			var start := from if way > 0 else to
+			if not seen and (not ahead or absf(ahead.s - start) > 2600.0): s = start; v = FAST; left = -1.0
+			return
 		for q in stops:
 			if q != left and (q - s) * way > -0.5 and (q - s) * way < (goal - s) * way: goal = q
-		var gap := (goal - s) * way; v = move_toward(v, minf(FAST, sqrt(2.0 * PULL * maxf(gap, 0.0))), (PULL if v < FAST else PULL) * d * (3.0 if gap < 0.5 * v * v / PULL else 1.0)); s += way * minf(v * d, maxf(gap, 0.0))
-		if gap < 0.25: v = 0.0; wait = 14.0; left = goal; way = -way if goal == to or goal == from else way
+		var stop := goal
+		if ahead and (ahead.s - s) * way > 0.0 and (ahead.s - s) * way - 80.0 < (goal - s) * way: stop = ahead.s - 80.0 * way
+		var gap := maxf((stop - s) * way, 0.0); v = move_toward(v, minf(FAST, sqrt(2.0 * PULL * gap)), PULL * d * (3.0 if gap < 0.5 * v * v / PULL else 1.0)); s += way * minf(v * d, gap)
+		if stop == goal and gap < 0.25 and goal in stops: v = 0.0; wait = 14.0; left = goal
 	func place() -> void:
 		for i in 4:
-			var m := s + (1.5 - i) * PITCH; var a := road.pos(m + 4.2); var b := road.pos(m - 4.2); var f := (a - b).normalized(); cars[i].transform = Transform3D(Basis.looking_at(f if i < 3 else -f), (a + b) * 0.5 + Vector3.UP * TOP)
+			var m := s + (1.5 - i) * PITCH * way; var a := road.pos(m + 4.2 * way); var b := road.pos(m - 4.2 * way); var f := (a - b).normalized(); cars[i].transform = Transform3D(Basis.looking_at(f if i < 3 else -f), (a + b) * 0.5 + Vector3.UP * TOP)
 var trains: Array[Train] = []
 static func tracks(W: Dictionary) -> Array[Track]:   # both from the start of the corridor to its end
 	var o: Array[Track] = []
@@ -47,8 +55,8 @@ func _init(W: Dictionary) -> void:
 	name = "Mono"; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; var two := tracks(W); var ends := [_loft(true), _loft(false)]; var art := load("res://assets/mono/art.png"); var mats := []
 	for q in [[1.0, Color(1, 0.96, 0.88)], [0.0, Color.WHITE], [1.0, Color(1, 0.02, 0.02)]]: mats.append(Build.shader("res://shaders/train.gdshader", {"art": art, "nose": q[0], "lamp": Vector3(q[1].r, q[1].g, q[1].b)}))
 	var black := Build.flat(Color(0.03, 0.03, 0.034), 0.8)
-	for q in [[0, 520.0, 1.0, 0.0, 1.0], [1, 1700.0, -1.0, 0.0, 0.5], [1, 4700.0, -1.0, 0.5, 1.0]]:
-		var t := Train.new(); t.road = two[q[0]]; t.s = q[1]; t.way = q[2]; t.v = FAST; t.from = maxf(40.0, t.road.length * q[3] + 40.0); t.to = t.road.length * q[4] - 40.0
+	for q in [[1, 520.0, 1.0], [1, 3700.0, 1.0], [0, 2600.0, -1.0]]:
+		var t := Train.new(); t.road = two[q[0]]; t.s = q[1]; t.way = q[2]; t.v = FAST; t.from = 40.0; t.to = t.road.length - 40.0
 		for st: Dictionary in W.stations:
 			var c := Vector3.ZERO; var l: Array = st.p.slice(0, -1)
 			for x in l: c += Vector3(x[0], 0, x[1]) / l.size()
@@ -58,13 +66,10 @@ func _init(W: Dictionary) -> void:
 			var m := MeshInstance3D.new(); m.mesh = ends[0 if i in [0, 3] else 1]; m.set_meta("end", i); m.material_override = mats[[0, 1, 1, 2][i]]; m.visibility_range_end = 1800.0; add_child(m); t.cars.append(m)
 			if i < 3: var g := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(2.75, 3.5, 0.7); g.mesh = bm; g.position = Vector3(0, 0.95, 6.05); g.material_override = black; g.visibility_range_end = 700.0; m.add_child(g)
 		trains.append(t); t.place()
+	trains[0].ahead = trains[1]; trains[1].ahead = trains[0]
 func _process(d: float) -> void:
-	for t in trains: t.step(minf(d, 0.1)); _lamps(t); t.place()
-func _lamps(t: Train) -> void:   # white in front, red behind
-	if t.cars[0].get_meta("way", 0.0) == t.way: return
-	var a := t.cars[0] as MeshInstance3D; var b := t.cars[3] as MeshInstance3D
-	if (t.way > 0) != (a.material_override.get_shader_parameter("lamp").y > 0.5): var m := a.material_override; a.material_override = b.material_override; b.material_override = m
-	a.set_meta("way", t.way)
+	var c := get_viewport().get_camera_3d()
+	for t in trains: var seen := c != null and minf(c.global_position.distance_to(t.road.pos(t.from)), c.global_position.distance_to(t.road.pos(t.to))) < 900.0; t.step(minf(d, 0.1), seen); t.place()
 # ---------- the body ----------
 const HALF := [[0.0, 0.12], [0.5, 0.12], [0.5, -1.25], [1.15, -1.27], [1.44, -1.08], [1.53, -0.5], [1.57, 0.2], [1.57, 0.8], [1.555, 1.4], [1.51, 1.95], [1.43, 2.38], [1.27, 2.70], [1.0, 2.91], [0.6, 3.03], [0.0, 3.08]]
 const RISE := [[0.0, 0.42], [0.1, 0.80], [0.35, 1.12], [1.0, 1.64], [1.9, 2.25], [2.8, 2.70], [3.8, 3.0], [4.6, 3.08], [99.0, 3.08]]

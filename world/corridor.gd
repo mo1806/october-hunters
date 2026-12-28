@@ -241,12 +241,12 @@ func _line() -> void:
 		for q: Array in b: p.append(Vector3(q[0], q[1] + 0.3, q[2]))
 		var a := 0
 		var prof := func(i: int) -> PackedVector2Array:
-			var h := minf(1.0, b[i][3] / 0.88) * 1.15; var y := 1.15 - h   # deepest right over the piers, where it rests on its bearings
-			return PackedVector2Array([Vector2(-0.38, y), Vector2(-0.38, y + 0.3), Vector2(-0.34, y + 0.36), Vector2(-0.34, 2.3), Vector2(-0.39, 2.36), Vector2(-0.39, 2.75), Vector2(0.39, 2.75), Vector2(0.39, 2.36), Vector2(0.34, 2.3), Vector2(0.34, y + 0.36), Vector2(0.38, y + 0.3), Vector2(0.38, y), Vector2(-0.38, y)])
+			var y := 0.34 * (1.0 - minf(1.0, b[i][3] / 0.88))   # one clean straight-sided beam, only a hand deeper where it rests on a pier
+			return PackedVector2Array([Vector2(-0.34, y), Vector2(-0.40, y + 0.08), Vector2(-0.40, 2.04), Vector2(-0.34, 2.10), Vector2(0.34, 2.10), Vector2(0.40, 2.04), Vector2(0.40, y + 0.08), Vector2(0.34, y), Vector2(-0.34, y)])
 		while a < p.size() - 1:
 			var e := mini(a + 70, p.size() - 1); var st := start(); sweep(st, p, PackedVector2Array(), a, e, prof); done(st, cast)
 			st = start()   # the power rail in its groove, both sides
-			for z in [-1.0, 1.0]: sweep(st, p, PackedVector2Array([Vector2(0.33, 1.98), Vector2(0.40, 1.98), Vector2(0.40, 1.76), Vector2(0.33, 1.76)] if z > 0 else [Vector2(-0.33, 1.76), Vector2(-0.40, 1.76), Vector2(-0.40, 1.98), Vector2(-0.33, 1.98)]), a, e)
+			for z in [-1.0, 1.0]: sweep(st, p, PackedVector2Array([Vector2(0.39, 1.36), Vector2(0.44, 1.36), Vector2(0.44, 1.26), Vector2(0.39, 1.26)] if z > 0 else [Vector2(-0.39, 1.26), Vector2(-0.44, 1.26), Vector2(-0.44, 1.36), Vector2(-0.39, 1.36)]), a, e)
 			done(st, rail, 420.0, false); a = e
 	_catwalk(steel)
 	# round column with the wide V head seen all along the corridor; some carry advertising wraps
@@ -266,6 +266,9 @@ func _line() -> void:
 				text("صيادين\nأكتوبر", 0.40, t, Vector3(0, 4.4, 1.03), Color(1, 1, 1), 170); text("OCTOBER\nHUNTERS", 0.25, t, Vector3(0, 3.0, 1.03), Color(1, 1, 1), 170)
 	spread(cyl(1.0, 1.0, 1.0, 36), cast, col, 0, 0, 300); spread(cyl(1.015, 1.015, 5.2, 36), red, wrap, 0, 900, 300)
 	var sm := BoxMesh.new(); sm.size = Vector3(0.9, 0.36, 1.3); spread(sm, cast, seat, 0, 700, 300)
+	var jm := BoxMesh.new(); jm.size = Vector3(0.815, 2.11, 0.05); var gaps: Array[Transform3D] = []   # the joint between two beams
+	for t in seat: gaps.append(t.translated(Vector3.UP * 1.20))
+	spread(jm, rail, gaps, 0, 350, 300, false)
 	for k: float in by:
 		var w := k + 1.0; var st := start(); var d := 1.05
 		var c := PackedVector2Array([Vector2(-w, 0), Vector2(w, 0), Vector2(w, -0.75), Vector2(1.0, -2.45), Vector2(-1.0, -2.45), Vector2(-w, -0.75)])
@@ -290,15 +293,15 @@ func _catwalk(steel: Material) -> void:   # the walkway for the workers between 
 			mid = PackedVector3Array(); continue
 		if mid.is_empty() or mid[-1].distance_to(m) > 3.9:
 			mid.append(m); var d := (a - b).normalized(); var t := Transform3D(Basis(d, Vector3.UP, d.cross(Vector3.UP)), m)
-			for z in [-0.40, 0.40]: post.append(t * Transform3D(Basis(), Vector3(z, 2.72, 0)))
-			if mid.size() % 2: arm.append(t * Transform3D(Basis().scaled(Vector3(gap - 0.7, 1, 1)), Vector3(0, 2.02, 0)))
+			for z in [-0.40, 0.40]: post.append(t * Transform3D(Basis(), Vector3(z, 2.07, 0)))
+			if mid.size() % 2: arm.append(t * Transform3D(Basis().scaled(Vector3(gap - 0.7, 1, 1)), Vector3(0, 1.37, 0)))
 	if mid.size() > 4: runs.append(mid)
 	for r: PackedVector3Array in runs:
 		var a := 0
 		while a < r.size() - 1:
-			var e := mini(a + 40, r.size() - 1); var st := start(); sweep(st, r, PackedVector2Array([Vector2(-0.43, 2.10), Vector2(-0.43, 2.18), Vector2(0.43, 2.18), Vector2(0.43, 2.10), Vector2(-0.43, 2.10)]), a, e)
+			var e := mini(a + 40, r.size() - 1); var st := start(); sweep(st, r, PackedVector2Array([Vector2(-0.43, 1.45), Vector2(-0.43, 1.53), Vector2(0.43, 1.53), Vector2(0.43, 1.45), Vector2(-0.43, 1.45)]), a, e)
 			for x in [-0.40, 0.40]:
-				for y in [2.72, 3.26]: sweep(st, r, PackedVector2Array([Vector2(x - 0.03, y - 0.03), Vector2(x - 0.03, y + 0.03), Vector2(x + 0.03, y + 0.03), Vector2(x + 0.03, y - 0.03), Vector2(x - 0.03, y - 0.03)]), a, e)
+				for y in [2.07, 2.61]: sweep(st, r, PackedVector2Array([Vector2(x - 0.03, y - 0.03), Vector2(x - 0.03, y + 0.03), Vector2(x + 0.03, y + 0.03), Vector2(x + 0.03, y - 0.03), Vector2(x - 0.03, y - 0.03)]), a, e)
 			done(st, steel, 450.0, false); a = e
 	var pm := BoxMesh.new(); pm.size = Vector3(0.05, 1.12, 0.05); spread(pm, steel, post, 0, 220, 300, false); var am := BoxMesh.new(); am.size = Vector3(1, 0.14, 0.12); spread(am, steel, arm, 0, 450, 300, false)
 

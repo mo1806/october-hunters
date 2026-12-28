@@ -19,8 +19,11 @@ func _ready() -> void:
 		get_viewport().get_texture().get_image().save_png("user://mono%d.png" % n); n += 1
 	# a whole trip in fast time: every train has to stop at the stations, turn back and stay on its beam
 	for t in mo.trains:
-		var lo := INF; var hi := -INF; var turns := 0; var w0 := t.way; var halts := 0; var was := 0.0; var worst := 0.0
-		for i in 60 * 900:
-			var s1 := t.s; t.step(1.0 / 60.0); worst = maxf(worst, absf(t.s - s1) * 60); lo = minf(lo, t.s); hi = maxf(hi, t.s); turns += int(t.way != w0); w0 = t.way; halts += int(t.wait > 0 and was <= 0); was = t.wait
-		print("TRAIN %.0f to %.0f of %.0f, turns %d, halts %d, stops %s, top %.1f m/s" % [lo, hi, t.road.length, turns, halts, t.stops, worst])
+		t.set_meta("n", [0, 0, INF])
+	for i in 60 * 900:
+		for t in mo.trains:
+			var s1 := t.s; var w1 := t.wait; t.step(1.0 / 60.0); var n1: Array = t.get_meta("n"); n1[0] += int(t.wait > 0 and w1 <= 0); n1[1] += int(absf(t.s - s1) > 100)
+			if (t.s - s1) * t.way < -0.001 and absf(t.s - s1) < 100: print("TRAIN went backwards")
+			if t.ahead and absf(t.ahead.s - t.s) < n1[2]: n1[2] = absf(t.ahead.s - t.s)
+	for t in mo.trains: print("TRAIN way %d: halts %d, trips %d, nearest other %.0f m" % [t.way, t.get_meta("n")[0], t.get_meta("n")[1], t.get_meta("n")[2]])
 	get_tree().quit()
