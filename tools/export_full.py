@@ -82,6 +82,26 @@ C = {'trunk': (7.2, 4, .7, .100, 500, 22), 'motorway': (7.2, 4, .7, .100, 500, 2
      'trunk_link': (2.6, 1, .5, .082, 420, 7), 'motorway_link': (2.9, 1, .5, .081, 420, 9), 'primary_link': (3.0, 1, .5, .076, 420, 9), 'secondary_link': (2.8, 1, .4, .072, 420, 7), 'tertiary': (3.6, 2, .3, .066, 380, 9),
      'tertiary_link': (2.6, 1, .3, .062, 300, 6), 'unclassified': (3.3, 2, .3, .056, 330, 6), 'residential': (2.9, 1, .3, .050, 260, 5), 'service': (2.5, 1, .2, .044, 170, 3)}
 MAIN = 'محور 26 يوليو'; roads = []; spans = []
+W_ = []
+for c in chain([w for w in D if w['tags'].get('name') == MAIN and w['tags'].get('highway') in ('trunk', 'motorway')]):
+    p = smooth(c, 22)
+    if along(p[-1:])[0] < along(p[:1])[0] - 300: W_.append(p)
+W_.sort(key=lambda p: -along(p[:1])[0]); out = []
+for p in W_: print('  other way', round(along(p[:1])[0]), '->', round(along(p[-1:])[0]), 'points', len(p)); out.append(p)
+w_all = out[0]
+for p in out[1:]:
+    s_end = along(w_all[-1:])[0]; k = along(p) < s_end - 1
+    if k.sum() > 5: w_all = np.vstack([w_all, p[k]])
+w_all = resample(w_all, 4.0)
+# where the map draws the two directions nearly on top of each other the other one moves out, so that both keep their full width and a barrier fits between
+WIDE = 17.3
+def gap(p): s_ = along(p); q, n = frame(s_, 0); return s_, ((np.asarray(p, float)[:, :2] - q) * n).sum(1), n
+gs, gd, _ = gap(w_all); grid = np.arange(0, TOTAL + 5, 5.); o_ = np.argsort(gs); dd = np.interp(grid, gs[o_], gd[o_]); need = np.maximum(0, WIDE - dd); need[(grid > A - 150) & (grid < B + 150)] = 0
+mx = np.array([need[max(0, k - 8):k + 9].max() for k in range(len(need))]); kr = np.exp(-.5 * (np.arange(-30, 31) / 10.) ** 2); PUSH = np.maximum(np.convolve(np.pad(mx, 30, 'edge'), kr / kr.sum(), 'valid'), 0)
+print('other way moved out', [(int(grid[a_]), int(grid[b_ - 1]), round(float(PUSH[a_:b_].max()), 1)) for a_, b_ in runs(PUSH > .3, 3)])
+def apart(p):
+    s_, d_, n = gap(p); w = np.interp(s_, grid, PUSH); near_ = np.abs(d_ - np.interp(s_, grid, dd)) < 5.0; return np.asarray(p, float)[:, :2] + n * (w * near_)[:, None]
+w_all = apart(w_all); WL = LineString(w_all); shapely.prepare(WL)
 for w in D:   # real bridges of the other roads: long ones, or over the corridor; small ones over ditches stay level
     t = w['tags']
     if t.get('bridge') and t.get('highway') in C and t.get('name') != MAIN:
@@ -96,6 +116,7 @@ for k, (half, lanes, sh, y, far, sg) in C.items():
     for main, ways in groups.items():
         for c in chain(ways):
             for p in clip(smooth(c, sg), far):
+                if main and len(p) > 2 and np.median(dist(p)) >= 6: p = apart(p)
                 d = dist(p); lk = k.endswith('_link')
                 if main: h = up(p)
                 else:
@@ -248,20 +269,10 @@ for r in roads:
             if h[k] > 3.3 and not shapely.intersects(solid_ground, Point(q[k]).buffer(1.0)): i = int(which([q[k]])[0]); u = q[min(k + 1, len(q) - 1)] - q[max(k - 1, 0)]; piece[i]['fly'].append([round(q[k][0] - org[i][0], 2), round(q[k][1] - org[i][1], 2), round(math.atan2(*u), 3), round(float(h[k]), 2), r['half']])
 # ---- streams of ordinary traffic besides the race lane ----
 streams = []
-west = [r for r in roads if r['main'] and not r.get('race')]; W_ = []
-for c in chain([w for w in D if w['tags'].get('name') == MAIN and w['tags'].get('highway') in ('trunk', 'motorway')]):
-    p = smooth(c, 22)
-    if along(p[-1:])[0] < along(p[:1])[0] - 300: W_.append(p)
-W_.sort(key=lambda p: -along(p[:1])[0]); out = []
-for p in W_: print('  other way', round(along(p[:1])[0]), '->', round(along(p[-1:])[0]), 'points', len(p)); out.append(p)
-w_all = out[0]
-for p in out[1:]:
-    s_end = along(w_all[-1:])[0]; k = along(p) < s_end - 1
-    if k.sum() > 5: w_all = np.vstack([w_all, p[k]])
-w_all = resample(w_all, 4.0); streams.append(dict(lanes=4, y=.1, p=w_all, h=np.interp(along(w_all), RS, UP)))
+streams.append(dict(lanes=4, y=.1, p=w_all, h=np.interp(along(w_all), RS, UP)))
 for r in roads:
     if r['k'] in ('secondary', 'primary', 'tertiary') and not r['bridge'] and cum(r['p'])[-1] > 450 and r['lanes'] > 1:
-        d = dist(r['p']); t = np.gradient(r['p'], axis=0); t /= np.hypot(*t.T)[:, None]; m = np.abs((t * np.c_[frame(along(r['p']), 0)[1][:, 1], -frame(along(r['p']), 0)[1][:, 0]]).sum(1)) > .93
+        d = dist(r['p']); t = np.gradient(r['p'], axis=0); t /= np.hypot(*t.T)[:, None]; wd = 7.9 + (r['lanes'] - 1) * 1.65 + 1.9; m = (d > wd) & (shapely.distance(WL, shapely.points(r['p'])) > wd) & (np.abs((t * np.c_[frame(along(r['p']), 0)[1][:, 1], -frame(along(r['p']), 0)[1][:, 0]]).sum(1)) > .93)
         for a_, b_ in runs((d < 95) & m, 110): streams.append(dict(lanes=r['lanes'], y=r['y'], p=r['p'][a_:b_], h=np.zeros(b_ - a_)))
 print('streams', len(streams), [round(cum(s['p'])[-1]) for s in streams])
 km = lambda s: round(float(s), 1)
