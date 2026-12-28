@@ -13,6 +13,11 @@ window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/handheld/orientation=4
 
+[input_devices]
+
+sensors/enable_accelerometer=true
+sensors/enable_gravity=true
+
 [rendering]
 rendering_device/driver.windows="vulkan"
 textures/vram_compression/import_etc2_astc=false

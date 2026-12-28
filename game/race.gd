@@ -267,9 +267,17 @@ func swap(r: Racer) -> void:     # somebody in this car pressed the key
 	if offer > 0.0: offer = 0.0; net.swap_yes(racers.find(r))
 	elif net.swap_ask(racers.find(r)): say(r, "طلبت التبديل. مستني الموافقة", Color.WHITE)
 func offered(r: Racer) -> void: offer = 7.0; say(r, "صاحبك عايز يبدّل مكانك. دوس T للموافقة", Color(0.6, 1, 0.7), 6.0)
-func seats(r: Racer, now: int) -> void:   # from this moment `now` drives, on every computer
+func hand_over(r: Racer) -> Dictionary: return {"nitro": r.car.nitro, "score": r.score, "best": r.best, "combo": r.combo, "combo_t": r.combo_t, "fines": r.fines, "crashes": r.crashes, "resets": r.resets, "held": r.held, "item": r.item, "left": r.left, "fx": r.fx.duplicate(), "flat": r.car.flat}
+func _take(r: Racer, st: Dictionary) -> void:
+	r.car.nitro = clampf(float(st.get("nitro", 0.35)), 0, 1); r.combo_t = float(st.get("combo_t", 0.0)); r.held = float(st.get("held", 0.0)); r.car.flat = clampi(int(st.get("flat", -1)), -1, 3); r.item = st.item if Items.ALL.has(st.get("item")) else ""
+	for k in ["score", "best", "combo", "fines", "crashes", "resets", "left"]: r.set(k, maxi(0, int(st.get(k, 0))))
+	r.fx.clear(); var fx: Dictionary = st.get("fx", {})
+	for k in fx: r.fx[k] = clampf(float(fx[k]), 0.0, 60.0)
+func seats(r: Racer, now: int, st := {}) -> void:   # from this moment `now` drives, on every computer
 	r.peer = now; offer = 0.0; var c := r.car; var mine: bool = now == net.id; var was := r.local; r.local = mine; r.immune = 1.0
 	if mine == was: return
+	if mine: _take(r, st)
+	else: r.fx = {"shield": 999.0} if r.fx.has("shield") else {}   # from here the new driver counts the seconds
 	c.net_pos = c.global_transform; c.net_v = c.linear_velocity; c.remote = not mine; c.steer = 0.0; c.throttle = 0.0; c.brake = 0.0; c.easy = mine and Prefs.d.handling == 0
 	if r.brain: r.brain.queue_free(); r.brain = null
 	if mine: var b := Driver.new(); b.race = self; b.r = r; r.brain = b; add_child(b); mate_seat = null

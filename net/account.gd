@@ -13,6 +13,7 @@ static var base := {}
 static var sent := {}            # the last one we sent; it may have arrived without us hearing back
 static var synced := ""
 static var ids: Array = []
+static var news := ""            # something the player has to be told once
 var busy := false
 var first := true
 var say := ""
@@ -79,7 +80,7 @@ func enter(fresh: bool, name_: String, secret: String) -> String:
 		if fresh: sent = {}; ids = []
 		else: Wallet.forget()
 	token = j.token; write(); Prefs.d.name = str(j.name).left(16)
-	if fresh: rev = j.rev; base = nums(); synced = text(); Wallet.save()
+	if fresh: Wallet.bought = []; rev = j.rev; base = nums(); synced = text(); Wallet.save()
 	else:
 		if not again: Wallet.read_file()   # this computer may still hold something the server has not heard of
 		_meet(j.save, j.rev)
@@ -91,14 +92,27 @@ func leave() -> void:
 # the server holds something newer than what we agreed on
 func _meet(s: Dictionary, r: int) -> void:
 	ids = s.ids if s.get("ids") is Array else []; var theirs := {"coins": num(s, "coins"), "races": num(s, "races"), "wins": num(s, "wins")}; var l = s.get("look"); var own: Array = s.owned if s.get("owned") is Array else []
-	if not sent.is_empty() and ids.has(sent.id): base = sent
-	if base.is_empty() or text() == synced: Wallet.coins = theirs.coins; Wallet.races = theirs.races; Wallet.wins = theirs.wins; Wallet.own(own, true); wear(l); synced = text()
+	if not sent.is_empty() and ids.has(sent.id): base = sent; Wallet.settled(sent.get("bought"))
+	if base.is_empty() or text() == synced: Wallet.coins = theirs.coins; Wallet.races = theirs.races; Wallet.wins = theirs.wins; Wallet.own(own, true); Wallet.bought = []; wear(l); synced = text()
 	else:   # both sides moved on: add what happened here to what happened there
-		Wallet.coins = maxi(0, theirs.coins + Wallet.coins - num(base, "coins")); Wallet.races = maxi(0, theirs.races + Wallet.races - num(base, "races")); Wallet.wins = maxi(0, theirs.wins + Wallet.wins - num(base, "wins")); Wallet.own(own, false); synced = ""
-		if l is Dictionary and l.get("plates") is Array: Prefs.d.plates = Prefs.d.plates + l.plates
+		var kept := []; var refused := PackedStringArray(); var spent := 0; var new_ := Wallet.bought.map(func(q): return q.what)
+		for q in Wallet.bought: spent += q.cost
+		var cars := Wallet.owned.filter(func(x): return not new_.has("car:" + x)); var plates: Array = Prefs.d.plates.filter(func(x): return not new_.has("plate:" + x)); Wallet.own(own, true); Wallet.own(cars, false)
+		if l is Dictionary and l.get("plates") is Array: plates = l.plates + plates
+		Wallet.coins = maxi(0, theirs.coins + Wallet.coins + spent - num(base, "coins"))
+		for q in Wallet.bought:   # each purchase again, on what is really there: bought on both sides = paid once, no money left = not bought
+			var n: String = q.what.get_slice(":", 1); var car: bool = q.what.begins_with("car:")
+			if (Wallet.owned if car else plates).has(n): continue
+			if Wallet.coins < q.cost: refused.append(Garage.SPECS[n].title if car and Garage.SPECS.has(n) else "نمرة " + n); continue
+			Wallet.coins -= q.cost; kept.append(q)
+			if car: Wallet.own([n], false)
+			else: plates.append(n)
+		Wallet.bought = kept; Prefs.d.plates = plates
+		if refused.size(): news = "رجع تمن %s: الكوينز اتصرفت من جهازك التاني" % " و".join(refused)
+		Wallet.races = maxi(0, theirs.races + Wallet.races - num(base, "races")); Wallet.wins = maxi(0, theirs.wins + Wallet.wins - num(base, "wins")); synced = ""
 		if l is Dictionary and l.get("trims") is Dictionary: var t: Dictionary = l.trims.duplicate(true); t.merge(Prefs.d.trims, true); Prefs.d.trims = t
 		wear({})
-	base = theirs; sent = {}; rev = r; Wallet.save(); swapped.emit()
+	base = theirs; sent = {}; rev = r; Wallet.save(); Prefs.save(); swapped.emit()
 func sync() -> void:
 	if token == "" or quiet(): return
 	if busy: touch(); return
@@ -111,9 +125,9 @@ func sync() -> void:
 			sent = {}
 	for go in 3:
 		if r[0] != 200 or text() == synced: break
-		var now := text(); var s := state(); sent = nums(); sent.id = "%08x" % (randi() ^ Time.get_ticks_usec() & 0xFFFFFFFF); s.ids = (ids + [sent.id]).slice(-8); var mine := sent; Wallet.save()
+		var now := text(); var s := state(); sent = nums(); sent.id = "%08x" % (randi() ^ Time.get_ticks_usec() & 0xFFFFFFFF); sent.bought = Wallet.bought.map(func(q): return q.id); s.ids = (ids + [sent.id]).slice(-8); var mine := sent; Wallet.save()
 		r = await _ask(HTTPClient.METHOD_PUT, "/save", {"save": s, "rev": rev})
-		if r[0] == 200: rev = r[1].rev; ids = s.ids; base = {"coins": mine.coins, "races": mine.races, "wins": mine.wins}; sent = {}; synced = now; Wallet.save()
+		if r[0] == 200: rev = r[1].rev; ids = s.ids; Wallet.settled(mine.bought); base = {"coins": mine.coins, "races": mine.races, "wins": mine.wins}; sent = {}; synced = now; Wallet.save()
 		elif r[0] == 409: _meet(r[1].save, r[1].rev); r[0] = 200
 	busy = false
 	if r[0] == 401: token = ""; write(); _tell("اكتب الرقم السري تاني عشان نكمل حفظ"); return

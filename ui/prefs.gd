@@ -39,6 +39,7 @@ static func read() -> void:
 		for k in d: d[k] = c.get_value("s", k, d[k])
 		d.picked = true   # chosen before: keep it
 		if old: d.gi = d.quality == 3; d.v = 2
+	if Account.title != "" and not Wallet.look.is_empty(): Account.wear(Wallet.look)   # cars and plates of an account are kept with its coins, in one place
 	if not d.picked and not phone_like():   # first start of this version: choose for the card
 		d.quality = guess(); d.picked = true
 	d.quality = clampi(d.quality, 0, 2); d.view = clampi(d.view, 0, 3); sane()
@@ -58,7 +59,9 @@ static func save() -> void:
 	if save_off: return
 	var c := ConfigFile.new()
 	for k in d: c.set_value("s", k, d[k])
-	c.save(FILE); Account.touch()
+	c.save(FILE)
+	if Wallet.loaded: Wallet.save()
+	else: Account.touch()
 static func sound() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, d.volume))); var i := AudioServer.get_bus_index("Music")
 	if i > 0: AudioServer.set_bus_volume_db(i, linear_to_db(maxf(0.0001, d.music * 0.5)))

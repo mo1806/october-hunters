@@ -95,7 +95,7 @@ func _gone() -> void:   # drove past
 	s.people = []; _leave()
 func _hit(strength: float, _a: Vector3, _o: Object, _dv: Vector3) -> void:
 	if strength < 2.2 or riders.is_empty(): return
-	for q in riders: q.calm = maxf(0.2, q.calm - clampf(strength * 0.03, 0.06, 0.3))
+	for q in riders: q.calm = minf(q.calm, maxf(0.2, q.calm - clampf(strength * 0.03, 0.06, 0.3)))
 	race.say(r, "الركاب بيزعقوا! الأجرة قلّت", Color(1, 0.45, 0.3))
 func _passed(car: Car, _n: Npc, gap: float, _fast: float) -> void:
 	if car != r.car or gap > 1.15 or riders.is_empty() or race.state != "go" or r.time > 0: return

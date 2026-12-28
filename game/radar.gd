@@ -24,7 +24,9 @@ func _physics_process(_d: float) -> void:
 			if o < AT[i] and r.s >= AT[i] and r.s - o < 12.0 and r.car.linear_velocity.length() * 3.6 > LIMIT + 5.0: _caught(r, i)
 func hidden(r: Racer) -> bool:   # something tall right beside, on the camera's side, or close behind it
 	for n in race.traffic.cars:
-		if n.live and n.size.y > 2.2 and n.stream == 0 and absf(n.s - r.s) < n.size.z * 0.5 + 4.0 and n.off < r.off and r.off - n.off < 7.5: return true
+		if n.live and n.size.y > 2.2 and n.stream == 0 and absf(n.s - r.s) < n.size.z * 0.5 + 4.0 and n.global_position.distance_squared_to(r.car.global_position) < 400.0:
+			var o: float = race.lane.find(n.global_position, n.s).y
+			if o < r.off and r.off - o < 7.5: return true
 	return false
 func _caught(r: Racer, i: int) -> void:
 	if hidden(r):

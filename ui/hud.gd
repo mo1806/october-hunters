@@ -75,6 +75,7 @@ func _process(d: float) -> void:
 	_cover(d)
 	for q in spots: q[3] -= d; q[0].y += d * 0.02
 	spots = spots.filter(func(q): return q[3] > 0)
+	Touch.rider = race.mate_seat == r and r.brain == null
 	if race.mate_seat == r: _passenger(d)
 	_teach(d); _landmarks(d)
 	queue_redraw()
@@ -138,12 +139,16 @@ func _strip(W: float, H: float, k: float) -> void:   # all the keys, while waiti
 	for i in list.size():
 		var q: Array = list[list.size() - 1 - i]; var s := key(q[0]); var w := maxf(46 * k, font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * k)).x + 24 * k); cap(Vector2(x + i * cell + (cell - w) / 2, y), s, k, r.brain is Driver and (r.brain as Driver).on(q[0])); t(q[1], Vector2(x + i * cell, y + 86 * k), int(22 * k), Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, cell)
 func _passenger(d: float) -> void:   # mouse or second pad: free aim
-	var mid := size / 2; var pad := int(not race.flipped) if race.cfg.get("mode") == "crew" else 0; var sw := race.net != null and (Input.is_physical_key_pressed(KEY_T) or Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_DOWN))
+	var mid := size / 2; var pad := int(not race.flipped) if race.cfg.get("mode") == "crew" else 0; var sw := race.net != null and (Input.is_physical_key_pressed(KEY_T) or Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_DOWN) or Driver.touch.has("swap"))
 	if sw and not swap_was and not r.brain: race.swap(r)
 	swap_was = sw; var st := Vector2(Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y))
 	if st.length() > 0.15: aim += st * d * 1100
-	else: aim = get_local_mouse_position() - mid if Input.get_last_mouse_velocity().length() > 1 or aim == Vector2.ZERO else aim
-	aim = aim.clamp(-mid * 0.95, mid * 0.95); var hit := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT) > 0.5; var back := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	elif not Prefs.phone_like(): aim = get_local_mouse_position() - mid if Input.get_last_mouse_velocity().length() > 1 or aim == Vector2.ZERO else aim
+	var glass := Prefs.phone_like(); if glass and Driver.touch.has("aim"): aim = Driver.touch.aim - mid
+	elif glass and Touch.rider and Driver.touch.has("fwd"): aim = Vector2(0, -size.y * 0.06)
+	aim = aim.clamp(-mid * 0.95, mid * 0.95); var hit := Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT) > 0.5; var back := false
+	if not glass: hit = hit or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT); back = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)   # a finger also counts as a mouse, so not on a phone
+	elif Touch.rider: hit = hit or Driver.touch.has("fwd") or Driver.touch.has("aim"); back = Driver.touch.has("back")
 	if hit or back:
 		var cam: Camera3D = race.cams[r]; var v := cam.project_ray_normal(mid + aim)
 		if race.net and not r.local: race.net.ask_throw(race.racers.find(r), 1.0 if hit else -1.0, v if hit else Vector3.ZERO); return

@@ -185,7 +185,7 @@ func hit(car: Car, n: Npc, dv: Vector3, at: Vector3) -> void:   # `dv` = what th
 	n.knock((-dv * car.mass / n.mass).limit_length(22.0), at); knocked.emit(n)
 
 # ---------- network: the host sends, the others follow ----------
-func parts() -> int: return maxi(2, ceili(cars.size() / 45.0))
+func parts() -> int: return maxi(2, ceili(cars.size() / 43.0))
 func pack(part: int) -> PackedByteArray:   # a share of the cars each time, so that a message stays about 1 KB
 	var of := parts()
 	var b := StreamPeerBuffer.new()
@@ -193,7 +193,7 @@ func pack(part: int) -> PackedByteArray:   # a share of the cars each time, so t
 		if n.index % of != part: continue
 		b.put_u8(n.index); b.put_u8((1 if n.live else 0) | (2 if n.loose else 0) | (4 if n.red.visible else 0) | (8 if n.blink < 0 else 16 if n.blink > 0 else 0))
 		if not n.live: continue
-		var p := n.global_position; b.put_float(p.x); b.put_half(p.y); b.put_float(p.z); var q := n.global_basis.get_rotation_quaternion(); var v := n.linear_velocity
+		var p := n.global_position; b.put_u8(n.stream << 3 | n.lane); b.put_u16(clampi(int(n.s * 2.0), 0, 65535)); b.put_float(p.x); b.put_half(p.y); b.put_float(p.z); var q := n.global_basis.get_rotation_quaternion(); var v := n.linear_velocity
 		for x in [q.x, q.y, q.z, q.w, v.x, v.y, v.z]: b.put_half(x)
 	return b.data_array
 func unpack(a: PackedByteArray) -> void:
@@ -203,15 +203,16 @@ func unpack(a: PackedByteArray) -> void:
 		if f & 1 == 0:
 			if n.live: n.rest()
 			continue
-		var p := Vector3(b.get_float(), b.get_half(), b.get_float()); var q := Quaternion(b.get_half(), b.get_half(), b.get_half(), b.get_half()).normalized(); var v := Vector3(b.get_half(), b.get_half(), b.get_half())
-		if not n.live: n.enter(streams[0], 0, 0, 100.0); n.global_transform = Transform3D(Basis(q), p); n.v = v.length(); n.reset_physics_interpolation()
+		var way := b.get_u8(); var st := mini(way >> 3, streams.size() - 1); var ln := mini(way & 7, streams[st].lanes - 1); var s := b.get_u16() * 0.5 + 0.25; var p := Vector3(b.get_float(), b.get_half(), b.get_float()); var q := Quaternion(b.get_half(), b.get_half(), b.get_half(), b.get_half()).normalized(); var v := Vector3(b.get_half(), b.get_half(), b.get_half())
+		if not n.live: n.enter(streams[st], st, ln, s); n.global_transform = Transform3D(Basis(q), p); n.v = v.length(); n.reset_physics_interpolation()
+		n.path = streams[st]; n.stream = st; n.lane = ln; n.s = s; n.off = n.path.lane_off(ln)   # near misses, speed cameras and horns ask for these
 		n.net = [0, p, q, v, f & 2 != 0, f & 4 != 0]; n.blink = -1 if f & 8 else 1 if f & 16 else 0
 func _follow(d: float) -> void:
 	for n in cars:
 		if not n.live or n.net.is_empty(): continue
 		n.net_hold -= d
 		if n.net_hold > 0: continue
-		var q: Array = n.net; q[1] += q[3] * d; n.red.visible = q[5]; n.v = q[3].length()
+		var q: Array = n.net; q[1] += q[3] * d; n.red.visible = q[5]; n.v = q[3].length(); n.s += n.v * d
 		if q[4] != n.loose: n.loose = q[4]; n._rail(not n.loose)
 		if n.global_position.distance_to(q[1]) > 10: n.global_transform = Transform3D(Basis(q[2]), q[1]); n.reset_physics_interpolation()
 		n.linear_velocity = q[3] + (q[1] - n.global_position) * 7.0; var e := ((q[2] as Quaternion) * n.global_basis.get_rotation_quaternion().inverse()).normalized()

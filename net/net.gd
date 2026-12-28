@@ -21,6 +21,7 @@ var race: Race
 static var lag := 0.0           # tests only: pretend the line is slow and drops packets
 static var loss := 0.0
 var ready_ := {}
+var playing := false            # a race has been called and is still loading here
 var udp := PacketPeerUDP.new()
 var ear := PacketPeerUDP.new()
 var t := 0.0
@@ -31,7 +32,7 @@ var upnp: UPNP
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_came); multiplayer.peer_disconnected.connect(_left); multiplayer.connected_to_server.connect(func(): id = multiplayer.get_unique_id(); hello.rpc_id(1, _me(), VERSION))
 	multiplayer.connection_failed.connect(func(): stop(); lost.emit("مش عارف أوصل للأوضة")); multiplayer.server_disconnected.connect(func(): stop(); lost.emit("صاحب الأوضة قفل"))
-func _me() -> Dictionary: return {"name": Prefs.d.name, "car": Prefs.d.car, "paint": Prefs.d.paint, "trim": Prefs.trim(Prefs.d.car), "ride": ride, "look": Prefs.d.look, "ok": ok or host}
+func _me() -> Dictionary: var tr := Prefs.trim(Prefs.d.car); tr.plate = Prefs.d.plate; return {"name": Prefs.d.name, "car": Prefs.d.car, "paint": Prefs.d.paint, "trim": tr, "ride": ride, "look": Prefs.d.look, "ok": ok or host}
 func listen() -> void:
 	if not ear.is_bound(): ear.bind(SHOUT)
 func open() -> bool:
@@ -102,7 +103,7 @@ func join(where: String) -> bool:
 func stop() -> void:
 	if upnp: upnp.delete_port_mapping(link.port() if link and code.length() == 5 else PORT, "UDP"); upnp = null
 	if on and multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close()
-	multiplayer.multiplayer_peer = null; on = false; host = false; people.clear(); race = null; code = ""; ride = 0; ok = false
+	multiplayer.multiplayer_peer = null; on = false; host = false; people.clear(); race = null; code = ""; ride = 0; ok = false; playing = false
 	if link: link.queue_free(); link = null
 func _exit_tree() -> void:
 	if up: up.wait_to_finish(); up = null
@@ -123,24 +124,30 @@ func _came(_p: int) -> void: pass
 func _left(p: int) -> void:
 	people.erase(p); ready_.erase(p); changed.emit()
 	if race:
-		for i in race.racers.size():
-			var r := race.racers[i]
-			if r.human and r.peer == p and r.time == 0: r.human = false; r.time = 9999.0; r.car.set_physics_process(false); r.car.freeze = true; r.car.visible = false; r.car.collision_layer = 0; race.traffic.humans.erase(r.car); race._check_over()
+		_drop(p)
 		if host: _try_go()
 	if host: _tell()
+func _drop(p: int) -> void:   # takes the car of someone who left out of the race
+	for r in race.racers:
+		if r.human and r.peer == p and r.time == 0: r.human = false; r.time = 9999.0; r.car.set_physics_process(false); r.car.freeze = true; r.car.visible = false; r.car.collision_layer = 0; race.traffic.humans.erase(r.car); race._check_over()
 @rpc("any_peer", "reliable") func hello(me: Dictionary, v: int) -> void:
 	var p := multiplayer.get_remote_sender_id()
 	if not host: return
-	if v != VERSION or (race != null and race.state != "done"):
+	if v != VERSION or playing or (race != null and race.state != "done"):
 		refused.rpc_id(p, "محتاجين كلكم نفس النسخة من اللعبة" if v != VERSION else "السباق بدأ. ادخل لما يخلص"); await get_tree().create_timer(0.6).timeout
 		if on and multiplayer.get_peers().has(p): multiplayer.multiplayer_peer.disconnect_peer(p)
 		return
-	people[p] = {"name": str(me.get("name", "لاعب")).left(16), "car": me.car if Garage.SPECS.has(me.get("car")) else "evo9", "paint": clampi(int(me.get("paint", 0)), 0, Garage.PAINTS.size() - 1), "trim": Garage.trim(me.get("trim")), "ride": int(me.get("ride", 0)), "look": me.look if Person.LOOKS.has(me.get("look")) else "sport", "ok": bool(me.get("ok", false))}; _tell()
+	var want := int(me.get("ride", 0))
+	if taken(want, p): want = 0
+	people[p] = {"name": str(me.get("name", "لاعب")).left(16), "car": me.car if Garage.SPECS.has(me.get("car")) else "evo9", "paint": clampi(int(me.get("paint", 0)), 0, Garage.PAINTS.size() - 1), "trim": Garage.trim(me.get("trim")), "ride": want, "look": me.look if Person.LOOKS.has(me.get("look")) else "sport", "ok": bool(me.get("ok", false))}; _tell()
 @rpc("authority", "reliable") func refused(why: String) -> void: stop(); lost.emit(why)
 func update() -> void:   # our own choice changed
 	if not on: return
-	if host: people[1] = _me(); _tell()
+	if host:
+		if taken(ride, 1): ride = 0
+		people[1] = _me(); _tell()
 	elif multiplayer.multiplayer_peer and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED: hello.rpc_id(1, _me(), VERSION)
+func taken(q: int, by: int) -> bool: return q != 0 and people.keys().any(func(p): return p != by and people[p].ride == q)   # one passenger in a car
 func _tell() -> void:
 	for p in people:   # nobody can ride with a passenger or with someone who left
 		var q: int = people[p].ride
@@ -158,10 +165,19 @@ func begin(cfg: Dictionary, bots: Array) -> void:   # host only
 		for q in people:
 			if people[q].ride == p: one["mate_look"] = people[q].look
 		list.append(one)
-	list.append_array(bots); ready_.clear(); go_race.rpc(cfg, list); go_race(cfg, list)
+	list.append_array(bots); unique(list); ready_.clear(); playing = true; go_race.rpc(cfg, list); go_race(cfg, list)
 @rpc("authority", "reliable") func go_race(cfg: Dictionary, list: Array) -> void: launch.emit(cfg, list)
+static func unique(list: Array) -> void:   # cup points go by name: a computer rival gives way to a player with the same one
+	var had := {}
+	for human in [true, false]:
+		for q in list:
+			if q.human != human: continue
+			var n: String = q.name; var i := 2
+			while had.has(n): n = "%s %d" % [q.name, i]; i += 1
+			q.name = n; had[n] = true
 func loaded(r: Race) -> void:
-	race = r
+	race = r; playing = false
+	for q in race.racers: if q.human and not people.has(q.peer): _drop(q.peer)   # gone while the road was loading
 	if host: ready_[1] = true; _try_go()
 	else: im_ready.rpc_id(1)
 @rpc("any_peer", "reliable") func im_ready() -> void: ready_[multiplayer.get_remote_sender_id()] = true; _try_go()
@@ -169,7 +185,7 @@ func _try_go() -> void:
 	if race and race.state == "wait" and ready_.size() >= people.size(): count.rpc(); count()
 @rpc("authority", "reliable") func count() -> void:
 	if race: race.start()
-@rpc("authority", "reliable") func back() -> void: race = null; launch.emit({}, [])
+@rpc("authority", "reliable") func back() -> void: race = null; playing = false; launch.emit({}, [])
 # ---------- during the race ----------
 func late(from: int) -> float:   # how old a message from this computer is when it arrives
 	var p := multiplayer.multiplayer_peer as ENetMultiplayerPeer
@@ -230,18 +246,19 @@ var asker := 0
 func swap_yes(i: int) -> void:
 	var r := _who(i)
 	if not r or not people.has(asker): return
-	if r.peer == id: swapped.rpc(i, asker); _swap(i, id, asker)
+	if r.peer == id: _give(r, i, asker)
 	else: swap_agreed.rpc_id(r.peer, i)
 @rpc("any_peer", "reliable") func swap_agreed(i: int) -> void:   # only the one who drives may hand over the wheel
 	var r := _who(i); var p := multiplayer.get_remote_sender_id()
-	if r and r.peer == id and people.has(p) and people[p].ride == id: swapped.rpc(i, p); _swap(i, id, p)
-@rpc("any_peer", "reliable") func swapped(i: int, now: int) -> void:
+	if r and r.peer == id and people.has(p) and people[p].ride == id: _give(r, i, p)
+func _give(r: Racer, i: int, to: int) -> void: var st := race.hand_over(r); swapped.rpc(i, to, st); _swap(i, id, to, st)   # nitro, shield, fines and all go with the wheel
+@rpc("any_peer", "reliable") func swapped(i: int, now: int, st: Dictionary) -> void:
 	var r := _who(i); var p := multiplayer.get_remote_sender_id()
-	if r and r.human and r.peer == p and people.has(now) and people[now].ride == p: _swap(i, p, now)
-func _swap(i: int, old: int, now: int) -> void:
+	if r and r.human and r.peer == p and people.has(now) and people[now].ride == p: _swap(i, p, now, st)
+func _swap(i: int, old: int, now: int, st: Dictionary) -> void:
 	for p in people:
 		if people[p].ride == old: people[p].ride = now
-	people[now].ride = 0; people[old].ride = now; ride = people[id].ride; race.seats(_who(i), now)
+	people[now].ride = 0; people[old].ride = now; ride = people[id].ride; race.seats(_who(i), now, st)
 func box(i: int) -> void: boxed.rpc(i)
 @rpc("any_peer", "reliable") func boxed(i: int) -> void:
 	if race and i >= 0 and i < race.items.boxes.size(): race.items.boxes[i].wait = 7.0

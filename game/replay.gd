@@ -59,7 +59,15 @@ func play(font: Font) -> void:
 	for n in race.world.get_children(): if n is DirectionalLight3D and Weather.is_sun(n): to_sun = n.global_basis.z * float(Weather.kind in [0,5])
 	add_child(cam); cam.near = 0.1; cam.far = 5000.0; cam.make_current(); Npc.eyes = PackedVector3Array(); add_child(layer); layer.layer = 4
 	for y in [0.0, 0.89]: var b := ColorRect.new(); b.color = Color.BLACK; b.set_anchors_preset(Control.PRESET_FULL_RECT); b.anchor_top = y; b.anchor_bottom = y + 0.11; layer.add_child(b)
-	var H := get_viewport().get_visible_rect().size.y; tag = _label(font, H * 0.050, 0.895, HORIZONTAL_ALIGNMENT_RIGHT, Color("ffc315")); keys = _label(font, H * 0.028, 0.915, HORIZONTAL_ALIGNMENT_LEFT, Color(1, 1, 1, 0.75)); note = _label(font, H * 0.034, 0.02, HORIZONTAL_ALIGNMENT_CENTER, Color.WHITE); keys.text = "Enter التالي      P صورة      Esc رجوع"; _next()
+	var H := get_viewport().get_visible_rect().size.y; tag = _label(font, H * 0.050, 0.895, HORIZONTAL_ALIGNMENT_RIGHT, Color("ffc315")); keys = _label(font, H * 0.028, 0.915, HORIZONTAL_ALIGNMENT_LEFT, Color(1, 1, 1, 0.75)); note = _label(font, H * 0.034, 0.02, HORIZONTAL_ALIGNMENT_CENTER, Color.WHITE); keys.text = "Enter التالي      P صورة      Esc رجوع"
+	if Prefs.phone_like(): _buttons(font, H)
+	_next()
+func leave() -> void: at = clips.size(); over.emit()
+func _buttons(f: Font, H: float) -> void:   # the same three for a finger
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", int(H * 0.02)); layer.add_child(h); h.position = Vector2(H * 0.05, H * 0.79); keys.hide()
+	for q in [["رجوع", leave], ["صورة", photo], ["اللي بعدها", func(): if not held: _next()]]:
+		var b := Button.new(); b.text = q[0]; b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(H * 0.20, H * 0.09); b.add_theme_font_override("font", f); b.add_theme_font_size_override("font_size", int(H * 0.038)); h.add_child(b); b.pressed.connect(q[1])
+		var s := StyleBoxFlat.new(); s.bg_color = Color(0.04, 0.05, 0.08, 0.75); s.set_corner_radius_all(int(H * 0.012)); s.border_color = Color(1, 1, 1, 0.4); s.set_border_width_all(2); b.add_theme_stylebox_override("normal", s)
 func _label(f: Font, z: float, y: float, al: int, c: Color) -> Label:
 	var l := Label.new(); l.add_theme_font_override("font", f); l.add_theme_font_size_override("font_size", int(z)); l.add_theme_color_override("font_color", c); l.horizontal_alignment = al as HorizontalAlignment; l.anchor_left = 0.03; l.anchor_right = 0.97; l.anchor_top = y; l.anchor_bottom = y + 0.09; layer.add_child(l); return l
 func _next() -> void:
@@ -117,16 +125,18 @@ var lens := CameraAttributesPractical.new()
 var to_sun := Vector3.UP
 func _unhandled_input(e: InputEvent) -> void:
 	if not is_processing() or at < 0 or not e.is_pressed() or e.is_echo(): return
-	if e.is_action("ui_cancel"): get_viewport().set_input_as_handled(); at = clips.size(); over.emit()
+	if e.is_action("ui_cancel"): get_viewport().set_input_as_handled(); leave()
 	elif e.is_action("ui_accept"): 
 		get_viewport().set_input_as_handled()
 		if held: photo()
 		else: _next()
 	elif e is InputEventKey and e.physical_keycode == KEY_P or e is InputEventJoypadButton and e.button_index == JOY_BUTTON_X: photo()
+func tools(on: bool) -> void:
+	for n in layer.get_children(): if n is HBoxContainer: n.visible = on
 static var to := ""              # the checks save elsewhere
 static func folder() -> String: return to if to != "" else OS.get_system_dir(OS.SYSTEM_DIR_PICTURES).path_join("October Hunters")
 func photo() -> String:   # the picture without the keys, with the name of the game
-	var was := [keys.visible, note.visible, held]; keys.visible = false; note.visible = false; held = true; var name_ := _label(tag.get_theme_font("font"), get_viewport().get_visible_rect().size.y * 0.045, 0.012, HORIZONTAL_ALIGNMENT_LEFT, Color.WHITE); name_.text = "OCTOBER HUNTERS"; var r := race.racers[main]; var old := tag.text
+	var was := [keys.visible, note.visible, held]; keys.visible = false; note.visible = false; tools(false); held = true; var name_ := _label(tag.get_theme_font("font"), get_viewport().get_visible_rect().size.y * 0.045, 0.012, HORIZONTAL_ALIGNMENT_LEFT, Color.WHITE); name_.text = "OCTOBER HUNTERS"; var r := race.racers[main]; var old := tag.text
 	if clips[at].kind == "end" and r.time > 0 and r.time < 9000: tag.text = "%s   المركز %d   %d:%05.2f" % [r.name, r.place, int(r.time) / 60, fmod(r.time, 60)]
 	await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw; var im := get_viewport().get_texture().get_image(); DirAccess.make_dir_recursive_absolute(folder()); var stamp := Time.get_datetime_string_from_system().replace(":", "-").replace("T", " "); var f := folder().path_join("October Hunters %s.png" % stamp); var bad := im.save_png(f) if im else FAILED
-	name_.queue_free(); tag.text = old; keys.visible = was[0]; note.visible = was[1]; held = was[2]; note.text = "الصورة اتحفظت في فولدر الصور: October Hunters" if bad == OK else "الصورة متحفظتش"; return f if bad == OK else ""
+	name_.queue_free(); tag.text = old; keys.visible = was[0]; tools(true); note.visible = was[1]; held = was[2]; note.text = "الصورة اتحفظت في فولدر الصور: October Hunters" if bad == OK else "الصورة متحفظتش"; return f if bad == OK else ""

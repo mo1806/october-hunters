@@ -61,7 +61,7 @@ func _ready() -> void:
 	Prefs.read(); get_tree().auto_accept_quit = false; get_tree().paused = false; process_mode = PROCESS_MODE_ALWAYS
 	for b in ["Cars", "Music"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
 	font = FontVariation.new(); font.base_font = load("res://assets/fonts/Cairo.ttf"); font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}; heavy = FontVariation.new(); heavy.base_font = font.base_font; heavy.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 900}
-	net.name = "Net"; add_child(net); net.changed.connect(func(): if lobby and not race: _lobby()); net.launch.connect(_launch); net.lost.connect(func(w): _lost(w)); add_child(acc); acc.swapped.connect(func(): if page_name == "main": _menu()); add_child(ui); ui.layer = 5; _loading(); Prefs.sound()
+	net.name = "Net"; add_child(net); net.changed.connect(func(): if lobby and not race and page_name == "lobby": _lobby()); net.launch.connect(_launch); net.lost.connect(func(w): _lost(w)); add_child(acc); acc.swapped.connect(func(): if page_name == "main": _menu()); add_child(ui); ui.layer = 5; _loading(); Prefs.sound()
 	var opening: bool = get_parent() == get_tree().root and (OS.get_cmdline_user_args().has("--film") or (not net.testing() and not Prefs.d.film and OS.get_cmdline_user_args().is_empty()))
 	await get_tree().process_frame; await get_tree().process_frame
 	world = load("res://world/corridor.tscn").instantiate(); world.game = true; world.built.connect(func(x): if is_instance_valid(bar): bar.value = x); world.process_mode = PROCESS_MODE_PAUSABLE; add_child(world)
@@ -121,6 +121,7 @@ func _input(e: InputEvent) -> void:   # before the page takes Tab as "next item"
 	if page_name == "set" and page and not race and (e.is_action_pressed("ui_focus_next") or (e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER])): _click(); _settings(posmod(tab_now + (-1 if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_LEFT_SHOULDER else 1), 4)); get_viewport().set_input_as_handled()
 func _back() -> void:   # Esc, Start, the phone's own back key, the pause button on the glass
 	if club.shooting: club.leave_photo(); return
+	if race and race.film and race.film.is_processing(): race.film.leave(); return
 	if page and page_name=="loading_map": return
 	if race and race.state != "done":
 		if page: _resume()
@@ -155,6 +156,7 @@ var heavy: FontVariation
 var page_name := ""
 var rules_for := ""             # solo, split, crew, or nothing for the online room
 func _clear() -> void:
+	Prefs.trying = ""
 	if page: page.queue_free(); page = null
 func _k() -> float: return get_viewport().get_visible_rect().size.y / 1080.0
 func _wide() -> float: return get_viewport().get_visible_rect().size.x / _k()   # width in design pixels, height is always 1080
@@ -333,7 +335,7 @@ func _menu() -> void:
 	if not Prefs.phone_like(): _btn(h, "خروج", _close)
 	var w := VBoxContainer.new(); w.layout_direction = Control.LAYOUT_DIRECTION_LTR; _put(w, -64, 60, 560)
 	for q in [[Prefs.d.name, 32], [Garage.SPECS[Prefs.d.car].title, 25], [_n(Wallet.coins) + " كوينز", 28]]: var l := _text(w, q[0], q[1], PALE); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5)); l.add_theme_constant_override("outline_size", int(6 * _k()))
-	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["F11", "ملء الشاشة"]])
+	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["F11", "ملء الشاشة"]]); _news()
 func _n(x: int) -> String:   # 12500 -> 12,500
 	var s := str(absi(x)); var o := ""
 	while s.length() > 3: o = "," + s.right(3) + o; s = s.left(-3)
@@ -445,7 +447,7 @@ func _plate(id: String, back: Callable) -> void:   # the player's own number: up
 		if not Prefs.d.plates.has(n):
 			if Wallet.coins < p: say.text = "محتاج %s كوينز كمان. اكسب سباقات وغرّز أكتر" % _n(p - Wallet.coins); return
 			if ask[0] != n: ask[0] = n; go.text = "دوس تاني عشان تأكد: %s كوينز" % _n(p); return
-			Prefs.d.plates.append(n); Prefs.d.plate = n; Wallet.gift(-p)
+			Prefs.d.plates.append(n); Prefs.d.plate = n; Wallet.spend("plate:" + n, p)
 		Prefs.d.plate = n; Prefs.trying = ""; Prefs.save(); net.update(); _plate(id, back))
 	var own := HFlowContainer.new(); own.layout_direction = Control.LAYOUT_DIRECTION_RTL; own.add_theme_constant_override("h_separation", int(10 * _k())); own.add_theme_constant_override("v_separation", int(10 * _k())); v.add_child(own)
 	for n: String in [""] + Prefs.d.plates.slice(-9):
@@ -544,7 +546,7 @@ func _lobby() -> void:
 		_text(c, "على الواي فاي هيلاقوا الأوضة لوحدهم. عنوانك " + _ip(), 22, SOFT).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var g := _sign(c, "غيّر العربية", func(): _garage(_lobby), false, 76); g.set_meta("id", "car"); focus["car"] = g
 	for p in net.people:
-		if p != net.id and net.people[p].ride == 0: var b := _btn(c, "اركب مع " + net.people[p].name if net.ride != p else "ارجع سواق", func(): net.ride = p if net.ride != p else 0; net.update()); b.set_meta("id", "ride%d" % p); focus["ride%d" % p] = b
+		if p != net.id and net.people[p].ride == 0: var b := _btn(c, "ارجع سواق" if net.ride == p else "كرسي %s محجوز" % net.people[p].name if net.taken(p, net.id) else "اركب مع " + net.people[p].name, func(): net.ride = p if net.ride != p else 0; net.update()); b.set_meta("id", "ride%d" % p); focus["ride%d" % p] = b; b.disabled = net.taken(p, net.id)
 	var ok := 0
 	for p in net.people: ok += int(net.people[p].get("ok", false))
 	var v := _box(-64, 140, left); _text(v, "بيوصّل..." if net.people.is_empty() else "%d في الأوضة، %d جاهزين" % [net.people.size(), ok], 30, PALE, false, true)
@@ -554,7 +556,7 @@ func _lobby() -> void:
 		var s := _text(h, "جاهز" if q.get("ok", false) else "لسه", 25, Color("5fe08c") if q.get("ok", false) else SOFT); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; s.size_flags_stretch_ratio = 0.4
 	var y := 252.0 + maxf(4, net.people.size()) * (66 if net.people.size() < 6 else 47)
 	if net.host:
-		var rv: Container = _box(-64, y, left); var gr := GridContainer.new(); gr.columns = 2; gr.layout_direction = Control.LAYOUT_DIRECTION_RTL; gr.add_theme_constant_override("h_separation", int(26 * _k())); rv.add_child(gr); rv = gr; _rules(gr, false, false); y += 302; var b := _box(-64, y, left, true); var all: bool = ok >= net.people.size() - 1; var s := _go_btn(b, "ابدأ السباق" if all else "ابدأ من غير ما تستنى الباقي", func(): _go("net")); s.set_meta("id", "go"); focus["go"] = s
+		var rv: Container = _box(-64, y, left); var gr := GridContainer.new(); gr.columns = 2; gr.layout_direction = Control.LAYOUT_DIRECTION_RTL; gr.add_theme_constant_override("h_separation", int(26 * _k())); rv.add_child(gr); rv = gr; _rules(gr, false, false); y += 302; var b := _box(-64, y, left, true); var all: bool = ok >= net.people.size(); var s := _go_btn(b, "ابدأ السباق" if all else "ابدأ من غير ما تستنى الباقي", func(): _go("net")); s.set_meta("id", "go"); focus["go"] = s
 		for i in rv.get_child_count(): rv.get_child(i).set_meta("id", "r%d" % i); focus["r%d" % i] = rv.get_child(i)
 	elif not net.people.is_empty():
 		var b := _box(-64, y, left, true); var s := _go_btn(b, "أنا جاهز" if not net.ok else "استنى، لسه", func(): net.ok = not net.ok; net.update()); s.set_meta("id", "go"); focus["go"] = s; _text(b, "صاحب الأوضة هو اللي بيبدأ السباق ويختار القواعد", 23, PALE, true)
@@ -575,6 +577,9 @@ func _ip() -> String:
 	for a in IP.get_local_addresses():
 		if a.begins_with("192.168.") or a.begins_with("10.") or (a.begins_with("172.") and not a.begins_with("172.17")): return a
 	return "؟"
+func _news() -> void:   # what the account has to say, once
+	if Account.news == "" or not page: return
+	var l := _text(page, Account.news, 26, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW)); _put(l, -(_wide() - 1000) / 2, 30, 1000, 64); Account.news = ""
 func _lost(w: String) -> void:
 	if race: _end_race()
 	lobby = true; _lobby(); var l := _text(page, w, 32, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW)); _put(l, -(_wide() - 900) / 2, 40, 900, 70)
@@ -592,7 +597,7 @@ func _go(mode: String, auto := false) -> void:
 	var list := [{"name": Prefs.d.name, "car": Prefs.d.car, "paint": Prefs.d.paint, "trim": Prefs.trim(Prefs.d.car), "human": true, "mate": Prefs.d.mate and mode == "solo", "look": Prefs.d.look}]
 	if list[0].mate or mode == "crew": list[0]["mate_look"] = Prefs.d.mate_look
 	if mode == "split": list[0].name = "لاعب 1"; list[0].mate = Prefs.d.mate; list.append({"name": "لاعب 2", "car": Prefs.d.car2, "paint": Prefs.d.paint2, "trim": Prefs.trim(Prefs.d.car2), "human": true, "mate": Prefs.d.mate})
-	_launch(cfg, list + bots)
+	list += bots; Net.unique(list); _launch(cfg, list)
 func _launch(cfg: Dictionary, list: Array) -> void:
 	if list.is_empty(): _end_race(); lobby = true; _lobby(); return
 	_studio(false)
@@ -619,7 +624,7 @@ func _end_race() -> void:
 	if pads: pads.queue_free(); pads = null
 	get_tree().paused = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; music.volume_db = 0; Radio.now.stop(); net.race = null
 	if race and race.drive: race.drive.stop()
-	if race: race.queue_free(); race = null; Npc.eyes.clear()
+	if race: var old := race; race = null; remove_child(old); old.queue_free(); Npc.eyes.clear()   # out at once: on its way out it puts the picture settings back
 func _pause() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; get_tree().paused = not net.on; _page(0.45); page_name = ""; var v := _mid(560); _text(v, "وقفة", 48, PALE, true, true); _sign(v, "كمل", _resume, true, 78)
 	if race.cfg.get("roam",false): _sign(v,"انتقال على المحور",club.map_page,false,78)
@@ -638,6 +643,7 @@ func _quit_race() -> void:
 	_menu()
 	if paid: club.career()
 func _again() -> void:   # the best moments once more, then back to the results
+	if pads: pads.hide()
 	var had := page; had.visible = false; get_viewport().gui_release_focus(); race.film.set_process(true); race.film.at = -1; race.film.clips.clear(); Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	race.film.over.connect(func():
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
