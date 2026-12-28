@@ -255,9 +255,11 @@ func _logo(v: Node, size: int, mid := false) -> void:
 	var c := Control.new(); c.layout_direction = Control.LAYOUT_DIRECTION_LTR; c.custom_minimum_size.y = size * 1.95 * _k(); v.add_child(c); var f := FontVariation.new(); f.base_font = heavy.base_font; f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 1000}; f.variation_transform = Transform2D(Vector2(1, 0), Vector2(0.16, 1), Vector2.ZERO)
 	c.draw.connect(func():
 		for i in 2: c.draw_string(f, Vector2(-8 * _k(), size * (0.80 + 0.90 * i) * _k()), ["OCTOBER", "HUNTERS"][i], HORIZONTAL_ALIGNMENT_CENTER if mid else HORIZONTAL_ALIGNMENT_RIGHT, c.size.x, int(size * _k()), [PALE, YELLOW][i]))
-func _loading() -> void:
-	_page(); var c := ColorRect.new(); c.color = Color(0.03, 0.036, 0.05); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.add_child(c); var v := VBoxContainer.new(); page.add_child(v); v.set_anchors_preset(Control.PRESET_CENTER); v.grow_horizontal = Control.GROW_DIRECTION_BOTH; v.grow_vertical = Control.GROW_DIRECTION_BOTH; v.custom_minimum_size.x = 900 * _k(); v.add_theme_constant_override("separation", 0)
-	_logo(v, 110, true); _text(v, "محور ٢٦ يوليو. من أكتوبر لميدان لبنان.", 30, PALE, true); var g := Control.new(); g.custom_minimum_size.y = 40 * _k(); v.add_child(g); bar = ProgressBar.new(); bar.max_value = 1; bar.show_percentage = false; bar.custom_minimum_size.y = 12 * _k(); v.add_child(bar)
+func _loading() -> void:   # the key art, which already carries the name, and how far the road is
+	_page(); var c := ColorRect.new(); c.color = Color(0.03, 0.036, 0.05); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.add_child(c)
+	var p := TextureRect.new(); p.texture = load("res://assets/icon/loading.png"); p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; p.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.add_child(p)
+	var v := VBoxContainer.new(); page.add_child(v); v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); v.grow_horizontal = Control.GROW_DIRECTION_BOTH; v.grow_vertical = Control.GROW_DIRECTION_BEGIN; v.offset_left = -450 * _k(); v.offset_right = 450 * _k(); v.offset_top = -26 * _k(); v.offset_bottom = -26 * _k(); v.add_theme_constant_override("separation", int(6 * _k()))
+	_text(v, "محور ٢٦ يوليو. من أكتوبر لميدان لبنان.", 30, PALE, true); bar = ProgressBar.new(); bar.max_value = 1; bar.show_percentage = false; bar.custom_minimum_size.y = 12 * _k(); v.add_child(bar)
 var seen := ["", -1, "", "", false]
 func _preview(id := "", force := false) -> void:
 	if id == "": id = Prefs.d["car" if who == 0 else "car2"]
