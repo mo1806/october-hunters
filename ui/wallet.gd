@@ -1,7 +1,7 @@
 class_name Wallet
 # Coins and the cars that belong to the player. Kept apart from the settings so an older version of the game cannot wipe it.
 const FILE := "user://wallet.cfg"
-const FIRST := ["corolla80", "aveo"]
+const FIRST := ["corolla22", "aveo"]
 static var coins := 0
 static var owned: Array = FIRST.duplicate()
 static var races := 0

@@ -5,7 +5,7 @@ func ok(t: String, y: bool) -> void: print("ok   " if y else "FAIL ", t); bad +=
 func _ready() -> void:
 	Prefs.save_off = true; Wallet.coins = 1000; Wallet.owned = Wallet.FIRST.duplicate(); var o := Wallet.ranked(); var last := -1; var up := true
 	for id: String in o: up = up and Wallet.price(id) >= last; last = Wallet.price(id)
-	ok("prices rise with strength", up); ok("starters free", Wallet.price("aveo") == 0 and Wallet.price("corolla80") == 0)
+	ok("prices rise with strength", up); ok("starters free", Wallet.price("aveo") == 0 and Wallet.price("corolla22") == 0)
 	ok("too poor", not Wallet.buy(o[-1]) and Wallet.coins == 1000 and not Wallet.has(o[-1])); Wallet.coins = 40000; var p := Wallet.price(o[-1]); ok("buys", Wallet.buy(o[-1]) and Wallet.coins == 40000 - p and Wallet.has(o[-1])); ok("not twice", not Wallet.buy(o[-1]) and Wallet.coins == 40000 - p)
 	Wallet.coins = 0; var a := Wallet.pay(1, 6, 1, 2500, 2); ok("win pays %d" % Wallet.coins, Wallet.coins == 150 + 450 + 250 + 100 - 120); Wallet.coins = 0; Wallet.pay(6, 6, 0, 0, 9); ok("never below zero", Wallet.coins == 0)
 	var w: Node3D = load("res://world/corridor.tscn").instantiate(); w.game = true; add_child(w); await w.built
