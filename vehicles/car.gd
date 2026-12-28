@@ -120,6 +120,8 @@ static func model(id_: String, colour: Color, dirt := 0.2, own := true) -> Dicti
 			if k == "brake" and not br.has(a):
 				br.append(a); a.set_shader_parameter("coat", 1.0)
 				if own and a.get_shader_parameter("alb"): a.set_shader_parameter("col", Color(0.5, 0.42, 0.42))   # a deep lens, not pink plastic
+	if id_ in ["cerato", "sportage"] and ResourceLoader.exists("res://assets/cabin/%s_roof.res" % id_):   # holes in the roofs of these two models (dev/roof_patch.gd)
+		var pm := MeshInstance3D.new(); pm.mesh = load("res://assets/cabin/%s_roof.res" % id_); pm.name = "Roof"; var of: Array = pm.mesh.get_meta("of"); pm.material_override = (n.get_node(NodePath(of[0])) as MeshInstance3D).get_active_material(of[1]); pm.visibility_range_end = 60.0; pm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(pm)
 	_plates(n, id_); return {"node": n, "mats": ms, "brake": br}
 static var PLATES: Dictionary = {}
 static var plate_no := 0
@@ -151,7 +153,7 @@ func crew(driver_look: String, mate_look := "") -> void:
 static func seat_of(n: Node3D, id_: String) -> Vector3:
 	var W: Array = n.get_meta("wheels"); var s: Dictionary = Garage.SPECS.get(id_, Garage.TRAFFIC.get(id_, {})); return Vector3(s.get("seat_x", 0.36), (n.get_meta("size") as Vector3).y - s.get("roof", 0.99), (W[0][0].z + W[2][0].z) * 0.5 + s.get("seat_z", 0.12))
 static func people(n: Node3D, id_: String, driver_look: String, mate_look := "") -> Array:
-	var seat := seat_of(n, id_); var o := [null, null]
+	var seat := seat_of(n, id_); var o := [null, null]; seat.y -= {"swift": 0.11, "sportage": 0.09, "cerato": 0.06}.get(id_, 0.0)   # their roofs are lower than their aerials say: heads stay inside
 	for q in [[driver_look, -1.0, false], [mate_look, 1.0, true]]:
 		if q[0] == "": continue
 		var p := Person.make(q[0], q[2]); p.position = Vector3(seat.x * q[1], seat.y, seat.z); p.rotation.y = PI; p.ground = 0.19 - seat.y; n.add_child(p); o[1 if q[2] else 0] = p
