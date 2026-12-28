@@ -23,7 +23,7 @@ const CARS := {
 	"p3008": {"auto": true, "wheel": 0.345, "hollow": 1.04, "turn": 180, "len": 4.447, "paint": "CarPaint", "mode": 1, "glass": "Material.007|Material.012", "brake": "Material.021|Material.lar"},
 	"swift": {"by_normal": true, "hollow": 1.12, "turn": 0, "len": 3.695, "paint": "body_color", "mode": 1, "glass": "^glass", "brake": "chrome2", "drop": "HL_glass", "inner": "^interior|^a_0|speed"},
 	"gclass": {"hollow": 1.05, "turn": 180, "len": 4.66, "paint": "Material.001|Material.007", "mode": 1, "glass": "Material.004|Material.005", "brake": "Material.013|Material.012"},
-	"carens": {"tyres": true, "goal": 60000, "axles": [-1.290, 0.330, 1.375, 0.330, 0.735, 0.16], "hollow": 1.07, "turn": 180, "len": 4.545, "paint": "bodypaint", "mode": 4, "gain": 2.5, "glass": "carglass", "brake": "rearred"},
+	"carens": {"tyres": true, "goal": 260000, "lim": 4096, "clear": "headlens|rearred", "axles": [-1.290, 0.330, 1.375, 0.330, 0.735, 0.16], "hollow": 1.07, "turn": 180, "len": 4.545, "paint": "bodypaint", "mode": 4, "gain": 3.6, "glass": "carglass", "brake": "rearred"},
 	"cerato": {"tyres": true, "goal": 60000, "axles": [-1.335, 0.326, 1.284, 0.326, 0.765, 0.13], "hollow": 1.0, "turn": 180, "len": 4.53, "paint": "bodypaint", "mode": 4, "gain": 1.25, "glass": "carglass", "brake": "rearred"},
 	"corolla22": {"goal": 60000, "hollow": 0.99, "turn": 180, "len": 4.63, "paint": "Paint_Color", "mode": 1, "glass": "^Index_0_2$", "brake": "zzz"},
 	"punto": {"hollow": 1.26, "turn": 180, "len": 3.77, "paint": "gt_body", "mode": 2, "gain": 1.7, "glass": "gt_windows", "brake": "zzz", "drop": "gt_shadow|gt_license"},
@@ -336,7 +336,7 @@ func wheels(parts: Array, L: float) -> Array:
 	return out
 func material(m: Material, o: Dictionary, wheel := false) -> ShaderMaterial:
 	var b := m as BaseMaterial3D; var n := (m.resource_name if m else "").to_lower(); var s := ShaderMaterial.new()
-	var lim := 1024 if o.has("dark") else 2048
+	var lim: int = 1024 if o.has("dark") else o.get("lim", 2048)
 	var see := b and b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and b.albedo_color.a < 0.95
 	if o.has("glass"):
 		if not wheel and rx(o.glass).search(n): return pane(o)
@@ -356,6 +356,7 @@ func material(m: Material, o: Dictionary, wheel := false) -> ShaderMaterial:
 		if o.mode == 1: s.set_shader_parameter("rough", 0.32); s.set_shader_parameter("metal", 0.25)
 	if rx("mirror_(left|right)|zrcat").search(n): s.set_shader_parameter("col", Color(0.62, 0.64, 0.66)); s.set_shader_parameter("metal", 1.0); s.set_shader_parameter("rough", 0.04)
 	if o.has("van"): s.set_shader_parameter("van", 1.0)
+	if o.has("clear") and rx(o.clear).search(n): s.set_shader_parameter("coat", 1.0)   # lamps behind clear plastic
 	if rx(o.get("brake", "brake_light|stoplamp|rearlight|red_brake|headlights_red|backlight")).search(n): s.set_meta("kind", "brake"); s.set_shader_parameter("light_col", Color(1, 0.03, 0.02)); s.set_shader_parameter("lamp_tex", float(o.mode == 4))
 	return s
 func pane(o: Dictionary) -> ShaderMaterial:   # traffic without a cabin gets dark windows nobody can look through

@@ -18,6 +18,6 @@ func _ready() -> void:
 		elif p == "account2": Account.title = "صقر 42"; Account.token = "x"; m.acc.say = "كل حاجة محفوظة"; m._account()
 		elif p.begins_with("set"): m._settings(int(p.right(1)))
 		else: m._menu()
-		for i in 75: await get_tree().process_frame
+		for i in 160: await get_tree().process_frame
 		print("PAGE %s fps %d mode %d scale %.2f" % [p, Engine.get_frames_per_second(), get_viewport().scaling_3d_mode, get_viewport().scaling_3d_scale]); var g := get_viewport().get_texture().get_image(); g.resize(1280, 576 if a.has("--phone") else 720); g.save_png("user://page_%s.png" % p)
 	get_tree().quit()

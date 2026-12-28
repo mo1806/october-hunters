@@ -50,10 +50,18 @@ const POSES := {"plate": [Vector3(-1.9, 0.95, 4.9), Vector3(-0.72, 0.50, 1.7), 3
 	"friends": [Vector3(-3.0, 1.5, 6.2), Vector3(-1.2, 0.8, -0.55), 42.0], "lobby": [Vector3(3.0, 1.1, 6.4), Vector3(-0.8, 0.8, 0), 44.0], "set": [Vector3(-5.0, 1.0, -3.6), Vector3(1.1, 0.7, -1.5), 42.0]}
 var pose := "main"
 var eye := [Vector3.ZERO, Vector3.ZERO, 0.0]
+var slow := Vector2.ZERO           # seconds and frames counted since the last look at the speed
+func _keep_up(d: float) -> void:   # a card that cannot draw the menu at full size smoothly gets it a step smaller, effects stay
+	if d > 0.15: slow = Vector2.ZERO; return   # a car was just loaded
+	slow += Vector2(d, 1.0)
+	if slow.x < 1.5: return
+	var vp := get_viewport(); var fps := slow.y / slow.x; slow = Vector2.ZERO
+	if fps < 45.0 and vp.scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR2 and Prefs.stage_scale > 0.75: Prefs.stage_scale -= 0.13; vp.scaling_3d_scale = Prefs.stage_scale; Prefs.scale = Prefs.stage_scale
 var best := false               # the menu is drawn at the highest level, a race at the chosen one
 func _process(d: float) -> void:
 	var fine := show_car != null and not race and not film and not (page_name == "set" and tab_now == 0)   # the graphics page shows what was chosen
-	if fine != best and world: best = fine; Prefs.apply(world, get_viewport(), best); _lens()
+	if fine != best and world: best = fine; Prefs.apply(world, get_viewport(), best); _lens(); slow = Vector2.ZERO
+	if best: _keep_up(d)
 	if race or film or not show_car: return
 	spin += d; var q: Array = POSES[pose]; var f := 1.0 - exp(-d * 4.0)
 	if eye[2] == 0.0: f = 1.0
@@ -219,8 +227,8 @@ func _shine() -> void:   # by night the car on show gets its lamps and a light a
 	if not show_car: return
 	for n in show_car.get_children(): if n.has_meta("shine"): n.queue_free()
 	if Weather.night == 0.0:   # by day: a soft box in front, a warm edge from behind
-		for q in [[Vector3(-3.4, 2.6, -5.2), Color(1.0, 0.97, 0.92), 3.6, 9.0], [Vector3(-3.8, 2.2, 3.4), Color(1.0, 0.80, 0.58), 2.6, 8.0]]:
-			var o := OmniLight3D.new(); o.position = q[0]; o.light_color = q[1]; o.light_energy = q[2]; o.omni_range = q[3]; o.light_size = 1.2; o.light_specular = 0.12; o.light_cull_mask = Weather.OUT; o.set_meta("shine", true); show_car.add_child(o)
+		for q in [[Vector3(-3.4, 2.6, -5.2), Color(1.0, 0.97, 0.92), 3.0, 9.0], [Vector3(-3.8, 2.2, 3.4), Color(1.0, 0.80, 0.58), 2.2, 8.0]]:
+			var o := OmniLight3D.new(); o.position = q[0]; o.light_color = q[1]; o.light_energy = q[2]; o.omni_range = q[3]; o.light_size = 1.2; o.light_specular = 0.0; o.light_cull_mask = Weather.OUT; o.set_meta("shine", true); show_car.add_child(o)
 		return
 	var z: Vector3 = show_car.get_meta("size"); var a := [Weather.beam(z), Weather.headlights(z, true), OmniLight3D.new(), OmniLight3D.new()]
 	for i in [2, 3]: a[i].light_color = Color(1.0, 0.84, 0.66) if i == 2 else Color(0.62, 0.74, 1.0); a[i].light_energy = 5.0; a[i].omni_range = 11.0; a[i].light_specular = 0.15; a[i].position = Vector3(3.2, 3.6, -2.6) if i == 2 else Vector3(-3.0, 3.2, 2.8); a[i].light_cull_mask = Weather.OUT

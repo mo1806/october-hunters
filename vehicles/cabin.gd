@@ -393,7 +393,7 @@ func _hide(on: bool, car: Car) -> void:   # this one car leaves out what its mod
 	var a: Shader = load("res://shaders/car.gdshader"); var b: Shader = load("res://shaders/car_in.gdshader")
 	for m in car.mats:
 		if m.shader == (a if on else b): m.shader = b if on else a
-		if on and m.shader == b: m.set_shader_parameter("hol_a", hollow[0]); m.set_shader_parameter("hol_b", hollow[1]); m.set_shader_parameter("hol_c", hollow[2])
+		if on and m.shader == b: m.set_shader_parameter("hol_a", hollow[0]); m.set_shader_parameter("hol_b", hollow[1]); m.set_shader_parameter("hol_c", hollow[2]); m.set_shader_parameter("hol_more", 0.17 if car.id == "carens" else 0.06)
 func live(on: bool, car: Car) -> void:   # the dials are drawn only for the person looking at them
 	if on == (dials != null): return
 	_hide(on, car)

@@ -23,8 +23,8 @@ vec4 around_(vec3 p, vec3 r) {
 	float t1 = (8.4 - p.x * sign(r.x)) / ax; float y1 = p.y + r.y * t1;
 	float t2 = (24.0 - p.x * sign(r.x)) / ax; float y2 = p.y + r.y * t2; float z2 = (p.z + r.z * t2 - way) / 13.0;
 	float i = floor(z2); float f = fract(z2); float h = 4.0 + 9.0 * ah(i + sd); float hn = 4.0 + 9.0 * ah(i + 1.0 + sd); float top = mix(h, hn, smoothstep(0.7, 1.0, f));
-	float blur = 0.6 + t2 * 0.02; float o = 1.0 - smoothstep(top - blur, top + blur, y2); vec3 c = mix(vec3(0.16, 0.17, 0.12), vec3(0.62, 0.55, 0.46), step(0.45, ah(i * 1.7 + sd)));
-	c *= 0.8 + 0.35 * step(0.5, fract(y2 / 3.0)); c = mix(c, vec3(0.70, 0.68, 0.64), smoothstep(40.0, 260.0, t2) * 0.8);
+	float blur = 0.6 + t2 * 0.02; float o = 1.0 - smoothstep(top - blur, top + blur, y2); vec3 c = mix(vec3(0.34, 0.32, 0.27), vec3(0.58, 0.52, 0.44), mix(ah(i * 1.7 + sd), ah((i + 1.0) * 1.7 + sd), smoothstep(0.6, 1.0, f)));
+	c *= 0.94 + 0.06 * sin(y2 * 2.1); c = mix(c, vec3(0.70, 0.68, 0.64), smoothstep(40.0, 260.0, t2) * 0.8);
 	float b = 1.0 - smoothstep(0.80, 1.0, y1); c = mix(c, vec3(0.66, 0.60, 0.50), b); o = max(o, b);
 	return vec4(c, o * (1.0 - smoothstep(200.0, 600.0, t2) * 0.5));
 }

@@ -10,9 +10,11 @@ func _ready() -> void:
 	for id: String in ([a[0]] if one else Garage.SPECS.keys()):
 		var mo := Car.model(id, Garage.PAINTS[int(a[1]) if a.size() > 1 else [0, 1, 3, 1, 5, 2, 1, 5][Garage.SPECS.keys().find(id) % 8]], 0.03); var n: Node3D = mo.node; v.add_child(n)
 		if one: Car.people(n, id, "sport", "hoodie")
-		var big: Vector3 = n.get_meta("size"); var shots := {"": Vector3(-5.6, 1.7, -6.6)} if not one else {"f34": Vector3(-4.6, 1.5, -5.4), "r34": Vector3(4.6, 1.7, 5.4), "side": Vector3(-7.4, 0.9, 0), "front": Vector3(0, 0.9, -7), "back": Vector3(0, 1.0, 7), "far": Vector3(-20, 3, -24)}
+		var big: Vector3 = n.get_meta("size"); var shots: Dictionary = {"": Vector3(-5.6, 1.7, -6.6)} if not one else {"f34": Vector3(-4.6, 1.5, -5.4), "r34": Vector3(4.6, 1.7, 5.4), "side": Vector3(-7.4, 0.9, 0), "front": Vector3(0, 0.9, -7), "back": Vector3(0, 1.0, 7), "far": Vector3(-20, 3, -24)}
+		if a.has("near"): shots = {"n1": [Vector3(-1.5, 1.1, -3.4), Vector3(-0.5, 0.7, -2)], "n2": [Vector3(-2.6, 1.5, -0.6), Vector3(-0.8, 1.1, 0)], "n3": [Vector3(1.7, 1.2, 3.6), Vector3(0.4, 0.9, 2)], "n4": [Vector3(-2.2, 0.7, -2.0), Vector3(-0.8, 0.4, -1.2)]}; v.size = Vector2i(1280, 720)
 		for k in shots:
-			c.position = shots[k] * (1.0 if one else maxf(big.z, big.y * 2.7) / 4.4 * 1.13); c.look_at(Vector3(0, big.y * 0.45, 0))
+			if shots[k] is Array: c.position = shots[k][0]; c.look_at(shots[k][1])
+			else: c.position = shots[k] * (1.0 if one else maxf(big.z, big.y * 2.7) / 4.4 * 1.13); c.look_at(Vector3(0, big.y * 0.45, 0))
 			for i in 8: await RenderingServer.frame_post_draw
 			var g := v.get_texture().get_image()
 			if one: g.save_png("user://ca_%s_%s.png" % [id, k])

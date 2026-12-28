@@ -35,10 +35,11 @@ uniform float van = 0.0;           // minibus file has no windows of its own: dr
 uniform vec4 hol_a = vec4(0.0);    // windscreen: z = x + y * height, z: how far its middle bows forward, w: 1 / half width squared
 uniform vec4 hol_b = vec4(0.0);    // back window: x, y the same. Side: half width = z + w * height
 uniform vec4 hol_c = vec4(0.0);    // where the windows start, half width under them, front and back of the room there
+uniform float hol_more = 0.06;     // how far outside the glass the rags of the shell still count
 varying flat float eye;
 bool room(vec3 p, float more) {
-	if (p.y > hol_c.x) return abs(p.x) < hol_b.z + hol_b.w * p.y + more && p.z > hol_a.x + hol_a.y * p.y - hol_a.z * (1.0 - min(1.0, p.x * p.x * hol_a.w)) && p.z < hol_b.x + hol_b.y * p.y;
-	return p.y > 0.165 && abs(p.x) < hol_c.y && p.z > max(hol_c.z, hol_a.x + hol_a.y * hol_c.x - hol_a.z * (1.0 - min(1.0, p.x * p.x * hol_a.w))) && p.z < hol_c.w;
+	if (p.y > hol_c.x) return abs(p.x) < hol_b.z + hol_b.w * p.y + more && p.z > hol_a.x + hol_a.y * p.y - hol_a.z * (1.0 - min(1.0, p.x * p.x * hol_a.w)) - max(more - 0.06, 0.0) * 3.5 * step(0.62, abs(p.x)) && p.z < hol_b.x + hol_b.y * p.y;
+	return p.y > 0.165 && abs(p.x) < hol_c.y + max(more - 0.06, 0.0) && p.z > max(hol_c.z, hol_a.x + hol_a.y * hol_c.x - hol_a.z * (1.0 - min(1.0, p.x * p.x * hol_a.w))) && p.z < hol_c.w;
 }
 #endif
 void vertex() {
@@ -48,7 +49,7 @@ void vertex() {
 	cp = VERTEX; on = NORMAL; float sc = 0.0; vec3 n = NORMAL; VERTEX = dent(VERTEX, n, sc); NORMAL = n; scrape = sc; home = transpose(mat3(normalize(MODELVIEW_MATRIX[0].xyz), normalize(MODELVIEW_MATRIX[1].xyz), normalize(MODELVIEW_MATRIX[2].xyz))); }
 void fragment() {
 #ifdef HOLLOW
-	if (eye > 0.5 && room(cp, 0.06)) discard;
+	if (eye > 0.5 && room(cp, hol_more)) discard;
 #endif
 	vec4 t = texture(alb, UV); vec3 c = t.rgb * col; vec3 m = texture(orm, UV).rgb;
 	float r = m.g * rough; float me = m.b * metal; float cc = coat; float pm = step(0.5, paint_on);
