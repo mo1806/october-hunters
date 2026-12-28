@@ -27,6 +27,7 @@ var tough := false               # the host chose that cars do not break
 var ending := false
 var film: Replay                # what happened, to show it again
 var fare: Fare                  # the microbus job
+var pit: Pit                    # the petrol stations to drive through, realistic races only
 
 func from() -> float: return START - 135.0 + cfg.get("from", 135.0)   # the checks may begin further along
 func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
@@ -74,6 +75,7 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	if shown.size() and not cfg.get("roam",false): film = Replay.new(); add_child(film); film.begin(self, racers.find(shown[0])); film.set_process(false)
 	if cfg.get("fare", false): fare = Fare.new(); add_child(fare); fare.begin(self, racers[0])
 	if cfg.get("radar", true): var rad := Radar.new(); rad.race = self; add_child(rad)
+	if cfg.get("damage", true) and not cfg.get("fare", false) and not cfg.get("roam", false) and not cfg.has("route"): pit = Pit.new(); pit.race = self; add_child(pit)
 	traffic.passed.connect(_near); traffic.begin()
 	if cfg.get("cinema",false) and shown.size()==1:
 		drive=preload("res://visual/drive.gd").new()
@@ -176,7 +178,7 @@ func _physics_process(d: float) -> void:
 const PATIENCE := 3.0
 func _astray(r: Racer, d: float) -> void:
 	if cfg.get("roam",false): return
-	var c := r.car; var along := c.linear_velocity.dot(lane.dir(r.s)); var out := absf(r.off) > 8.2; var against := along < -3.0
+	var c := r.car; var along := c.linear_velocity.dot(lane.dir(r.s)); var out := absf(r.off) > 8.2 and not (pit and pit.inside(r)); var against := along < -3.0
 	if state != "go" or r.time > 0 or not (out or against): r.away = 0.0; r.why = ""; return
 	r.away += d; r.why = "out" if out else "against"
 	if r.away > PATIENCE and r.local: r.away = 0.0; reset(r)

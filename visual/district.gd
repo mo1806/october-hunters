@@ -148,12 +148,12 @@ func station():
 		var man=Build.add(w,Person.still(Person.LOOKS[j],1),null)
 		man.transform=t*Transform3D(Basis(Vector3.UP,2.15),Vector3(x+1.1,.14,8.11))
 		man.visibility_range_end=107
-	for i in 33: box(gold if i%2 else black,-16+i,.144,15,1,.125,.67)
+	for i in 33: box(gold if i%2 else black,-16+i,.144,10.6,1,.125,.67)
 	var hump=StaticBody3D.new()
 	hump.collision_layer=1
 	var sh=CollisionShape3D.new()
 	sh.shape=BoxShape3D.new()
 	sh.shape.size=Vector3(33,.125,.67)
 	hump.add_child(sh)
-	hump.transform=t.translated_local(Vector3(0,.144,15))
+	hump.transform=t.translated_local(Vector3(0,.144,10.6))
 	w.add_child(hump)

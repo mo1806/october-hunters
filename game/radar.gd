@@ -8,6 +8,7 @@ var lamps: Array[OmniLight3D] = []
 func _ready() -> void:
 	var grey := Build.flat(Color(0.42, 0.44, 0.46), 0.5); var dark := Build.flat(Color(0.03, 0.03, 0.035), 0.25)
 	var n_ := maxi(1, roundi((race.FINISH - race.START) / 1400.0)); for i in n_: AT.append(race.START + 845.0 + i * (race.FINISH - race.START - 1735.0) / maxf(1.0, n_ - 1))
+	for i in AT.size(): AT[i] = Pit.clear(AT[i], 260.0)   # the same places in every kind of race
 	for s in AT:
 		var t: Transform3D = race.lane.frame(s, -9.1); var n := Node3D.new(); add_child(n); n.global_transform = t; Build.box(n, Vector3(0.16, 4.4, 0.16), Vector3(0, 2.2, 0), grey); Build.box(n, Vector3(0.62, 0.50, 0.80), Vector3(0, 4.5, 0), grey); Build.box(n, Vector3(0.22, 0.22, 0.04), Vector3(0.12, 4.52, 0.42), dark); Build.box(n, Vector3(0.14, 0.14, 0.04), Vector3(-0.17, 4.52, 0.42), dark)
 		var l := OmniLight3D.new(); l.light_energy = 0.0; l.omni_range = 26; l.position = Vector3(0.8, 4.4, 1.2); n.add_child(l); lamps.append(l)

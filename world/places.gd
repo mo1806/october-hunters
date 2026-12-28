@@ -63,8 +63,8 @@ func _long(l: PackedStringArray) -> float:
 	var n := 0.0
 	for q in l: n = maxf(n, q.length())
 	return n
-func totem(x: float, h := 7.5) -> void:   # the tall sign by the kerb, readable from both directions
-	var z := 9.0; var m := paint(p.col); var s: String = (p.sign as String).split("\n")[0]
+func totem(x: float, h := 7.5, z := 9.0) -> void:   # the tall sign by the kerb, readable from both directions
+	var m := paint(p.col); var s: String = (p.sign as String).split("\n")[0]
 	b(paint("#3a3c40"), x, 0, z, 0.5, h - 2.4, 0.4); b(m, x, h - 2.6, z, 0.5, 2.4, 4.6); b(paint(p.alt), x, h - 2.85, z, 0.55, 0.25, 4.7)
 	for k in [PI / 2, -PI / 2]:
 		var o := t; t = t * Transform3D(Basis(Vector3.UP, k), Vector3(x + 0.27 * signf(k), 0, z)); word(s, 0, h - 1.4, 0.0, 4.2, 1.7); t = o
@@ -119,7 +119,7 @@ func _fuel() -> void:
 		b(paint("#e8e8e6"), x * W * 0.26, 0, -7, 0.6, 5.2, 0.6)
 		for z in [-4.0, -10.0]: b(r, x * W * 0.26, 0.1, z, 1.1, 1.9, 0.7); b(paint("#20242a"), x * W * 0.26, 1.3, z, 1.14, 0.5, 0.5); b(floor_(), x * W * 0.26, 0.1, z, 2.6, 0.18, 1.5)
 	b(glass(), 0, 0.1, -p.d + 4, W * 0.56, 3.4, 7); b(c, 0, 3.4, -p.d + 4.2, W * 0.58, 1.2, 8); b(r, 0, 3.3, -p.d + 8.25, W * 0.58, 0.2, 0.1)
-	word(p.sign, -W * 0.24, 5.68, 0.14, W * 0.2, 1.1); totem(W * 0.5 - 1.0, 9.0)
+	word(p.sign, -W * 0.24, 5.68, 0.14, W * 0.2, 1.1); totem(W * 0.5 - 1.0, 9.0) if p.off > 0 else totem(W * 0.5 + 2.5, 9.0, -2.5)   # right of the road the forecourt is kept free for cars, see game/pit.gd
 	if "Mobil" in p.sign: word("On the Run", 0, 4.0, -p.d + 8.3, 12, 1.1, "#d01020")
 func _shop() -> void:   # supermarket or big store: panelled box, glazed entrance, one long board
 	var W: float = p.w; var d: float = p.d; var h: float = p.h; base(9); var m := own("panel" + p.alt, func(): return Build.shader("res://shaders/panels.gdshader", {"a": Color(p.alt) * 0.9, "b": Color(p.alt) * 0.72, "tile": Vector2(1.5, 1.1), "share": 0.3, "noise": w.noise}))

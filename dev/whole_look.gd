@@ -6,6 +6,7 @@ func _ready() -> void:
 	while (await w.built) < 1.0: pass
 	Prefs.save_off = true; Prefs.d.quality = 1; Prefs.d.full = false; Prefs.d.vsync = false; Prefs.apply(w, get_viewport()); var c := Camera3D.new(); add_child(c); c.make_current(); c.far = 5000; c.near = 0.1; c.fov = 62
 	var n := int(get_.call("--stage", 0)); if n: await w.show_stage(n)
+	if a.has("--night"): Weather.apply(w, 1)
 	var i := a.find("--at") + 1; var out := OS.get_environment("OUT")
 	while i > 0 and i < a.size() and a[i].is_valid_float():
 		var s := float(a[i]); var off: float = get_.call("--off", 1.8); var way := -1.0 if a.has("--back") else 1.0; c.position = w.at(s, off, get_.call("--up", 1.5)); c.look_at(w.at(s + 45.0 * way, off * 0.6 + get_.call("--side", 0.0), 1.9 + get_.call("--look", 0.0)))

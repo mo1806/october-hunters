@@ -386,16 +386,22 @@ func _rails() -> void:
 			var a: Vector2 = prof[i]; var b: Vector2 = prof[i + 1]; var c: Vector2 = prof[6 - i]; var d: Vector2 = prof[7 - i]
 			if k > 0: Build.quad(st, Vector3(d.x, d.y, z), Vector3(c.x, c.y, z), Vector3(b.x, b.y, z), Vector3(a.x, a.y, z), d, c, b, a)
 			else: Build.quad(st, Vector3(a.x, a.y, -z), Vector3(b.x, b.y, -z), Vector3(c.x, c.y, -z), Vector3(d.x, d.y, -z), a, b, c, d)
-	st.generate_tangents(); var mesh := st.commit(); var plain: Array[Transform3D] = []; var mark: Array[Transform3D] = []; var length: float = 0.0; var L := Lane.make(Array(rt), 4, 0.0, up); length = L.length; var s := 1.5
+	st.generate_tangents(); var mesh := st.commit(); var plain: Array[Transform3D] = []; var mark: Array[Transform3D] = []; var doors := {}; var length: float = 0.0; var L := Lane.make(Array(rt), 4, 0.0, up); length = L.length; var s := 1.5
 	while s < length - 0.4:
 		for side in [1.0, -1.0]:   # x of the piece points away from the road
 			var f := L.frame(s, RAIL * side); f.basis = f.basis * Basis(Vector3.UP, PI if side > 0 else 0.0); f.basis = Basis(f.basis.x, Vector3.UP, f.basis.z); f.origin.y += 0.09
 			if up.size() and absf(L.slope(s)) > 0.002: f.basis = Basis(f.basis.x, Vector3.UP, f.basis.z + Vector3.UP * L.slope(s) * (1.0 if side > 0 else -1.0))
+			if side < 0 and Pit.gate(s + W.base):   # this bit opens in realistic races, see game/pit.gd
+				var site := snappedf(s + W.base, 1000.0); if not doors.has(site): doors[site] = [[] as Array[Transform3D], s + W.base]
+				doors[site][0].append(f); continue
 			plain.append(f)
 			if int(s / 3.0) % 4 == 0: mark.append(f * Transform3D(Basis.IDENTITY, Vector3(0.195, 0.66, 0)))
 		s += 3.0
 	var cm := Build.pbr("concrete_wall_008", 1.7, Color(1.0, 0.98, 0.94)); cm.emission_enabled = true; cm.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY; cm.emission_texture = cm.albedo_texture; cm.emission = Color(0.80, 0.78, 0.74); cm.emission_energy_multiplier = 0.16   # light thrown back by the road
 	spread(mesh, cm, plain, 0, 760, 195)
+	for k in doors:
+		var g := spread(mesh, cm, doors[k][0], 0, 760, 195)
+		for c in g: g[c].set_meta("s", doors[k][1]); g[c].add_to_group("pit_gate")
 	var rb := BoxMesh.new(); rb.size = Vector3(0.03, 0.10, 0.16); var rm := Build.flat(Color(0.85, 0.42, 0.02), 0.25); rm.emission_enabled = true; rm.emission = Color(0.9, 0.38, 0.02); rm.emission_energy_multiplier = 0.5; spread(rb, rm, mark, 0, 170, 195, false)
 func _gantry(s: float, panels: Array) -> void:
 	# arched lattice truss on ladder legs, as on the real road; it faces drivers coming along the route
@@ -688,7 +694,7 @@ func _mobil() -> void:
 		solid(t, Vector3(x, 2.7, 4), Vector3(0.6, 5.2, 0.6), white)
 		for z in [1.0, 7.0]: solid(t, Vector3(x, 1.0, z), Vector3(1.1, 1.9, 0.7), red)
 	_shell(rect(t, -14, 14, -18, -9), 0, 1, 4.4, 4.6, {"stone": white, "pier": 0.3, "band": 0.7}); text("Mobil", 1.1, t, Vector3(-11, 5.75, 11.7), Color(0.03, 0.09, 0.42), 700)
-	solid(t, Vector3(24, 4.5, 15), Vector3(2.6, 9, 0.5), white); text("Mobil", 1.0, t, Vector3(24, 7.6, 15.3), Color(0.03, 0.09, 0.42), 700)
+	solid(t, Vector3(24, 4.5, 6), Vector3(2.6, 9, 0.5), white); text("Mobil", 1.0, t, Vector3(24, 7.6, 6.3), Color(0.03, 0.09, 0.42), 700)
 
 func _station(s: Dictionary) -> void:
 	# long white vaulted shell over the median with two raised roof caps and a dark glass arc in the side

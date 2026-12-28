@@ -17,10 +17,13 @@ func _physics_process(d: float) -> void:
 	var c := r.car; tick += 1
 	if race.state != "go": c.throttle = 0.0; c.brake = 0.0; c.handbrake = true; return
 	slide = lerpf(slide, clampf((r.off - was_off) / d, -12, 12), 0.35); was_off = r.off; c.handbrake = false; var L: Lane = race.lane; var v := maxf(c.speed, 0.0)
-	if tick % 6 == 0 and not r.fx.has("blind"): _look(v)   # covered glass: holds the last line, sees nothing new
+	var site: Dictionary = race.pit.ahead(r.s, 330.0) if race.pit and r.time == 0 and not r.cop and (r.car.health < 0.6 or race.pit.inside(r) and absf(r.off) > 8.0) else {}
+	pit = site.size() > 0; var way: bool = pit and r.s > site.s - Pit.ends(site) - 12.0 and (absf(r.off - Pit.path(site, r.s)) < 4.6)   # really in it, not beside it
+	if way: _queue()
+	elif tick % 6 == 0 and not r.fx.has("blind"): _look(v)   # covered glass: holds the last line, sees nothing new
 	if back_t > 0:   # nose against something: reverse out of it
 		back_t -= d; c.throttle = 0.0; c.brake = 1.0; c.steer = -signf(goal - r.off) * -0.8; c.nitro_on = false; return
-	var ahead := maxf(9.0, v * 0.50 + 3.0); var t := L.at(minf(r.s + ahead, L.length - 1), clampf(goal - slide * 0.30, -6.3, 6.3)); var l := c.to_local(t); var ang := atan2(l.x, -l.z)
+	var ahead := maxf(9.0, v * 0.50 + 3.0); var t := L.at(minf(r.s + ahead, L.length - 1), clampf(goal - slide * 0.30, -6.3, 6.3) if not way else Pit.path(site, r.s + ahead)); var l := c.to_local(t); var ang := atan2(l.x, -l.z)
 	var want := atan2(2.0 * 2.6 * sin(ang), maxf(Vector2(l.x, l.z).length(), 4.0)); var damp := c.angular_velocity.y * 0.045
 	c.steer = clampf((want * 1.15 + damp) / c.max_steer(), -1.0, 1.0)
 	var top := 90.0
@@ -28,6 +31,7 @@ func _physics_process(d: float) -> void:
 		var k := absf(L.bend(minf(r.s + a, L.length - 60), 30.0))
 		if k > 0.0004: top = minf(top, sqrt(c.spec.mu * c.grip * 0.62 * 9.81 / k + 2.0 * 5.0 * maxf(0.0, a - 20.0)) * skill)
 	top *= 1.0 - mood * 0.12
+	if pit and r.s < site.s + Pit.ends(site) - 30.0: top = minf(top, sqrt(23.0 * 23.0 + 8.0 * maxf(0.0, site.s - Pit.ends(site) + 10.0 - r.s)))   # slow enough before the bend
 	if r.fx.has("blind"): top = minf(top, 18.0)
 	var gap := maxf(0.5, free - 4.0 - v * 0.10); var close := v - lead_v; var need := close * close / (2.0 * gap) if close > 0 else 0.0
 	if v > top + 1.5 or need > 4.0 or (free < 9.0 and close > -1.0): c.throttle = 0.0; c.brake = clampf(maxf((v - top) * 0.18, need / 9.0), 0.15, 1.0) if v > 4 else 0.0
@@ -44,6 +48,15 @@ func _physics_process(d: float) -> void:
 	elif c.speed > 4: r.stuck = 0.0
 	throw_wait -= d
 	if throw_wait < 0 and r.item != "": throw_wait = randf_range(1.2, 3.0); race.items.bot(r)
+var pit := false                # on the way to be mended
+func _queue() -> void:   # in the station only the cars on the same way count
+	free = 200.0; lead_v = 60.0; goal = race.lane.lane_off(0)
+	for o: Racer in race.racers:
+		if o != r and o.s > r.s and absf(o.off - r.off - (o.s - r.s) * slide / maxf(6.0, r.car.speed)) < 2.6 and o.s - r.s - 4.6 < free: free = maxf(0.3, o.s - r.s - 4.6); lead_v = maxf(0.0, o.car.speed)
+	for n in race.traffic.cars:
+		if n.live and (n.loose or n.stream == 0) and n.global_position.distance_to(r.car.global_position) < free + 6.0:
+			var l: Vector3 = r.car.to_local(n.global_position)
+			if l.z < 0 and absf(l.x) < 2.0 and -l.z - 5.0 < free: free = maxf(0.3, -l.z - 5.0); lead_v = n.v
 func ignore(_o: Racer) -> bool: return false
 func _look(v: float) -> void:
 	var tr: Traffic = race.traffic; var best := -1e9; var pick := goal; var far := 60.0 + v * 3.2; var obs := []
@@ -67,6 +80,7 @@ func _look(v: float) -> void:
 		var t := clear / maxf(1.0, v - lv) if v > lv else 9.0; var sc := minf(t, 9.0) * 10.0 + minf(clear, 200.0) * 0.16 - absf(off - r.off) * 1.6 - (400.0 if beside else 0.0)
 		if absf(off - goal) < 0.5: sc += 6.0
 		if race.items.near_box(r.s, off): sc += 14.0 if r.item == "" else 0.0
+		if pit: sc -= 140.0 * i
 		if sc > best: best = sc; pick = off
 	goal = pick; free = far; lead_v = 70.0
 	for o in obs:   # what will really be in front of the bumper by the time we get there

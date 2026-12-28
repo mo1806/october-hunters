@@ -19,6 +19,7 @@ static func build(w: Node3D) -> void:
 			w.bx(frame,arm,Vector3.ZERO,Vector3(2.49,0.10,0.11))
 			w.bx(enamel,b,Vector3(2.64*side,9.88,0),Vector3(1.06,0.145,0.43))
 			w.bx(emit,b,Vector3(2.66*side,9.798,0),Vector3(.89,.027,.35))
+			if (i%2==0)==(side<0.): w.W.get_or_add("avenue_lights",[]).append(b*Vector3(1.6*side,9.75,0))
 			# A folded flag running parallel to the lane, with two diagonal gold slashes.
 			if i%2==1:
 				var flag:=b*Transform3D(Basis(Vector3.UP,side*0.40),Vector3(0,4.8,0))

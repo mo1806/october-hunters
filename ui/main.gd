@@ -96,6 +96,7 @@ func _keep_up(d: float) -> void:   # a card that cannot draw the menu at full si
 	if fps < 45.0 and vp.scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR2 and Prefs.stage_scale > 0.75: Prefs.stage_scale -= 0.13; vp.scaling_3d_scale = Prefs.stage_scale; Prefs.scale = Prefs.stage_scale
 var best := false               # the menu is drawn at the highest level, a race at the chosen one
 func _process(d: float) -> void:
+	if film: return
 	var fine := show_car != null and not race and not film and not (page_name == "set" and tab_now == 0)   # the graphics page shows what was chosen
 	if fine != best and world: best = fine; Prefs.apply(world, get_viewport(), best); _lens(); slow = Vector2.ZERO
 	if best: _keep_up(d)
@@ -331,6 +332,10 @@ func _coins() -> void:
 	var l := _text(page, _n(Wallet.coins) + " كوينز", 28, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW, 10)); _put(l, -260, 52, 260, 58)
 var film: Intro
 func _intro() -> void:
+	if film or race: return
+	if world.ready_for != 0 or not world.pieces.has(2):   # the film happens on the first stretch
+		if show_car: show_car.queue_free(); show_car = null
+		await _travel(0); _preview("", true)
 	_clear(); page = null; Prefs.d.intro = true; Prefs.save(); music.stream_paused = true; Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	if show_car: show_car.visible = false
 	film = Intro.new(); add_child(film); film.over.connect(func(): film = null; music.stream_paused = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; eye[2] = 0.0; show_car.visible = true; _menu()); film.begin(self)

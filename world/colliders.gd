@@ -36,13 +36,19 @@ func ribbon(f: PackedVector3Array, p: PackedVector3Array, prof: PackedVector2Arr
 		if i > 0:
 			for k in prof.size() - 1: f.append_array([prev[k], row[k], row[k + 1], prev[k], row[k + 1], prev[k + 1]])
 		prev = row
+func _rail() -> StaticBody3D:
+	var b := _static(0.8, "rail"); b.physics_material_override = PhysicsMaterial.new(); b.physics_material_override.friction = 0.06; b.physics_material_override.bounce = 0.05; return b
 func rails(L: Lane) -> void:   # smooth thick walls behind the barriers, high enough that nobody flies over
-	var s := 0.0; var b: StaticBody3D; var n := 0; var long := 6.0
+	var s := 0.0; var b: StaticBody3D; var n := 0; var long := 6.0; var door: StaticBody3D
 	while s < L.length - 1.0:
 		if n % 40 == 0:
-			b = _static(0.8, "rail"); b.physics_material_override = PhysicsMaterial.new(); b.physics_material_override.friction = 0.06; b.physics_material_override.bounce = 0.05
+			b = _rail()
 		for side in [1.0, -1.0]:
-			var a: Vector3 = L.at(s, (w.RAIL + 1.0) * side); var c: Vector3 = L.at(minf(s + long, L.length), (w.RAIL + 1.0) * side); var d := c - a; var h := BoxShape3D.new(); h.size = Vector3(2.0, 14.0, d.length() + 0.3); var o := CollisionShape3D.new(); o.shape = h; o.transform = Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), (a + c) * 0.5 + Vector3.UP * 6.6); b.add_child(o)
+			var a: Vector3 = L.at(s, (w.RAIL + 1.0) * side); var c: Vector3 = L.at(minf(s + long, L.length), (w.RAIL + 1.0) * side); var d := c - a; var h := BoxShape3D.new(); h.size = Vector3(2.0, 14.0, d.length() + 0.3); var o := CollisionShape3D.new(); o.shape = h; o.transform = Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), (a + c) * 0.5 + Vector3.UP * 6.6)
+			if side < 0 and Pit.gate(s + long * 0.5):   # opens in realistic races, see game/pit.gd
+				if not door or s - float(door.get_meta("s")) > 300.0: door = _rail(); door.set_meta("s", s); door.add_to_group("pit_gate")
+				door.add_child(o)
+			else: b.add_child(o)
 		s += long; n += 1
 	for q in [4.0, L.length - 4.0]: var f := L.frame(q); box(Transform3D(f.basis, f.origin + Vector3.UP * 2.0), Vector3(20, 4.6, 1.0))   # nobody drives off at the ends
 func _all() -> void:
@@ -96,7 +102,7 @@ func _all() -> void:
 		for k in 4:
 			if legs[k] != null: box(Transform3D(Basis(Vector3.UP, atan2(-ax.z, ax.x)), c) * Transform3D(Basis.IDENTITY, Vector3([-42.0, -14.0, 14.0, 42.0][k], tall / 2, legs[k])), Vector3(2.4, tall, 5.5))
 	for b: Dictionary in D.buildings + D.infill + D.get("isle_units", []):
-		if b.has("gone"): continue
+		if b.has("gone") or b.get("id", 0) == 264889979: continue   # the outline of the whole Mobil plot is not a wall
 		if not _near(b.p[0][0], b.p[0][1], 170 if w.first else 45): continue
 		var f := PackedVector3Array()
 		for i in b.p.size():

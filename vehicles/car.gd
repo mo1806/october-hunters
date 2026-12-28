@@ -505,7 +505,9 @@ func put(t: Transform3D, v := 0.0) -> void:
 # ---------- network ----------
 func pack() -> Array: return [global_position, global_basis.get_rotation_quaternion(), linear_velocity, angular_velocity, steer_now, rpm, skid, brake, nitro_on, health]
 func unpack(a: Array, late := 0.05) -> void:   # late = age of the news in seconds
-	net_v = a[2]; net_pos = Transform3D(Basis(a[1]), a[0] + net_v * late); angular_velocity = a[3]; steer_now = a[4]; rpm = a[5]; skid = a[6]; brake = a[7]; nitro_on = a[8]; health = a[9]
+	net_v = a[2]; net_pos = Transform3D(Basis(a[1]), a[0] + net_v * late); angular_velocity = a[3]; steer_now = a[4]; rpm = a[5]; skid = a[6]; brake = a[7]; nitro_on = a[8]
+	if a[9] > health + 0.15 and dents.size(): repair()   # mended in a petrol station
+	health = a[9]
 func _follow(d: float) -> void:
 	net_pos.origin += net_v * d; var gap := net_pos.origin - global_position
 	if gap.length() > 8.0: global_transform = net_pos; reset_physics_interpolation()

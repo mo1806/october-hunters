@@ -1,115 +1,295 @@
 class_name Intro extends Node3D
-# Twenty seconds before the first menu: dawn on the corridor, weaving, an egg, and the name. Everything is driven by the clock, no physics.
+# October Hunters / first light. Choreography in metres, cut to the game's 100 BPM intro.
 signal over
-const LONG := 20.0
-const CUTS := [0.0, 4.8, 8.4, 10.2, 12.0, 13.2, 14.4, 15.6]
-const CAST := [["corolla22", 0], ["aveo", 1], ["x5m", 2], ["swift", 3], ["cerato", 5], ["hiace", 1], ["bus", 1], ["nexia", 5], ["dump", 1], ["e36", 0]]
-var main: Node
-var world: Node3D
-var cam: Camera3D
-var t := 0.0
-var cars := {}                  # id -> {node, wheels, was, turn}
-var sun: DirectionalLight3D
-var kept := []
-var song := AudioStreamPlayer.new()
-var fx := {}
-var egg := MeshInstance3D.new()
-var egg_from := Vector3.ZERO
-var mate: Person
-var cabin: Cabin
-var veil := ColorRect.new()
-var bars: Array[ColorRect] = []
-var place: Label
-var title: Control
-var hud := Control.new()
-var done := false
-func begin(m: Node) -> void:
-	main = m; world = m.world; cam = m.cam; m.ui.add_child(hud); hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); hud.mouse_filter = Control.MOUSE_FILTER_STOP
-	for i in 2: var b := ColorRect.new(); b.color = Color.BLACK; b.set_anchors_preset(Control.PRESET_TOP_WIDE if i == 0 else Control.PRESET_BOTTOM_WIDE); hud.add_child(b); bars.append(b)
-	veil.color = Color.BLACK; veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); hud.add_child(veil); var k: float = m._k()
-	place = m._text(hud, "محور ٢٦ يوليو\nالسادسة صباحًا", 34, Color.WHITE); hud.add_child(place) if not place.get_parent() else null; fix(place, 1.0, 1.0, -770, -260, 700, 120); place.modulate.a = 0
-	title = VBoxContainer.new(); hud.add_child(title); fix(title, 0.5, 0.5, -750, -270, 1500, 480); m._logo(title, 190, true); m._text(title, "صيادين أكتوبر", 46, Color.WHITE, true); title.visible = false
-	var skip: Label = m._text(hud, "أي زرار يعدّي", 22, Color(1, 1, 1, 0.55)); fix(skip, 0.0, 1.0, 50, -80, 400, 50); skip.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; skip.layout_direction = Control.LAYOUT_DIRECTION_LTR
-	for q in CAST:
-		var n: Node3D = Car.model(q[0], Garage.PAINTS[q[1]], 0.08).node; world.add_child(n); n.visible = false; var w := []
-		for c in n.get_children():
-			if not c.name in [&"Body", &"Far", &"Shade", &"Under", &"Plate0", &"Plate1"]: w.append(c)
-		cars[q[0]] = {"node": n, "wheels": w, "off": 0.0, "lean": 0.0}
-		if Garage.SPECS.has(q[0]): var who := Car.people(n, q[0], "" if q[0] == "cerato" else ["hoodie", "sport"][CAST.find(q) % 2], "sport" if q[0] in ["swift", "e36"] else ""); if q[0] == "swift": mate = who[1]
-	cabin = Cabin.new(); cars.cerato.node.add_child(cabin); cabin.build(cars.cerato.node, "cerato")
-	egg.mesh = Items.mesh_of("egg"); egg.material_override = Items.mat_of("egg"); egg.scale = Vector3.ONE * 1.5; world.add_child(egg); egg.visible = false
+const LONG:=20.
+const CUTS:=[0.,2.4,4.8,6.6,7.8,8.4,10.8,12.,13.2,14.4,15.6]
+const CAST:={"evo9":0,"e36":3,"hiace":1,"aveo":5,"corolla22":1,"x5m":2}
+var main:Node
+var world:Node3D
+var cam:Camera3D
+var cars:={}
+var t:=0.
+var done:=false
+var shot:=-1
+var sun:DirectionalLight3D
+var fill:DirectionalLight3D
+var keep:Dictionary
+var song:=AudioStreamPlayer.new()
+var hud:=Control.new()
+var post:=ShaderMaterial.new()
+var title:=preload("res://visual/film/wordmark.gd").new()
+var location:Label
+var lens:=CameraAttributesPractical.new()
+var scene_env:Environment
+var skies:=[]
+var amber:OmniLight3D
+var blue:OmniLight3D
+var plaza:Node3D
+var manual:=false
+var elapsed:=0.
+
+func softbox(parent,pos,color_,energy,radius):
+	var lamp=OmniLight3D.new()
+	lamp.position=pos
+	lamp.light_color=color_
+	lamp.light_energy=energy
+	lamp.omni_range=radius
+	lamp.light_size=.06
+	lamp.light_specular=0.
+	lamp.light_cull_mask=Weather.OUT
+	parent.add_child(lamp)
+	return lamp
+func begin(m:Node):
+	main=m
+	world=m.world
+	cam=m.cam
+	physics_interpolation_mode=PHYSICS_INTERPOLATION_MODE_OFF
 	for n in world.get_children():
-		if n is DirectionalLight3D and Weather.is_sun(n): sun = n; kept = [n.light_color, n.light_energy]; break
-	song.stream = Voice.sound("intro"); song.bus = "Music"; add_child(song); song.play()
-	cam.make_current(); cam.near = 0.05
-func fix(c: Control, ax: float, ay: float, x: float, y: float, w: float, h: float) -> void:   # design pixels from an anchor
-	var k: float = main._k(); c.anchor_left = ax; c.anchor_right = ax; c.anchor_top = ay; c.anchor_bottom = ay; c.offset_left = x * k; c.offset_top = y * k; c.offset_right = (x + w) * k; c.offset_bottom = (y + h) * k
-func _input(e: InputEvent) -> void:
-	if t < 0.4 or done: return
-	if (e is InputEventKey or e is InputEventMouseButton or e is InputEventJoypadButton or e is InputEventScreenTouch) and e.is_pressed() and not e.is_echo(): get_viewport().set_input_as_handled(); end()
-func end() -> void:
+		if n is DirectionalLight3D and Weather.is_sun(n): sun=n
+		if n is DirectionalLight3D and n.name==&"DawnFill": fill=n
+		if n is WorldEnvironment: scene_env=n.environment.duplicate()
+	keep={"sky":cam.environment,"lens":cam.attributes,"near":cam.near,"sun":sun.light_energy,"hue":sun.light_color,"fill":fill.light_energy if fill else 0.,"showcase":world.showcase,"scale":get_viewport().scaling_3d_scale}
+	world.showcase=true
+	scene_env.sky_rotation=Vector3.ZERO
+	scene_env.glow_enabled=true
+	scene_env.glow_intensity=.19
+	scene_env.glow_hdr_threshold=2.1
+	scene_env.glow_hdr_luminance_cap=2.6
+	scene_env.glow_bloom=.014
+	scene_env.fog_sky_affect=.015
+	scene_env.sdfgi_enabled=false
+	scene_env.ssr_enabled=not Prefs.phone_like()
+	scene_env.ssr_max_steps=30
+	scene_env.ssao_enabled=not Prefs.phone_like()
+	for evening in [0.,1.]:
+		var sky=Sky.new()
+		var mat=ShaderMaterial.new()
+		mat.shader=preload("res://visual/film/sky.gdshader")
+		mat.set_shader_parameter("dusk",evening)
+		sky.sky_material=mat
+		sky.radiance_size=Sky.RADIANCE_SIZE_128
+		skies.append(sky)
+	cam.environment=scene_env
+	cam.attributes=lens
+	cam.near=.047
+	cam.make_current()
+	lens.dof_blur_far_enabled=not Prefs.phone_like()
+	lens.dof_blur_far_transition=14.
+	m.ui.add_child(hud)
+	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var rect=ColorRect.new()
+	hud.add_child(rect)
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	post.shader=preload("res://visual/film/grade.gdshader")
+	rect.material=post
+	hud.add_child(title)
+	title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	title.start(main.heavy)
+	location=m._text(hud,"الشيخ زايد   /   قبل الشروق",36,Color("ffedce"),false,true)
+	location.add_theme_constant_override("outline_size",3)
+	location.add_theme_color_override("font_outline_color",Color(0,0,0,.56))
+	plaza=Node3D.new()
+	add_child(plaza)
+	for p in world.pieces[2].W.get("isle_lights",[]):
+		if p.distance_to(m.club.frame(1).origin)<80. or p.distance_to(m.club.frame(0).origin)<115.:
+			softbox(plaza,p+world.pieces[2].position,Color("ffb577"),8.,10.8)
+	for id in CAST:
+		var model=Car.model(id,Garage.PAINTS[CAST[id]],.026)
+		var body:Node3D=model.node
+		add_child(body)
+		body.physics_interpolation_mode=PHYSICS_INTERPOLATION_MODE_OFF
+		if Garage.SPECS.has(id): Car.people(body,id,"hoodie" if id=="evo9" else "sport","")
+		var wheels=[]
+		for key in ["FL","FR","RL","RR"]:
+			var wheel=body.get_node_or_null(key)
+			if wheel: wheels.append(wheel)
+		cars[id]={"node":body,"wheels":wheels,"radius":body.get_meta("wheels")}
+		if id in ["evo9","e36"]:
+			var lamp=Weather.headlights(body.get_meta("size"),false)
+			lamp.light_energy=8.
+			lamp.light_specular=.08
+			body.add_child(lamp)
+		body.hide()
+	amber=softbox(self,Vector3.ZERO,Color("ff9c65"),4.6,7.)
+	blue=softbox(self,Vector3.ZERO,Color("62aeff"),3.4,6.)
+	song.bus="Music"
+	add_child(song)
+	if ResourceLoader.exists("res://visual/film/mix.wav"): song.stream=load("res://visual/film/mix.wav")   # imported, so that it is in the exported game too
+	if not song.stream: song.stream=Voice.sound("intro")
+	seek(0.)
+	if not manual: song.play()
+func _input(event:InputEvent):
+	if done or t<.35 or manual: return
+	if (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton or event is InputEventScreenTouch) and event.is_pressed() and not event.is_echo():
+		get_viewport().set_input_as_handled()
+		end()
+func end():
 	if done: return
-	done = true; set_process(false); cam.near = 0.05; hud.queue_free(); egg.queue_free()
-	for c in cars.values(): c.node.queue_free()
-	if sun: sun.light_color = kept[0]; sun.light_energy = kept[1]
-	over.emit(); queue_free()
-func car(id: String, s: float, off: float, v: float, d: float) -> Node3D:   # puts a car on the road, leaning and steering as its place changes
-	var c: Dictionary = cars[id]; var n: Node3D = c.node; var side := clampf((off - c.off) / maxf(d, 0.004), -9.0, 9.0) if n.visible else 0.0; c.off = off; c.lean = lerpf(c.lean, side, 1.0 - exp(-d * 9.0))
-	var f: Transform3D = world.lane_frame(s + world.base(), off); f.origin.y = 0.10; n.visible = true; n.global_transform = f * Transform3D(Basis(Vector3.UP, -atan2(c.lean, maxf(v, 8.0)) * 1.2), Vector3.ZERO)
-	for w: Node3D in c.wheels: w.rotate_object_local(Vector3.RIGHT, -v / 0.32 * d)
+	done=true
+	set_process(false)
+	hide()
+	song.stop()
+	hud.hide()
+	hud.queue_free()
+	cam.environment=keep.sky
+	cam.attributes=keep.lens
+	cam.near=keep.near
+	cam.rotation.z=0.
+	sun.light_energy=keep.sun
+	sun.light_color=keep.hue
+	if fill: fill.light_energy=keep.fill
+	world.showcase=keep.showcase
+	get_viewport().scaling_3d_scale=keep.scale
+	RenderingServer.global_shader_parameter_set("night",Weather.night)
+	RenderingServer.global_shader_parameter_set("wet",Weather.wet)
+	over.emit()
+	queue_free()
+func _process(d:float):
+	if done or manual: return
+	elapsed+=d
+	var clock=elapsed
+	if song.playing:
+		clock=maxf(t,song.get_playback_position()+AudioServer.get_time_since_last_mix()-AudioServer.get_output_latency())
+		if absf(clock-elapsed)>.75: clock=elapsed
+	if clock>=LONG: end(); return
+	seek(clock)
+func road(s:float,off:float,h:=0.)->Transform3D:
+	var f:Transform3D=world.lane_frame(world.base()+s,off)
+	f.origin.y+=.106+h
+	return f
+func park(id:String,tr:Transform3D)->Node3D:
+	var n:Node3D=cars[id].node
+	n.global_transform=tr
+	n.show()
 	return n
-func hide_all() -> void:
-	for c in cars.values(): c.node.visible = false; c.lean = 0.0
-func at(s: float, off: float, h: float) -> Vector3: var p: Vector3 = world.lane_frame(s + world.base(), off).origin; p.y = h + 0.1; return p
-func look(from: Vector3, to: Vector3, fov: float, shake := 0.0) -> void:
-	cam.fov = fov; cam.global_position = from + Vector3(sin(t * 31.0), sin(t * 37.0 + 1.0), 0) * shake; cam.look_at(to)
-var shot := -1
-func _process(d: float) -> void:
-	t += d
-	if t >= LONG: end(); return
-	var h: float = hud.size.y; for i in 2: bars[i].size = Vector2(hud.size.x, h * 0.105); bars[i].position = Vector2(0, 0 if i == 0 else h * 0.895)
-	var n := 0
+func drive(id:String,s:float,off:float,v:float,side:=0.)->Node3D:
+	var f=road(s,off)
+	f.basis=f.basis*Basis(Vector3.UP,atan2(side,v))
+	var n=park(id,f)
+	var data:Dictionary=cars[id]
+	for i in data.wheels.size():
+		var wheel:Node3D=data.wheels[i]
+		var spin:float=-s/data.radius[i][1]
+		wheel.basis=Basis(Vector3.RIGHT,spin)
+		var carrier=wheel.get_node_or_null("Carrier")
+		if carrier: carrier.rotation.x=-spin
+	return n
+func look(p:Vector3,q:Vector3,fov:float,roll:=0.,amount:=.0):
+	cam.look_at_from_position(p,q)
+	cam.rotate_object_local(Vector3.BACK,roll)
+	cam.fov=fov
+	lens.dof_blur_far_distance=p.distance_to(q)+1.8
+	lens.dof_blur_amount=amount
+func rig(c:Node3D,eye:Vector3,target:Vector3,fov:float,roll:=0.,blur:=.055):
+	look(c.to_global(eye),c.to_global(target),fov,roll,blur)
+func lighting(night:bool):
+	plaza.visible=night
+	scene_env.sky=skies[int(night)]
+	scene_env.fog_light_color=Color("6c3772") if night else Color("fd9272")
+	scene_env.fog_density=.002 if night else .00158
+	scene_env.fog_aerial_perspective=.32
+	scene_env.ambient_light_energy=.94 if night else 1.08
+	scene_env.tonemap_exposure=1.07 if night else .92
+	sun.light_color=Color("9aaaff") if night else Color("ffae79")
+	sun.light_energy=.45 if night else 3.74
+	if fill: fill.light_energy=.53 if night else 1.01
+	RenderingServer.global_shader_parameter_set("night",.93 if night else .18)
+	RenderingServer.global_shader_parameter_set("wet",.43 if night else .18)
+	post.set_shader_parameter("dusk",float(night))
+func seek(seconds:float):
+	t=clampf(seconds,0.,LONG)
+	var index=0
 	for i in CUTS.size():
-		if t >= CUTS[i]: n = i
-	if n != shot: shot = n; hide_all()
-	var u: float = t - CUTS[n]
-	veil.color.a = maxf(1.0 - t / 1.8, 0.0) if n == 0 else maxf(0.0, 0.5 - u * 6.0)
-	place.modulate.a = smoothstep(1.2, 2.0, t) * smoothstep(4.7, 4.2, t)
-	if sun: var w := clampf(t / 9.0, 0, 1); sun.light_color = Color(1.0, 0.62, 0.36).lerp(kept[0], w); sun.light_energy = lerpf(2.2, kept[1], w)
-	match n:
+		if t>=CUTS[i]: index=i
+	if index!=shot:
+		for car in cars.values(): car.node.hide()
+		shot=index
+		lighting(shot in [0,1,2])
+	var u:float=t-CUTS[shot]
+	var p:float=u/((CUTS[shot+1] if shot+1<CUTS.size() else LONG)-CUTS[shot])
+	var velocity:=0.
+	var flare:=0.
+	var hero:Node3D=cars.evo9.node
+	var a:Transform3D=main.club.frame(1)
+	var b:Transform3D=main.club.frame(0)
+	match shot:
 		0:
-			for q in [["hiace", 0.0, -1.85, 17.0], ["corolla22", -24.0, 1.85, 24.0], ["bus", 38.0, 5.4, 14.0], ["nexia", 60.0, -5.4, 19.0], ["aveo", 20.0, 1.85, 20.0], ["dump", 95.0, 5.4, 13.0], ["x5m", 78.0, -1.85, 22.0]]: car(q[0], 1330.0 + q[1] + q[3] * u, q[2], q[3], d)
-			look(at(1262.0 + u * 13.0, -9.0 + u * 1.6, 24.0 - 17.0 * smoothstep(0.0, 5.0, u)), at(1370.0 + u * 14.0, 0.0, 5.0 - u * 0.5), 46.0)
+			# Palm-lined boulevard, then the pink hour above the café terraces.
+			park("evo9",a.translated_local(Vector3(22,.048,16.2)).rotated_local(Vector3.UP,PI-.96))
+			park("e36",a.translated_local(Vector3(16,.048,16.8)).rotated_local(Vector3.UP,PI-.96))
+			look(a*Vector3(-3.+8.*p,6.9-4.5*p,38.-4.*p),a*Vector3(25,6.25-3.75*p,2.),42.-5.*p,-.035+.035*p)
 		1:
-			var s := 1690.0 + 31.0 * u; var off := lerpf(-1.85, 1.85, smoothstep(0.55, 1.25, u)) - 3.7 * smoothstep(1.95, 2.65, u)
-			car("hiace", 1716.0 + 15.0 * u, -1.85, 15.0, d); car("nexia", 1742.0 + 14.0 * u, 1.95, 14.0, d); car("bus", 1722.0 + 12.0 * u, 5.5, 12.0, d); car("aveo", 1790.0 + 13.0 * u, -5.5, 13.0, d); car("corolla22", s, off, 31.0, d)
-			look(at(s - 6.4, off * 0.55 - 0.4, 1.05), at(s + 9.0, off * 0.8, 0.85), 58.0, 0.012)
-		2, 3:
-			var a := t - CUTS[2]; var s := 2140.0 + 25.0 * a; car("swift", s + 7.8, 1.85, 25.0, d); car("e36", s - 1.2 + a * 0.4, 1.85, 25.0, d); car("nexia", s + 46.0 - a * 6.0, -1.85, 19.0, d)
-			if not fx.has("arm") and a > 0.55: fx.arm = true; mate.give(Items.mesh_of("egg"), Items.mat_of("egg")); mate.throw(mate.global_basis.inverse() * cars.swift.node.global_basis.z)
-			var go := 0.55 + Person.RELEASE; var glass: Vector3 = cars.e36.node.global_transform * Vector3(0.10, 1.06, -0.78)
-			if a > go and not fx.has("hit"):
-				if not fx.has("fly"): fx.fly = cars.swift.node.to_local(mate.hand()); egg.visible = true; play("throw")
-				var k := clampf((a - go) / (1.88 - go), 0, 1); var from: Vector3 = cars.swift.node.to_global(fx.fly); egg.global_position = from.lerp(glass, k) + Vector3.UP * 1.1 * k * (1.0 - k) * 4.0 * 0.5; egg.rotate_x(d * 11)
-				if k >= 1.0:
-					fx.hit = true; egg.visible = false; play("splat"); var e: Node3D = cars.e36.node; var nm: Vector3 = (e.global_basis * Vector3(0, 0.62, -0.78)).normalized()
-					Fx.splash(self, glass, Color(0.95, 0.65, 0.05), 0.05); stain(e, glass + nm * 0.03, nm)
-			if n == 2: look(at(s + 2.2, 7.0, 1.5), at(s + 3.2, 1.9, 0.95), 52.0, 0.01)
-			else: look(at(s + 2.6, 1.0, 1.35), glass - Vector3.UP * 0.1, 44.0, 0.018)
+			park("evo9",a.translated_local(Vector3(22,.048,16.2)).rotated_local(Vector3.UP,PI-.96))
+			park("e36",a.translated_local(Vector3(16,.048,16.8)).rotated_local(Vector3.UP,PI-.96))
+			rig(hero,Vector3(-3.62+p*1.72,.68+p*.27,-5.42+p*.96),Vector3(0,.82,-.37),33.-p*3.,.022-.029*p,.082)
+		2:
+			park("evo9",b.translated_local(Vector3(60,.052,22.)).rotated_local(Vector3.UP,PI-.58))
+			park("e36",b.translated_local(Vector3(56,.052,22.)).rotated_local(Vector3.UP,PI-.58))
+			rig(hero,Vector3(-.88-p*1.96,.58+.21*p,-3.38-p*1.14),Vector3(-.37+.34*p,.64+.24*p,-1.96+p*1.13),27.+p*7.,-.03+p*.03,.105)
+			flare=.32*exp(-u*7.)
+		3:
+			var s=1070.+u*30.
+			drive("evo9",s,-1.8,30.)
+			drive("hiace",1091.+u*15.,-5.4,15.)
+			drive("e36",1061.+u*34.,1.8,34.)
+			rig(hero,Vector3(-2.4+p*1.35,.53+.13*p,5.96+.65*p),Vector3(0,.94,-.84),46.,-.042+.04*p,.024)
+			velocity=.67
 		4:
-			var s := 2700.0 + 38.0 * u; car("x5m", s, -1.85, 38.0, d); car("aveo", s + 12.0 - u * 9.0, 1.85, 30.0, d); look(at(s - 3.4, -3.55, 0.42), at(s + 2.6, -2.2, 0.62), 62.0, 0.02)
+			drive("evo9",1110.+u*32.,-1.8,32.)
+			rig(hero,Vector3(-2.08,.26,-1.12-p*.91),Vector3(-.7,.44,-1.45),40.,.055,.15)
+			velocity=.8
 		5:
-			for q in [["corolla22", 26.0, 1.9, 40.0], ["cerato", 38.0, -1.9, 41.0], ["e36", 48.0, 1.7, 44.0]]: car(q[0], 3150.0 - q[1] + q[3] * u, q[2], q[3], d)
-			look(at(3150.0, 0.15, 0.32), at(3120.0, 0.0, 1.0), 66.0, 0.03 * smoothstep(0.35, 0.6, u))
+			var s=1170.+u*38.
+			drive("evo9",s,-1.8,38.)
+			drive("e36",s-7.+5.*u,1.8,43.)
+			drive("hiace",1193.+u*17.,-5.4,17.)
+			drive("aveo",1227.+u*18.,5.4,18.)
+			rig(hero,Vector3(-3.8+3.25*p,.62+.51*p,-7.9-p*2.),Vector3(0,.76,.36),34.-p*3.8,.049-.055*p,.03)
+			velocity=.63
+			flare=.52*exp(-u*6.)
 		6:
-			var s := 3560.0 + 30.0 * u; var off := lerpf(1.85, -1.85, smoothstep(0.1, 0.8, u)); var c := car("cerato", s, off, 30.0, d); car("bus", 3584.0 + 11.0 * u, 1.9, 11.0, d); car("hiace", 3622.0 + 12.0 * u, 1.9, 12.0, d)
-			cabin.turn(-(cars.cerato.lean) * 0.22); var seat := Car.seat_of(c, "cerato"); cam.fov = 58; cam.global_transform = c.global_transform * Transform3D(Basis(Vector3.RIGHT, 0.05), Vector3(-seat.x + 0.06, seat.y + 0.60, seat.z + 0.02))
+			var s=1261.+u*39.
+			drive("evo9",s,-1.8,39.)
+			drive("e36",s+4.-2.*u,1.8,37.)
+			drive("corolla22",1286.+u*14.,-5.4,14.)
+			look(road(s-3.,-2.+p*4.8,19.-p*6.).origin,road(s+2.,0.,.5).origin,45.,-.14+.32*p)
+			velocity=.45
 		7:
-			var slow := 1.0 - 0.75 * smoothstep(0.0, 1.2, u); fx.run = fx.get("run", 0.0) + d * 24.0 * slow; var s: float = 4100.0 + fx.run
-			for q in [["corolla22", 0.0, -1.7], ["aveo", -2.2, 1.7], ["x5m", -6.5, 0.0], ["swift", -8.5, 4.6], ["e36", -9.5, -4.6]]: car(q[0], s + q[1], q[2], 24.0 * slow, d)
-			look(at(s + 8.6 + u * 0.25, -0.9 + u * 0.12, 0.62), at(s, 0.0, 0.95), 44.0); veil.color.a = 0.62 * smoothstep(0.0, 0.5, u) + 0.38 * smoothstep(3.6, 4.3, u)
-			title.visible = true; title.pivot_offset = title.size * 0.5; title.scale = Vector2.ONE * (1.0 + 0.5 * exp(-u * 9.0) + u * 0.006); title.modulate.a = minf(u * 8.0, 1.0) * smoothstep(4.35, 3.9, u)
-func play(n: String) -> void: var a := AudioStreamPlayer.new(); a.stream = Voice.sound(n); add_child(a); a.play()
-func stain(o: Node3D, p: Vector3, n: Vector3) -> void:
-	var m := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2.ONE * 0.75; m.mesh = q; var s := StandardMaterial3D.new(); s.albedo_texture = Items.splat_tex(); s.albedo_color = Color(0.95, 0.70, 0.10); s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; s.alpha_scissor_threshold = 0.35; s.roughness = 0.12; s.cull_mode = BaseMaterial3D.CULL_DISABLED; m.material_override = s
-	o.add_child(m); m.global_transform = Transform3D(Basis.looking_at(-n, Vector3.UP), p)
+			var s=1310.+u*37.
+			drive("evo9",s,-1.8,37.)
+			drive("e36",s+3.-5.*u,1.8,32.)
+			rig(hero,Vector3(4.91,.68,2.53-p*4.8),Vector3(0,.73,-.21),39.,-.047+.08*p,.044)
+			velocity=.64
+		8:
+			var s=1354.+u*37.
+			drive("evo9",s,-1.8,37.)
+			drive("e36",s-3.,1.8,37.)
+			look(road(1385.,0.,.32).origin,road(1366.,0.,.79).origin,55.+19.*p,.015*sin(u*15.))
+			velocity=.97
+		9:
+			var s=1400.+u*39.
+			drive("evo9",s,-1.8,39.)
+			drive("e36",s-5.,1.8,39.)
+			rig(hero,Vector3(1.9-p*1.64,.8+p*1.42,4.29+p*3.5),Vector3(0,.86,-1.),52.+7.*p,-.02,.04)
+			velocity=.84
+		10:
+			var s=1376.+u*7.
+			drive("evo9",s,-1.8,10.)
+			drive("e36",s-2.1,1.8,10.)
+			look(road(s-11.1-u*1.16,-.2,2.45+u*.32).origin,road(s+7.,-.6,2.48).origin,41.-p*2.)
+			flare=.53*exp(-u*4.)
+	amber.global_position=hero.to_global(Vector3(-3.,2.65,-3.4))
+	blue.global_position=hero.to_global(Vector3(2.,1.65,1.8))
+	var ratio=hud.size.x/maxf(1.,hud.size.y)
+	var fade=smoothstep(0.,.5,t)*(1.-smoothstep(19.29,20.,t))
+	post.set_shader_parameter("clock",t)
+	post.set_shader_parameter("velocity",velocity)
+	post.set_shader_parameter("width",ratio)
+	post.set_shader_parameter("flare",flare)
+	post.set_shader_parameter("fade",fade)
+	post.set_shader_parameter("title",smoothstep(15.57,16.15,t))
+	title.update_at(t-15.6)
+	title.modulate.a=fade
+	location.size=Vector2(hud.size.x*.65,74.*main._k())
+	location.position=Vector2(hud.size.x*.291,hud.size.y*.728)
+	location.modulate.a=smoothstep(.53,1.1,t)*(1.-smoothstep(1.9,2.36,t))

@@ -100,6 +100,8 @@ func _lamps(p: Node3D) -> void:   # every pole: two warm lights that fade out wi
 		var b := Basis(Vector3.UP, q[2]); var o := Vector3(q[0], q[4] if q.size() > 4 else 0.0, q[1])
 		for s in [-1.0, 1.0]: at.append(o + b * Vector3(s * 2.15, 12.45, 0))
 		var l := SpotLight3D.new(); l.light_cull_mask = OUT; l.light_color = Color(1.0, 0.70, 0.40); l.light_energy = 110.0; l.spot_range = 27.0; l.spot_angle = 66.0; l.spot_attenuation = 1.1; l.spot_angle_attenuation = 0.7; l.light_specular = 0.6; l.position = o + Vector3.UP * 12.4; l.rotation.x = -PI / 2; l.distance_fade_enabled = true; l.distance_fade_begin = 95.0; l.distance_fade_length = 40.0; l.light_bake_mode = Light3D.BAKE_DISABLED; home.add_child(l)
+	for pos: Vector3 in W.get("avenue_lights", []):   # the silver lamps of visual/avenue.gd
+		var l := SpotLight3D.new(); l.light_cull_mask = OUT; l.light_color = Color(1.0, 0.82, 0.60); l.light_energy = 70.0; l.spot_range = 26.0; l.spot_angle = 68.0; l.spot_attenuation = 1.1; l.spot_angle_attenuation = 0.7; l.light_specular = 0.6; l.position = pos; l.rotation.x = -PI / 2; l.distance_fade_enabled = true; l.distance_fade_begin = 95.0; l.distance_fade_length = 40.0; home.add_child(l)
 	mm.instance_count = at.size()
 	for i in at.size(): mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, at[i]))
 	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; home.add_child(n)

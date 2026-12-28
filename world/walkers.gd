@@ -28,6 +28,8 @@ static func build(w: Node3D) -> void:
 		var c := Vector2(a[0].x, a[0].z)
 		for h in heaps: if c.distance_squared_to(h[0]) < 1600.0 and Geometry2D.is_point_in_polygon(c, h): return false
 		return true)
+	if w.W.has("base"):   # nor on the way through a petrol station
+		at = at.filter(func(a: Array) -> bool: var o := L.find(a[0]); return not Pit.on(o.x + w.W.base, o.y))
 	at.append_array(w.W.get("visitors",[]))
 	var groups := {}
 	for a in at:
