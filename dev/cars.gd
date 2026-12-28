@@ -20,5 +20,10 @@ func _ready() -> void:
 		print("%s size %.2f x %.2f x %.2f tris %d" % [a[i], b.size.x, b.size.y, b.size.z, tris])
 		c.position = Vector3(5.2, 2.1, -5.6); c.look_at(Vector3(0, 0.6, 0))
 		for f in 14: await get_tree().process_frame
-		get_viewport().get_texture().get_image().save_png("user://look_car_%s.png" % a[i]); n.queue_free(); await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("user://look_car_%s.png" % a[i]); 
+		if dir == "ready":
+			c.position = Vector3(-5.2, 2.1, 5.6); c.look_at(Vector3(0, 0.6, 0))
+			for f in 14: await get_tree().process_frame
+			get_viewport().get_texture().get_image().save_png("user://look_car_%s_b.png" % a[i])
+		n.queue_free(); await get_tree().process_frame
 	get_tree().quit()

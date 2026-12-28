@@ -112,6 +112,11 @@ def badge(b):
         for i in(-2,-1,0,1,2): p.p([(128+i*9,200),(128+i*46-9,60+abs(i)*16),(128+i*46+9,60+abs(i)*16)],m)
         p.a(128,60,150,60,120,m,10)
     elif b=='lada': p.d.ellipse(p._([40,8,216,248]),outline=m,width=12*SS); p.l([(76,150),(180,150)],m,12); p.p([(84,142),(128,54),(150,96),(172,142)],m); p.l([(128,54),(128,150)],(0,0,0),6)
+    elif b=='fiat': p.c(x,y,118,(130,20,26),m,10); p.t(x,y,'FIAT',86,(236,236,240),1)
+    elif b=='vw': p.a(x,y,112,0,360,m,12); p.l([(88,34),(128,116),(168,34)],m,14); p.l([(36,84),(88,212),(128,130),(168,212),(220,84)],m,14)
+    elif b=='opel': p.a(x,y,104,0,360,m,14); p.p([(4,150),(150,112),(118,142),(252,106),(106,146),(138,116)],m)
+    elif b=='porsche': p.p([(44,26),(212,26),(216,120),(188,190),(128,244),(68,190),(40,120)],(176,140,60)); p.p([(56,62),(200,62),(200,120),(178,180),(128,226),(78,180),(56,120)],(110,18,20)); p.p([(96,92),(160,92),(158,140),(128,172),(98,140)],(196,164,80)); p.t(x,46,'PORSCHE',30,(20,18,14),1)
+    elif b=='jeep': p.t(x,y,'Jeep',104,m,1)
     return p.done()
 def gate(v):
     p=P(256,384,(14,14,15)); g=v['gear']; p.r(6,6,244,372,(26,26,28),16,(110,112,116),4); L=v['lit']
@@ -143,6 +148,7 @@ def keys(v,left):
     for i,s in enumerate(t): p.r(18,20+i*56,92,46,(46,46,50),12,(82,82,86),2); p.t(64,43+i*56,s,24 if len(s)<3 else 19,WH,1)
     return p.done()
 for k,v in C.items():
+    if len(sys.argv)>2 and k not in sys.argv[2:]: continue
     a=Image.new('RGB',(1024,1024)); a.paste(radio(k,v),(0,0)); a.paste(clim(v),(0,360)); a.paste(row(v),(0,600)); a.paste(door(v),(0,720)); a.paste(gate(v),(640,0)); a.paste(badge(v['brand']),(640,384)); a.paste(keys(v,1),(640,640)); a.paste(keys(v,0),(768,640))
     p=P(256,64,(20,20,22)); p.t(128,32,'AIRBAG' if v['btn'] or v['metal'] else v['brand'].upper(),30,(90,90,94),1); a.paste(p.done(),(384,720)); a.save(f'assets/cabin/{k}.webp',quality=90,method=4)
 s=Image.new('RGB',(2048,2048)); [s.paste(Image.open(f'assets/cabin/{k}.webp').resize((512,512)),((i%4)*512,(i//4)*512)) for i,k in enumerate(['e36','x5m','cerato','p3008','w124','mazda3','lada2107b','corolla22','evo9','carens','sentra','logan','aveo','nexia','swift','tucson'])]; s.save(sys.argv[1])

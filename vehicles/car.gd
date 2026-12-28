@@ -153,7 +153,7 @@ func crew(driver_look: String, mate_look := "") -> void:
 static func seat_of(n: Node3D, id_: String) -> Vector3:
 	var W: Array = n.get_meta("wheels"); var s: Dictionary = Garage.SPECS.get(id_, Garage.TRAFFIC.get(id_, {})); return Vector3(s.get("seat_x", 0.36), (n.get_meta("size") as Vector3).y - s.get("roof", 0.99), (W[0][0].z + W[2][0].z) * 0.5 + s.get("seat_z", 0.12))
 static func people(n: Node3D, id_: String, driver_look: String, mate_look := "") -> Array:
-	var seat := seat_of(n, id_); var o := [null, null]; seat.y -= {"swift": 0.11, "sportage": 0.09, "cerato": 0.06}.get(id_, 0.0)   # their roofs are lower than their aerials say: heads stay inside
+	var seat := seat_of(n, id_); var o := [null, null]; seat.y -= {"swift": 0.11, "sportage": 0.09, "cerato": 0.06, "amggt": 0.09, "p930": 0.08, "punto": 0.07}.get(id_, 0.0)   # their roofs are lower than their aerials say: heads stay inside
 	for q in [[driver_look, -1.0, false], [mate_look, 1.0, true]]:
 		if q[0] == "": continue
 		var p := Person.make(q[0], q[2]); p.position = Vector3(seat.x * q[1], seat.y, seat.z); p.rotation.y = PI; p.ground = 0.19 - seat.y; n.add_child(p); o[1 if q[2] else 0] = p

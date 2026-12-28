@@ -26,6 +26,14 @@ const CARS := {
 	"carens": {"tyres": true, "goal": 60000, "axles": [-1.290, 0.330, 1.375, 0.330, 0.735, 0.16], "hollow": 1.07, "turn": 180, "len": 4.545, "paint": "bodypaint", "mode": 4, "gain": 2.5, "glass": "carglass", "brake": "rearred"},
 	"cerato": {"tyres": true, "goal": 60000, "axles": [-1.335, 0.326, 1.284, 0.326, 0.765, 0.13], "hollow": 1.0, "turn": 180, "len": 4.53, "paint": "bodypaint", "mode": 4, "gain": 1.25, "glass": "carglass", "brake": "rearred"},
 	"corolla22": {"goal": 60000, "hollow": 0.99, "turn": 180, "len": 4.63, "paint": "Paint_Color", "mode": 1, "glass": "^Index_0_2$", "brake": "zzz"},
+	"punto": {"hollow": 1.26, "turn": 180, "len": 3.77, "paint": "gt_body", "mode": 2, "gain": 1.7, "glass": "gt_windows", "brake": "zzz", "drop": "gt_shadow|gt_license"},
+	"golf4": {"hollow": 0.98, "turn": 180, "len": 4.15, "paint": "^paint2$", "mode": 1, "glass": "^glass$|glasstinted|glassblack|glassheater", "brake": "taillightred|^glasstaillight$|taillightinside|redstripes", "drop": "(?i)glassheadlight|license", "inner": "^seat$"},
+	"astra": {"hollow": 1.03, "turn": 180, "len": 4.466, "paint": "bodypaint", "mode": 1, "glass": "^glass$|windshilds", "brake": "red_glass|red_chrome", "drop": "20_-_Default22"},
+	"lc200": {"axles": [-1.534, 0.405, 1.305, 0.405, 0.80, 0.165], "hollow": 1.1, "turn": 180, "len": 4.95, "paint": "^body$", "mode": 1, "glass": "^windows$|1572|tinted_window", "brake": "1409|1400|1410|1460|1567", "drop": "edge_color|^material_0$", "twice": "tinted_window"},
+	"w212": {"hollow": 0.97, "turn": 0, "len": 4.88, "paint": "mat_body", "mode": 1, "glass": "^mat_glass$", "brake": "mat_lights_glass2", "inner": "mat_leather|mat_inside|mat_salon"},
+	"trackhawk": {"hollow": 1.1, "turn": 180, "len": 4.82, "paint": "^body$", "mode": 1, "glass": "^vitre$|^vitre_ar$", "brake": "feux_rouge|feux_stop|feux_red", "inner": "interieur", "drop": "Phare_vitre|Motor"},
+	"amggt": {"auto": true, "hollow": 0.95, "turn": 0, "turn2": 181.34, "steered": true, "back": 0.30, "axles": [-1.38, 0.335, 1.26, 0.335, 0.84, 0.16], "len": 4.546, "paint": "^material.001$", "mode": 1, "inner": "^material.004$", "glass": "^material$", "brake": "^material.014$|^material.034$", "drop": "^Material.035$"},
+	"p930": {"hollow": 0.95, "turn": 180, "len": 4.29, "paint": "^material.001$", "mode": 1, "glass": "^material.014$", "brake": "^material.006$"},
 	"w222": {"drop": "^inner$|chair|screen|light_glass", "turn": 180, "len": 5.12, "paint": "^material$", "mode": 2, "gain": 11.0, "dark": true, "tyres": true, "goal": 14000},
 	"e90": {"turn": 180, "len": 4.52, "paint": "material_0", "mode": 1, "dark": true},
 	"kamaz": {"glass": "^.011$", "brake": "zzz", "axles": [-2.65, 0.52, 2.25, 0.0, 0.98, 0.20], "turn": 180, "len": 7.6, "paint": "^material$", "mode": 1, "dark": true},
@@ -47,7 +55,7 @@ const WHEEL := preload("res://shaders/car_wheel.gdshader")
 const GLASS := preload("res://shaders/car_glass.gdshader")
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); var names := a if a.size() else PackedStringArray(CARS.keys())
-	for n in names: build(n, CARS[n])
+	for n in names: if CARS.has(n): build(n, CARS[n])
 	get_tree().quit()
 func rx(s: String) -> RegEx:
 	var r := RegEx.new(); r.compile("(?i)" + s); return r
@@ -77,6 +85,23 @@ func build(name_: String, o: Dictionary) -> void:
 				print("normals made for ", mn, " ", bad, " of ", nn.size())
 			parts.append({"v": v, "n": nn, "u": ar[Mesh.ARRAY_TEX_UV], "i": idx, "m": mt, "flip": (x.basis.determinant() < 0) != o.get("flip", false)})
 			for q in v: box = AABB(q, Vector3.ZERO) if first else box.expand(q); first = false
+	if o.has("twice"):   # a material that repeats the whole car: only what nothing else covers stays, here the glass
+		var there := {}; var mid := func(p: Dictionary, i: int) -> Vector3i: return Vector3i((((p.v[p.i[i]] as Vector3) + p.v[p.i[i + 1]] + p.v[p.i[i + 2]]) / 3.0 / box.size.z * 6000.0).round())
+		for p in parts: if not rx(o.twice).search(p.m.resource_name): for i in range(0, p.i.size() - 2, 3): there[mid.call(p, i)] = true
+		for p in parts:
+			if not rx(o.twice).search(p.m.resource_name): continue
+			var keep := PackedInt32Array()
+			for i in range(0, p.i.size() - 2, 3): if not there.has(mid.call(p, i)) and (p.v[p.i[i]].y + p.v[p.i[i + 1]].y) * 0.5 > box.position.y + box.size.y * 0.57: keep.append_array([p.i[i], p.i[i + 1], p.i[i + 2]])
+			var home := {}; var key := func(j: int) -> Vector3i: return Vector3i((p.v[j] / box.size.z * 8000.0).round())   # whole panes only, no splinters
+			for j in keep: if not home.has(key.call(j)): home[key.call(j)] = key.call(j)
+			var top_of := func(k: Vector3i) -> Vector3i:
+				while home[k] != k: home[k] = home[home[k]]; k = home[k]
+				return k
+			for i in range(0, keep.size(), 3): home[top_of.call(key.call(keep[i + 1]))] = top_of.call(key.call(keep[i])); home[top_of.call(key.call(keep[i + 2]))] = top_of.call(key.call(keep[i]))
+			var area := {}
+			for i in range(0, keep.size(), 3): var h: Vector3i = top_of.call(key.call(keep[i])); area[h] = area.get(h, 0.0) + (p.v[keep[i + 1]] - p.v[keep[i]]).cross(p.v[keep[i + 2]] - p.v[keep[i]]).length() * 0.5 / box.size.z / box.size.z
+			p.i = PackedInt32Array()
+			for i in range(0, keep.size(), 3): if area[top_of.call(key.call(keep[i]))] > 0.0024: p.i.append_array([keep[i], keep[i + 1], keep[i + 2]])
 	if o.has("auto"):   # parked at an angle in the file: turn it to the narrowest outline
 		var bw := 1e9; var ba := 0.0
 		for a in 180:
@@ -87,7 +112,7 @@ func build(name_: String, o: Dictionary) -> void:
 					var q := v[i].x * e.x + v[i].z * e.y
 					lo = minf(lo, q); hi = maxf(hi, q)
 			if hi - lo < bw: bw = hi - lo; ba = deg_to_rad(a)
-		var R := Basis(Vector3.UP, ba + deg_to_rad(o.turn)); first = true
+		var R := Basis(Vector3.UP, ba + deg_to_rad(o.get("turn2", o.turn))); first = true
 		for p in parts:
 			p.v = Transform3D(R, Vector3.ZERO) * (p.v as PackedVector3Array); p.n = Transform3D(R, Vector3.ZERO) * (p.n as PackedVector3Array)
 			for q in p.v: box = AABB(q, Vector3.ZERO) if first else box.expand(q); first = false
@@ -99,9 +124,44 @@ func build(name_: String, o: Dictionary) -> void:
 	var W := wheels(parts, o.len)
 	if o.has("axles"):   # [z front, radius, z rear, radius, |x|, half width]: read off the file by hand; radius 0 = stays part of the body
 		for q in 4: var ax: Array = o.axles; var r: float = ax[1] if q < 2 else ax[3]; W[q] = [Vector3((-1.0 if q % 2 == 0 else 1.0) * ax[4], r, ax[0] if q < 2 else ax[2]), r, ax[5]]
+	if OS.get_cmdline_user_args().has("--feet"):   # where the tyres really stand
+		for y in [0.03, 0.10, 0.2, 0.33]:
+			for f in [-1.0, 1.0]:
+				for sd in [-1.0, 1.0]:
+					var a := Vector2(9, -9); var bx := Vector2(9, -9)
+					for p in parts:
+						for q: Vector3 in p.v:
+							if absf(q.y - y) < 0.02 and q.x * sd > 0.60 and absf(q.z - f * 1.4) < 0.56: a = Vector2(minf(a.x, q.z), maxf(a.y, q.z)); bx = Vector2(minf(bx.x, q.x * sd), maxf(bx.y, q.x * sd))
+					print("  feet y %.2f side %d: z %.3f..%.3f mid %.3f  x %.3f..%.3f" % [y, sd, a.x, a.y, (a.x + a.y) * 0.5, bx.x, bx.y])
 	if o.has("wheel"):
 		var hx: float = minf(absf(W[0][0].x), absf(W[1][0].x))
 		for q in W: q[1] = o.wheel; q[0].y = o.wheel; q[0].x = signf(q[0].x) * maxf(hx, 0.76)
+	if o.has("steered"):   # the file has its front wheels turned: they go, straight copies of the back ones come
+		var add := []
+		for p in parts:
+			var v: PackedVector3Array = p.v; var idx: PackedInt32Array = p.i; var keep := PackedInt32Array(); var paint_: bool = rx(o.paint).search(p.m.resource_name) != null
+			for i in range(0, idx.size() - 2, 3):
+				var gone := not paint_
+				for w in 2:
+					gone = not paint_
+					for c_ in 3:
+						var q := v[idx[i + c_]] - (W[w][0] as Vector3); gone = gone and absf(q.x) < W[w][2] + 0.12 and Vector2(q.y, q.z).length() < W[w][1] * 1.04
+					if gone: break
+				if not gone: keep.append_array([idx[i], idx[i + 1], idx[i + 2]])
+				var back := not paint_
+				if back and v[idx[i]].z > 0: for w in [2, 3]:
+					back = true
+					for c_ in 3: var q := v[idx[i + c_]] - (W[w][0] as Vector3); back = back and absf(q.x) < W[w][2] and Vector2(q.y, q.z).length() < W[w][1] * 1.025
+					if back: add.append([p, i, W[w - 2][0] - W[w][0]]); break
+			p.keep = keep
+		var made := {}
+		for a_ in add:
+			var p: Dictionary = a_[0]; var k_ := [p.m, a_[2]]
+			if not made.has(k_): made[k_] = {"v": PackedVector3Array(), "n": PackedVector3Array(), "u": PackedVector2Array(), "i": PackedInt32Array(), "m": p.m, "flip": p.flip}
+			var t_: Dictionary = made[k_]
+			for c_ in 3: var j: int = p.i[a_[1] + c_]; t_.i.append(t_.v.size()); t_.v.append(p.v[j] + a_[2]); t_.n.append(p.n[j]); t_.u.append(p.u[j] if p.u else Vector2.ZERO)
+		for p in parts: p.i = p.keep
+		parts.append_array(made.values()); print("  new front wheels ", add.size())
 	if o.has("hollow"): hollow(parts, W, box.size.y * k, o.hollow, o)
 	# sort every triangle into the body or one of the wheels
 	var out := {}
@@ -211,7 +271,7 @@ func far(out: Dictionary, W: Array, o: Dictionary, shade: bool) -> ArrayMesh:
 	var s2 := ShaderMaterial.new(); s2.shader = preload("res://shaders/car_far.gdshader"); s2.set_meta("kind", "far"); s2.set_shader_parameter("van", 1.0 if o.has("van") else 0.0); var h := ImporterMesh.new(); h.add_surface(Mesh.PRIMITIVE_TRIANGLES, ar, [], {}, s2); h.generate_lods(60, 25, []); print("  ", "shade " if shade else "far ", i2.size() / 3, " of ", I.size() / 3); return h.get_mesh()
 # takes out whatever the file has between the doors: our own cabin goes there. roof = distance from the top of the box to the hip
 func hollow(parts: Array, W: Array, high: float, roof: float, o: Dictionary) -> void:
-	var y := high - roof; var z: float = (W[0][0].z + W[2][0].z) * 0.5 + 0.12; var out_ := 0
+	var y := high - roof; var z: float = (W[0][0].z + W[2][0].z) * 0.5 + 0.12 + o.get("back", 0.0); var out_ := 0
 	for p in parts:
 		var mn: String = p.m.resource_name if p.m else ""; var all := rx(o.get("inner", "interior|dashboard|seats|steering|gearbox")).search(mn) != null; var glass := rx(o.get("glass", "glass|window|windshield|tinted")).search(mn) != null or (o.has("brake") and rx(o.brake).search(mn) != null)
 		if glass and not all:
@@ -232,8 +292,8 @@ func hollow(parts: Array, W: Array, high: float, roof: float, o: Dictionary) -> 
 			if not inside and not painted:
 				for g in S6:
 					var q: Vector3 = a * g.x + b * g.y + c * g.z
-					if absf(q.x) < 0.66 and q.y > y - 0.42 and q.y < y + 0.72 and q.z > z - 1.02 + maxf(0.0, q.y - y - 0.42) * 1.9 and q.z < z + 1.15 - maxf(0.0, q.y - y - 0.42) * 0.6: inside = true; break
-				if absf(m.x) < 0.64 and lo > y + 0.56 and hi < y + 0.92 and m.z > z - 0.85 and m.z < z - 0.22: inside = true   # old mirror and sun visors
+					if absf(q.x) < 0.66 and q.y > y - 0.42 and q.y < y + (0.50 if o.has("steered") else 0.72) and q.z > z - 1.02 + maxf(0.0, q.y - y - 0.42) * 1.9 and q.z < z + 1.15 - maxf(0.0, q.y - y - 0.42) * 0.6: inside = true; break
+				if not o.has("steered") and absf(m.x) < 0.64 and lo > y + 0.56 and hi < y + 0.92 and m.z > z - 0.85 and m.z < z - 0.22: inside = true   # old mirror and sun visors
 			if inside: out_ += 1
 			else: keep.append_array([idx[i], idx[i + 1], idx[i + 2]])
 		p.i = keep

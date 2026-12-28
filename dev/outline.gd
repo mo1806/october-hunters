@@ -27,4 +27,5 @@ func _ready() -> void:
 			for q in 3: await RenderingServer.frame_post_draw
 			v.get_texture().get_image().save_png("user://outline/%s_%s.png" % [id, ["side", "front", "back", "top"][k]])
 		out[id] = {"S": [S.x, S.y, S.z], "w": w, "size": [z.x, z.y, z.z], "side_near": 2.0 - w - 0.12}; n.queue_free(); await get_tree().process_frame
+	if OS.get_cmdline_user_args().size() and FileAccess.file_exists("user://outline/cars.json"): out.merge(JSON.parse_string(FileAccess.get_file_as_string("user://outline/cars.json")))
 	var fa := FileAccess.open("user://outline/cars.json", FileAccess.WRITE); fa.store_string(JSON.stringify(out)); fa.close(); print("OUT ", out.size()); get_tree().quit()

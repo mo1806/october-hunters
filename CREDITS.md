@@ -30,6 +30,13 @@
 | Toyota Corolla 2020 | ItsDiyor (CC BY) |
 | Kia Carens 2010 (reduced and split into parts by us) | teenlin3 (CC BY) |
 | Kia Forte 2008, sold in Egypt as the Cerato (reduced and split into parts by us) | teenlin3 (CC BY 4.0), https://sketchfab.com/3d-models/e8222efaf11c48caa4cf59857b46a97a |
+| Fiat Punto GT 1995 | Lionsharp Studios (CC BY) |
+| Volkswagen Golf R32 | Nick Broad (CC BY) |
+| Opel Astra GTC 2012 | Comrade1280 (CC BY) |
+| Porsche 911 (930) Turbo 1975 | Lexyc16 (CC BY) |
+| Mercedes E class W212 | Peter_D (CC BY) |
+| Toyota Land Cruiser J200 2017, Jeep Grand Cherokee Trackhawk | David_Holiday (CC BY) |
+| Mercedes AMG GT (front wheels straightened by us) | Yan Carvalho (CC BY) |
 | Mercedes S class W222 | Ryan.Qin (CC BY) |
 | BMW 320i E90 | rifdanzz (CC BY) |
 | Volkswagen Amarok | KrStolorz (Sketchfab Free Standard) |

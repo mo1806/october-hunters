@@ -16,7 +16,8 @@ func _init() -> void:
 		for q in o:
 			if q.size(): q.append(WIDE.get(id, 1.0))
 		out[id] = o; print(id, " ", o); n.free()
-	if not a.size(): FileAccess.open("res://data/plates.json", FileAccess.WRITE).store_string(JSON.stringify(out))
+	if a.size(): var was: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/plates.json")); was.merge(out, true); out = was
+	FileAccess.open("res://data/plates.json", FileAccess.WRITE).store_string(JSON.stringify(out))
 	quit()
 func find(n: Node3D, s: float, size: Vector3, fix: float) -> Array:
 	if fix == 0.0: return []
