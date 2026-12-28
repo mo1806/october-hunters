@@ -72,7 +72,7 @@ void fragment() {
 	float dep = mix(0.9, 0.35, max(paint, sand * 0.6)); float sp = 0.45;
 	if (wet > 0.0) {   // a film of water, standing in the ruts and at the edges
 		float low = texture(noise, m / vec2(7.0, 26.0) + 0.37).r; float pool = smoothstep(0.50, 0.66, low * 0.75 + 0.28 * track + 0.35 * sand); c *= mix(0.62, 0.42, pool); rough = mix(max(0.16, rough * 0.42), 0.035, pool); dep *= mix(0.55, 0.04, pool); sp = 0.6;
-		if (close && -VERTEX.z < 22.0) { vec2 rp = m * 2.3; vec2 ri = floor(rp); float rh = fract(sin(dot(ri, vec2(12.99, 78.23))) * 43758.5); float t = fract(TIME * 1.7 + rh); float d = length(fract(rp) - 0.5 - 0.25 * (vec2(rh, fract(rh * 57.0)) - 0.5)); float ring = smoothstep(0.05, 0.0, abs(d - t * 0.42)) * (1.0 - t); c += 0.05 * ring; rough += 0.18 * ring; }
+		if (close && -VERTEX.z < 14.0) { vec2 rp = m * 7.0; vec2 ri = floor(rp); float rh = fract(sin(dot(ri, vec2(12.99, 78.23))) * 43758.5); float t = fract(TIME * 1.7 + rh); float d = length(fract(rp) - 0.5 - 0.25 * (vec2(rh, fract(rh * 57.0)) - 0.5)); float ring = smoothstep(0.05, 0.0, abs(d - t * 0.42)) * (1.0 - t) * step(0.45, fract(rh * 23.0)) * smoothstep(14.0, 6.0, -VERTEX.z); c += 0.018 * ring; rough += 0.10 * ring; }
 	}
 	if (close && painted > 0.5) {   // reflectors between the dashes: they throw the headlights back
 		vec2 e = vec2(dl, (fract(m.y / 12.0) - 0.67) * 12.0); float st = step(abs(e.x), 0.055) * step(abs(e.y), 0.05) * inside * step(abs(m.x), half_width - 1.0); c = mix(c, vec3(0.80, 0.78, 0.70), st); EMISSION = vec3(1.0, 0.86, 0.55) * st * night * 1.6 * smoothstep(55.0, 12.0, -VERTEX.z);

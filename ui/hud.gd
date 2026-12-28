@@ -42,7 +42,8 @@ func _landmarks(d: float) -> void:
 	while next_i < spots_on_road.size() and spots_on_road[next_i][0] - 45.0 < r.s: chips.append([spots_on_road[next_i][2], spots_on_road[next_i][1], 3.0]); next_i += 1
 	while chips.size() > 4: chips.pop_front()
 func _draw_landmarks(W: float, H: float, k: float) -> void:
-	var y := {1.0: H * 0.24, -1.0: H * 0.24}; var z := int(28 * k)
+	var top := maxf(H * 0.24, 206 * k); var y := {1.0: top, -1.0: top}   # below the points, also on half a screen
+	var z := int(28 * k)
 	for q in chips:
 		var s: String = q[0]; var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x + 64 * k; var a := clampf(minf(q[2] * 3, (3.0 - q[2]) * 6), 0, 1); var x := 46 * k - (1 - a) * 40 * k if q[1] > 0 else W - 46 * k - w + (1 - a) * 40 * k; var at_: float = y[q[1]]
 		draw_rect(Rect2(x, at_, w, 48 * k), Color(0.02, 0.02, 0.025, 0.55 * a)); draw_rect(Rect2(x if q[1] > 0 else x + w - 6 * k, at_, 6 * k, 48 * k), Color(1, 0.76, 0.22, a))

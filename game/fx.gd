@@ -34,7 +34,7 @@ static func engine_smoke() -> GPUParticles3D:
 	var p := cloud(Color(0.55, 0.55, 0.56), 34, 2.6, 0.35, 2.4, 0.5); p.process_material.initial_velocity_max = 2.4; return p
 static func tyre_smoke() -> GPUParticles3D: return cloud(Color(0.82, 0.81, 0.80), 40, 1.5, 0.5, 2.6, 0.30)
 static func dust() -> GPUParticles3D: return cloud(Color(0.72, 0.60, 0.44), 40, 1.7, 0.5, 3.0, 0.34)
-static func mist() -> GPUParticles3D: return cloud(Color(0.74, 0.78, 0.82), 44, 0.75, 0.35, 2.4, 0.16)
+static func mist() -> GPUParticles3D: return cloud(Color(0.74, 0.78, 0.82) * (0.30 if Weather.night > 0.5 else 1.0), 44, 0.75, 0.35, 2.4, 0.09 if Weather.night > 0.5 else 0.16)
 static func smoke_wall() -> GPUParticles3D:
 	var p := cloud(Color(0.70, 0.70, 0.72), 90, 6.5, 1.6, 8.5, 0.85); p.process_material.initial_velocity_max = 3.0; p.process_material.spread = 80; return p
 static func flame() -> GPUParticles3D:
