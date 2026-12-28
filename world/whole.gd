@@ -108,6 +108,7 @@ var wanted: Array[int] = []
 var making: Node3D                  # being built on the other thread
 var thread: Thread
 var hold := false
+var gentle := false                 # a film is on the screen: only a little work each frame
 var adding: Array = []              # nodes of a finished piece that still have to go in, a few each frame
 var going: Array = []               # pieces being taken apart
 func _plan(s: float) -> void:
@@ -124,7 +125,7 @@ func _step(quick: bool) -> void:
 		for c in adding: making.remove_child(c)
 		Prefs.dress(adding, making); add_child(making)
 	if making and not thread:
-		var t := Time.get_ticks_usec(); var room := 60000 if quick else 1500
+		var t := Time.get_ticks_usec(); var room := (4000 if gentle else 60000) if quick else 1500
 		while adding.size() and Time.get_ticks_usec() - t < room: making.add_child(adding.pop_back())
 		if adding.is_empty(): making.link(); pieces[making.number] = making; Weather.greet(making); making = null; _start()
 	if going.size():

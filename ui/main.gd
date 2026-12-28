@@ -45,6 +45,7 @@ func _studio(on: bool) -> void:
 var who := 0                    # which player is choosing: 0 or 1
 var spin := 0.0
 var music := AudioStreamPlayer.new()
+var city := AudioStreamPlayer.new()
 var last := {}                  # what the running race was started with
 var bar: ProgressBar
 var lobby := false
@@ -61,16 +62,23 @@ func _ready() -> void:
 	for b in ["Cars", "Music"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
 	font = FontVariation.new(); font.base_font = load("res://assets/fonts/Cairo.ttf"); font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}; heavy = FontVariation.new(); heavy.base_font = font.base_font; heavy.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 900}
 	net.name = "Net"; add_child(net); net.changed.connect(func(): if lobby and not race: _lobby()); net.launch.connect(_launch); net.lost.connect(func(w): _lost(w)); add_child(acc); acc.swapped.connect(func(): if page_name == "main": _menu()); add_child(ui); ui.layer = 5; _loading(); Prefs.sound()
+	var opening: bool = get_parent() == get_tree().root and (OS.get_cmdline_user_args().has("--film") or (not net.testing() and not Prefs.d.film and OS.get_cmdline_user_args().is_empty()))
 	await get_tree().process_frame; await get_tree().process_frame
 	world = load("res://world/corridor.tscn").instantiate(); world.game = true; world.built.connect(func(x): if is_instance_valid(bar): bar.value = x); world.process_mode = PROCESS_MODE_PAUSABLE; add_child(world)
-	while bar.value < 1.0: await get_tree().process_frame
-	Prefs.apply(world, get_viewport()); add_child(cam); cam.far = 5000; cam.fov = 42; cam.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF; cam.make_current(); add_child(Radio.new(music)); music.stream = Voice.sound("music"); music.bus = "Music"; add_child(music); music.play()
-	var city := AudioStreamPlayer.new(); city.stream = Voice.sound("city"); city.volume_db = -14; add_child(city); city.play()
+	if opening: await world.built; await get_tree().process_frame; _film(false)   # it plays while the road is being built
+	while bar.value < 1.0:
+		world.gentle = film != null
+		if film: film.share = bar.value
+		await get_tree().process_frame
+	world.gentle = false
+	if film and not film.told: await film.calm   # what is left takes a moment: it is done while the screen is black
+	Prefs.apply(world, get_viewport()); add_child(cam); cam.far = 5000; cam.fov = 42; cam.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF; cam.make_current(); add_child(Radio.new(music)); music.stream = Voice.sound("music"); music.bus = "Music"; add_child(music); music.play(); music.stream_paused = film != null
+	city.stream = Voice.sound("city"); city.volume_db = -14; add_child(city); city.play(); city.stream_paused = film != null
 	if Prefs.d.name == "": Prefs.d.name = ["نمس", "صقر", "فهد", "ديب", "غزال"].pick_random() + " " + str(randi_range(10, 99))
 	net.listen()
 	_menu()
+	if film: film.ready_ = true
 	_args()
-	if not Prefs.d.film and OS.get_cmdline_user_args().is_empty() and get_parent() == get_tree().root and not net.testing(): _intro()
 func _args() -> void:   # used by the automatic checks: --go solo|split|crew  --auto  --host  --join
 	var a := OS.get_cmdline_user_args(); var auto := a.has("--auto")
 	if a.has("--host"): net.open(); lobby = true; _lobby()
@@ -333,14 +341,13 @@ func _n(x: int) -> String:   # 12500 -> 12,500
 func _coins() -> void:
 	var l := _text(page, _n(Wallet.coins) + " كوينز", 28, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW, 10)); _put(l, -260, 52, 260, 58)
 var film: Intro
-func _intro() -> void:
+func _intro() -> void: _film(true)
+func _film(again: bool) -> void:   # again: from the menu, with everything ready behind it
 	if film or race: return
-	if world.ready_for != 0 or not world.pieces.has(2):   # the film happens on the first stretch
-		if show_car: show_car.queue_free(); show_car = null
-		await _travel(0); _preview("", true)
-	_clear(); page = null; Prefs.d.film = true; Prefs.save(); music.stream_paused = true; Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
-	if show_car: show_car.visible = false
-	film = Intro.new(); add_child(film); film.over.connect(func(): film = null; music.stream_paused = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; eye[2] = 0.0; show_car.visible = true; _menu()); film.begin(self)
+	Prefs.d.film = true; Prefs.save(); music.stream_paused = true; city.stream_paused = true; Input.mouse_mode = Input.MOUSE_MODE_HIDDEN; get_viewport().disable_3d = true
+	film = Intro.new(); film.ready_ = again; add_child(film); film.wake.connect(func(): get_viewport().disable_3d = false)
+	film.over.connect(func(): film = null; get_viewport().disable_3d = false; music.stream_paused = false; city.stream_paused = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; eye[2] = 0.0)
+	film.begin(font)
 func _account() -> void:   # name and secret, or what is kept in the account
 	_page(0.0, "friends"); page_name = "account"; _preview(); _head("حسابي", _menu); var v := _box(64, 150, 760); v.add_theme_constant_override("separation", int(16 * _k()))
 	if Account.title != "" and Account.token != "":
