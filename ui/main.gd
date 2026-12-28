@@ -347,7 +347,7 @@ func _settings(tab := 0) -> void:
 		var note := [null]; var tell := func() -> void: note[0].text = Prefs.advice(Prefs.d.quality)
 		_row(v, "مستوى الجرافيك", Prefs.LEVELS, Prefs.d.quality, func(i): Prefs.d.quality = i; ap.call(); tell.call(), true); note[0] = _text(v, "", 23, SOFT); note[0].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; note[0].custom_minimum_size.y = 118 * _k(); tell.call(); var ups := Prefs.ups()
 		if ups.size() > 1: _row(v, "تكبير الصورة", ups.map(func(x): return Prefs.UPS[x]), maxi(0, ups.find(Prefs.d.up)), func(i): Prefs.d.up = ups[i]; ap.call())
-		if Prefs.can_make_frames(get_viewport()): _yes(v, "توليد الإطارات", "frames", ["شغال", "مقفول"], ap)
+		if Prefs.can_make_frames(get_viewport()): _yes(v, "توليد الإطارات، من " + ("NVIDIA" if Prefs.nv_frames() else "AMD"), "frames", ["شغال", "مقفول"], ap)
 		if ups.size() > 1: _yes(v, "إضاءة شاملة، تقيلة", "gi", ["أيوه", "لأ"], ap)
 		_yes(v, "ثبّت على 60 إطار، يقلل الدقة وقت الزحمة", "steady")
 		_yes(v, "ملء الشاشة", "full", ["أيوه", "لأ"], ap); _yes(v, "تثبيت الإطارات (VSync)", "vsync", ["أيوه", "لأ"], ap); _yes(v, "اعرض عدد الإطارات", "fps")
