@@ -15,5 +15,8 @@ void fragment() {
 		l = (1.0 - smoothstep(0.0, 0.05, b - a)) * smoothstep(0.02, 0.4, w); }
 	float du = dirt * 0.35; ALBEDO = mix(mix(tint, vec3(0.30, 0.25, 0.18), du), vec3(0.7), l); ALPHA = clamp(alpha + du * 0.3 + l, 0.0, 1.0); ROUGHNESS = mix(0.03, 0.5, max(l, du)); SPECULAR = 0.8;
 	float f = mix(0.05, 1.0, pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0)); vec4 a = around(cp, home * reflect(-VIEW, NORMAL)); float k = 1.0 - max(l, du);
+	if (wet > 0.0 && -VERTEX.z < 7.0) {   // drops, running back on the windscreen
+		vec2 u = vec2(cp.x + cp.z * 0.35, cp.y - cp.z * 0.55) * 62.0; float run = 0.0; for (int i = 0; i < 2; i++) { vec2 g = u * (1.0 + float(i) * 0.8) + vec2(0.0, -TIME * (0.25 + float(i) * 0.9)); vec2 c = floor(g); float h = fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5); vec2 o = fract(g) - 0.5 - 0.3 * (vec2(h, fract(h * 37.0)) - 0.5); run = max(run, step(0.45, h) * smoothstep(0.26 * h, 0.12 * h, length(o))); }
+		ALBEDO = mix(ALBEDO, mix(vec3(0.55, 0.60, 0.64), vec3(0.10, 0.085, 0.07), night), run * 0.7); ALPHA = clamp(ALPHA + run * 0.35, 0.0, 1.0); }
 	RADIANCE = vec4(a.rgb, a.a * k); ALPHA = clamp(ALPHA + f * 0.6 * k, 0.0, 1.0);
 }

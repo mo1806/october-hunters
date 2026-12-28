@@ -5,6 +5,7 @@ shader_type spatial;
 uniform sampler2D wall : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wall_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
+global uniform float night;
 const float FH = 3.2; const float BAY = 3.4;
 varying flat vec2 kl;
 varying vec3 up_v;
@@ -73,5 +74,9 @@ void fragment() {
 	inn = mix(inn, rev, side); ir = mix(ir, 0.88, side);
 	inn *= 1.0 - 0.45 * near * (1.0 - side) * smoothstep(0.30, 0.0, h.y - q.y);   // the lintel's shade
 	ALBEDO = mix(c, inn, inw); ROUGHNESS = mix(ro, ir, inw); SPECULAR = mix(0.35, mix(sp, 0.4, max(frm, side)), inw);
+	if (night > 0.0) {
+		float shop = float(k == 4 && id.y < 0.5); float on = max(shop, step(0.62, fract(r * 31.7 + house * 3.1))) * float(open); vec3 lc = mix(vec3(1.0, 0.60, 0.26), vec3(0.80, 0.90, 1.0), step(0.78, fract(r * 77.0)));
+		EMISSION = inw * (1.0 - side) * (1.0 - frm) * on * lc * (0.25 + 0.75 * fract(r * 191.0) + shop * 0.7) * (gr > 0.5 ? 0.12 : 0.70) * night;
+	}
 	NORMAL_MAP = mix(n, vec3(0.5 + (r - 0.5) * 0.012, 0.5, 1.0), inw);
 }

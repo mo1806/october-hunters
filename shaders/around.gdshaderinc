@@ -1,10 +1,12 @@
 // What a car's paint and glass see around them: asphalt with its lines, the concrete barrier, trees and houses going by.
 // All in the car's own space, so it works on every level and costs no extra picture.
+global uniform float night;
+global uniform float wet;
 uniform float way = 0.0;          // metres driven: the picture slides along
 uniform vec2 half_car = vec2(0.88, 2.2);
 float ah(float n) { return fract(sin(n * 91.345) * 47453.545); }
 // p, r: place and direction in car space. Gives the colour, and in w how much of the sky it hides
-vec4 around(vec3 p, vec3 r) {
+vec4 around_(vec3 p, vec3 r) {
 	if (r.y < -0.015) {
 		float t = max(p.y, 0.02) / -r.y; vec2 g = p.xz + r.xz * t; float d = length(g - p.xz);
 		vec3 c = vec3(0.175, 0.160, 0.145) * (0.9 + 0.2 * ah(floor((g.y + way) * 3.0)));
@@ -26,3 +28,4 @@ vec4 around(vec3 p, vec3 r) {
 	float b = 1.0 - smoothstep(0.80, 1.0, y1); c = mix(c, vec3(0.66, 0.60, 0.50), b); o = max(o, b);
 	return vec4(c, o * (1.0 - smoothstep(200.0, 600.0, t2) * 0.5));
 }
+vec4 around(vec3 p, vec3 r) { vec4 a = around_(p, r); a.rgb *= mix(mix(1.0, 0.55, wet), 0.045, night); return a; }

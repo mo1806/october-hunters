@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 // Everything inside a car. COLOR = colour, UV2.x = material:
 // 0 plastic, 1 leather, 2 cloth, 3 carpet, 4 chrome, 5 piano black, 6 wood, 7 carbon, 8 brushed metal, 9 roof lining, 10 pleated leather, 11 rubber
+global uniform float night;
 uniform sampler2D grain : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform float fill = 0.0; uniform float low = -9.0; uniform float high = -8.0;   // feet are in the shade, the dashboard in the light
@@ -21,5 +22,5 @@ void fragment() {
 	else if (k == 10) { float w = Y ? p.x : p.x; float s = abs(fract(w / 0.052) - 0.5) * 2.0; b = vec2((fract(w / 0.052) - 0.5) * 1.1 * pow(s, 3.0), 0.0) * near + (texture(grain, p * 17.0).xy - 0.5) * 0.5 * near; c *= 1.0 - 0.45 * smoothstep(0.86, 1.0, s) * near; r = 0.52; }
 	vec3 d = X ? vec3(0.0, b.y, b.x) : (Y ? vec3(b.x, 0.0, b.y) : vec3(b.x, b.y, 0.0)); vec3 n = normalize(normalize(nor) + d);
 	NORMAL = normalize((VIEW_MATRIX * (MODEL_MATRIX * vec4(n, 0.0))).xyz); if (dot(NORMAL, VIEW) < 0.0) NORMAL = -NORMAL;
-	float sh = mix(0.34, 1.0, smoothstep(low, high, pos.y)); ALBEDO = c * sh; ROUGHNESS = r; METALLIC = m; SPECULAR = sp; AO = sh; EMISSION = c * sh * fill;
+	float sh = mix(0.34, 1.0, smoothstep(low, high, pos.y)); ALBEDO = c * sh; ROUGHNESS = r; METALLIC = m; SPECULAR = sp; AO = sh; EMISSION = c * sh * fill * (1.0 - 0.93 * night);
 }

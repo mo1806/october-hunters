@@ -125,6 +125,8 @@ var mate: Person
 func crew(driver_look: String, mate_look := "") -> void:
 	if spec.get("closed", false): return
 	var a := people(body, id, driver_look, mate_look); pilot = a[0]; mate = a[1]; cabin = Cabin.new(); body.add_child(cabin); cabin.build(body, id)
+	for p in [pilot, mate, cabin]:
+		if p: for m in p.find_children("*", "GeometryInstance3D", true, false): m.layers = Weather.IN
 	for m in mats:
 		if m.get_meta("kind", "") == "glass": m.set_shader_parameter("alpha", 0.46)
 static func seat_of(n: Node3D, id_: String) -> Vector3:

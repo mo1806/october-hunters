@@ -39,3 +39,14 @@ texture={
 "compress/mode": 2,
 "mipmaps/generate": true
 }
+
+[shader_globals]
+
+night={
+"type": "float",
+"value": 0.0
+}
+wet={
+"type": "float",
+"value": 0.0
+}

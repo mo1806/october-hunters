@@ -326,7 +326,7 @@ func _furniture() -> void:
 		var b := Basis(Vector3.UP, q[2]); stand.append(Transform3D(b, v3(q, 0.9))); ad.append(Transform3D(b, v3(q, 2.6)))
 	var sb := BoxMesh.new(); sb.size = Vector3(0.14, 1.6, 0.14); spread(sb, dark, stand, 0, 500, 260); spread(box, dark, ad, 0, 900, 260)
 	var fm := BoxMesh.new(); fm.size = Vector3(1.13, 1.98, 0.22)
-	var looks := [[Build.flat(Color(0.55, 0.012, 0.016), 0.4), "صيادين\nأكتوبر"], [Build.flat(Color(0.015, 0.018, 0.028), 0.4), "غرّز\nصح"], [Build.flat(Color(0.60, 0.20, 0.01), 0.4), "المحور\nمش للكل"]]
+	var looks := [[Build.shader("res://shaders/sign.gdshader", {"col": Color(0.55, 0.012, 0.016)}), "صيادين\nأكتوبر"], [Build.shader("res://shaders/sign.gdshader", {"col": Color(0.015, 0.018, 0.028)}), "غرّز\nصح"], [Build.shader("res://shaders/sign.gdshader", {"col": Color(0.60, 0.20, 0.01)}), "المحور\nمش للكل"]]
 	for k in 3:
 		var xs: Array[Transform3D] = []
 		for j in ad.size():
@@ -722,7 +722,7 @@ func _boards() -> void:
 		var d := Vector3(cos(b[2]), 0, -sin(b[2])); var yaw := atan2(d.x, d.z) + (0.0 if b[4] > 0 else PI)
 		for flip in [0.0, PI]:
 			var t := Transform3D(Basis(Vector3.UP, yaw + flip), o)
-			solid(t, Vector3(0, 13.2, 0.42), Vector3(14.6, 6.8, 0.1), Build.flat(ad[2], 0.45)); text(ad[0], 1.45, t, Vector3(0, 14.7, 0.50), Color(0.97, 0.97, 0.97), 1300); text(ad[1], 1.15, t, Vector3(0, 11.8, 0.50), ad[3], 1300)
+			solid(t, Vector3(0, 13.2, 0.42), Vector3(14.6, 6.8, 0.1), Build.shader("res://shaders/sign.gdshader", {"col": ad[2]})); text(ad[0], 1.45, t, Vector3(0, 14.7, 0.50), Color(0.97, 0.97, 0.97), 1300); text(ad[1], 1.15, t, Vector3(0, 11.8, 0.50), ad[3], 1300)
 		var t := Transform3D(Basis(Vector3.UP, yaw), o)
 		solid(t, Vector3(0, 13.2, 0), Vector3(15, 7.2, 0.7), dark); solid(t, Vector3(0, 9.5, 0), Vector3(12, 0.5, 1.8), dark)
 		var leg := MeshInstance3D.new(); leg.mesh = cyl(0.62, 0.55, 9.8, 24); leg.material_override = dark; leg.position = o + Vector3.UP * 4.9; add_child(leg)

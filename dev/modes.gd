@@ -6,7 +6,7 @@ func _ready() -> void:
 	while not m.show_car: await get_tree().process_frame
 	Prefs.d.full = false; Prefs.d.vsync = false; Prefs.d.quality = 1; Prefs.d.rivals = 3; Wallet.owned = Garage.SPECS.keys(); var bad := 0; Wallet.coins = 0
 	m._ready_to("solo"); for i in 20: await get_tree().process_frame
-	pic("solo"); Prefs.d.kind = 1; m._go("solo"); var names := []
+	Weather.apply(m.world, 4); m._shine(); await get_tree().process_frame; await get_tree().process_frame; pic("solo"); Prefs.d.kind = 1; m._go("solo"); var names := []
 	for n in 3:
 		while not m.race or m.race.state != "go": await get_tree().process_frame
 		names = m.race.racers.map(func(r): return r.name); print("race ", n + 1, " cup ", m.last.cfg.cup)

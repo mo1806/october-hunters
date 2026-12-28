@@ -35,6 +35,7 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 		c.put(lane.frame(r.s, r.off)); c.position.y = 0.12; c.crashed.connect(_crash.bind(r)); traffic.racers.append(c); traffic.place[c] = [r.s, r.off]
 		if r.human: traffic.humans.append(c)
 		var lamp := Npc.tail_lamps(c.size); c.add_child(lamp); c.set_meta("red", lamp)
+		if Weather.night > 0: c.add_child(Weather.beam(c.size)); c.add_child(Weather.headlights(c.size, r.human and r.local))
 		if r.cop: Cop.dress(c)
 		if r.local:
 			if r.human:
@@ -75,7 +76,7 @@ func _dress(r: Racer) -> void:   # smoke and flames
 	var c := r.car; var out := {}
 	for i in [2, 3]:
 		for k in ["smoke", "dust"]:
-			var p: GPUParticles3D = Fx.tyre_smoke() if k == "smoke" else Fx.dust(); c.add_child(p); p.position = c.wheels[i].at - Vector3(0, c.wheels[i].r * 0.8, 0); out[k + str(i)] = p
+			var p: GPUParticles3D = Fx.tyre_smoke() if k == "smoke" else Fx.mist() if Weather.wet > 0 else Fx.dust(); c.add_child(p); p.position = c.wheels[i].at - Vector3(0, c.wheels[i].r * 0.8, 0); out[k + str(i)] = p
 	var f := Fx.flame(); c.add_child(f); f.position = Vector3(c.size.x * 0.28, 0.32, c.size.z * 0.5); out.fire = f; var e := Fx.engine_smoke(); c.add_child(e); e.position = Vector3(0, 0.95, -c.size.z * 0.34); out.hot = e; c.set_meta("fx", out)
 	if not (r.human and r.local):
 		var l := Label3D.new(); l.text = r.name; l.font = world.font; l.font_size = 48; l.pixel_size = 0.006; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.position = Vector3(0, c.size.y + 0.55, 0); l.modulate = Color(1, 0.9, 0.6) if r.human else Color(1, 1, 1, 0.8); l.outline_size = 10; l.visibility_range_begin = 9.0; l.visibility_range_end = 130; c.add_child(l)
@@ -128,7 +129,7 @@ func _physics_process(d: float) -> void:
 				if k == "shield":
 					c.shell(0.0)
 					if net: net.stain(racers.find(r), "shield", 0.0)
-		c.grip = 0.09 if r.fx.has("oil") else 0.16 if r.fx.has("wet") else 0.84 if r.fx.has("flat") else 1.0; c.power_cut = c.get_meta("boost", 1.0) * (0.45 if r.fx.has("flat") else 0.0 if r.fx.has("wet") or r.fx.has("cough") or r.fx.has("oil") else 1.0)
+		c.grip = Weather.grip() * (0.09 if r.fx.has("oil") else 0.16 if r.fx.has("wet") else 0.84 if r.fx.has("flat") else 1.0); c.power_cut = c.get_meta("boost", 1.0) * (0.45 if r.fx.has("flat") else 0.0 if r.fx.has("wet") or r.fx.has("cough") or r.fx.has("oil") else 1.0)
 		if not r.fx.has("flat"): c.flat = -1
 		c.drag_extra = 0.9 if r.fx.has("flat") else 0.0
 		if ghost.has(r):
@@ -208,7 +209,7 @@ func _process(_d: float) -> void:
 	for r in racers:
 		var c := r.car; var fx: Dictionary = c.get_meta("fx"); var red: Node3D = c.get_meta("red"); red.visible = c.braking
 		for i in [2, 3]:
-			var w: Car.Wheel = c.wheels[i]; var soft: bool = w.surf < 0.8; Fx.run(fx["smoke%d" % i], w.ground and not soft and w.loud > 0.35); Fx.run(fx["dust%d" % i], w.ground and soft and absf(c.speed) > 5)
+			var w: Car.Wheel = c.wheels[i]; var soft: bool = w.surf < 0.8; Fx.run(fx["smoke%d" % i], w.ground and not soft and w.loud > 0.35); Fx.run(fx["dust%d" % i], w.ground and (soft and absf(c.speed) > 5 or Weather.wet > 0 and absf(c.speed) > 11))
 		_folk(r); Fx.run(fx.fire, c.nitro_on); Fx.run(fx.hot, c.health < 0.45)
 		if r.local and r.human or r == mate_seat: _skids(r)
 func _folk(r: Racer) -> void:   # what the people in the car do

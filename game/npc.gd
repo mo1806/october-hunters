@@ -91,8 +91,10 @@ func setup(kind_: String, paint: Color, i: int) -> void:
 	for m in amber: add_child(m)
 	body_entered.connect(func(o):
 		if loose and o is Npc and not o.loose and linear_velocity.length() > 3.0: o.knock(linear_velocity.normalized() * minf(6.0, linear_velocity.distance_to(o.linear_velocity) * 0.5) * minf(1.5, mass / o.mass), (global_position + o.global_position) * 0.5))
+	if Weather.night > 0: glow = Weather.beam(size); add_child(glow)
 	rest()
 
+var glow: MeshInstance3D
 static var lamp_mesh := {}
 static func tail_lamps(z: Vector3) -> MeshInstance3D:
 	if not glow_mat:
@@ -136,7 +138,7 @@ func _process(d: float) -> void:
 		for m in body.get_children():
 			if m.name != &"Far": m.visible = whole
 		for h in get_children():
-			if h is MeshInstance3D and h != red and not amber.has(h): h.visible = whole
+			if h is MeshInstance3D and h != red and h != glow and not amber.has(h): h.visible = whole
 	var lit := blink != 0 and not loose and fmod(Time.get_ticks_msec() / 1000.0 + index * 0.13, 0.72) < 0.40
 	if amber[0].visible != (lit and blink < 0): amber[0].visible = lit and blink < 0
 	if amber[1].visible != (lit and blink > 0): amber[1].visible = lit and blink > 0

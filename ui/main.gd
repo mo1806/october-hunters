@@ -198,8 +198,16 @@ func _preview(id := "", force := false) -> void:
 	var mo := Car.model(id, Garage.PAINTS[paint], 0.03); show_car = mo.node; world.add_child(show_car); Car.people(show_car, id, Prefs.d.look, Prefs.d.mate_look if Prefs.d.mate else "")
 	for m in mo.mats:
 		if m.get_meta("kind", "") == "glass": m.set_shader_parameter("alpha", 0.40)
-	show_car.global_transform = world.lane_frame(SPOT, -1.8); show_car.position.y = 0.10; cam.make_current()
+	show_car.global_transform = world.lane_frame(SPOT, -1.8); show_car.position.y = 0.10; cam.make_current(); _shine()
+func _shine() -> void:   # by night the car on show gets its lamps and a light above
+	if not show_car: return
+	for n in show_car.get_children(): if n.has_meta("shine"): n.queue_free()
+	if Weather.night == 0.0: return
+	var z: Vector3 = show_car.get_meta("size"); var a := [Weather.beam(z), Weather.headlights(z, true), OmniLight3D.new(), OmniLight3D.new()]
+	for i in [2, 3]: a[i].light_color = Color(1.0, 0.84, 0.66) if i == 2 else Color(0.62, 0.74, 1.0); a[i].light_energy = 5.0; a[i].omni_range = 11.0; a[i].light_specular = 0.15; a[i].position = Vector3(3.2, 3.6, -2.6) if i == 2 else Vector3(-3.0, 3.2, 2.8); a[i].light_cull_mask = Weather.OUT
+	for n in a: n.set_meta("shine", true); show_car.add_child(n)
 func _menu() -> void:
+	if world and Weather.kind: Weather.apply(world, 0); _shine()
 	lobby = false; who = 0; on_back = Callable(); get_tree().paused = false; _page(0.0, "main"); _preview(); var t := _box(64, 60, 640, true); t.add_theme_constant_override("separation", 0); _logo(t, 96); _text(t, "صيادين أكتوبر", 30, PALE)
 	var v := _box(64, 330, 600, true); v.add_theme_constant_override("separation", int(14 * _k()))
 	_sign(v, "العب لوحدك", func(): _ready_to("solo"), true, 92, "سباق سريع من مول العرب لهايبر وان"); _sign(v, "العب مع صحابك", _friends, false, 92, "أونلاين، أو على نفس الجهاز"); _sign(v, "الجراج", func(): _garage(_menu), false, 92, "%d عربية، واللون واللبس" % Garage.SPECS.size()); _sign(v, "الإعدادات", func(): _settings(), false, 92, "الجرافيك والصوت واللعب")
@@ -226,13 +234,16 @@ func _friends() -> void:
 	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _ready_to(mode: String) -> void:   # the rules, then go
 	who = 0; rules_for = mode; _page(0.0, "solo"); _preview(); _head({"solo": "العب لوحدك", "split": "شاشة مقسومة", "crew": "سواق وراكب"}[mode], _menu if mode == "solo" else _friends); var v := _box(64, 134, 820); _rules(v, true, mode != "crew")
-	var w := _box(64, 740 if mode != "crew" else 670, 820, true); w.add_theme_constant_override("separation", int(12 * _k()))
+	var w := _box(64, 812 if mode != "crew" else 742, 820, true); w.add_theme_constant_override("separation", int(12 * _k()))
 	if mode == "split":
-		for i in 2: _btn(w, "لاعب %d: %s" % [i + 1, Garage.SPECS[Prefs.d["car" if i == 0 else "car2"]].title], func(): who = i; _garage(func(): _ready_to(mode)))
+		var two := HBoxContainer.new(); two.layout_direction = Control.LAYOUT_DIRECTION_RTL; two.add_theme_constant_override("separation", int(12 * _k())); w.add_child(two)
+		for i in 2: _btn(two, "لاعب %d: %s" % [i + 1, Garage.SPECS[Prefs.d["car" if i == 0 else "car2"]].title], func(): who = i; _garage(func(): _ready_to(mode)))
 	_go_btn(w, "ابدأ السباق", func(): _go(mode)); _hints([["← →", "غيّر"], ["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _rules(v: Node, first := false, mate := true) -> void:
+	if Weather.kind != Prefs.d.sky: Weather.apply(world, Prefs.d.sky); _shine()
 	_row(v, "النوع", ["سباق", "بطولة 3", "بطولة 5", "مطاردة"] + (["ميكروباص"] if rules_for == "solo" else []), Prefs.d.kind if Prefs.d.kind < 4 or rules_for == "solo" else 0, func(i): Prefs.d.kind = i, first); _row(v, "المنافسين", range(8), Prefs.d.rivals, func(i): Prefs.d.rivals = i, false, v is GridContainer); _row(v, "مستواهم", ["سهل", "متوسط", "صعب"], Prefs.d.level, func(i): Prefs.d.level = i); _row(v, "الزحمة", ["خفيفة", "عادية", "ساعة ذروة"], Prefs.d.traffic, func(i): Prefs.d.traffic = i)
 	if not v is GridContainer: _row(v, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i)
+	_row(v, "الجو", Weather.NAMES, Prefs.d.sky, func(i): Prefs.d.sky = i; Weather.apply(world, i); _shine())
 	_yes(v, "تكسير العربيات", "damage", ["شغال", "مقفول"]); _yes(v, "رادارات السرعة", "radar", ["شغالة", "مقفولة"])
 	if mate: _yes(v, "راكب كمبيوتر بيرمي معاك", "mate", ["أيوه", "لأ"], func(): _preview())
 # ---------- garage ----------
@@ -366,7 +377,7 @@ func _lost(w: String) -> void:
 	lobby = true; _lobby(); var l := _text(page, w, 32, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW)); _put(l, -(_wide() - 900) / 2, 40, 900, 70)
 # ---------- race ----------
 func _go(mode: String, auto := false) -> void:
-	var da := OS.get_cmdline_user_args(); var cfg := {"mode": mode, "seed": randi() % 100000, "traffic": Prefs.CROWD[Prefs.d.traffic], "level": Prefs.d.level, "damage": Prefs.d.damage, "radar": Prefs.d.radar, "auto": auto, "from": float(da[da.find("--from") + 1]) if da.has("--from") else Race.START, "fps": Prefs.d.fps or auto}; var bots := []; var ids := Garage.SPECS.keys(); ids.shuffle(); var names := ["حودة", "كيمو", "الأسطى عبده", "بوجي", "زيزو", "شيكا", "تامر", "ميدو"]; names.shuffle(); var top: int = Garage.SPECS[Prefs.d.car].price
+	var da := OS.get_cmdline_user_args(); var cfg := {"mode": mode, "seed": randi() % 100000, "traffic": Prefs.CROWD[Prefs.d.traffic], "level": Prefs.d.level, "damage": Prefs.d.damage, "radar": Prefs.d.radar, "sky": Prefs.d.sky, "auto": auto, "from": float(da[da.find("--from") + 1]) if da.has("--from") else Race.START, "fps": Prefs.d.fps or auto}; var bots := []; var ids := Garage.SPECS.keys(); ids.shuffle(); var names := ["حودة", "كيمو", "الأسطى عبده", "بوجي", "زيزو", "شيكا", "تامر", "ميدو"]; names.shuffle(); var top: int = Garage.SPECS[Prefs.d.car].price
 	ids.sort_custom(func(a, b): return absi(Garage.SPECS[a].price - top) < absi(Garage.SPECS[b].price - top))
 	for i in Prefs.d.rivals: bots.append({"name": names[i], "car": ids[i % 5], "paint": randi() % Garage.PAINTS.size(), "human": false, "mate": true})
 	if Prefs.d.kind in [1, 2]: cfg["cup"] = {"of": [3, 5][Prefs.d.kind - 1], "at": 1, "pts": {}}
@@ -383,7 +394,7 @@ func _launch(cfg: Dictionary, list: Array) -> void:
 	if list.is_empty(): _end_race(); lobby = true; _lobby(); return
 	_end_race(); last = {"cfg": cfg, "list": list}; _clear()
 	if show_car: show_car.queue_free(); show_car = null
-	race = Race.new(); race.process_mode = PROCESS_MODE_PAUSABLE; add_child(race); cfg.fps = Prefs.d.fps or cfg.auto; race.setup(world, cfg, list, net if cfg.mode == "net" else null); race.over.connect(_results); music.volume_db = -16
+	Weather.apply(world, cfg.get("sky", 0)); race = Race.new(); race.process_mode = PROCESS_MODE_PAUSABLE; add_child(race); cfg.fps = Prefs.d.fps or cfg.auto; race.setup(world, cfg, list, net if cfg.mode == "net" else null); race.over.connect(_results); music.volume_db = -16
 	if DisplayServer.is_touchscreen_available() and OS.has_feature("mobile"): pads = Touch.new(); ui.add_child(pads)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	for i in 6: await get_tree().process_frame

@@ -1,0 +1,99 @@
+class_name Weather extends Node3D
+# Day, night, fog and rain. Two numbers every shader can read (`night`, `wet`), the sky, the sun and the haze, and what only exists then:
+# street lamps, lamps of the cars, falling rain.
+const NAMES := ["نهار", "ليل", "شبورة", "مطر", "ليل ومطر"]
+const IN := 1 << 1               # what is inside a car: street and car lamps have no shadows, so they would shine through the roof
+const OUT := 0xFFFFFFFF & ~IN
+static var kind := 0
+static var night := 0.0
+static var wet := 0.0
+static var now: Weather
+static var day := {}            # how the world looks by day, read once
+static func grip() -> float: return 0.86 if wet > 0.0 else 1.0
+# called for every level change and every race: the world, and which weather
+static func apply(w: Node3D, k: int) -> void:
+	kind = clampi(k, 0, 4); night = float(kind in [1, 4]); wet = float(kind in [3, 4]); RenderingServer.global_shader_parameter_set("night", night); RenderingServer.global_shader_parameter_set("wet", wet)
+	var e: Environment; var sun: DirectionalLight3D; var probe: ReflectionProbe
+	for n in w.get_children():
+		if n is WorldEnvironment: e = n.environment
+		elif n is DirectionalLight3D and n.layers != 1 << 19: sun = n
+		elif n is ReflectionProbe: probe = n
+	if not e or not sun: return
+	if day.is_empty(): day = {"sun": sun.light_energy, "col": sun.light_color, "fog": e.fog_density, "fogc": e.fog_light_color, "sat": e.adjustment_saturation, "con": e.adjustment_contrast, "aer": e.fog_aerial_perspective, "sky": e.fog_sky_affect, "scat": e.fog_sun_scatter, "glow": e.glow_intensity, "bloom": e.glow_bloom, "turn": sun.transform}
+	var v: Dictionary = [
+		{},
+		{"sun": 0.16, "col": Color(0.55, 0.66, 1.0), "fog": 0.0011, "fogc": Color(0.050, 0.042, 0.038), "aer": 0.0, "sky": 0.0, "scat": 0.0, "glow": 0.7, "bloom": 0.06, "sat": 1.05},
+		{"sun": 1.1, "col": Color(1.0, 0.95, 0.88), "fog": 0.0125, "fogc": Color(0.66, 0.66, 0.65), "aer": 0.0, "sky": 0.97, "scat": 0.10, "sat": 0.88, "con": 1.02},
+		{"sun": 0.75, "col": Color(0.86, 0.92, 1.0), "fog": 0.0030, "fogc": Color(0.42, 0.45, 0.48), "aer": 0.0, "sky": 0.45, "scat": 0.0, "sat": 0.92, "con": 1.08},
+		{"sun": 0.07, "col": Color(0.55, 0.66, 1.0), "fog": 0.0032, "fogc": Color(0.040, 0.036, 0.036), "aer": 0.0, "sky": 0.2, "scat": 0.0, "glow": 0.8, "bloom": 0.08, "sat": 1.05}][kind]
+	var g := func(n: String) -> Variant: return v.get(n, day[n])
+	sun.light_energy = g.call("sun"); sun.light_color = g.call("col"); e.fog_density = g.call("fog"); e.fog_light_color = g.call("fogc"); e.fog_aerial_perspective = g.call("aer"); e.fog_sky_affect = g.call("sky"); e.fog_sun_scatter = g.call("scat")
+	e.glow_intensity = g.call("glow"); e.glow_bloom = g.call("bloom"); e.adjustment_saturation = g.call("sat"); e.adjustment_contrast = g.call("con"); (e.sky.sky_material as ShaderMaterial).set_shader_parameter("kind", kind)
+	if probe and day.get("probe", 0) != kind: day["probe"] = kind; probe.position.y += 0.05 if probe.position.y < 2.3 else -0.05   # a moved probe takes its picture again
+	_letters(w); if now and now.of != kind: now.free(); now = null
+	if kind and not now and not (night == 0.0 and wet == 0.0): now = Weather.new(); now.of = kind; w.add_child(now)
+static func _letters(w: Node3D) -> void:   # by night the signs shine
+	if day.get("letters", 0.0) == night: return
+	day["letters"] = night
+	for l in w.find_children("*", "Label3D", true, false):
+		if not l.has_meta("day"): l.set_meta("day", l.shaded)
+		if l.get_meta("day"): l.shaded = night == 0.0
+var of := 0
+var pour: MeshInstance3D
+var veil: ShaderMaterial
+var sound := AudioStreamPlayer.new()
+var fell := 0.0
+func _ready() -> void:
+	physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF
+	if night > 0: _lamps()
+	if wet > 0:
+		pour = MeshInstance3D.new(); pour.mesh = _cones(); veil = Build.shader("res://shaders/rain.gdshader", {}); pour.material_override = veil; pour.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; pour.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; pour.custom_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40)); add_child(pour)
+		sound.stream = Voice.sound("rain"); sound.volume_db = -9.0; add_child(sound)
+		if sound.stream: sound.play()
+func _exit_tree() -> void:
+	if now == self: now = null
+func _lamps() -> void:   # every pole: two warm lights that fade out with distance, and a glow that is seen from far
+	var W: Dictionary = get_parent().W; var glow := glow_quad(Color(1.0, 0.66, 0.32), 1.5); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = glow; var at: Array[Vector3] = []
+	for q: Array in W.lamps:
+		var b := Basis(Vector3.UP, q[2]); var o := Vector3(q[0], 0, q[1])
+		for s in [-1.0, 1.0]: at.append(o + b * Vector3(s * 2.15, 12.45, 0))
+		var l := SpotLight3D.new(); l.light_cull_mask = OUT; l.light_color = Color(1.0, 0.70, 0.40); l.light_energy = 110.0; l.spot_range = 27.0; l.spot_angle = 66.0; l.spot_attenuation = 1.1; l.spot_angle_attenuation = 0.7; l.light_specular = 0.6; l.position = o + Vector3.UP * 12.4; l.rotation.x = -PI / 2; l.distance_fade_enabled = true; l.distance_fade_begin = 95.0; l.distance_fade_length = 40.0; l.light_bake_mode = Light3D.BAKE_DISABLED; add_child(l)
+	mm.instance_count = at.size()
+	for i in at.size(): mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, at[i]))
+	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(n)
+static func glow_quad(c: Color, z: float) -> QuadMesh:
+	var q := QuadMesh.new(); q.size = Vector2(z, z); q.material = Build.shader("res://shaders/glow.gdshader", {"col": c}); return q
+static func _cones() -> ArrayMesh:   # three open tubes, one inside the other; uv = around and along
+	var o := ArrayMesh.new(); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 24
+	for k in 3:
+		var r: float = [2.6, 5.0, 9.5][k]; var h: float = [7.0, 11.0, 16.0][k]
+		for i in n:
+			var a := TAU * i / n; var b := TAU * (i + 1) / n; st.set_color(Color(k / 3.0, 0, 0))
+			for c in [[a, -1.0], [a, 1.0], [b, 1.0], [a, -1.0], [b, 1.0], [b, -1.0]]: st.set_uv(Vector2(c[0] / TAU, c[1] * 0.5 + 0.5)); st.add_vertex(Vector3(cos(c[0]) * r, c[1] * h * 0.5, sin(c[0]) * r))
+	return st.commit(o)
+var was := Vector3.INF
+var drift := Vector3.ZERO
+func _process(d: float) -> void:
+	if not pour: return
+	var c := get_viewport().get_camera_3d()
+	if not c: pour.visible = false; return
+	pour.visible = true; var p := c.global_position; var v := (p - was) / maxf(d, 0.001) if was != Vector3.INF and was.distance_to(p) < 6.0 else Vector3.ZERO; was = p; drift = drift.lerp(v, 1.0 - exp(-d * 6.0))
+	var fall := Vector3(0.8, -9.5, 0.3) - drift * 0.55; fell = fmod(fell + fall.length() * d, 1000.0); var up := -fall.normalized(); var x := up.cross(Vector3(0.0, 0.0, 1.0) if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
+	pour.global_transform = Transform3D(Basis(x, up, x.cross(up)), p); veil.set_shader_parameter("fell", fell); veil.set_shader_parameter("fast", clampf(drift.length() / 50.0, 0, 1))
+# the lamps of a car that are only seen, not cast: two white in front, two red behind, a patch of light on the road. One piece per car.
+static var beams := {}
+static func beam(z: Vector3) -> MeshInstance3D:
+	if not beams.has(z):
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var hy := minf(z.y * 0.46, 1.05)
+		var put := func(a: Vector3, u: Vector3, v: Vector3, col: Color) -> void:
+			for q: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1)]: st.set_color(col); st.set_uv(q * 0.5 + Vector2(0.5, 0.5)); st.add_vertex(a + u * q.x + v * q.y)
+		for s in [-1.0, 1.0]:
+			put.call(Vector3(s * z.x * 0.36, hy, -z.z * 0.5 - 0.06), Vector3(-0.42, 0, 0), Vector3(0, 0.42, 0), Color(1.0, 0.93, 0.80, 1.0)); put.call(Vector3(s * z.x * 0.37, minf(z.y * 0.52, 1.05), z.z * 0.5 + 0.05), Vector3(0.24, 0, 0), Vector3(0, 0.17, 0), Color(1.0, 0.03, 0.015, 0.55))
+		put.call(Vector3(0, 0.07, -z.z * 0.5 - 8.0), Vector3(2.7, 0, 0), Vector3(0, 0, -8.5), Color(1.0, 0.90, 0.74, 0.085)); beams[z] = st.commit()
+	var m := MeshInstance3D.new(); m.mesh = beams[z]; m.material_override = _beam_mat(); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; m.visibility_range_end = 700.0; return m
+static var bm: ShaderMaterial
+static func _beam_mat() -> ShaderMaterial:
+	if not bm: bm = Build.shader("res://shaders/beam.gdshader", {})
+	return bm
+static func headlights(z: Vector3, own: bool) -> SpotLight3D:   # real light, for the racers only
+	var l := SpotLight3D.new(); l.light_cull_mask = OUT; l.light_color = Color(1.0, 0.94, 0.84); l.light_energy = 130.0 if own else 50.0; l.spot_range = 62.0 if own else 34.0; l.spot_angle = 30.0; l.spot_attenuation = 1.0; l.spot_angle_attenuation = 0.9; l.position = Vector3(0, 1.5, -z.z * 0.5 + 0.2); l.rotation.x = -0.10; l.distance_fade_enabled = not own; l.distance_fade_begin = 60.0; l.distance_fade_length = 25.0; l.shadow_enabled = own and Prefs.d.quality == 2; return l

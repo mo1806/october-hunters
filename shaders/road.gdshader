@@ -5,6 +5,7 @@ uniform sampler2D nor : hint_normal, filter_linear_mipmap_anisotropic, repeat_en
 uniform sampler2D arm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D macro : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
+global uniform float wet;
 uniform float half_width = 7.2;
 uniform int lanes = 4;
 uniform float tile = 2.6;
@@ -60,6 +61,11 @@ void fragment() {
 	float sand = smoothstep(half_width - 0.6, half_width + 1.1, abs(m.x) + (n3 - 0.5) * 0.35 + (n1 - 0.5) * 1.5);
 	c = mix(c, vec3(0.36, 0.29, 0.20) * (0.8 + 0.4 * n3), sand * 0.55);
 	rough = mix(rough, 0.95, sand);
-	ALBEDO = c; ROUGHNESS = rough; AO = a.r; SPECULAR = 0.45;
-	NORMAL_MAP = nm; NORMAL_MAP_DEPTH = mix(0.9, 0.35, max(paint, sand * 0.6));
+	float dep = mix(0.9, 0.35, max(paint, sand * 0.6)); float sp = 0.45;
+	if (wet > 0.0) {   // a film of water, standing in the ruts and at the edges
+		float low = texture(noise, m / vec2(7.0, 26.0) + 0.37).r; float pool = smoothstep(0.50, 0.66, low * 0.75 + 0.28 * track + 0.35 * sand); c *= mix(0.62, 0.42, pool); rough = mix(max(0.16, rough * 0.42), 0.035, pool); dep *= mix(0.55, 0.04, pool); sp = 0.6;
+		if (close && -VERTEX.z < 22.0) { vec2 rp = m * 2.3; vec2 ri = floor(rp); float rh = fract(sin(dot(ri, vec2(12.99, 78.23))) * 43758.5); float t = fract(TIME * 1.7 + rh); float d = length(fract(rp) - 0.5 - 0.25 * (vec2(rh, fract(rh * 57.0)) - 0.5)); float ring = smoothstep(0.05, 0.0, abs(d - t * 0.42)) * (1.0 - t); c += 0.05 * ring; rough += 0.18 * ring; }
+	}
+	ALBEDO = c; ROUGHNESS = rough; AO = a.r; SPECULAR = sp;
+	NORMAL_MAP = nm; NORMAL_MAP_DEPTH = dep;
 }

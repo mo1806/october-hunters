@@ -1,6 +1,7 @@
 shader_type spatial;
 // Monorail car: white body, black glass, the drawing on its sides. Nose at -z when `nose` is 1.
 uniform sampler2D art : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+global uniform float night;
 uniform float nose = 1.0;
 uniform vec3 lamp = vec3(1.0);
 varying vec3 p;
@@ -21,5 +22,6 @@ void fragment() {
 	if (p.y < -1.1) c *= 0.35;
 	if (ax > 1.2) { vec2 u = vec2((p.z + 2.6) / 7.6, 1.0 - (p.y + 0.95) / 2.85); if (u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0) { vec4 q = texture(art, u); c = mix(c, q.rgb, q.a); r = mix(r, 0.35, q.a); } }
 	if (head && t < 1.6 && p.y > 0.62 && p.y < 0.78 && ax > 0.72 * wide && ax < 1.08 * wide) { c = lamp * 0.6; EMISSION = lamp * 3.0; }
+	EMISSION += side * night * vec3(0.95, 0.92, 0.80) * 0.7 * smoothstep(0.03, 0.05, bay);
 	ALBEDO = c; ROUGHNESS = r; SPECULAR = 0.5; CLEARCOAT = 0.6 * (1.0 - g); CLEARCOAT_ROUGHNESS = 0.08;
 }

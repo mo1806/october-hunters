@@ -8,6 +8,7 @@ uniform float floor_h = 3.3;
 uniform float bay = 3.4;
 uniform vec2 win = vec2(0.5, 0.52);
 uniform float glass = 0.0;
+global uniform float night;
 void fragment() {
 	vec2 g = UV / vec2(bay, floor_h); vec2 id = floor(g); vec2 f = fract(g) - 0.5;
 	vec2 w = mix(win, vec2(0.95, 0.90), glass) * 0.5;
@@ -22,5 +23,6 @@ void fragment() {
 	vec3 gl = mix(vec3(0.018, 0.026, 0.034), vec3(0.16, 0.14, 0.11), step(0.72, r) * (1.0 - glass));
 	ALBEDO = mix(c, gl, pane); METALLIC = 0.0; SPECULAR = mix(0.4, 0.9, pane);
 	ROUGHNESS = mix(0.88, 0.07 + 0.06 * r, pane);
+	if (night > 0.0) { float on = step(0.60, fract(r * 31.7 + floor(id.y * 0.5) * 0.21)); EMISSION = pane * on * mix(vec3(1.0, 0.62, 0.28), vec3(0.75, 0.88, 1.0), step(0.8, fract(r * 77.0))) * (0.35 + 0.65 * fract(r * 191.0)) * 0.75 * night; }
 	NORMAL_MAP = mix(texture(wall_n, UV / 3.0).rgb, vec3(0.5 + (r - 0.5) * 0.012, 0.5, 1.0), inw);
 }

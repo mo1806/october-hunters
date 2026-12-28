@@ -86,4 +86,7 @@ horn('horn_deep', (311, 370), .6); horn('horn_old', (350, 357), .4); horn('horn_
 n = int(R * 1.5); tt = np.arange(n) / R; x = np.zeros(n)
 for i, f in enumerate((523, 659, 784, 1047, 784, 1047)): a = int(i * .2 * R); u = np.arange(int(R * .19)) / R; x[a:a + len(u)] += sum(np.tanh(3 * np.sin(2 * np.pi * g * u)) for g in (f / 2, f / 2 * 1.26)) * np.minimum(1, np.minimum(u / .008, (.19 - u) / .02))
 save('horn_tune', band(x, 250, 5500), peak=.7)
+n = R * 5; tt = np.arange(n) / R; x = band(noise(5)[:n], 700, 9000, .7) * 1.0 + band(noise(5)[:n], 120, 700, .4) * .5
+for i in rg.integers(0, n - 900, 900): x[i:i + 300] += np.sin(2 * np.pi * rg.uniform(1500, 4500) * np.arange(300) / R) * np.exp(-np.arange(300) / 50) * rg.uniform(.2, 1.4) * x.std()
+save('rain', x, True, .5)
 open(f'{O}/loops.txt', 'w').write('\n'.join(loops))
