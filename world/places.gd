@@ -1,0 +1,199 @@
+class_name Places
+# Showrooms, restaurants, banks and the rest, at their real spots along the road. Data: data/places.json (dev/bake_places.py).
+# The map only has where and what they are called, so the buildings follow eight templates plus a few shapes of their own.
+# Plot frame: x along the road, z towards it, origin in the middle of the front wall.
+var w: Node3D
+var t: Transform3D
+var bag := {}   # material -> SurfaceTool of the place being built
+var p: Dictionary
+static var D := {}
+static var mats := {}
+static func data() -> Dictionary:
+	if D.is_empty(): D = JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json"))
+	return D
+# [along the road, left +1 / right -1, name] in driving order, for the name that shows while passing
+static func names() -> Array:
+	var o := []
+	for q: Dictionary in data().places: o.append([q.s, signf(q.off), q.name])
+	for q: Dictionary in data().known: o.append([q.s, signf(q.off), q.name])
+	o.sort_custom(func(a, b): return a[0] < b[0]); return o
+static func room(world: Node3D) -> void:   # before anything is built: filler houses and plants leave the plots, show cars move in
+	var W: Dictionary = world.W
+	for k: String in data().cut:
+		var skip := {}; var keep := []
+		for i in D.cut[k]: skip[int(i)] = true
+		for i in W[k].size():
+			if not skip.has(i): keep.append(W[k][i])
+		W[k] = keep
+	for q: Dictionary in D.places:
+		if q.kind != "show": continue
+		var f := frame(world, q); var n := int(q.w / 4.6)
+		for i in n:
+			var o: Vector3 = f * Vector3((i - (n - 1) * 0.5) * 4.4, 0, 6.2); var d: Vector3 = f.basis * Vector3(0.45, 0, 1).normalized(); W.slots.append([o.x, o.z, atan2(d.x, d.z), float((i * 5 + int(q.s)) % 6), 0.0])
+static func frame(world: Node3D, q: Dictionary) -> Transform3D: return world.face(q.s, q.off, 0.0, 0.0 if q.off > 0 else PI)
+static func build(world: Node3D) -> void:
+	var o := Places.new(); o.w = world; mats.clear()
+	for q: Dictionary in data().places: o.p = q; o.t = frame(world, q); o.call("_" + q.kind); o._flush()
+	o._signs()
+func paint(c: Variant, rough := 0.45, metal := 0.0) -> Material:
+	var k := [c, rough, metal]
+	if not mats.has(k): mats[k] = Build.flat(Color(c) if c is String else c, rough, metal)
+	return mats[k]
+func own(k: String, f: Callable) -> Material:
+	if not mats.has(k): mats[k] = f.call()
+	return mats[k]
+func b(m: Material, x: float, y: float, z: float, sx: float, sy: float, sz: float, turn := 0.0) -> void:   # y is the bottom
+	if not bag.has(m): bag[m] = w.start()
+	w.bx(bag[m], t * Transform3D(Basis(Vector3.UP, turn), Vector3(x, 0, z)), Vector3(0, y + sy * 0.5, 0), Vector3(sx, sy, sz))
+func bar(m: Material, a: Vector3, c: Vector3, r: float) -> void:
+	if not bag.has(m): bag[m] = w.start()
+	var d := (c - a).normalized(); w.bx(bag[m], t * Transform3D(Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT), (a + c) * 0.5), Vector3.ZERO, Vector3(r, r, a.distance_to(c)))
+func rod(m: Material, x: float, y: float, z: float, r: float, h: float, r2 := -1.0, n := 14) -> void:
+	var i := MeshInstance3D.new(); i.mesh = w.cyl(r, r if r2 < 0 else r2, h, n); i.material_override = m; i.transform = t * Transform3D(Basis.IDENTITY, Vector3(x, y + h * 0.5, z)); w.add_child(i)
+func _flush() -> void:
+	for m in bag: w.done(bag[m], m)
+	bag.clear()
+func glass() -> Material: return own("glass", func(): return Build.shader("res://shaders/glass.gdshader", {"pane": Vector2(2.2, 3.0), "body": Color(0.10, 0.14, 0.17), "blinds": 0.0, "frame_w": 0.06}))
+func office() -> Material: return own("office", func(): return Build.shader("res://shaders/glass.gdshader", {"pane": Vector2(1.6, 1.9), "body": Color(0.07, 0.13, 0.19), "blinds": 0.12}))
+func plaster() -> Material: return own("plaster", func(): return Build.pbr("concrete_wall_009", 2.6, Color(0.95, 0.90, 0.80)))
+func floor_() -> Material: return own("floor", func(): return Build.pbr("concrete_pavement", 1.6, Color(0.90, 0.86, 0.80)))
+func base(front := 7.0) -> void: b(floor_(), 0, -0.05, (front - p.d) * 0.5, p.w + 3, 0.17, p.d + front + 1)
+# board letters: the first line big, the second one under it
+func word(s: String, x: float, y: float, z: float, wide: float, high: float, c: Variant = null, glow := 0.0) -> void:
+	var l := s.split("\n"); var size := minf(high * (0.80 if l.size() == 1 else 0.42), wide / maxf(1.0, _long(l) * 0.50))
+	w.text(s, size, t, Vector3(x, y, z), Color(p.ink) if c == null else Color(c), 1100, glow)
+func _long(l: PackedStringArray) -> float:
+	var n := 0.0
+	for q in l: n = maxf(n, q.length())
+	return n
+func totem(x: float, h := 7.5) -> void:   # the tall sign by the kerb, readable from both directions
+	var z := 9.0; var m := paint(p.col); var s: String = (p.sign as String).split("\n")[0]
+	b(paint("#3a3c40"), x, 0, z, 0.5, h - 2.4, 0.4); b(m, x, h - 2.6, z, 0.5, 2.4, 4.6); b(paint(p.alt), x, h - 2.85, z, 0.55, 0.25, 4.7)
+	for k in [PI / 2, -PI / 2]:
+		var o := t; t = t * Transform3D(Basis(Vector3.UP, k), Vector3(x + 0.27 * signf(k), 0, z)); word(s, 0, h - 1.4, 0.0, 4.2, 1.7); t = o
+func umbrellas(n: int, x0: float, z: float) -> void:
+	for i in n:
+		var x := x0 + i * 3.3; rod(paint("#d9d4c8"), x, 0.1, z, 0.04, 2.4); rod(paint(p.col, 0.8), x, 2.25, z, 1.45, 0.5, 0.05, 8); rod(paint("#6b4a30"), x, 0.75, z, 0.45, 0.06)
+		for a in [0.4, 2.5, 4.6]: b(paint("#2b2b2d"), x + cos(a) * 0.95, 0.1, z + sin(a) * 0.95, 0.42, 0.5, 0.42, a)
+
+func _show() -> void:   # car showroom: glass box, a dark or brand coloured band around the top
+	var W: float = p.w; var d: float = p.d; var h: float = p.h; base(9)
+	b(glass(), 0, 0.1, -d * 0.5, W - 1.2, h - 2.2, d - 1.2); b(paint("#e4e4e0"), 0, 0.1, -d + 0.4, W, h - 1, 0.8)
+	b(paint(p.col, 0.3, 0.2), 0, h - 2.3, -d * 0.5 + 0.5, W, 2.3, d + 1.0); b(paint(p.alt, 0.3), 0, h - 2.5, 1.02, W + 0.1, 0.22, 0.12); b(paint("#8d9094"), 0, h, -d * 0.5, W - 5, 0.9, d - 6)
+	for x in [-1.0, 1.0]: b(paint(p.col, 0.3, 0.2), x * (W * 0.5 - 0.6), 0, 0.4, 1.2, h - 2.3, 1.2)
+	for i in int(W / 5.6): b(paint("#c9ccce", 0.3, 0.4), -W * 0.5 + 4.2 + i * 5.6, 0.1, -0.45, 0.18, h - 2.3, 0.3)
+	word(p.sign, 0, h - 1.15, 1.06, W * 0.7, 2.0, null, 0.4); totem(W * 0.5 - 1.5, 8.5)
+	for x in [-0.3, -0.42, -0.54]: rod(paint("#d5d7d9", 0.3, 0.4), W * x, 0, 11, 0.05, 7.0); b(paint(p.col, 0.8), W * x + 0.62, 5.3, 11, 1.2, 1.6, 0.03)
+func _food() -> void:   # restaurant or cafe: low, glazed, awning and tables outside
+	var W: float = p.w; var d: float = p.d; var h: float = p.h; base(8)
+	b(plaster(), 0, 0, -d * 0.5, W, h, d); b(glass(), 0, 0.35, 0.02, W - 2.4, 2.7, 0.14)
+	b(paint(p.col), 0, h - 1.75, 0.35, W + 0.3, 1.9, 0.9); b(paint(p.alt), 0, h - 1.95, 0.4, W + 0.3, 0.2, 1.0); b(paint(p.alt), W * 0.5 - 0.9, 0, 0.2, 1.9, h + 1.4, 1.3)
+	for k in 7:   # striped awning
+		var u := (W - 3.4) / 7.0; var x := -W * 0.5 + 1.0 + u * (k + 0.5); bar(paint(p.col if k % 2 else "#ece8de", 0.8), Vector3(x, 3.35, 0.3), Vector3(x, 2.75, 2.3), 0.08); b(paint(p.col if k % 2 else "#ece8de", 0.8), x, 2.72, 1.55, u, 0.16, 2.1)
+	for x in [-1.0, 1.0]: b(glass(), x * (W * 0.5 + 0.02), 0.4, -d * 0.35, 0.1, 2.6, d * 0.5)
+	b(paint("#9a9c9e", 0.4, 0.3), -W * 0.25, h, -d * 0.6, 2.4, 1.3, 1.8); b(paint("#9a9c9e", 0.4, 0.3), W * 0.1, h, -d * 0.7, 1.6, 1.0, 1.6)
+	word(p.sign, -0.8, h - 0.8, 0.83, W * 0.78, 1.75, null, 0.4); umbrellas(int(W / 4.2), -W * 0.5 + 2.4, 4.8)
+	if W > 17: totem(W * 0.5 - 0.5, 7.0)
+func _mac() -> void:   # drive-in burger place with the two yellow arches on a pole
+	_food(); var y := paint(p.alt, 0.35); var r := paint(p.col)
+	for z in [-6.0, -10.0]: b(y, 0, p.h, z * 0.4, p.w + 0.5, 0.3, 0.3)
+	var x: float = -p.w * 0.5 + 1.5; b(paint("#55575a"), x, 0, 9.0, 0.5, 8.6, 0.5); b(r, x, 8.2, 9.0, 0.6, 1.5, 6.0)
+	for side in [-1.0, 1.0]:
+		var prev := Vector3(x, 9.8, 9.0 + side * 0.1)
+		for i in range(1, 13):
+			var a := PI * i / 12.0; var q := Vector3(x, 9.8 + sin(a) * 4.6, 9.0 + side * (0.1 + 1.45 * (1.0 - cos(a)))); bar(y, prev, q, 0.55); prev = q
+	for k in [PI / 2, -PI / 2]:
+		var o := t; t = t * Transform3D(Basis(Vector3.UP, k), Vector3(x + 0.32 * signf(k), 0, 9.0)); word(p.sign, 0, 8.95, 0, 5.4, 1.3); t = o
+func _bank() -> void:   # two floors of stone with deep windows, a coloured corner and cash machines
+	var W: float = p.w; var d: float = p.d; var h: float = p.h; base(7)
+	b(own("bankglass", func(): return Build.shader("res://shaders/glass.gdshader", {"pane": Vector2(1.6, 3.4), "body": Color(0.05, 0.10, 0.15), "blinds": 0.2})), 0, 0.1, -d * 0.5, W - 1.4, h - 1.5, d - 1.4)
+	b(plaster(), 0, h - 1.9, -d * 0.5, W, 2.2, d); b(plaster(), 0, h * 0.40, -d * 0.5, W, 0.7, d); b(plaster(), 0, 0, -d * 0.5, W, 0.7, d)
+	for i in int(W / 3.6) + 1: b(plaster(), -W * 0.5 + 0.5 + i * (W - 1.0) / int(W / 3.6), 0, -0.35, 0.95, h, 0.8)
+	for x in [-1.0, 1.0]:
+		for z in 4: b(plaster(), x * (W * 0.5 - 0.4), 0, -0.5 - z * (d - 1.0) / 3.0, 0.8, h, 0.95)
+	b(paint(p.col), W * 0.5 - 2.4, 0, 0.35, 5.2, h + 1.5, 1.2); b(paint(p.alt), W * 0.5 - 5.2, 0, 0.35, 0.35, h + 1.5, 1.25); b(paint(p.col), -2.6, h - 1.75, 0.18, W - 6.4, 1.8, 0.4)
+	word(p.sign, -2.6, h - 0.85, 0.40, W * 0.6, 1.6, null, 0.4); word((p.sign as String).split("\n")[0], W * 0.5 - 2.4, h - 0.6, 0.98, 4.6, 1.8, null, 0.4)
+	for i in 3: b(paint(p.col), W * 0.5 - 3.8 + i * 1.4, 0.1, 1.1, 1.1, 2.1, 0.7); b(paint("#cfe4ef", 0.2), W * 0.5 - 3.8 + i * 1.4, 1.2, 1.46, 0.6, 0.45, 0.04)
+	totem(-W * 0.5 + 1.0, 6.6)
+func _fuel() -> void:
+	var W: float = p.w; base(8); var c := paint(p.col); var r := paint(p.alt)
+	b(c, 0, 5.2, -7, W * 0.72, 0.9, 14); b(r, 0, 5.45, 0.04, W * 0.72 + 0.1, 0.28, 0.12)
+	for x in [-1.0, 0.0, 1.0]:
+		b(paint("#e8e8e6"), x * W * 0.26, 0, -7, 0.6, 5.2, 0.6)
+		for z in [-4.0, -10.0]: b(r, x * W * 0.26, 0.1, z, 1.1, 1.9, 0.7); b(paint("#20242a"), x * W * 0.26, 1.3, z, 1.14, 0.5, 0.5); b(floor_(), x * W * 0.26, 0.1, z, 2.6, 0.18, 1.5)
+	b(glass(), 0, 0.1, -p.d + 4, W * 0.56, 3.4, 7); b(c, 0, 3.4, -p.d + 4.2, W * 0.58, 1.2, 8); b(r, 0, 3.3, -p.d + 8.25, W * 0.58, 0.2, 0.1)
+	word(p.sign, -W * 0.24, 5.68, 0.14, 8, 1.1); word("On the Run", 0, 4.0, -p.d + 8.3, 12, 1.1, "#d01020"); totem(W * 0.5 - 1.0, 9.0)
+func _shop() -> void:   # supermarket or big store: panelled box, glazed entrance, one long board
+	var W: float = p.w; var d: float = p.d; var h: float = p.h; base(9); var m := own("panel" + p.alt, func(): return Build.shader("res://shaders/panels.gdshader", {"a": Color(p.alt) * 0.9, "b": Color(p.alt) * 0.72, "tile": Vector2(1.5, 1.1), "share": 0.3, "noise": w.noise}))
+	b(m, 0, 0, -d * 0.5, W, h, d); b(paint("#77797c"), 0, h, -d * 0.5, W + 0.3, 0.35, d + 0.3)
+	b(glass(), 0, 0.1, 0.05, W * 0.86, 3.3, 0.25); b(paint(p.col), 0, 3.6, 0.6, W * 0.9, 0.35, 2.4)
+	b(paint(p.col), 0, 4.6, 0.2, W * 0.66, 3.2, 0.5); b(paint("#dfe1e2"), 0, 0, 1.0, 9.0, 4.3, 2.2); b(glass(), 0, 0.1, 2.06, 7.6, 3.4, 0.15)
+	for x in [-1.0, 1.0]: b(paint(p.col), x * W * 0.44, 0, 0.3, 2.6, h + 1.6, 1.0)
+	for i in 4: b(paint("#9a9c9e", 0.4, 0.3), -W * 0.3 + i * W * 0.2, h, -d * 0.5, 2.6, 1.6, 2.2)
+	word(p.sign, 0, 6.2, 0.48, W * 0.6, 3.0, null, 0.4); totem(-W * 0.5 + 1.5, 8.5)
+func _care() -> void:   # hospital: white slab with window bands, a blue-white cross and a covered emergency entrance
+	var W: float = p.w; var d: float = p.d; var h: float = p.h; base(9); var wh := own("ward", func(): return Build.pbr("concrete_wall_009", 2.8, Color(1.25, 1.24, 1.20))); var n := int(h / 3.8)
+	b(office(), 0, 0.1, -d * 0.5, W - 0.8, h - 0.4, d - 0.8)
+	for f in n + 1: b(wh, 0, f * h / n - (0.0 if f == 0 else 1.1), -d * 0.5, W, 1.7, d)
+	for i in 9: b(wh, -W * 0.5 + 0.7 + i * (W - 1.4) / 8, 0, -0.3, 1.4, h, 0.8)
+	b(paint(p.col), W * 0.5 - 4.5, 0, 0.5, 7.0, h + 3.4, 2.0); b(paint("#f4f4f2"), W * 0.5 - 4.5, h - 3.6, 1.55, 1.3, 4.6, 0.15); b(paint("#f4f4f2"), W * 0.5 - 4.5, h - 1.95, 1.55, 4.6, 1.3, 0.16)
+	b(paint("#c8141c"), -W * 0.2, 4.0, 4.0, 16, 0.9, 7.6)
+	for x in [-1.0, 1.0]: b(paint("#e4e4e0"), -W * 0.2 + x * 7.2, 0, 7.0, 0.5, 4.0, 0.5)
+	word("طوارئ EMERGENCY", -W * 0.2, 4.45, 7.85, 14, 0.8, "#ffffff"); b(paint("#dfe1e2"), -4, h + 0.4, -d * 0.4, 12, 2.6, 8)
+	b(paint(p.col), -4.2, h - 0.2, 0.2, 27, 3.6, 0.5); word(p.sign, -4.2, h + 1.6, 0.5, 25, 3.3, null, 0.4)
+func _firm() -> void:   # head office: glass tower between two stone cores
+	var W: float = p.w; var d: float = p.d; var h: float = p.h; base(9)
+	b(office(), 0, 0.1, -d * 0.5, W - 5, h, d - 1.5)
+	for x in [-1.0, 1.0]: b(plaster(), x * (W * 0.5 - 1.8), 0, -d * 0.5, 3.6, h + 1.6, d)
+	for f in range(1, int(h / 3.7) + 1): b(paint("#cfd2d4", 0.3, 0.3), 0, f * 3.7, -d * 0.5, W - 4.6, 0.28, d - 1.2)
+	b(paint("#dfe1e2"), 0, h, -d * 0.5, W - 4, 0.8, d); b(paint(p.col), 0, 3.6, 2.4, 12, 0.7, 5.4); b(paint(p.col), 0, h + 0.8, 0.0, W * 0.7, 3.4, 0.6); b(paint(p.alt), 0, h + 0.5, 0.05, W * 0.7, 0.35, 0.7)
+	for x in [-5.0, 5.0]: rod(paint("#dfe1e2"), x, 0, 4.6, 0.25, 3.6)
+	word(p.sign, 0, h + 2.5, 0.34, W * 0.64, 3.0, null, 0.4)
+func _gate() -> void:   # compound or school gate: two towers, a beam with the name, guard box and barriers
+	var W: float = p.w; var h: float = p.h; var s := own("gate" + p.alt, func(): return Build.pbr("concrete_wall_009", 2.4, Color(p.alt))); base(6); var c := paint(p.col)
+	for x in [-1.0, 1.0]:
+		b(s, x * W * 0.36, 0, -2.0, 3.2, h + 1.8, 3.2); b(c, x * W * 0.36, h + 1.8, -2.0, 3.8, 0.5, 3.8); b(c, x * W * 0.36, 1.0, -0.36, 1.2, h - 1.6, 0.1)
+		b(s, x * W * 0.47, 0, -2.0, W * 0.16, 2.6, 0.5); bar(paint("#e8e8e6"), Vector3(x * 1.4, 1.05, 0.5), Vector3(x * 7.0, 1.15, 0.5), 0.12); b(paint("#d8b018"), x * 7.3, 0, 0.5, 0.5, 1.2, 0.5)
+	b(s, 0, h - 1.4, -2.0, W * 0.72, 2.6, 2.0); b(c, 0, h - 1.2, -0.95, W * 0.62, 2.2, 0.2); b(paint("#e9e6dc"), 0, 0, -2.0, 2.2, 2.7, 2.4); b(glass(), 0, 1.0, -0.76, 1.8, 1.1, 0.06)
+	word(p.sign, 0, h - 0.1, -0.83, W * 0.58, 2.1, null, 0.4)
+func _statue() -> void:   # a robed figure on a stepped plinth in a round garden; the face is left plain
+	var st := own("plinth", func(): return Build.pbr("concrete_wall_009", 2.0, Color(1.1, 1.0, 0.86))); var bz := paint(Color(0.17, 0.115, 0.06), 0.42, 0.6); var c := Vector3(0, 0, -7)
+	rod(own("garden", func(): return Build.flat(Color(0.05, 0.10, 0.025), 0.95)), 0, 0, c.z, 8.0, 0.28, -1, 40)
+	for i in 3: rod(st, 0, 0.2 + i * 0.35, c.z, 4.6 - i * 0.9, 0.4, -1, 36)
+	b(st, 0, 1.2, c.z, 2.6, 3.0, 2.6); b(st, 0, 4.2, c.z, 3.1, 0.35, 3.1); word(p.sign, 0, 2.9, c.z + 1.32, 2.3, 0.9, "#4a3516")
+	rod(bz, 0, 4.5, c.z, 0.92, 3.1, 0.62, 18); rod(bz, 0, 7.5, c.z, 0.70, 1.0, 0.30, 18); rod(bz, 0, 8.45, c.z, 0.30, 0.7, 0.26, 16); rod(bz, 0, 8.7, c.z - 0.06, 0.42, 0.55, 0.30, 16)
+	for x in [-1.0, 1.0]: bar(bz, Vector3(x * 0.62, 8.2, c.z), Vector3(x * 0.85, 6.9, c.z + 0.1), 0.34); bar(bz, Vector3(x * 0.85, 6.9, c.z + 0.1), Vector3(x * 0.25, 6.7, c.z + 0.75), 0.28)
+	for i in 10: var a := TAU * i / 10.0; rod(paint("#e0dccf"), cos(a) * 7.4, 0, c.z + sin(a) * 7.4, 0.12, 0.9)
+func _slides() -> void:   # water park: slide towers and coloured tubes over blue pools
+	var W: float = p.w; var d: float = p.d; b(paint("#efe6d0"), 0, 0, -0.3, W, 2.4, 0.5); b(own("pool", func(): return Build.flat(Color(0.02, 0.30, 0.42), 0.05)), 0, 0.02, -d * 0.45, W * 0.8, 0.2, d * 0.5)
+	b(paint(p.col), 0, 0, 0.1, 13, 6.4, 1.4); word(p.sign, 0, 4.6, 0.85, 12, 2.4, null, 0.4); word("ملاهي مائية", 0, 2.6, 0.85, 8, 1.2, "#ffffff")
+	var cols := [p.alt, p.ink, "#1f9e54", p.col, "#8a3aa8"]
+	for k in 5:
+		var x := -W * 0.36 + k * W * 0.18; var z := -d * 0.55 - (k % 2) * 6.0; var h := 11.0 + (k % 3) * 3.2; var m := paint(cols[k], 0.25); m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]: b(paint("#d8dadb", 0.4, 0.3), x + q.x * 1.6, 0, z + q.y * 1.6, 0.3, h, 0.3)
+		b(paint("#d8dadb", 0.4, 0.3), x, h - 0.2, z, 4.0, 0.3, 4.0); b(paint(cols[(k + 1) % 5], 0.6), x, h + 2.2, z, 4.4, 0.4, 4.4)
+		for q in [-1.0, 1.0]: b(paint("#d8dadb", 0.4, 0.3), x + q * 1.8, h, z, 0.15, 2.3, 0.15)
+		var prev := Vector3(x, h + 0.5, z + 2.0); var turns := 1.5 + (k % 2)
+		for i in range(1, 41):   # the tube winds down in front of its tower
+			var f := i / 40.0; var a := -PI / 2 + f * TAU * turns; var q := Vector3(x + cos(a) * 3.6 * minf(1, f * 5), lerpf(h + 0.5, 0.7, f), z + 6.0 + sin(a) * 3.8); bar(m, prev, q, 1.15); prev = q
+			if i % 10 == 0 and q.y > 1.5: b(paint("#d8dadb", 0.4, 0.3), q.x, 0, q.z, 0.25, q.y, 0.25)
+
+# ---------- blue road signs for what the trees or other buildings hide ----------
+func _signs() -> void:
+	var L := [[], []]; var all := []
+	for q: Dictionary in D.places:
+		if absf(q.off) > 84: all.append([q.s, q.off, (q.name as String)])
+	for q: Dictionary in D.known:
+		if absf(q.off) > 150: all.append([q.s, q.off, q.name])
+	all.sort_custom(func(x, y): return x[0] < y[0]); p = {"ink": "#f4f4f2"}
+	var navy := paint(Color(0.010, 0.05, 0.19), 0.7); var rim := paint("#e8e8e6")
+	for q: Array in all:
+		var side := signf(q[1]); var row: Array = L[0 if side > 0 else 1]; var s: float = q[0] - 150.0
+		if row.size() and s - row[-1][0] < 45.0 and row[-1][1].size() < 3: row[-1][1].append(q[2]); continue   # neighbours share a sign
+		row.append([maxf(s, 60.0), [q[2]]])
+	for i in 2:
+		for q: Array in L[i]:
+			var x := -9.3 if i == 0 else 9.3; var n: int = q[1].size(); var h := n * 0.85 + 0.25; t = w.face(q[0], 0, 0, -PI / 2)
+			b(paint("#8d9094", 0.4, 0.5), x - 1.2, 0, -0.1, 0.12, 2.6 + h, 0.12); b(paint("#8d9094", 0.4, 0.5), x + 1.2, 0, -0.1, 0.12, 2.6 + h, 0.12); b(rim, x, 2.5, 0, 3.9, h + 0.1, 0.06); b(navy, x, 2.55, 0.02, 3.8, h, 0.06)
+			for k in n: w.text(("← " if i == 0 else "") + q[1][k] + (" →" if i == 1 else ""), minf(0.62, 6.6 / (q[1][k].length() + 2.0)), t, Vector3(x, 2.55 + h - 0.55 - k * 0.85, 0.06), Color(0.95, 0.95, 0.95), 260)
+	_flush()

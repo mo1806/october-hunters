@@ -36,11 +36,12 @@ func _ready() -> void:
 	W = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
 	for p: Array in W.route:
 		rs.append(0.0 if rt.is_empty() else rs[-1] + rt[-1].distance_to(Vector2(p[0], p[1]))); rt.append(Vector2(p[0], p[1]))
+	Places.room(self)
 	_sky()
 	for n in get_children():
 		if n is WorldEnvironment: n.environment.fog_sun_scatter = 0.06; n.environment.fog_density = 0.0006
-	for f in ["_ground", "_streets", "_line", "_furniture", "_rails", "_green", "_houses", "_town", "_landmarks", "_boards"]:
-		if game: built.emit({"_ground": 0.02, "_streets": 0.08, "_line": 0.18, "_furniture": 0.28, "_rails": 0.33, "_green": 0.38, "_houses": 0.55, "_town": 0.70, "_landmarks": 0.80, "_boards": 0.88}[f]); await get_tree().process_frame; await get_tree().process_frame
+	for f in ["_ground", "_streets", "_line", "_furniture", "_rails", "_green", "_houses", "_town", "_landmarks", "_places", "_boards"]:
+		if game: built.emit({"_ground": 0.02, "_streets": 0.08, "_line": 0.18, "_furniture": 0.28, "_rails": 0.33, "_green": 0.38, "_houses": 0.55, "_town": 0.70, "_landmarks": 0.80, "_places": 0.85, "_boards": 0.88}[f]); await get_tree().process_frame; await get_tree().process_frame
 		var t := Time.get_ticks_msec(); call(f); print(f, " ", Time.get_ticks_msec() - t, " ms")
 	if game:
 		built.emit(0.90); await get_tree().process_frame; await get_tree().process_frame
@@ -323,7 +324,8 @@ func _rails() -> void:
 			var f := L.frame(s, RAIL * side); f.basis = f.basis * Basis(Vector3.UP, PI if side > 0 else 0.0); f.basis = Basis(f.basis.x, Vector3.UP, f.basis.z); f.origin.y = 0.09; plain.append(f)
 			if int(s / 3.0) % 4 == 0: mark.append(f * Transform3D(Basis.IDENTITY, Vector3(0.195, 0.66, 0)))
 		s += 3.0
-	spread(mesh, Build.pbr("concrete_wall_008", 1.7, Color(0.92, 0.89, 0.84)), plain, 0, 760, 195)
+	var cm := Build.pbr("concrete_wall_008", 1.7, Color(1.0, 0.98, 0.94)); cm.emission_enabled = true; cm.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY; cm.emission_texture = cm.albedo_texture; cm.emission = Color(0.80, 0.78, 0.74); cm.emission_energy_multiplier = 0.16   # light thrown back by the road
+	spread(mesh, cm, plain, 0, 760, 195)
 	var rb := BoxMesh.new(); rb.size = Vector3(0.03, 0.10, 0.16); var rm := Build.flat(Color(0.85, 0.42, 0.02), 0.25); rm.emission_enabled = true; rm.emission = Color(0.9, 0.38, 0.02); rm.emission_energy_multiplier = 0.5; spread(rb, rm, mark, 0, 170, 195, false)
 func _gantry(s: float, panels: Array) -> void:
 	# arched lattice truss on ladder legs, as on the real road; it faces drivers coming along the route
@@ -416,7 +418,7 @@ func _houses() -> void:
 	# mapped buildings without a model of their own
 	var own := ["جالريا 40", "أركان بلازا مول", "Crown Plaza Hotel - West Cairo", "هايبر وان Hyper One", "Nile University", "Sheikh Zayed", "موبيل 1", "هيئة المجتمعات العمرانية الجديدة"]
 	for b: Dictionary in W.buildings:
-		if b.name in own or b.id == 1319214387.0 or b.id == 1319212822.0: continue
+		if b.name in own or b.name in Places.data().own or b.id == 1319214387.0 or b.id == 1319212822.0: continue
 		var p: Array = ccw(b.p); var mall: bool = b.name != "" or b.id in [1470403447.0, 1470398449.0, 1470398458.0]; var small := _area(p) < 260
 		if b.name == "": _shell(p, 0, 3 if not small else 2, 3.8, 5.0, {}) if mall else _plain(p, 10.0 if not small else 6.4)
 		elif small: _plain(p, 5.2)
@@ -689,6 +691,8 @@ func _footbridge(s: float, right: float, left_: float) -> void:
 		for k in 30: bx(st, t, Vector3(1.6 + k * 0.42, y - 0.1 - k * 0.196, z), Vector3(0.5, 0.2, 2.6))
 		for q in [-1.3, 1.3]: bar.call(Vector3(1.6, y + 1.0, z + q), Vector3(14.0, 1.1, z + q), 0.08); bar.call(Vector3(1.6, y - 0.2, z + q), Vector3(14.0, 0.0, z + q), 0.22)
 	done(st, Build.flat(Color(0.58, 0.60, 0.62), 0.45, 0.3), 0, false)
+
+func _places() -> void: Places.build(self)
 
 # ---------- billboards with the game's own adverts ----------
 func _boards() -> void:

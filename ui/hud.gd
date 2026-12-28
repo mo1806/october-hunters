@@ -26,6 +26,26 @@ func stain(kind: String) -> void:
 	if not goo: goo = ColorRect.new(); goo.show_behind_parent = true; goo.mouse_filter = MOUSE_FILTER_IGNORE; goo.set_anchors_preset(PRESET_FULL_RECT); var n := ShaderMaterial.new(); n.shader = preload("res://shaders/goo.gdshader"); goo.material = n; add_child(goo)
 	var g: Array = GOO[kind]; var m: ShaderMaterial = goo.material; m.set_shader_parameter("tint", g[0]); m.set_shader_parameter("thick", g[1]); m.set_shader_parameter("shine", g[2]); m.set_shader_parameter("seed", randf()); goo_t = 0.0; _cover(0.0)
 	for i in 5: spots.append([Vector2(randf_range(0.12, 0.88), randf_range(0.08, 0.75)), randf_range(0.28, 0.62), Color(0.95, 0.72, 0.16) if kind == "egg" else Color(0.62, 0.04, 0.02), 3.4 + randf(), kind == "egg"])
+# ---------- the name of a landmark, on the side it stands ----------
+static var spots_on_road: Array = []
+var chips: Array = []           # [name, side, seconds left]
+var next_i := -1
+func _landmarks(d: float) -> void:
+	for q in chips: q[2] -= d
+	chips = chips.filter(func(q): return q[2] > 0)
+	if not Prefs.d.names or race.state != "go": return
+	if spots_on_road.is_empty(): spots_on_road = Places.names()
+	if next_i < 0 or (next_i > 0 and r.s < spots_on_road[next_i - 1][0] - 200):   # first look, or put back on the road
+		next_i = 0
+		while next_i < spots_on_road.size() and spots_on_road[next_i][0] < r.s: next_i += 1
+	while next_i < spots_on_road.size() and spots_on_road[next_i][0] - 45.0 < r.s: chips.append([spots_on_road[next_i][2], spots_on_road[next_i][1], 3.0]); next_i += 1
+	while chips.size() > 4: chips.pop_front()
+func _draw_landmarks(W: float, H: float, k: float) -> void:
+	var y := {1.0: H * 0.24, -1.0: H * 0.24}; var z := int(28 * k)
+	for q in chips:
+		var s: String = q[0]; var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x + 64 * k; var a := clampf(minf(q[2] * 3, (3.0 - q[2]) * 6), 0, 1); var x := 46 * k - (1 - a) * 40 * k if q[1] > 0 else W - 46 * k - w + (1 - a) * 40 * k; var at_: float = y[q[1]]
+		draw_rect(Rect2(x, at_, w, 48 * k), Color(0.02, 0.02, 0.025, 0.55 * a)); draw_rect(Rect2(x if q[1] > 0 else x + w - 6 * k, at_, 6 * k, 48 * k), Color(1, 0.76, 0.22, a))
+		draw_string(font, Vector2(x + 32 * k, at_ + 34 * k), s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, Color(1, 1, 1, a)); y[q[1]] += 56 * k
 func _process(d: float) -> void:
 	for l in lines: l[2] -= d
 	lines = lines.filter(func(l): return l[2] > 0)
@@ -33,7 +53,7 @@ func _process(d: float) -> void:
 	for q in spots: q[3] -= d; q[0].y += d * 0.02
 	spots = spots.filter(func(q): return q[3] > 0)
 	if race.mate_seat == r: _passenger(d)
-	_teach(d)
+	_teach(d); _landmarks(d)
 	queue_redraw()
 # ---------- lessons: one short line at a time, gone once the player has done it ----------
 const LESSONS := [["gas", ["up"], "دوس بنزين"], ["steer", ["left", "right"], "لف وعدّي من بين العربيات"], ["pass", [], "عدّي لازق في العربيات وإنت أسرع: نقط ونيترو"], ["nitro", ["nitro"], "دوس نيترو"], ["box", [], "خد الصندوق اللي في الطريق، جواه أداة"], ["throw", ["fwd", "back"], "ارمي: قدام أو ورا"], ["hand", ["hand"], "فرامل يد للّفة الجامدة"], ["cam", ["cam"], "غيّر الكاميرا، وجرّب من جوه العربية"]]
@@ -140,7 +160,7 @@ func _draw() -> void:
 		if q != r and g > 2 and g < ng: near = q; ng = g
 	if near: t("▼ %s  %d م" % [near.name, ng], Vector2(W / 2 + clampf((r.off - near.off) * 70 * k, -W * 0.25, W * 0.25) - 150 * k, H - 40 * k), int(26 * k), Color(1, 0.5, 0.4), HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 	for e in r.fx: t({"flat": "الكاوتش نايم", "oil": "زيت", "wet": "العربية عايمة", "cough": "الموتور بيقطّع", "blind": ""}.get(e, ""), Vector2(0, H * 0.80), int(34 * k), Color(1, 0.4, 0.25), HORIZONTAL_ALIGNMENT_CENTER, W)
-	_lesson(W, H, k)
+	_draw_landmarks(W, H, k); _lesson(W, H, k)
 	if race.state == "count" and r.brain is Driver and Prefs.d.tips < 2 and not OS.has_feature("mobile"): _strip(W, H, k)
 	if race.state == "count":
 		var n := ceili(race.count); t(str(n) if n <= 3 else "استعد", Vector2(0, H * 0.55), int((230 if n <= 3 else 120) * k), Color(1, 0.8, 0.25), HORIZONTAL_ALIGNMENT_CENTER, W)

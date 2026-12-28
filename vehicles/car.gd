@@ -281,7 +281,11 @@ func _show(d: float) -> void:
 # ---------- crash ----------
 func _touched(_n: Node) -> void: pass
 func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
-	if remote or hit_wait > 0.0: return
+	if remote: return
+	for i in s.get_contact_count():   # a barrier pushes a car back on the road, never up the wall
+		var w := s.get_contact_collider_object(i)
+		if w and w.get_meta("kind", "") == "rail": s.linear_velocity.y = minf(s.linear_velocity.y, 0.8); break
+	if hit_wait > 0.0: return
 	var sum := {}   # everything one object pushes with counts as one blow
 	for i in s.get_contact_count():
 		var j := s.get_contact_impulse(i); var l := j.length()
