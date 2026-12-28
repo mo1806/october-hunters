@@ -14,7 +14,7 @@
 | BMW E36 M3 | TinoD2 |
 | Mercedes W124 | San.Dro |
 | Renault Logan 2004 | goooddenis |
-| Daewoo Nexia, VAZ-2104 | vsevolod_smoki |
+| VAZ-2104 | vsevolod_smoki |
 | Toyota Corolla KE80 | phac |
 | Lada 2107 | namesbeenclassified |
 | VW Passat B3 | kuwalol93 |
@@ -32,6 +32,9 @@
 | Kia Forte 2008, sold in Egypt as the Cerato (reduced and split into parts by us) | teenlin3 (CC BY 4.0), https://sketchfab.com/3d-models/e8222efaf11c48caa4cf59857b46a97a |
 | Hyundai Elantra MD (doubled sheets taken out by us) | SanjithArivoli (CC BY) |
 | SsangYong Tivoli 2023 (made 24 cm longer behind the back wheels by us, as the XLV) | tonielpro520 (CC BY) |
+| Nissan Sunny N16 (reduced and coloured by us) | Hayder_Evo (CC BY 4.0), https://sketchfab.com/3d-models/nissan-sunny-2000-469c07c898b34acf9349a3d59f052f92 |
+| Nissan Versa 2015, sold in Egypt as the Sunny N17 (reduced and changed by us; this car file is shared under the same licence) | Ddiaz Design (CC BY-NC-SA 4.0: only in a free game), https://sketchfab.com/3d-models/2015-nissan-versa-sedan-16-18af87c9490e4acb80a46b70ca8d86ed |
+| JAC T5 (reduced, doubled sheets taken out by us) | GARAGISTA (CC BY 4.0), https://sketchfab.com/3d-models/jac-t5-ecc41b087d754e7191d0e36bb62e8943 |
 | Fiat Punto GT 1995 | Lionsharp Studios (CC BY) |
 | Volkswagen Golf R32 | Nick Broad (CC BY) |
 | Opel Astra GTC 2012 | Comrade1280 (CC BY) |

@@ -134,7 +134,7 @@ func roam(): launch(false)
 func start_event(): launch(true)
 func launch(paid,auto:=false):
 	var id=profile.id if paid else Prefs.d.car
-	var cfg={"mode":"solo","seed":randi()%90000,"traffic":Prefs.CROWD[Prefs.d.traffic],"level":mini(2,rank_id()/2) if paid else 1,"damage":Prefs.breaks(),"radar":false,"stage":0,"sky":5,"auto":auto,"roam":not paid,"career":paid}
+	var cfg={"mode":"solo","seed":randi()%90000,"traffic":Prefs.CROWD[Prefs.d.traffic],"level":mini(2,rank_id()/2) if paid else 1,"damage":Prefs.breaks(),"radar":false,"throws":Prefs.d.throws,"stage":0,"sky":5,"auto":auto,"roam":not paid,"career":paid}
 	var list=[{"name":Prefs.d.name,"car":id,"paint":Prefs.d.paint,"trim":Prefs.trim(id),"human":true,"look":Prefs.d.look}]
 	if paid:
 		cfg.route={"a":7065.2,"b":7065.2+length_m(),"from":"زايد","to":"تحدي النادي","name":"المشوار"}

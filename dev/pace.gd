@@ -3,15 +3,18 @@ extends Node
 func ms(n: int) -> float:
 	for i in 10: await get_tree().process_frame
 	var a := Time.get_ticks_usec()
-	for i in n: await get_tree().process_frame
+	for i in n:
+		await get_tree().process_frame
 	return (Time.get_ticks_usec() - a) / 1000.0 / n
+func _process(_d: float) -> void:   # covered by another window: drawn all the same
+	if not DisplayServer.window_can_draw(): RenderingServer.force_draw(false)
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS; Prefs.read(); Prefs.save_off = true; Prefs.d.full = false; Prefs.d.vsync = false; Prefs.d.view = 0; var a := OS.get_cmdline_user_args(); Prefs.d.quality = int(a[a.find("--q") + 1]) if a.has("--q") else 1
 	var m: Node = load("res://ui/main.tscn").instantiate(); add_child(m); DisplayServer.window_set_size(Vector2i(1920, 1080))
 	while not m.race: await get_tree().process_frame
 	while m.race.clock < 7: await get_tree().process_frame
 	if not a.has("--try"):
-		var r := await ms(700 if a.has("--long") else 120); get_tree().paused = true; print("PACE racing %.1f frozen %.1f" % [r, await ms(80)]); get_tree().quit(); return
+		var r := await ms(700 if a.has("--long") else 120); get_tree().paused = true; print("PACE window drawn ", DisplayServer.window_can_draw(), " traffic ", m.race.traffic.get_child_count(), " quality ", Prefs.d.quality, " scale ", get_viewport().scaling_3d_scale, " mode ", get_viewport().scaling_3d_mode); print("PACE racing %.1f frozen %.1f" % [r, await ms(80)]); get_tree().quit(); return
 	var e: Environment; var v := get_viewport()
 	for n in m.world.get_children():
 		if n is WorldEnvironment: e = n.environment

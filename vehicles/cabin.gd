@@ -241,8 +241,16 @@ func build(n: Node3D, id: String) -> void:
 	fine = false
 	if v.arm == 1: box(Vector3(0, con + 0.055, z0 + 0.17), Vector3(0.080, 0.045, 0.17), 0.030, sk if sk != 10 else 1, seat); fine = true; box(Vector3(0, con + 0.050, z0 + 0.0), Vector3(0.020, 0.008, 0.006), 0.004, 0, dark, Vector3.ZERO, 2); fine = false
 	# ---- floor, foot room, pedals ----
+	box(Vector3(0, fl - 0.020, z0 + 0.10), Vector3(w + 0.034, 0.008, 1.22), 0.004, 2, black, Vector3.ZERO, 1)   # seen from outside, under the sills: black, not the carpet
+	for e in [-1.0, 1.0]: box(Vector3(e * (w + 0.030), fl + 0.06, z0 + 0.10), Vector3(0.004, 0.085, 1.22), 0.002, 2, black, Vector3.ZERO, 1)
 	box(Vector3(0, fl - 0.005, z0 + 0.10), Vector3(w - 0.01, 0.005, 1.20), 0.004, 3, rug); box(Vector3(0, fl + 0.22, z0 - 1.06), Vector3(w - 0.06, 0.30, 0.02), 0.01, 3, rug, Vector3(-0.30, 0, 0))
 	for e in [-1.0, 1.0]: beam(Vector3(e * (w - 0.10), (fl + top) * 0.5 - 0.06, z0 - 1.14), Vector3(e * (w + 0.01), (fl + top) * 0.5 - 0.06, z0 - 0.76), 0.018, (top - fl) * 0.5, 3, rug); box(Vector3(e * sx, fl + 0.006, z0 - 0.62), Vector3(0.21, 0.006, 0.26), 0.005, 11, black)
+	if id == "fortuner":   # its file has no wheel wells: closed in black, or the red carpet shows behind the wheels
+		var ws: Array = n.get_meta("wheels", [])
+		for wq: Array in ws:
+			var wc: Vector3 = wq[0]; var we := signf(wc.x); box(Vector3(wc.x - we * (wq[2] + 0.05), wc.y + 0.14, wc.z), Vector3(0.006, 0.34, wq[1] + 0.12), 0.004, 2, black, Vector3.ZERO, 1)
+			box(Vector3(wc.x - we * 0.09, wc.y + wq[1] + 0.085, wc.z), Vector3(wq[2], 0.006, wq[1] * 0.55), 0.004, 2, black, Vector3.ZERO, 1)
+		if ws.size() > 3: box(Vector3(0, ws[2][0].y + 0.10, ws[2][0].z + 0.30), Vector3(absf(ws[2][0].x) - 0.1, 0.008, 0.62), 0.004, 2, black, Vector3.ZERO, 1)
 	if id == "amggt":   # wheel wells of the model leave slits beside the feet
 		box(Vector3(0, fl + 0.22, z0 - 1.10), Vector3(w + 0.02, 0.32, 0.01), 0.005, 2, black, Vector3.ZERO, 1)
 		for e in [-1.0, 1.0]: box(Vector3(e * (w + 0.025), fl + 0.22, z0 - 0.90), Vector3(0.008, 0.32, 0.22), 0.005, 2, black, Vector3.ZERO, 1)
@@ -421,7 +429,7 @@ static var found := {}
 static var glass_of := {}
 static var rim_of := {}
 const TORN := ["carens", "cerato"]
-const NO_GLASS := {"swift": [Vector3(0.895, 0.988, -0.462), Vector2(0.098, 0.060)]}
+const NO_GLASS := {"jact5": [Vector3(0.925, 1.172, -0.440), Vector2(0.092, 0.066)], "swift": [Vector3(0.895, 0.988, -0.462), Vector2(0.098, 0.060)]}
 static func _fill(p: PackedVector3Array, mid: Vector3) -> PackedVector3Array:   # a plate as wide as the frame around it
 	var flat := PackedVector2Array(); var o := PackedVector3Array()
 	for x in p: flat.append(Vector2(x.x, x.y))

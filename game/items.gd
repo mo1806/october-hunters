@@ -9,6 +9,7 @@ const BLINDS := ["egg", "tomato", "flour"]            # these cover the glass
 const COLS := {"egg": Color(0.95, 0.65, 0.05), "tomato": Color(0.7, 0.03, 0.01), "flour": Color(0.92, 0.90, 0.86), "melon": Color(0.80, 0.05, 0.06)}
 const SHIELD := 20.0            # seconds, or until it has stopped one hit
 const EFFECT := {"egg": ["blind", 1.5], "tomato": ["blind", 1.5], "oil": ["oil", 1.5], "nails": ["flat", 4.5], "water": ["wet", 1.5], "smoke": ["cough", 1.5], "flour": ["blind", 1.5], "melon": ["shove", 1.0], "shield": ["shield", SHIELD]}
+static var on := true          # the rule of this race: with things to throw, or driving only
 const BLIND := 1.5              # seconds without sight after an egg or a tomato
 var race: Node
 var shots: Array = []           # flying things
@@ -33,6 +34,7 @@ func near_box(s: float, off: float) -> bool:
 		if b.wait <= 0 and b.s > s + 8 and b.s < s + 90 and absf(b.off - off) < 1.0: return true
 	return false
 func give(r: Racer, what := "") -> void:
+	if not on: return
 	if what == "": what = ALL.keys()[randi() % ALL.size()]
 	r.item = what; r.left = ALL[what].n; r.car.health = minf(1.0, r.car.health + 0.12)
 	if r.human and r.local: race.say(r, "معاك " + ALL[what].title, Color(0.6, 1, 0.6)); race.snd("pick", r)

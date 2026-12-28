@@ -7,7 +7,7 @@ const CARS := {
 	"lancermid": {"hollow": 1.11, "turn": 180, "len": 4.62, "paint": "^Material.001$", "mode": 1},
 	"e36": {"hollow": 0.99, "turn": 180, "len": 4.43, "paint": "CarPaint|MainColor", "mode": 1, "drop": "Scene"},
 	"logan": {"clean": [-0.06, 0.12, 0.12, 0.26, 0.30], "hollow": 1.24, "flap": true, "turn": 180, "len": 4.25, "paint": "Kuzov", "mode": 2, "gain": 1.7},
-	"vaz2104": {"clean": [0.50, 0.92, 0.16, 0.10], "rims": true, "hollow": 0.99, "turn": 180, "len": 4.12, "paint": "Body", "mode": 2, "gain": 1.7},
+	"vaz2104": {"clean": [0.50, 0.96, 0.13, 0.045], "rims": true, "hollow": 0.99, "turn": 180, "len": 4.12, "paint": "Body", "mode": 2, "gain": 1.7},
 	"lada2107b": {"trim": true, "hollow": 0.99, "turn": 180, "len": 4.15, "paint": "car_paint", "mode": 1},
 	"w124": {"hollow": 0.99, "turn": 180, "len": 4.66, "paint": "CarPaint", "mode": 1},
 	"corolla80": {"trim": true, "tyres": true, "hollow": 0.99, "turn": 180, "len": 4.14, "paint": "^body", "mode": 1},
@@ -26,12 +26,12 @@ const CARS := {
 	"cerato": {"tyres": true, "goal": 60000, "axles": [-1.335, 0.326, 1.284, 0.326, 0.765, 0.13], "hollow": 1.0, "turn": 180, "len": 4.53, "paint": "bodypaint", "mode": 4, "gain": 1.25, "glass": "carglass", "brake": "rearred"},
 	"corolla22": {"goal": 60000, "hollow": 0.99, "turn": 180, "len": 4.63, "paint": "Paint_Color", "mode": 1, "glass": "^Index_0_2$", "brake": "zzz"},
 	"elantra": {"rims": true, "backs": "ff1b1b1b|ff000000", "lining": "ff1f1f1f", "hollow": 0.99, "turn": 180, "len": 4.55, "paint": "ffaae3ff", "mode": 1, "glass": "99252525", "brake": "662d2d2d|ff950004|ffc40005|vehiclelights128", "inner": "ff171717|ff979797", "cols": {"662d2d2d": [Color(0.42, 0.012, 0.012), 0.12, 0.0], "ff1f1f1f": [Color(0.045, 0.045, 0.048), 0.5, 0.0]}},
-	"xlv": {"srgb": true, "hollow": 1.12, "turn": 180, "len": 4.202, "long": [1.72, 2.02, 0.85, 1.80, 1.02, 0.238], "paint": "^tivoli23_spadie$", "mode": 1, "glass": "translucent_glass_gray", "brake": "auto_11|auto_21", "cols": {"auto_3": [Color(0.05, 0.05, 0.053), 0.62, 0.0]}},
+	"xlv": {"srgb": true, "thin": 230000, "hollow": 1.12, "turn": 180, "len": 4.202, "long": [1.72, 2.02, 0.85, 1.80, 1.02, 0.238], "paint": "^tivoli23_spadie$", "mode": 1, "glass": "translucent_glass_gray", "brake": "auto_11|auto_21", "cols": {"auto_3": [Color(0.05, 0.05, 0.053), 0.62, 0.0]}},
 	"elantrahd": {"rims": true, "hollow": 0.99, "turn": 180, "len": 4.505, "paint": "^color$", "mode": 1, "glass": "^windows$", "brake": "zzz", "drop": "^Plate$"},
-	"jact5": {"rims": true, "thin": 210000, "hollow": 1.05, "turn": 0, "len": 4.325, "paint": "color_e08", "mode": 1, "glass": "^auto_3$", "brake": "color_a08|translucent_glass", "cols": {"color_a08|translucent_glass": [Color(0.42, 0.012, 0.016), 0.10, 0.0], "color_m09": [Color(0.022, 0.022, 0.024), 0.58, 0.0], "default_001": [Color(0.62, 0.63, 0.65), 0.22, 0.85], "lightcyan": [Color(0.80, 0.82, 0.84), 0.12, 0.9]}},
+	"jact5": {"twin": "^auto_3$", "outer": "^auto_3$", "slim": "default_001|lightcyan", "tread": "color_m09", "backs": "color_m09", "on": "color_e08", "under": 9.0, "erase2": [["color_e08|default_001", AABB(Vector3(-0.94, 0.02, 1.14), Vector3(0.36, 0.60, 0.52)), AABB(Vector3(0.58, 0.02, 1.14), Vector3(0.36, 0.60, 0.52))]], "erase": ["color_a08", AABB(Vector3(-2, -1, 0), Vector3(4, 2.0, 4)), AABB(Vector3(-0.41, -1, 0), Vector3(0.82, 4, 4))], "axles": [-1.206, 0.356, 1.401, 0.350, 0.779, 0.15], "thin": 210000, "hollow": 1.05, "turn": 0, "len": 4.325, "paint": "color_e08", "mode": 1, "glass": "^auto_3$", "brake": "color_a08|translucent_glass", "cols": {"color_a08|translucent_glass": [Color(0.42, 0.012, 0.016), 0.10, 0.0], "color_m09": [Color(0.022, 0.022, 0.024), 0.58, 0.0], "default_001": [Color(0.62, 0.63, 0.65), 0.22, 0.85], "lightcyan": [Color(0.80, 0.82, 0.84), 0.12, 0.9]}},
 	"sunny16": {"rims": true, "thin": 190000, "hollow": 1.0, "turn": 180, "len": 4.505, "paint": "^carpaint$", "mode": 1, "glass": "windowglass|clearglass", "brake": "redglass", "inner": "^interior$", "cols": {"redglass": [Color(0.42, 0.012, 0.016), 0.10, 0.0], "^black$": [Color(0.030, 0.030, 0.032), 0.62, 0.0], "^chrome$": [Color(0.70, 0.71, 0.73), 0.14, 0.95], "^material$": [Color(0.62, 0.63, 0.65), 0.30, 0.7], "mattemetal": [Color(0.45, 0.45, 0.46), 0.45, 0.6]}},
 	"sunny17": {"rims": true, "thin": 190000, "hollow": 1.13, "turn": 180, "len": 4.492, "paint": "carpaint", "mode": 1, "glass": "windowglass|clearglass", "brake": "redglass", "inner": "2015interior_|lcd0|sews", "erase": ["chrome1|2015black1", AABB(Vector3(-0.74, 0.72, 1.95), Vector3(0.40, 0.20, 0.5))], "cols": {"redglass": [Color(0.42, 0.012, 0.016), 0.10, 0.0], "chrome1": [Color(0.66, 0.67, 0.69), 0.16, 0.95], "2015black1": [Color(0.022, 0.022, 0.024), 0.58, 0.0]}},
-	"punto": {"clean": [-0.06, 0.17, 0.14], "rims": true, "hollow": 1.26, "turn": 180, "len": 3.77, "paint": "gt_body", "mode": 2, "gain": 1.7, "glass": "gt_windows", "brake": "zzz", "drop": "gt_shadow|gt_license"},
+	"punto": {"clean": [-0.06, 0.17, 0.14, 0.26, 1.0, [Rect2(0.80, 0.03, 0.19, 0.24), Rect2(0.655, 0.47, 0.255, 0.22)]], "rims": true, "hollow": 1.26, "turn": 180, "len": 3.77, "paint": "gt_body", "mode": 2, "gain": 1.7, "glass": "gt_windows", "brake": "zzz", "drop": "gt_shadow|gt_license"},
 	"golf4": {"rims": true, "hollow": 0.98, "turn": 180, "len": 4.15, "paint": "^paint2$", "mode": 1, "glass": "^glass$|glasstinted|glassblack|glassheater", "brake": "taillightred|^glasstaillight$|taillightinside|redstripes", "drop": "(?i)glassheadlight|license", "inner": "^seat$"},
 	"astra": {"rims": true, "hollow": 1.03, "turn": 180, "len": 4.466, "paint": "bodypaint", "mode": 1, "glass": "^glass$|windshilds", "brake": "red_glass|red_chrome", "drop": "20_-_Default22"},
 	"lc200": {"trim": true, "axles": [-1.534, 0.405, 1.305, 0.405, 0.80, 0.165], "hollow": 1.1, "turn": 180, "len": 4.95, "paint": "^body$", "mode": 1, "glass": "^windows$|1572|tinted_window", "brake": "1409|1400|1410|1460|1567", "drop": "edge_color|^material_0$", "twice": "tinted_window"},
@@ -90,30 +90,53 @@ func build(name_: String, o: Dictionary) -> void:
 				print("normals made for ", mn, " ", bad, " of ", nn.size())
 			parts.append({"v": v, "n": nn, "u": ar[Mesh.ARRAY_TEX_UV], "i": idx, "m": mt, "flip": (x.basis.determinant() < 0) != o.get("flip", false)})
 			for q in v: box = AABB(q, Vector3.ZERO) if first else box.expand(q); first = false
-	if o.has("erase"):   # lettering that is not on the Egyptian car: [material, box in metres of the finished car]
+	for er: Array in ([o.erase] if o.has("erase") else []) + o.get("erase2", []):   # lettering that is not on the Egyptian car, second sheets under the paint: [material, boxes in metres of the finished car...]
 		var f_: float = o.len / box.size.z; var from := Vector3(box.get_center().x, box.position.y, box.get_center().z); var gone := 0
 		for p in parts:
-			if not rx(o.erase[0]).search(p.m.resource_name): continue
+			if not rx(er[0]).search(p.m.resource_name): continue
 			var keep := PackedInt32Array()
 			for i in range(0, p.i.size() - 2, 3):
-				if range(3).all(func(q: int) -> bool: return (o.erase[1] as AABB).has_point((p.v[p.i[i + q]] - from) * f_)): gone += 1
+				if er.slice(1).any(func(bx: AABB) -> bool: return range(3).all(func(q: int) -> bool: return bx.has_point((p.v[p.i[i + q]] - from) * f_))): gone += 1
 				else: keep.append_array([p.i[i], p.i[i + 1], p.i[i + 2]])
 			p.i = keep
 		print("  erased ", gone)
-	if o.has("backs"):   # a file that has the back of every sheet as a second one in a dark colour: a dark triangle goes when all its corners lie on corners of a coloured sheet
+	if o.has("outer"):   # window glass drawn as two sheets back to back: only the one that looks out stays
+		for p in parts:
+			if not rx(o.outer).search(p.m.resource_name): continue
+			var keep := PackedInt32Array(); var mid := box.get_center()
+			for i in range(0, p.i.size() - 2, 3):
+				if (p.n[p.i[i]] + p.n[p.i[i + 1]] + p.n[p.i[i + 2]]).dot((p.v[p.i[i]] + p.v[p.i[i + 1]] + p.v[p.i[i + 2]]) / 3.0 - mid) > 0.0:
+					var right_: bool = ((p.v[p.i[i + 2]] - p.v[p.i[i]]).cross(p.v[p.i[i + 1]] - p.v[p.i[i]]).dot(p.n[p.i[i]]) > 0.0) != p.flip   # some panes have half their triangles turned over
+					keep.append_array([p.i[i], p.i[i + 1], p.i[i + 2]] if right_ else [p.i[i], p.i[i + 2], p.i[i + 1]])
+			print("  outer sheet ", p.i.size() / 3, " -> ", keep.size() / 3); p.i = keep
+	if o.has("twin"):   # broken side windows on the right: the left ones, mirrored, instead
+		var mid_x := box.get_center().x; var add := []
+		for p in parts:
+			if not rx(o.twin).search(p.m.resource_name): continue
+			var keep := PackedInt32Array(); var t_ := {"v": PackedVector3Array(), "n": PackedVector3Array(), "u": PackedVector2Array(), "i": PackedInt32Array(), "m": p.m, "flip": p.flip}
+			for i in range(0, p.i.size() - 2, 3):
+				var x_: float = (p.v[p.i[i]].x + p.v[p.i[i + 1]].x + p.v[p.i[i + 2]].x) / 3.0 - mid_x
+				if x_ > box.size.x * 0.24: continue
+				keep.append_array([p.i[i], p.i[i + 1], p.i[i + 2]])
+				if x_ < -box.size.x * 0.24:
+					for c_ in [0, 2, 1]: var j_: int = p.i[i + c_]; t_.i.append(t_.v.size()); t_.v.append(Vector3(2.0 * mid_x - p.v[j_].x, p.v[j_].y, p.v[j_].z)); t_.n.append(p.n[j_] * Vector3(-1, 1, 1)); t_.u.append(p.u[j_] if p.u else Vector2.ZERO)
+			p.i = keep
+			if t_.i.size(): add.append(t_)
+		parts.append_array(add); print("  mirrored panes ", add.size())
+	for bk: Array in ([[o.backs, o.get("on", ".*")]] if o.has("backs") else []) + o.get("backs2", []):   # a file that has the back of every sheet as a second one in a dark colour: a dark triangle goes when all its corners lie on corners of a coloured sheet
 		var there := {}; var cut := 0; var f_ := 2500.0 / box.size.z
 		for p in parts:
-			if not rx(o.backs).search(p.m.resource_name): for q: int in p.i: there[Vector3i((p.v[q] * f_).round())] = true
+			if not rx(bk[0]).search(p.m.resource_name) and rx(bk[1]).search(p.m.resource_name): for q: int in p.i: there[Vector3i((p.v[q] * f_).round())] = true
 		var on := func(q: Vector3) -> bool:
 			var lo := Vector3i((q * f_ - Vector3.ONE * 0.5).round())
 			for s in 8: if there.has(lo + Vector3i(s & 1, (s >> 1) & 1, s >> 2)): return true
 			return false
 		for p in parts:
-			if not rx(o.backs).search(p.m.resource_name): continue
+			if not rx(bk[0]).search(p.m.resource_name): continue
 			var keep := PackedInt32Array(); var seen := {}
 			for i in range(0, p.i.size() - 2, 3):
 				var all_ := true
-				if minf(p.v[p.i[i]].y, minf(p.v[p.i[i + 1]].y, p.v[p.i[i + 2]].y)) > box.position.y + box.size.y * 0.82: cut += 1; continue   # the lining just under the roof
+				if minf(p.v[p.i[i]].y, minf(p.v[p.i[i + 1]].y, p.v[p.i[i + 2]].y)) > box.position.y + box.size.y * o.get("under", 0.82): cut += 1; continue   # the lining just under the roof
 				for c_ in 3:
 					var j: int = p.i[i + c_]
 					if not seen.has(j): seen[j] = on.call(p.v[j])
@@ -256,11 +279,17 @@ func build(name_: String, o: Dictionary) -> void:
 		for key in out:
 			var e: Array = out[key]; var n0: int = e[3].size() / 3
 			if n0 > 1200:
-				var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = e[0]; ar[Mesh.ARRAY_NORMAL] = e[1]; ar[Mesh.ARRAY_INDEX] = e[3]; var g := ImporterMesh.new(); g.add_surface(Mesh.PRIMITIVE_TRIANGLES, ar); g.generate_lods(60, 25, []); var want := n0 * float(o.thin) / all; var pick: PackedInt32Array = e[3]
+				var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = e[0]; ar[Mesh.ARRAY_NORMAL] = e[1]; ar[Mesh.ARRAY_INDEX] = e[3]; var g := ImporterMesh.new(); g.add_surface(Mesh.PRIMITIVE_TRIANGLES, ar); g.generate_lods(60, 25, []); var want := n0 * float(o.thin) / all * (2.0 if key[0] else 1.0) if not rx(o.get("tread" if key[0] else "outer", "^$zz")).search(key[1].resource_name) else float(n0); var pick: PackedInt32Array = e[3]
 				for l in g.get_surface_lod_count(0):
 					var q := g.get_surface_lod_indices(0, l)
 					if absf(log(q.size() / 3.0 / want)) < absf(log(pick.size() / 3.0 / want)): pick = q
 				var map := {}; var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var I := PackedInt32Array()
+				if rx(o.get("slim", "^$zz")).search(key[1].resource_name):   # thin chrome made simple sometimes stretches a sheet across a window: such wide pieces go
+					var good := PackedInt32Array()
+					for t in range(0, pick.size() - 2, 3):
+						var ta: Vector3 = e[0][pick[t]]; var tb: Vector3 = e[0][pick[t + 1]]; var tc: Vector3 = e[0][pick[t + 2]]; var far_ := maxf(ta.distance_to(tb), maxf(tb.distance_to(tc), tc.distance_to(ta)))
+						if far_ < 0.15 or (tb - ta).cross(tc - ta).length() / far_ < 0.05: good.append_array([pick[t], pick[t + 1], pick[t + 2]])
+					print("  wide pieces of ", key[1].resource_name, " taken out ", (pick.size() - good.size()) / 3); pick = good
 				for j in pick:
 					if not map.has(j): map[j] = V.size(); V.append(e[0][j]); N.append(e[1][j]); U.append(e[2][j])
 					I.append(map[j])
@@ -518,6 +547,10 @@ func clean(t: Texture2D, hue: Array) -> Texture2D:
 			if c.s > (hue[3] if hue.size() > 3 else 0.26) and c.v > hue[2] and wrapf(c.h - hue[0], 0.0, 1.0) < hue[1] - hue[0]:
 				on[y * w + x] = 1
 				if (x + y) % 7 == 0: vs.append(c.v)
+	if hue.size() > 5:   # bare or rusty panels the file never painted: painted like the rest, only their dark slots stay
+		for r: Rect2 in hue[5]:
+			for y in range(int(r.position.y * h), int(r.end.y * h)):
+				for x in range(int(r.position.x * w), int(r.end.x * w)): on[y * w + x] = int(i.get_pixel(x, y).v > 0.20)
 	var soft := on.duplicate(); var sum := PackedInt32Array(); sum.resize((w + 1) * (h + 1))   # single squares that fell on the wrong side go with the many around them
 	for y in h:
 		var row := 0

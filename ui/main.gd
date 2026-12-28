@@ -52,12 +52,14 @@ var bar: ProgressBar
 
 var lobby := false
 var acc := Account.new()
+var news := Updates.new()
 var pads: Control
 func _ready() -> void:
 	get_tree().quit_on_go_back = false
 	_pads()
 	club.m=self
 	add_child(club)
+	add_child(news)
 	var da := OS.get_cmdline_user_args(); var di := da.find("--dev")
 	if di >= 0 and get_parent() == get_tree().root: get_tree().change_scene_to_file.call_deferred("res://dev/%s.tscn" % da[di + 1]); return   # checks inside the exported game
 	Prefs.read(); get_tree().auto_accept_quit = false; get_tree().paused = false; process_mode = PROCESS_MODE_ALWAYS
@@ -331,7 +333,7 @@ func _menu() -> void:
 		_lens()
 		eye[2]=0.0
 	if world and Weather.kind != 5: Weather.apply(world, 5); _shine()
-	lobby = false; who = 0; on_back = Callable(); get_tree().paused = false; _page(0.0, "main"); _preview(); var t := _box(64, 60, 640, true); t.add_theme_constant_override("separation", 0); _logo(t, 96); _text(t, "صيادين أكتوبر", 30, PALE)
+	Items.on = true; lobby = false; who = 0; on_back = Callable(); get_tree().paused = false; _page(0.0, "main"); _preview(); var t := _box(64, 60, 640, true); t.add_theme_constant_override("separation", 0); _logo(t, 96); _text(t, "صيادين أكتوبر", 30, PALE)
 	var v := _box(64, 330, 600, true); v.add_theme_constant_override("separation", int(14 * _k()))
 	_sign(v, "العب لوحدك", func(): _ready_to("solo"), true, 92, "سباق سريع من مول العرب لهايبر وان")
 	_sign(v, "العب مع صحابك", _friends, false, 92, "أونلاين، أو على نفس الجهاز"); _sign(v, "نادي أكتوبر", club.home, false, 92, "المشوار، والجولة الحرة، والورشة")
@@ -342,6 +344,9 @@ func _menu() -> void:
 	var w := VBoxContainer.new(); w.layout_direction = Control.LAYOUT_DIRECTION_LTR; _put(w, -64, 60, 560)
 	for q in [[Prefs.d.name, 32], [Garage.SPECS[Prefs.d.car].title, 25], [_n(Wallet.coins) + " كوينز", 28]]: var l := _text(w, q[0], q[1], PALE); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5)); l.add_theme_constant_override("outline_size", int(6 * _k()))
 	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["F11", "ملء الشاشة"]]); _news()
+	news.good(); news.ask()   # a small update is offered under the name and the coins
+	var up := _go_btn(w, "", news.press); up.add_theme_font_size_override("font_size", int(25 * _k())); var show_ := func(): up.text = news.words(); up.visible = up.text != ""
+	news.changed.connect(show_); up.tree_exiting.connect(func(): news.changed.disconnect(show_)); show_.call()
 func _n(x: int) -> String:   # 12500 -> 12,500
 	var s := str(absi(x)); var o := ""
 	while s.length() > 3: o = "," + s.right(3) + o; s = s.left(-3)
@@ -401,6 +406,7 @@ func _rules(v: Node, first := false, mate := true) -> void:
 	if not v is GridContainer: _row(v, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i)
 	_row(v, "الجو", Weather.NAMES, Prefs.d.sky, func(i): Prefs.d.sky = i; Weather.apply(world, i); _shine())
 	_yes(v, "تكسير العربيات (في الواقعية بس)", "damage", ["شغال", "مقفول"]); _yes(v, "رادارات السرعة", "radar", ["شغالة", "مقفولة"])
+	_yes(v, "رمي الحاجات", "throws", ["شغال", "مقفول"])
 	if mate: _yes(v, "راكب كمبيوتر بيرمي معاك", "mate", ["أيوه", "لأ"], func(): _preview())
 # ---------- garage ----------
 class Bar extends Control:
@@ -472,7 +478,7 @@ func _garage(back: Callable) -> void:
 	for t in ["السرعة", "التسارع", "الثبات", "الفرامل"]:
 		var h := HBoxContainer.new(); h.custom_minimum_size.y = 46 * _k(); v.add_child(h); _text(h, t, 26); var b := Bar.new(); b.custom_minimum_size = Vector2(290, 46) * _k(); h.add_child(b); bars.append(b); var n := _text(h, "", 24, PALE, true); n.custom_minimum_size.x = 60 * _k(); n.size_flags_horizontal = Control.SIZE_SHRINK_END; n.text_direction = Control.TEXT_DIRECTION_LTR; nums.append(n)
 	var tell := func() -> void:
-		var id: String = view[0]; title.text = Garage.SPECS[id].title; sub.text = "دي عربيتك" if id == Prefs.d[key] else "بتاعتك. Enter عشان تسوقها" if Wallet.has(id) else "سعرها %s كوينز%s" % [_n(Wallet.price(id)), "، Enter تشتريها" if Wallet.coins >= Wallet.price(id) else "، ناقصك %s" % _n(Wallet.price(id) - Wallet.coins)]; var a := Garage.powers(id); var b := Garage.powers(Prefs.d[key])
+		var id: String = view[0]; title.text = Garage.SPECS[id].title; sub.text = "دي عربيتك" if id == Prefs.d[key] else "بتاعتك" if Wallet.has(id) else "سعرها %s كوينز%s" % [_n(Wallet.price(id)), "" if Wallet.coins >= Wallet.price(id) else "، ناقصك %s" % _n(Wallet.price(id) - Wallet.coins)]; var a := Garage.powers(id); var b := Garage.powers(Prefs.d[key])
 		for i in 4: bars[i].a = a[i]; bars[i].b = b[i]; var g := roundi((a[i] - b[i]) * 100); nums[i].text = "" if g == 0 else "%+d" % g; nums[i].add_theme_color_override("font_color", Color("5fe08c") if g > 0 else Color("ff7a7a"))
 	_paints(v, pk, view)
 	_btn(v, "تعديل العربية", func(): _mods(view[0], back) if Wallet.has(view[0]) else sub.set_text("اشتريها الأول وبعدين عدّل فيها"))
@@ -627,7 +633,7 @@ func _lost(w: String) -> void:
 	lobby = true; _lobby(); var l := _text(page, w, 32, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW)); _put(l, -(_wide() - 900) / 2, 40, 900, 70)
 # ---------- race ----------
 func _go(mode: String, auto := false) -> void:
-	var da := OS.get_cmdline_user_args(); var cfg := {"mode": mode, "seed": randi() % 100000, "traffic": Prefs.CROWD[Prefs.d.traffic], "level": Prefs.d.level, "damage": Prefs.breaks(), "radar": Prefs.d.radar, "stage": int(da[da.find("--stage") + 1]) if da.has("--stage") else Prefs.d.stage, "sky": Prefs.d.sky, "auto": auto, "from": float(da[da.find("--from") + 1]) if da.has("--from") else 135.0, "fps": Prefs.d.fps or auto}; var bots := []; var ids := Garage.SPECS.keys(); ids.shuffle(); var names := ["حودة", "كيمو", "الأسطى عبده", "بوجي", "زيزو", "شيكا", "تامر", "ميدو"]; names.shuffle(); var top: int = Garage.SPECS[Prefs.d.car].price
+	var da := OS.get_cmdline_user_args(); var cfg := {"mode": mode, "seed": randi() % 100000, "traffic": Prefs.CROWD[Prefs.d.traffic], "level": Prefs.d.level, "damage": Prefs.breaks(), "radar": Prefs.d.radar, "throws": Prefs.d.throws, "stage": int(da[da.find("--stage") + 1]) if da.has("--stage") else Prefs.d.stage, "sky": Prefs.d.sky, "auto": auto, "from": float(da[da.find("--from") + 1]) if da.has("--from") else 135.0, "fps": Prefs.d.fps or auto}; var bots := []; var ids := Garage.SPECS.keys(); ids.shuffle(); var names := ["حودة", "كيمو", "الأسطى عبده", "بوجي", "زيزو", "شيكا", "تامر", "ميدو"]; names.shuffle(); var top: int = Garage.SPECS[Prefs.d.car].price
 	ids.sort_custom(func(a, b): return absi(Garage.SPECS[a].price - top) < absi(Garage.SPECS[b].price - top))
 	for i in Prefs.d.rivals: bots.append({"name": names[i], "car": ids[i % 5], "paint": randi() % Garage.PAINTS.size(), "trim": {"rim": randi() % 7 if i % 2 else 0, "art": randi() % 6 if i % 3 == 0 else 0, "low": i % 2, "horn": i % 5}, "human": false, "mate": true})
 	if Prefs.d.kind in [1, 2]: cfg["cup"] = {"of": [3, 5][Prefs.d.kind - 1], "at": 1, "pts": {}}

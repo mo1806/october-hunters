@@ -6,6 +6,7 @@ func _ready() -> void:
 	Prefs.read(); Prefs.d.name = me + str(OS.get_process_id() % 100); Prefs.d.rivals = 2; Prefs.d.traffic = 0; Prefs.d.full = false; Prefs.save_off = true; Wallet.loaded = true
 	var m: Node = load("res://ui/main.tscn").instantiate(); add_child(m)
 	for k in ["kind", "sky", "traffic", "rivals"]: if a.has("--" + k): Prefs.d[k] = int(a[a.find("--" + k) + 1])
+	if a.has("--nothrow"): Prefs.d.throws = false
 	if a.has("--tough"): Prefs.d.damage = false
 	if a.has("--real"): Prefs.d.handling = 1; Prefs.d.damage = true
 	if a.has("--fit"): Prefs.d.car = "aveo" if me == "HOST" else "swift"; Prefs.d.trims = {"aveo": {"rim": 3, "low": 1, "art": 2, "horn": 1, "matt": 1}, "swift": {"rim": 2, "low": 2, "art": 1, "horn": 3, "matt": 0}}; Prefs.d.plate = "OCT " + me[0]; m.net.update()

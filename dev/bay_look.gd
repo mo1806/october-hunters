@@ -10,8 +10,11 @@ func _ready() -> void:
 		m._preview(id); for i in 6: await get_tree().process_frame
 		var s: Node3D = m.show_car; var b := s.global_transform; var z: Vector3 = s.get_meta("size"); var i := 0
 		var ends := [[Vector3(-0.5, 0.75, -z.z * 0.5 - 2.6), Vector3(0, 0.55, -z.z * 0.5), 34.0], [Vector3(0.5, 0.85, z.z * 0.5 + 2.6), Vector3(0, 0.65, z.z * 0.5), 34.0]]   # ENDS=1: straight at both plates
-		for q: Array in (ends if OS.get_environment("ENDS") == "1" else []) + [] if OS.get_environment("ENDS") == "1" else [[Vector3(-3.6, 1.2, -4.4), Vector3(0, 0.45, -0.3), 40.0], [Vector3(-2.9, 0.75, -z.z * 0.5 - 1.2), Vector3(-0.45, 0.5, -z.z * 0.33), 34.0]]:
+		if OS.get_environment("ENDS") == "2": ends = [[Vector3(-3.6, 0.9, -4.4), Vector3(0, 0.45, -0.3), 36.0], [Vector3(-3.4, 1.1, 4.6), Vector3(0, 0.45, 0.3), 36.0]]   # both corners
+		for q: Array in ends if OS.get_environment("ENDS") else [[Vector3(-3.6, 1.2, -4.4), Vector3(0, 0.45, -0.3), 40.0], [Vector3(-2.9, 0.75, -z.z * 0.5 - 1.2), Vector3(-0.45, 0.5, -z.z * 0.33), 34.0]]:
 			c.global_position = b * q[0]; c.look_at(b * q[1]); c.fov = q[2]
-			for f in 14: await get_tree().process_frame
-			await RenderingServer.frame_post_draw; v.get_texture().get_image().save_jpg("%s/bay_%s_%d.jpg" % [OS.get_environment("OUT"), id, i], 0.9); i += 1
+			for f in 14:
+				await get_tree().process_frame
+				if not DisplayServer.window_can_draw(): RenderingServer.force_draw(false)
+			RenderingServer.force_draw(false); v.get_texture().get_image().save_jpg("%s/bay_%s_%d.jpg" % [OS.get_environment("OUT"), id, i], 0.9); i += 1
 	get_tree().quit()

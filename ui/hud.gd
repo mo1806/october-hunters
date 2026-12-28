@@ -112,7 +112,7 @@ func _teach(d: float) -> void:
 	if rest > 0: return
 	for q in LESSONS:
 		var k: String = q[0]
-		if Prefs.d.learned.has(k) or (k == "nitro" and c.nitro < 0.25) or (k == "throw" and r.item == "") or (k == "box" and race.clock < 12) or (k == "hand" and race.clock < 35) or (k == "cam" and race.clock < 25) or (k == "pass" and race.clock < 6): continue
+		if Prefs.d.learned.has(k) or (k in ["box", "throw"] and not Items.on) or (k == "nitro" and c.nitro < 0.25) or (k == "throw" and r.item == "") or (k == "box" and race.clock < 12) or (k == "hand" and race.clock < 35) or (k == "cam" and race.clock < 25) or (k == "pass" and race.clock < 6): continue
 		lesson = q; on_for = 0.0; return
 const KEYS := {"up": "W", "down": "S", "left": "A", "right": "D", "hand": "المسافة", "nitro": "Shift", "fwd": "E", "back": "Q", "reset": "R", "cam": "C", "rear": "X", "horn": "H"}
 const KEYS2 := {"up": "↑", "down": "↓", "left": "←", "right": "→", "hand": "Enter", "nitro": "/", "fwd": ".", "back": ",", "reset": "Backspace", "cam": "L", "rear": "M", "horn": "K"}
@@ -211,7 +211,7 @@ func _draw() -> void:
 		var f := clampf((q.s - race.START) / (race.FINISH - race.START), 0, 1); draw_circle(bar.position + Vector2(bar.size.x * f, 3 * k), (11 if q == r else 7) * k, Color(1, 0.75, 0.15) if q == r else (Color(0.15, 0.35, 1) if fmod(race.clock, 0.6) < 0.3 else Color(1, 0.1, 0.1)) if q.cop else Color(0.95, 0.3, 0.2) if not q.human else Color(0.3, 0.8, 1))
 	t(race.stretch.to + "  %.1f كم" % maxf(0, (race.FINISH - r.s) / 1000.0), bar.position + Vector2(0, 42 * k), int(24 * k), Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, bar.size.x)
 	# tool in hand
-	if not race.fare and not race.cfg.get("roam",false): _tool(H, k)
+	if not race.fare and not race.cfg.get("roam",false) and Items.on: _tool(H, k)
 	if r.combo > 1: t("غرز ×%d" % r.combo, Vector2(0, 178 * k + drop), int(54 * k), Color(1, 0.8, 0.25, clampf(r.combo_t, 0.2, 1)), HORIZONTAL_ALIGNMENT_CENTER, W)
 	var y := H * (0.42 if race.fare else 0.30)
 	for l in lines: t(l[0], Vector2(0, y), int(44 * k), Color(l[1], clampf(l[2] * 3, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER, W); y += 56 * k

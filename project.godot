@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="October Hunters"
-run/main_scene="res://ui/main.tscn"
+run/main_scene="res://ui/boot.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://assets/icon/icon.png"
 boot_splash/bg_color=Color(0.03, 0.036, 0.05, 1)

@@ -17,7 +17,8 @@ static func read_file() -> void:
 	Account.rev = c.get_value("a", "rev", 0); Account.base = c.get_value("a", "base", {}); Account.sent = c.get_value("a", "sent", {}); Account.synced = c.get_value("a", "synced", ""); Account.ids = c.get_value("a", "ids", [])
 static func own(list: Array, only: bool) -> void:
 	if only: owned = FIRST.duplicate()
-	for id in list:
+	for id_ in list:
+		var id: Variant = "sunny16" if id_ is String and id_ == "nexia" else id_   # the Daewoo is out of the game: who bought it gets the Sunny N16
 		if id is String and Garage.SPECS.has(id) and not owned.has(id): owned.append(id)
 static func save() -> void:
 	if Account.quiet(): return

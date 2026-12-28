@@ -12,7 +12,9 @@ func _ready() -> void:
 		var seat := Car.seat_of(car.body, id); car.cabin.live(true, car); c.position = Vector3(-seat.x, seat.y + 0.68, seat.z + 0.06)
 		for k in 4:
 			c.fov = 82; c.look_at(c.position + [Vector3(0.22, -0.06, -1.0), Vector3(-1.0, -0.12, -0.45), Vector3(1.0, -0.12, -0.55), Vector3(0.45, -0.06, 1.0)][k])
-			for q in 8: await RenderingServer.frame_post_draw
+			for q in 8:
+				await get_tree().process_frame
+				if not DisplayServer.window_can_draw(): RenderingServer.force_draw(false)
 			var im := v.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); out.blit_rect(im, Rect2i(0, 0, W, H), Vector2i(k * W, i % 4 * H))
 		print("IN ", i, " ", id); car.queue_free(); await get_tree().process_frame
 		if i % 4 == 3 or i == ids.size() - 1: out.save_jpg("user://cabin_%d.jpg" % (i / 4), 0.9)

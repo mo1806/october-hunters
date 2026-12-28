@@ -28,6 +28,7 @@ func spots() -> Dictionary:   # name -> middle, half size, words
 		d["fwd"] = [Vector2(w - h * 0.17, size.y - h * 0.24), h * 0.13 * b, "ارمي قدام"]; d["back"] = [Vector2(w - h * 0.45, size.y - h * 0.16), h * 0.10 * b, "ارمي ورا"]
 		if Prefs.d.touch_flip: for k in d: d[k][0].x = w - d[k][0].x
 		for q in [["stop", "وقفة", -0.07], ["swap", "بدّل", 0.07]]: d[q[0]] = [Vector2(w * 0.5 + q[2] * h, h * 0.155), h * 0.055, q[1]]
+		if not Items.on: d.erase("fwd"); d.erase("back")
 		return d
 	if not own: d["up"] = [Vector2(w - h * 0.17, h * 0.76), h * 0.13 * b, "بنزين"]
 	d["down"] = [Vector2(w - h * 0.17, h * 0.76), h * 0.13 * b, "فرامل"] if own else [Vector2(w - h * 0.45, h * 0.84), h * 0.10 * b, "فرامل"]
@@ -39,6 +40,7 @@ func spots() -> Dictionary:   # name -> middle, half size, words
 	if Prefs.d.touch_flip:
 		for k in d: d[k][0].x = w - d[k][0].x
 		if way == 1: var l: Vector2 = d.left[0]; d.left[0] = d.right[0]; d.right[0] = l   # left stays left of right
+	if not Items.on: d.erase("fwd"); d.erase("back")   # a race without throwing
 	for k in d: d[k][0].y += size.y - h   # from the bottom edge
 	var top := [["stop", "وقفة"], ["cam", "كاميرا"], ["reset", "رجوع"], ["radio", "راديو"]]; if crew: top.append(["swap", "بدّل"])
 	for i in top.size(): d[top[i][0]] = [Vector2(w * 0.5 + (i - (top.size() - 1) * 0.5) * h * 0.125, h * 0.155), h * 0.05, top[i][1]]
