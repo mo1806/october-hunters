@@ -70,7 +70,7 @@ func _ready() -> void:
 	net.listen()
 	_menu()
 	_args()
-	if not Prefs.d.intro and OS.get_cmdline_user_args().is_empty() and get_parent() == get_tree().root and not net.testing(): _intro()
+	if not Prefs.d.film and OS.get_cmdline_user_args().is_empty() and get_parent() == get_tree().root and not net.testing(): _intro()
 func _args() -> void:   # used by the automatic checks: --go solo|split|crew  --auto  --host  --join
 	var a := OS.get_cmdline_user_args(); var auto := a.has("--auto")
 	if a.has("--host"): net.open(); lobby = true; _lobby()
@@ -338,7 +338,7 @@ func _intro() -> void:
 	if world.ready_for != 0 or not world.pieces.has(2):   # the film happens on the first stretch
 		if show_car: show_car.queue_free(); show_car = null
 		await _travel(0); _preview("", true)
-	_clear(); page = null; Prefs.d.intro = true; Prefs.save(); music.stream_paused = true; Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	_clear(); page = null; Prefs.d.film = true; Prefs.save(); music.stream_paused = true; Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	if show_car: show_car.visible = false
 	film = Intro.new(); add_child(film); film.over.connect(func(): film = null; music.stream_paused = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; eye[2] = 0.0; show_car.visible = true; _menu()); film.begin(self)
 func _account() -> void:   # name and secret, or what is kept in the account
