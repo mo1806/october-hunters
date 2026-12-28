@@ -31,7 +31,21 @@ const WORK := {
 	"hiace": {"title": "تويوتا هايس", "mass": 2150.0, "torque": 330.0, "redline": 4800.0, "gears": [4.4, 2.5, 1.55, 1.0, 0.82], "final": 3.9, "drive": "rwd", "mu": 1.08, "brake": 10.2, "front": 0.52, "cg": 0.55, "cda": 1.15, "hz": 1.7, "bar": 1.5, "sound": "four", "price": 1, "closed": true},
 }
 static func spec(id: String) -> Dictionary: return SPECS.get(id, WORK.get(id, {}))
-const PAINTS := [Color(0.40, 0.006, 0.008), Color(0.72, 0.73, 0.74), Color(0.012, 0.012, 0.014), Color(0.012, 0.055, 0.30), Color(0.75, 0.33, 0.01), Color(0.30, 0.31, 0.33), Color(0.02, 0.16, 0.07), Color(0.70, 0.52, 0.02), Color(0.16, 0.03, 0.22)]
+const PAINTS := [Color(0.40, 0.006, 0.008), Color(0.72, 0.73, 0.74), Color(0.012, 0.012, 0.014), Color(0.012, 0.055, 0.30), Color(0.75, 0.33, 0.01), Color(0.30, 0.31, 0.33), Color(0.02, 0.16, 0.07), Color(0.70, 0.52, 0.02), Color(0.16, 0.03, 0.22), Color(0.02, 0.34, 0.38), Color(0.34, 0.22, 0.12), Color(0.62, 0.10, 0.22)]
+# what the owner may change: how it shines, rims, height, drawing, horn. The first of each is how the car came
+const RIMS := [Color(0, 0, 0, 0), Color(0.012, 0.012, 0.014, 1), Color(0.72, 0.73, 0.75, 1), Color(0.62, 0.36, 0.06, 1), Color(0.50, 0.01, 0.012, 1), Color(0.02, 0.09, 0.42, 1), Color(0.80, 0.80, 0.80, 1)]
+const RIM_NAMES := ["الأصلي", "أسود", "فضي", "دهبي", "أحمر", "أزرق", "أبيض"]
+const ART_NAMES := ["سادة", "خطين", "خط جنب", "لونين", "مربعات", "نار"]
+const LOWS := [0.0, 0.045, -0.05]        # metres the body comes down
+const HORNS := ["horn", "horn_small", "horn_deep", "horn_old", "horn_sport", "horn_tune", "horn_bus"]
+const HORN_NAMES := ["عادي", "رفيع", "تخين", "قديم", "سبور", "نغمة", "أتوبيس"]
+static func trim(q: Variant) -> Dictionary:   # from the settings or another computer: only known choices pass
+	var o := {"matt": 0, "rim": 0, "low": 0, "art": 0, "horn": 0, "plate": ""}
+	if not q is Dictionary: return o
+	var top := {"matt": 1, "rim": RIMS.size() - 1, "low": 2, "art": ART_NAMES.size() - 1, "horn": HORNS.size() - 1}
+	for k in top: if (q as Dictionary).get(k) is int or q.get(k) is float: o[k] = clampi(int(q[k]), 0, top[k])
+	if q.get("plate") is String: o.plate = (q.plate as String).strip_edges().left(9)
+	return o
 # traffic: weight = how common, v = usual speed m/s, tough = how hard it is to knock out of its lane
 const TRAFFIC := {
 	"hiace": {"mass": 1700.0, "w": 5, "v": 23.0, "paints": [Color(0.75, 0.75, 0.73)], "stops": true},

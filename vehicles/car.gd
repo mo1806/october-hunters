@@ -76,6 +76,25 @@ static func make(id_: String, colour: Color, dirt := 0.2) -> Car:
 	var c := Car.new(); c.id = id_; c.spec = Garage.spec(id_); c.name = id_
 	c._build(colour, dirt); return c
 
+# the owner's changes on the picture part of a car: works on the one in the menu too
+static func fit(n: Node3D, ms: Array, t: Dictionary) -> void:
+	for a: ShaderMaterial in ms:
+		var k: String = a.get_meta("kind", "")
+		if k == "paint": a.set_shader_parameter("art", float(t.art)); a.set_shader_parameter("matt", float(t.matt))
+		elif a.shader.resource_path.ends_with("car_wheel.gdshader"): var c: Color = Garage.RIMS[t.rim]; a.set_shader_parameter("rim", Vector4(c.r, c.g, c.b, c.a))
+	if t.plate == "": return
+	for e in 2:
+		var p := n.get_node_or_null("Plate%d" % e) as MeshInstance3D
+		if not p: continue
+		p.set_instance_shader_parameter("no", 15.0); var l := Label3D.new(); l.text = t.plate; l.font = plate_font(); l.font_size = 96; l.outline_size = 0; l.modulate = Color(0.012, 0.013, 0.016); l.shaded = true; l.no_depth_test = false; l.double_sided = false; l.render_priority = 1; l.visibility_range_end = 32.0; l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		var w := l.font.get_string_size(t.plate, HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x; l.pixel_size = minf(0.33 / maxf(w, 1.0), 0.00125); l.position = Vector3(0, -0.028, 0.004); p.add_child(l)
+static var pf: FontVariation
+static func plate_font() -> Font:
+	if not pf: pf = FontVariation.new(); pf.base_font = load("res://assets/fonts/Cairo.ttf"); pf.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 800}
+	return pf
+func suit(t: Dictionary) -> void:
+	fit(body, mats, t); var d: float = Garage.LOWS[t.low]
+	for w in wheels: w.at.y += d
 const NEAR := 46.0              # beyond this a car is one light piece
 static func lighten(n: Node3D, near := NEAR) -> void:
 	if not n.has_node("Far"): return
@@ -109,7 +128,7 @@ static func _plates(n: Node3D, id_: String) -> void:   # number plates on both e
 		PLATES = JSON.parse_string(FileAccess.get_file_as_string("res://data/plates.json")); var q := QuadMesh.new(); q.size = Vector2(0.37, 0.185); q.material = Build.shader("res://shaders/plate.gdshader", {"alb": load("res://assets/ui/plates.webp")}); PLATES["mesh"] = q
 		var g := PlaneMesh.new(); g.size = Vector2(1, 1); g.material = Build.shader("res://shaders/under.gdshader", {}); g.material.render_priority = -1; PLATES["under"] = g
 	var size: Vector3 = n.get_meta("size"); plate_no += 7
-	var no := 24 + plate_no % 4 if id_ in ["dump", "kamaz", "garbage", "tanker"] else 28 + plate_no % 4 if id_ in ["bus", "ambulance"] else 16 + plate_no % 8 if id_ in ["hiace", "lada2107b", "sprinter2"] else plate_no % 16
+	var no := 24 + plate_no % 4 if id_ in ["dump", "kamaz", "garbage", "tanker"] else 28 + plate_no % 4 if id_ in ["bus", "ambulance"] else 16 + plate_no % 8 if id_ in ["hiace", "lada2107b", "sprinter2"] else plate_no % 15
 	for e in 2:
 		var a: Array = PLATES.get(id_, [[], []])[e]
 		if a.is_empty(): continue

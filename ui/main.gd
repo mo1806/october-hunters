@@ -44,7 +44,7 @@ func _args() -> void:   # used by the automatic checks: --go solo|split|crew  --
 		_go("net", auto)
 	if a.has("--go"): _go(a[a.find("--go") + 1], auto)
 # where the camera stands for each page: [from the car: right, up, forward], [looks at], angle of view
-const POSES := {"main": [Vector3(-3.6, 0.75, 5.2), Vector3(-0.87, 0.72, -0.75), 40.0], "solo": [Vector3(-5.2, 0.7, 4.6), Vector3(-1.3, 0.70, -1.5), 42.0], "garage": [Vector3(-4.7, 1.15, 4.6), Vector3(-0.9, 0.22, -0.9), 41.0],
+const POSES := {"mods": [Vector3(-5.6, 1.15, 5.6), Vector3(-1.75, 0.70, -1.9), 41.0], "main": [Vector3(-3.6, 0.75, 5.2), Vector3(-0.87, 0.72, -0.75), 40.0], "solo": [Vector3(-5.2, 0.7, 4.6), Vector3(-1.3, 0.70, -1.5), 42.0], "garage": [Vector3(-4.7, 1.15, 4.6), Vector3(-0.9, 0.22, -0.9), 41.0],
 	"friends": [Vector3(-3.0, 1.5, 6.2), Vector3(-1.2, 0.8, -0.55), 42.0], "lobby": [Vector3(3.0, 1.1, 6.4), Vector3(-0.8, 0.8, 0), 44.0], "set": [Vector3(-5.0, 1.0, -3.6), Vector3(1.1, 0.7, -1.5), 42.0]}
 var pose := "main"
 var eye := [Vector3.ZERO, Vector3.ZERO, 0.0]
@@ -195,10 +195,11 @@ func _preview(id := "", force := false) -> void:
 	if show_car and now == seen and not force: return
 	seen = now
 	if show_car: show_car.queue_free()
-	var mo := Car.model(id, Garage.PAINTS[paint], 0.03); show_car = mo.node; world.add_child(show_car); Car.people(show_car, id, Prefs.d.look, Prefs.d.mate_look if Prefs.d.mate else "")
+	var mo := Car.model(id, Garage.PAINTS[paint], 0.03); show_car = mo.node; world.add_child(show_car); var trm := Prefs.trim(id); Car.fit(show_car, mo.mats, trm); Car.people(show_car, id, Prefs.d.look, Prefs.d.mate_look if Prefs.d.mate else "")
 	for m in mo.mats:
 		if m.get_meta("kind", "") == "glass": m.set_shader_parameter("alpha", 0.40)
-	show_car.global_transform = world.lane_frame(SPOT, -1.8); show_car.position.y = 0.10; cam.make_current(); _shine()
+	show_car.global_transform = world.lane_frame(SPOT, -1.8); show_car.position.y = 0.10 - Garage.LOWS[trm.low]; for w in ["FL", "FR", "RL", "RR"]: if show_car.has_node(w): show_car.get_node(w).position.y += Garage.LOWS[trm.low]
+	cam.make_current(); _shine()
 func _shine() -> void:   # by night the car on show gets its lamps and a light above
 	if not show_car: return
 	for n in show_car.get_children(): if n.has_meta("shine"): n.queue_free()
@@ -252,6 +253,29 @@ class Bar extends Control:
 	func _process(d: float) -> void: shown = lerpf(shown, a, 1.0 - exp(-d * 10)); queue_redraw()
 	func _draw() -> void:   # fills from the right; the difference to the car you have is green or red
 		var W := size.x; var y := size.y * 0.36; var h := size.y * 0.28; draw_rect(Rect2(0, y, W, h), Color(1, 1, 1, 0.13)); var lo := minf(shown, b); var hi := maxf(shown, b); draw_rect(Rect2(W * (1 - lo), y, W * lo, h), PALE); draw_rect(Rect2(W * (1 - hi), y, W * (hi - lo), h), Color("35c46a") if shown > b else Color("d3202a"))
+func _paints(v: Node, pk: String, view: Array) -> void:   # the row of colours
+	var cr := PanelContainer.new(); v.add_child(cr); cr.focus_mode = Control.FOCUS_ALL; var ch := HBoxContainer.new(); ch.add_theme_constant_override("separation", int(6 * _k())); cr.add_child(ch); var cl := _text(ch, "اللون", 27); var sw := []
+	var tint := func() -> void:
+		cr.add_theme_stylebox_override("panel", _flat(YELLOW if cr.has_focus() else Color(1, 1, 1, 0), 8, 0, PALE, 16, 5)); cl.add_theme_color_override("font_color", INK if cr.has_focus() else PALE)
+		for i in sw.size(): sw[i].add_theme_stylebox_override("normal", _flat(Garage.PAINTS[i].linear_to_srgb(), 7, 4, (INK if cr.has_focus() else YELLOW) if i == Prefs.d[pk] else Color(1, 1, 1, 0.22), 4, 4))
+	var dye := func(i: int) -> void: Prefs.d[pk] = posmod(i, Garage.PAINTS.size()); _click(); _preview(view[0]); tint.call(); net.update(); Prefs.save()
+	for i in Garage.PAINTS.size(): var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(34, 34) * _k(); b.pressed.connect(func(): cr.grab_focus(); dye.call(i)); ch.add_child(b); sw.append(b)
+	cr.gui_input.connect(func(e: InputEvent):
+		if e.is_action_pressed("ui_left", true): dye.call(Prefs.d[pk] + 1); cr.accept_event()
+		elif e.is_action_pressed("ui_right", true): dye.call(Prefs.d[pk] - 1); cr.accept_event())
+	cr.focus_entered.connect(tint); cr.focus_exited.connect(tint); tint.call()
+func _mods(id: String, back: Callable) -> void:   # shine, rims, height, drawing, horn, own number plate
+	_page(0.0, "mods"); var home := func() -> void: Prefs.save(); net.update(); _garage(back)
+	_head("تعديل العربية", home); _preview(id, true); var v := _box(64, 134, 820); _text(v, Garage.SPECS[id].title, 32, PALE, false, true); var pk := "paint" if who == 0 else "paint2"; var t: Dictionary = Garage.trim(Prefs.d.trims.get(id, {})); var first := true
+	for q in [["اللمعة", "matt", ["لامع", "مط"]], ["الجنوط", "rim", Garage.RIM_NAMES], ["الارتفاع", "low", ["الأصلي", "واطي", "عالي"]], ["الرسمة", "art", Garage.ART_NAMES], ["الكلاكس", "horn", Garage.HORN_NAMES]]:
+		_row(v, q[0], q[2], t[q[1]], func(i):
+			t[q[1]] = i; Prefs.d.trims[id] = t.duplicate(); _preview(id, true)
+			if q[1] == "horn": _once(Garage.HORNS[i]), first); first = false
+	_paints(v, pk, [id]); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", int(12 * _k())); v.add_child(h); _text(h, "كلام النمرة", 27); var e := LineEdit.new(); e.text = Prefs.d.plate; e.max_length = 9; e.placeholder_text = "نمرة عادية"; e.custom_minimum_size.x = 330 * _k(); h.add_child(e); e.text_submitted.connect(func(_t): e.release_focus())
+	e.text_changed.connect(func(x: String): Prefs.d.plate = x.strip_edges(); _preview(id, true))
+	_hints([["← →", "غيّر"], ["↑ ↓", "اختار"], ["Esc", "رجوع"]])
+func _once(n: String) -> void:
+	var p := AudioStreamPlayer.new(); p.stream = Voice.sound(n); p.volume_db = -7; add_child(p); p.finished.connect(p.queue_free); p.play()
 func _garage(back: Callable) -> void:
 	_page(0.0, "garage"); var ids := Wallet.ranked(); var key := "car" if who == 0 else "car2"; var pk := "paint" if who == 0 else "paint2"; var mine: String = Prefs.d[key]; var view := [mine]; var ask := [""]
 	var leave := func() -> void: _preview(); back.call()
@@ -261,16 +285,8 @@ func _garage(back: Callable) -> void:
 	var tell := func() -> void:
 		var id: String = view[0]; title.text = Garage.SPECS[id].title; sub.text = "دي عربيتك" if id == Prefs.d[key] else "بتاعتك. Enter عشان تسوقها" if Wallet.has(id) else "سعرها %s كوينز%s" % [_n(Wallet.price(id)), "، Enter تشتريها" if Wallet.coins >= Wallet.price(id) else "، ناقصك %s" % _n(Wallet.price(id) - Wallet.coins)]; var a := Garage.powers(id); var b := Garage.powers(Prefs.d[key])
 		for i in 4: bars[i].a = a[i]; bars[i].b = b[i]; var g := roundi((a[i] - b[i]) * 100); nums[i].text = "" if g == 0 else "%+d" % g; nums[i].add_theme_color_override("font_color", Color("5fe08c") if g > 0 else Color("ff7a7a"))
-	var cr := PanelContainer.new(); v.add_child(cr); cr.focus_mode = Control.FOCUS_ALL; var ch := HBoxContainer.new(); ch.add_theme_constant_override("separation", int(7 * _k())); cr.add_child(ch); var cl := _text(ch, "اللون", 27); var sw := []
-	var tint := func() -> void:
-		cr.add_theme_stylebox_override("panel", _flat(YELLOW if cr.has_focus() else Color(1, 1, 1, 0), 8, 0, PALE, 16, 5)); cl.add_theme_color_override("font_color", INK if cr.has_focus() else PALE)
-		for i in sw.size(): sw[i].add_theme_stylebox_override("normal", _flat(Garage.PAINTS[i].linear_to_srgb(), 7, 4, (INK if cr.has_focus() else YELLOW) if i == Prefs.d[pk] else Color(1, 1, 1, 0.22), 4, 4))
-	var dye := func(i: int) -> void: Prefs.d[pk] = posmod(i, Garage.PAINTS.size()); _click(); _preview(view[0]); tint.call(); net.update(); Prefs.save()
-	for i in Garage.PAINTS.size(): var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(42, 42) * _k(); b.pressed.connect(func(): cr.grab_focus(); dye.call(i)); ch.add_child(b); sw.append(b)
-	cr.gui_input.connect(func(e: InputEvent):
-		if e.is_action_pressed("ui_left", true): dye.call(Prefs.d[pk] + 1); cr.accept_event()
-		elif e.is_action_pressed("ui_right", true): dye.call(Prefs.d[pk] - 1); cr.accept_event())
-	cr.focus_entered.connect(tint); cr.focus_exited.connect(tint); tint.call()
+	_paints(v, pk, view)
+	_btn(v, "تعديل العربية", func(): _mods(view[0], back) if Wallet.has(view[0]) else sub.set_text("اشتريها الأول وبعدين عدّل فيها"))
 	if who == 0:
 		var names := {"hoodie": "أبو كنيش", "sport": "كابتن", "tee": "روك", "white": "الحاج", "hijab": "الأبلة"}; var words := Person.LOOKS.map(func(x): return names[x])
 		for q in [["السواق", "look"], ["الراكب", "mate_look"]]: _row(v, q[0], words, Person.LOOKS.find(Prefs.d[q[1]]), func(i): Prefs.d[q[1]] = Person.LOOKS[i]; _preview(view[0]); net.update(), false, true)
@@ -379,16 +395,16 @@ func _lost(w: String) -> void:
 func _go(mode: String, auto := false) -> void:
 	var da := OS.get_cmdline_user_args(); var cfg := {"mode": mode, "seed": randi() % 100000, "traffic": Prefs.CROWD[Prefs.d.traffic], "level": Prefs.d.level, "damage": Prefs.d.damage, "radar": Prefs.d.radar, "sky": Prefs.d.sky, "auto": auto, "from": float(da[da.find("--from") + 1]) if da.has("--from") else Race.START, "fps": Prefs.d.fps or auto}; var bots := []; var ids := Garage.SPECS.keys(); ids.shuffle(); var names := ["حودة", "كيمو", "الأسطى عبده", "بوجي", "زيزو", "شيكا", "تامر", "ميدو"]; names.shuffle(); var top: int = Garage.SPECS[Prefs.d.car].price
 	ids.sort_custom(func(a, b): return absi(Garage.SPECS[a].price - top) < absi(Garage.SPECS[b].price - top))
-	for i in Prefs.d.rivals: bots.append({"name": names[i], "car": ids[i % 5], "paint": randi() % Garage.PAINTS.size(), "human": false, "mate": true})
+	for i in Prefs.d.rivals: bots.append({"name": names[i], "car": ids[i % 5], "paint": randi() % Garage.PAINTS.size(), "trim": {"rim": randi() % 7 if i % 2 else 0, "art": randi() % 6 if i % 3 == 0 else 0, "low": i % 2, "horn": i % 5}, "human": false, "mate": true})
 	if Prefs.d.kind in [1, 2]: cfg["cup"] = {"of": [3, 5][Prefs.d.kind - 1], "at": 1, "pts": {}}
 	if Prefs.d.kind == 3:
 		cfg["chase"] = true
 		for i in [2, 3, 4][Prefs.d.level]: bots.append({"name": "شرطة %d" % (i + 1), "car": ["corolla22", "logan", "lancermid", "tucson"][i], "paint": 1, "human": false, "mate": false, "cop": true, "look": "cop"})
 	if mode == "net": net.begin(cfg, bots); return
 	if Prefs.d.kind == 4 and mode == "solo": cfg["fare"] = true; _launch(cfg, [{"name": Prefs.d.name, "car": "hiace", "paint": 1, "human": true, "mate": false, "look": Prefs.d.look}]); return
-	var list := [{"name": Prefs.d.name, "car": Prefs.d.car, "paint": Prefs.d.paint, "human": true, "mate": Prefs.d.mate and mode == "solo", "look": Prefs.d.look}]
+	var list := [{"name": Prefs.d.name, "car": Prefs.d.car, "paint": Prefs.d.paint, "trim": Prefs.trim(Prefs.d.car), "human": true, "mate": Prefs.d.mate and mode == "solo", "look": Prefs.d.look}]
 	if list[0].mate or mode == "crew": list[0]["mate_look"] = Prefs.d.mate_look
-	if mode == "split": list[0].name = "لاعب 1"; list[0].mate = Prefs.d.mate; list.append({"name": "لاعب 2", "car": Prefs.d.car2, "paint": Prefs.d.paint2, "human": true, "mate": Prefs.d.mate})
+	if mode == "split": list[0].name = "لاعب 1"; list[0].mate = Prefs.d.mate; list.append({"name": "لاعب 2", "car": Prefs.d.car2, "paint": Prefs.d.paint2, "trim": Prefs.trim(Prefs.d.car2), "human": true, "mate": Prefs.d.mate})
 	_launch(cfg, list + bots)
 func _launch(cfg: Dictionary, list: Array) -> void:
 	if list.is_empty(): _end_race(); lobby = true; _lobby(); return

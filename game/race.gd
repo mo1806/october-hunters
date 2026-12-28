@@ -30,7 +30,7 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	tough = not cfg.get("damage", true); Npc.tough = tough; add_child(items); items.race = self; items.setup(rng.randi(), not cfg.get("fare", false)); var me := 0; var cops := 0
 	for i in list.size():
 		var q: Dictionary = list[i]; var r := Racer.new(); racers.append(r); r.name = q.name; r.human = q.human; r.peer = q.get("peer", 1); r.local = net == null or (r.peer == net.id if r.human else net.host); r.bot_mate = q.get("mate", false); r.info = q; r.cop = q.get("cop", false); var looks := Person.LOOKS; var mine: String = q.get("look", looks[(i * 2 + cfg.get("seed", 1)) % 5]); var his: String = q.get("mate_look", looks[(i * 2 + 1 + cfg.get("seed", 1)) % 5]) if r.bot_mate or q.has("mate_look") else ""
-		var c := Car.make(q.car, Garage.PAINTS[q.paint], 0.12 if r.human else 0.3); c.name = "racer%d" % i; c.tough = tough; c.easy = r.human and Prefs.d.handling == 0 and not cfg.get("auto", false); r.car = c; add_child(c); c.crew(mine if looks.has(mine) else looks[0], his if looks.has(his) or his == "" else looks[1]); c.remote = not r.local; r.off = lane.lane_off(1 + i % 2) if list.size() > 1 else -1.8; r.s = cfg.get("from", START) - (i / 2) * 7.5 - (i % 2) * 3.0; r.place = i + 1
+		var c := Car.make(q.car, Garage.PAINTS[q.paint], 0.12 if r.human else 0.3); c.name = "racer%d" % i; c.tough = tough; c.easy = r.human and Prefs.d.handling == 0 and not cfg.get("auto", false); r.car = c; add_child(c); c.suit(Garage.trim(q.get("trim"))); c.crew(mine if looks.has(mine) else looks[0], his if looks.has(his) or his == "" else looks[1]); c.remote = not r.local; r.off = lane.lane_off(1 + i % 2) if list.size() > 1 else -1.8; r.s = cfg.get("from", START) - (i / 2) * 7.5 - (i % 2) * 3.0; r.place = i + 1
 		if r.cop: r.s = cfg.get("from", START) - 78.0 - 9.0 * cops; r.off = lane.lane_off(cops % 4); cops += 1
 		c.put(lane.frame(r.s, r.off)); c.position.y = 0.12; c.crashed.connect(_crash.bind(r)); traffic.racers.append(c); traffic.place[c] = [r.s, r.off]
 		if r.human: traffic.humans.append(c)
@@ -304,8 +304,10 @@ func reset(r: Racer) -> void:
 	var c := r.car; c.put(lane.frame(clampf(r.s, 20, 5880), best), 9.0); c.position.y = 0.16; c.collision_mask = 1; c.collision_layer = 0; ghost[r] = 1.5
 	if guard > 0: r.fx["shield"] = guard
 	if c.health < 0.7: c.repair(); c.health = 0.75
+func honk(r: Racer) -> void: snd("horn_bus" if fare else Garage.HORNS[Garage.trim(r.info.get("trim")).horn], null, r.car.global_position + r.car.global_basis.z * -2)
 func horn(r: Racer) -> void:
-	snd("horn", null, r.car.global_position + r.car.global_basis.z * -2)
+	honk(r)
+	if net: net.stain(racers.find(r), "horn", 0.0)
 	for n in traffic.cars:   # some drivers do move over
 		if n.live and not n.loose and n.stream == 0 and n.lane > 0 and n.s > r.s and n.s < r.s + 35 and absf(n.off - r.off) < 2 and n.move_t >= 1 and n.blink == 0 and randf() < 0.5: n.signal_to(-1, 0.7)
 func say(r: Racer, t: String, c: Color, long := 1.6) -> void:
