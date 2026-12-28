@@ -88,6 +88,10 @@ func setup(kind_: String, paint: Color, i: int) -> void:
 	for a: PackedVector3Array in [low, top]:
 		if a.size() < 8: continue
 		var sh := ConvexPolygonShape3D.new(); sh.points = a; sh.margin = 0.02; var cs := CollisionShape3D.new(); cs.shape = sh; add_child(cs)
+	for m in body.get_children():
+		if m is MeshInstance3D and m.name == "Body":
+			for k in m.mesh.get_surface_count():
+				if m.get_surface_override_material(k) is ShaderMaterial: know(m.get_surface_override_material(k))
 	red = tail_lamps(size); add_child(red); red.visible = false; amber = side_lamps(size)
 	for m in amber: add_child(m)
 	body_entered.connect(func(o):
@@ -163,8 +167,18 @@ func knock(dv: Vector3, at: Vector3) -> void:   # dv = change of this car's spee
 		loose = true; loose_t = 0.0; _rail(false); linear_velocity = -global_basis.z * v
 	loose_t = 0.0; linear_velocity += dv + Vector3.UP * minf(0.6, dv.length() * 0.05); var arm := at - global_position; arm.y = clampf(arm.y, -0.1, 0.35); var twist := global_basis.inverse() * arm.cross(dv); angular_velocity += global_basis * Vector3(clampf(twist.x * 0.05, -0.5, 0.5), clampf(twist.y * 0.42, -4.5, 4.5), clampf(twist.z * 0.10, -1.2, 1.2))   # mostly spins, rolls only when hit hard from the side
 	angular_velocity = angular_velocity.limit_length(5.5); red.visible = (global_basis.inverse() * dv).z > -2.0; dent(at, dv)
-	if dv.length() > 5.5 and not smoke and size.y < 3.5 and not tough: smoke = Fx.engine_smoke(); smoke.position = Vector3(0, 0.95, -size.z * 0.33); add_child(smoke)
+	if dv.length() > 5.5 and not smoke and size.y < 3.5 and not tough: smoke = Fx.steam(get_parent().get_parent(), self, Vector3(0, 0.95, -size.z * 0.33))
 	if smoke and dv.length() > 5.5: smoke.emitting = true
+static var knobs := {}            # shader -> its parameter names
+static func know(m: ShaderMaterial) -> void:   # asking for the names waits for the drawing thread (10 to 20 ms), so it is done before the race
+	if m.shader and not knobs.has(m.shader): knobs[m.shader] = m.shader.get_shader_uniform_list().map(func(q): return q.name)
+static func twin(a: ShaderMaterial) -> ShaderMaterial:   # duplicate() asks every time
+	know(a); var m := ShaderMaterial.new(); m.shader = a.shader; m.render_priority = a.render_priority; m.next_pass = a.next_pass
+	for k in knobs[a.shader]:
+		var v: Variant = a.get_shader_parameter(k)
+		if v != null: m.set_shader_parameter(k, v)
+	for k in a.get_meta_list(): m.set_meta(k, a.get_meta(k))
+	return m
 func dent(at: Vector3, dv: Vector3) -> void:
 	if tough: return
 	if mats.is_empty():   # from now on it needs materials of its own
@@ -174,7 +188,7 @@ func dent(at: Vector3, dv: Vector3) -> void:
 			for k in m.mesh.get_surface_count():
 				var a := m.get_surface_override_material(k) as ShaderMaterial
 				if not a: continue
-				if not mine.has(a): mine[a] = a.duplicate(); mats.append(mine[a])
+				if not mine.has(a): mine[a] = twin(a); mats.append(mine[a])
 				m.set_surface_override_material(k, mine[a])
 	var n := dv.length(); var into := global_basis.inverse() * dv; dents.append([Car.skin(to_local(at), into, size), clampf(0.4 + n * 0.07, 0.4, 1.3), global_basis.inverse() * dv.normalized() * clampf(n * 0.045, 0.03, 0.50), clampf(n * 0.12, 0.1, 1.0)])
 	if dents.size() > 10: dents.pop_front()

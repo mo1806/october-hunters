@@ -68,7 +68,7 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 		for r in shown:
 			if not r.brain: continue
 			r.brain.queue_free(); var b := Rival.new(); b.race = self; b.r = r; r.brain = b; add_child(b)
-	_views(shown)
+	_stock(); _views(shown)
 	for r in racers:
 		var v := Voice.new(); v.car = r.car; v.mine = shown.has(r); r.car.add_child(v); voices[r] = v; _dress(r)
 	if shown.size() and not cfg.get("roam",false): film = Replay.new(); add_child(film); film.begin(self, racers.find(shown[0])); film.set_process(false)
@@ -346,14 +346,24 @@ func stain_screen(r: Racer, kind: String) -> void:
 func tripped(r: Racer, kind: String, way: float) -> void:   # sound and, for the other computers, the look of it
 	snd({"oil": "skid", "nails": "burst", "water": "wave", "smoke": "choke", "melon": "crash1"}[kind], null, r.car.global_position + Vector3.UP * 0.5, 1.6)
 	if net and r.local: net.stain(racers.find(r), kind, way)
+var flat_: Array[AudioStreamPlayer] = []     # players made once, used in turn
+var deep: Array[AudioStreamPlayer3D] = []
+var flat_i := 0
+var deep_i := 0
+func _stock() -> void:   # everything a crash needs, before the race
+	for i in 8: var p := AudioStreamPlayer.new(); add_child(p); flat_.append(p)
+	for i in 20: var p := AudioStreamPlayer3D.new(); p.unit_size = 12; p.max_distance = 260; p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(p); deep.append(p)
+	for n in ["crash0", "crash1", "crash2", "near", "whoosh", "horn", "horn_small", "horn_bus", "pick", "throw", "splat"]: sounds.append(Voice.sound(n))
+	Fx.stock(self)
+var sounds := []                # keeps them in memory
 func snd(n: String, r: Racer = null, at := Vector3.INF, loud := 1.0) -> void:
 	if r and not huds.has(r) and at == Vector3.INF: return
 	var s := Voice.sound(n)
 	if not s: return
 	if at == Vector3.INF:
-		var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = linear_to_db(loud * 0.7); add_child(p); p.play(); p.finished.connect(p.queue_free)
+		var p: AudioStreamPlayer = flat_[flat_i]; flat_i = (flat_i + 1) % flat_.size(); p.stream = s; p.volume_db = linear_to_db(loud * 0.7); p.play()
 	else:
-		var p := AudioStreamPlayer3D.new(); p.stream = s; p.volume_db = linear_to_db(loud); p.unit_size = 12; p.max_distance = 260; p.pitch_scale = randf_range(0.92, 1.08); add_child(p); p.global_position = at; p.play(); p.finished.connect(p.queue_free)
+		var p: AudioStreamPlayer3D = deep[deep_i]; deep_i = (deep_i + 1) % deep.size(); p.stream = s; p.volume_db = linear_to_db(loud); p.pitch_scale = randf_range(0.92, 1.08); p.global_position = at; p.play()
 func net_item(r: Racer) -> void:
 	if net: net.item(racers.find(r), r.item, r.left)
 func net_throw(r: Racer, k: String, from: Vector3, v: Vector3) -> void:

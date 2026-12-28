@@ -52,10 +52,38 @@ static func spray(col: Color, n: int, life: float, size: float, fast: float) -> 
 	var p := bits(col, n, life, Vector3(size, size, size) * 0.7, fast); p.process_material.initial_velocity_min = fast * 0.45; return p
 static func sparks() -> GPUParticles3D:
 	var p := bits(Color(1.0, 0.62, 0.25), 90, 0.5, Vector3(0.012, 0.15, 0.012), 8.0, 9.0); p.process_material.direction = Vector3(0, 0.35, 1); p.process_material.spread = 28; return p
+# Crashes happen many times a minute, and making particles, materials and players in the middle of a frame held the picture for 10 to 30 ms.
+# So a race makes them all before it starts and uses them again and again, oldest first.
+static var shelf := {}            # kind -> [owner, nodes, next]
+static func stock(par: Node) -> void:
+	shelf.clear()
+	_put(par, "spark", 12, func(): return bits(Color(1.0, 0.62, 0.25), 90, 0.55, Vector3(0.012, 0.16, 0.012), 10.0, 9.0))
+	_put(par, "glass", 6, func(): return bits(Color(0.75, 0.85, 0.88), 90, 1.3, Vector3(0.035, 0.006, 0.03), 6.0))
+	_put(par, "plastic", 6, func(): return bits(Color(0.05, 0.05, 0.055), 14, 1.5, Vector3(0.14, 0.03, 0.09), 5.5))
+	_put(par, "dirt", 6, func(): return _burst(Color(0.6, 0.55, 0.48), 12, 1.2, 0.6, 2.8, 0.35))
+	_put(par, "steam", 10, func(): return engine_smoke())
+static func _put(par: Node, kind: String, n: int, make: Callable) -> void:
+	var a := []
+	for i in n:
+		var p: GPUParticles3D = make.call()
+		if i and kind != "steam": p.draw_pass_1 = a[0].draw_pass_1
+		p.emitting = false; p.one_shot = kind != "steam"; p.explosiveness = 0.95 if kind != "steam" else 0.0; p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF if kind != "steam" else Node.PHYSICS_INTERPOLATION_MODE_INHERIT; par.add_child(p); a.append(p)
+	shelf[kind] = [par, a, 0]
+static func _use(par: Node, kind: String, at: Vector3, share: float, fast: float) -> bool:
+	var q: Array = shelf.get(kind, [])
+	if q.is_empty() or not is_instance_valid(q[0]) or q[0] != par: return false
+	var p: GPUParticles3D = q[1][q[2]]; q[2] = (q[2] + 1) % q[1].size(); p.global_position = at; p.amount_ratio = share; var m: ParticleProcessMaterial = p.process_material
+	if fast > 0: m.initial_velocity_min = fast * 0.3; m.initial_velocity_max = fast
+	p.restart(); return true
+static func steam(par: Node, onto: Node, at: Vector3) -> GPUParticles3D:   # a wreck keeps its own from then on
+	var q: Array = shelf.get("steam", []); var p: GPUParticles3D
+	if q.size() and is_instance_valid(q[0]) and q[0] == par and q[1].size(): p = q[1].pop_back(); par.remove_child(p)
+	else: p = engine_smoke()
+	p.position = at; onto.add_child(p); return p
 static func crash(par: Node, at: Vector3, strength: float) -> void:
-	once(par, at, bits(Color(1.0, 0.62, 0.25), int(clampf(strength * 8, 10, 90)), 0.55, Vector3(0.012, 0.16, 0.012), 5 + strength, 9.0), 1.0)
+	if not _use(par, "spark", at, clampf(strength * 8, 10, 90) / 90.0, 5 + strength): once(par, at, bits(Color(1.0, 0.62, 0.25), int(clampf(strength * 8, 10, 90)), 0.55, Vector3(0.012, 0.16, 0.012), 5 + strength, 9.0), 1.0)
 	if strength > 3.0:
-		once(par, at + Vector3.UP * 0.4, bits(Color(0.75, 0.85, 0.88), int(clampf(strength * 7, 10, 90)), 1.3, Vector3(0.035, 0.006, 0.03), 3 + strength * 0.5), 1.6); once(par, at + Vector3.UP * 0.3, bits(Color(0.05, 0.05, 0.055), 14, 1.5, Vector3(0.14, 0.03, 0.09), 3 + strength * 0.4), 1.8); once(par, at, _burst(Color(0.6, 0.55, 0.48), 12, 1.2, 0.6, 2.8, 0.35), 1.6)
+		_use(par, "glass", at + Vector3.UP * 0.4, clampf(strength * 7, 10, 90) / 90.0, 3 + strength * 0.5); _use(par, "plastic", at + Vector3.UP * 0.3, 1.0, 3 + strength * 0.4); _use(par, "dirt", at, 1.0, 0.0)
 static func _burst(c: Color, n: int, l: float, a: float, b: float, al: float) -> GPUParticles3D: return cloud(c, n, l, a, b, al)
 static func splash(par: Node, at: Vector3, col: Color, size := 0.05) -> void:
 	once(par, at, bits(col, 40, 0.8, Vector3(size, size, size), 5.0), 1.2)

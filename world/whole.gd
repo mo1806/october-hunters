@@ -128,10 +128,12 @@ func _step(quick: bool) -> void:
 		if adding.is_empty(): making.link(); pieces[making.number] = making; Weather.greet(making); making = null; _start()
 	if going.size():
 		var t := Time.get_ticks_usec()
-		while going.size() and Time.get_ticks_usec() - t < 700:
+		while going.size() and Time.get_ticks_usec() - t < 300:
 			var g: Node = going[0]
 			if g.get_child_count(): g.get_child(-1).free()
-			else: g.queue_free(); going.pop_front()
+			else:   # its lists (12 MB) go away on another thread
+				var junk := [g.get("W"), g.get("P")]; g.set("W", {}); g.set("P", {}); going.pop_front(); g.queue_free(); WorkerThreadPool.add_task(_drop.bind(junk)); break
+static func _drop(junk: Array) -> void: junk.clear()
 var showcase:=false
 var beat := 0
 func _process(_d: float) -> void:

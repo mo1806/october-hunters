@@ -119,7 +119,8 @@ func _fuel() -> void:
 		b(paint("#e8e8e6"), x * W * 0.26, 0, -7, 0.6, 5.2, 0.6)
 		for z in [-4.0, -10.0]: b(r, x * W * 0.26, 0.1, z, 1.1, 1.9, 0.7); b(paint("#20242a"), x * W * 0.26, 1.3, z, 1.14, 0.5, 0.5); b(floor_(), x * W * 0.26, 0.1, z, 2.6, 0.18, 1.5)
 	b(glass(), 0, 0.1, -p.d + 4, W * 0.56, 3.4, 7); b(c, 0, 3.4, -p.d + 4.2, W * 0.58, 1.2, 8); b(r, 0, 3.3, -p.d + 8.25, W * 0.58, 0.2, 0.1)
-	word(p.sign, -W * 0.24, 5.68, 0.14, 8, 1.1); word("On the Run", 0, 4.0, -p.d + 8.3, 12, 1.1, "#d01020"); totem(W * 0.5 - 1.0, 9.0)
+	word(p.sign, -W * 0.24, 5.68, 0.14, W * 0.2, 1.1); totem(W * 0.5 - 1.0, 9.0)
+	if "Mobil" in p.sign: word("On the Run", 0, 4.0, -p.d + 8.3, 12, 1.1, "#d01020")
 func _shop() -> void:   # supermarket or big store: panelled box, glazed entrance, one long board
 	var W: float = p.w; var d: float = p.d; var h: float = p.h; base(9); var m := own("panel" + p.alt, func(): return Build.shader("res://shaders/panels.gdshader", {"a": Color(p.alt) * 0.9, "b": Color(p.alt) * 0.72, "tile": Vector2(1.5, 1.1), "share": 0.3, "noise": w.noise}))
 	b(m, 0, 0, -d * 0.5, W, h, d); b(paint("#77797c"), 0, h, -d * 0.5, W + 0.3, 0.35, d + 0.3)

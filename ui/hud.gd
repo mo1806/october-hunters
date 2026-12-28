@@ -27,6 +27,26 @@ func stain(kind: String) -> void:
 	if not goo: goo = ColorRect.new(); goo.show_behind_parent = true; goo.mouse_filter = MOUSE_FILTER_IGNORE; goo.set_anchors_preset(PRESET_FULL_RECT); var n := ShaderMaterial.new(); n.shader = preload("res://shaders/goo.gdshader"); goo.material = n; add_child(goo)
 	var g: Array = GOO[kind]; var m: ShaderMaterial = goo.material; m.set_shader_parameter("tint", g[0]); m.set_shader_parameter("thick", g[1]); m.set_shader_parameter("shine", g[2]); m.set_shader_parameter("seed", randf()); goo_t = 0.0; _cover(0.0)
 	for i in 5: spots.append([Vector2(randf_range(0.12, 0.88), randf_range(0.08, 0.75)), randf_range(0.28, 0.62), {"egg": Color(0.95, 0.72, 0.16), "flour": Color(0.93, 0.91, 0.87)}.get(kind, Color(0.62, 0.04, 0.02)), 3.4 + randf(), kind == "egg"])
+# ---------- letters ----------
+# The first time a letter is drawn at some size it has to be made (a whole new line cost 27 ms). So all of them are drawn once, unseen, before the start.
+var to_ink := []
+var inked := false
+func _ink(k: float) -> void:
+	if not inked:
+		inked = true; var a := {}
+		for q in Places.names():
+			if absf(q[0] - r.s) < 40000.0: a[q[2]] = true
+		for s in a: to_ink.append([s, 28, false])
+		for s in ["غرزة على الشعرة  ×0123456789   +", "الغرزة اتكسرت", "الرادار صوّرك  %d كم/س", "النقل غطّى عليك من الرادار", "وصلت! المركز", "اتمسكت!", "مش وإنت محاصر", "طلبت التبديل. مستني الموافقة", "صاحبك عايز يبدّل مكانك. دوس T للموافقة"]: to_ink.append([s, 44, true])
+		for s in ["الكاوتش نايم", "زيت", "العربية عايمة", "الموتور بيقطّع", "اتزقيت"]: to_ink.append([s, 34, true])
+		for q: Racer in race.racers: to_ink.append(["▼ %s  0123456789 م" % q.name, 26, true])
+		for s in Items.ALL.values(): to_ink.append([s.title + "  ×0123456789", 42, true])
+		to_ink.append_array([["غرز ×0123456789", 54, true], ["ارجع! الاتجاه غلط", 64, true], ["ارجع للطريق", 64, true], ["123", 150, true], ["0123456789", 78, true], ["R0123456789", 38, true], ["0123456", 118, true]])
+	var t0 := Time.get_ticks_usec()
+	while to_ink.size() and Time.get_ticks_usec() - t0 < 4000:
+		var q: Array = to_ink.pop_back(); var clear := Color(1, 1, 1, 0.004); var z := int(q[1] * k)
+		if q[2]: draw_string_outline(font, Vector2(0, 60), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, z, maxi(3, z / 7), Color(0, 0, 0, 0.004))
+		draw_string(font, Vector2(0, 60), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, z, clear)
 # ---------- the name of a landmark, on the side it stands ----------
 static var spots_on_road: Array = []
 var chips: Array = []           # [name, side, seconds left]
@@ -198,6 +218,7 @@ func _draw() -> void:
 	if near: t("▼ %s  %d م" % [near.name, ng], Vector2(W / 2 + clampf((r.off - near.off) * 70 * k, -W * 0.25, W * 0.25) - 150 * k, H - 40 * k), int(26 * k), Color(1, 0.5, 0.4), HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 	for e in r.fx: t({"flat": "الكاوتش نايم", "oil": "زيت", "wet": "العربية عايمة", "cough": "الموتور بيقطّع", "shove": "اتزقيت"}.get(e, ""), Vector2(0, H * 0.80), int(34 * k), Color(1, 0.4, 0.25), HORIZONTAL_ALIGNMENT_CENTER, W)
 	_draw_landmarks(W, H, k); _lesson(W, H, k)
+	if race.state in ["count", "wait"]: _ink(k)
 	if race.state == "count" and r.brain is Driver and Prefs.d.tips < 2 and not Prefs.phone_like(): _strip(W, H, k)
 	if race.state == "count":
 		var n := ceili(race.count); t(str(n) if n <= 3 else "استعد", Vector2(0, H * 0.55), int((230 if n <= 3 else 120) * k), Color(1, 0.8, 0.25), HORIZONTAL_ALIGNMENT_CENTER, W)

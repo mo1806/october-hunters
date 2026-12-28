@@ -42,6 +42,7 @@ P=[
 (3030,-150,'gate','كليوباترا سكوير','Cleopatra Square\nكليوباترا سكوير','#7a5a2c',Wh,'#dcc8a0'),
 (3160,-48,'shop','بي تك','B.TECH','#f36f21',Wh,'#1f3b7a'),
 (3230,140,'food','ستاربكس جالريا','STARBUCKS','#00623b',Wh,'#3b2a20'),
+(3331.3,-42,'fuel','تشيل أوت','CHILLOUT\nتشيل أوت','#1f2a36','#f6b21b','#e2571e'),   # by hand in places.json: 21 x 24 m at -30, between its real service roads
 (3388,-54,'mac','ماكدونالدز',"McDonald's",'#b5121b',Wh,'#ffc20e'),
 (3432,200,'gate','الأكاديمية الوطنية للتدريب','الأكاديمية الوطنية للتدريب\nNational Training Academy','#14305c','#e8c766','#e4ddca'),
 (3523,-47,'food','سكند كب','Second Cup','#8c1d2c',Wh,'#2a1c16'),
