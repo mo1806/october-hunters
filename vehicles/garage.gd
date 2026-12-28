@@ -19,10 +19,10 @@ const SPECS := {
 	"fortuner": {"roof": 1.1, "title": "تويوتا فورتشنر", "mass": 2130.0, "torque": 420.0, "redline": 5800.0, "gears": [4.15, 2.40, 1.58, 1.17, 0.88, 0.70], "final": 3.7, "drive": "awd", "split": 0.45, "lsd": 0.05, "mu": 1.05, "brake": 10.0, "front": 0.54, "cg": 0.68, "cda": 1.1, "hz": 1.5, "sound": "four", "price": 3},
 	"duster": {"roof": 1.05, "title": "رينو داستر", "mass": 1290.0, "torque": 215.0, "redline": 6300.0, "gears": [4.15, 2.40, 1.58, 1.17, 0.88, 0.70], "final": 4.3, "drive": "awd", "split": 0.65, "lsd": 0.05, "mu": 1.09, "brake": 10.3, "front": 0.59, "cg": 0.58, "cda": 0.88, "hz": 1.6, "sound": "four", "price": 2},
 	"swift": {"roof": 1.12, "title": "سوزوكي سويفت", "mass": 1020.0, "torque": 180.0, "redline": 6900.0, "gears": [3.60, 1.95, 1.33, 1.00, 0.79], "final": 4.4, "drive": "fwd", "mu": 1.14, "brake": 10.7, "front": 0.61, "cg": 0.51, "cda": 0.66, "hz": 1.75, "sound": "four", "price": 2},
-	"aveo": {"title": "شيفروليه أفيو", "mass": 1080.0, "torque": 180.0, "redline": 6400.0, "gears": [3.60, 1.95, 1.33, 1.00, 0.79], "final": 4.4, "drive": "fwd", "mu": 1.08, "brake": 10.2, "front": 0.61, "cg": 0.52, "cda": 0.68, "hz": 1.6, "sound": "four", "price": 1},
+	"aveo": {"title": "شيفروليه أفيو", "mass": 1080.0, "torque": 158.0, "redline": 6400.0, "gears": [3.60, 1.95, 1.33, 1.00, 0.79], "final": 4.4, "drive": "fwd", "mu": 1.08, "brake": 10.2, "front": 0.61, "cg": 0.52, "cda": 0.68, "hz": 1.6, "sound": "four", "price": 1},
 	"logan": {"roof": 1.24, "title": "رينو لوجان", "mass": 1040.0, "torque": 188.0, "redline": 6400.0, "gears": [3.73, 2.05, 1.39, 1.03, 0.80], "final": 4.5, "drive": "fwd", "mu": 1.10, "brake": 10.4, "front": 0.61, "cg": 0.52, "cda": 0.76, "hz": 1.6, "sound": "four", "price": 2},
 	"nexia": {"title": "دايو نيكسيا", "mass": 1010.0, "torque": 192.0, "redline": 6500.0, "gears": [3.55, 1.95, 1.28, 0.97, 0.76], "final": 4.4, "drive": "fwd", "mu": 1.10, "brake": 10.2, "front": 0.62, "cg": 0.50, "cda": 0.66, "hz": 1.6, "sound": "four", "price": 2},
-	"corolla80": {"title": "تويوتا كورولا KE80", "mass": 900.0, "torque": 170.0, "redline": 6600.0, "gears": [3.55, 1.90, 1.31, 0.97, 0.82], "final": 4.3, "drive": "fwd", "mu": 1.08, "brake": 10.0, "front": 0.60, "cg": 0.49, "cda": 0.70, "hz": 1.6, "sound": "four", "price": 1},
+	"corolla80": {"title": "تويوتا كورولا KE80", "mass": 900.0, "torque": 138.0, "redline": 6600.0, "gears": [3.55, 1.90, 1.31, 0.97, 0.82], "final": 4.3, "drive": "fwd", "mu": 1.08, "brake": 10.0, "front": 0.60, "cg": 0.49, "cda": 0.70, "hz": 1.6, "sound": "four", "price": 1},
 	"lada2107b": {"title": "لادا 2107", "mass": 1030.0, "torque": 178.0, "redline": 6300.0, "gears": [3.67, 2.10, 1.36, 1.0, 0.82], "final": 3.9, "drive": "rwd", "lsd": 0.05, "mu": 1.05, "brake": 9.8, "front": 0.53, "cg": 0.52, "cda": 0.86, "hz": 1.5, "sound": "four", "price": 1},
 	"vaz2104": {"title": "لادا 2104 ستيشن", "mass": 1060.0, "torque": 178.0, "redline": 6300.0, "gears": [3.67, 2.10, 1.36, 1.0, 0.82], "final": 4.1, "drive": "rwd", "lsd": 0.05, "mu": 1.05, "brake": 9.7, "front": 0.50, "cg": 0.54, "cda": 0.88, "hz": 1.5, "sound": "four", "price": 1},
 }
@@ -61,3 +61,6 @@ const TRAFFIC := {
 	"garbage": {"mass": 11000.0, "w": 1, "v": 14.0, "paints": [Color.WHITE]},
 	"ambulance": {"mass": 4200.0, "w": 1, "v": 25.0, "paints": [Color.WHITE]},
 }
+static func powers(id: String) -> Array:   # speed, pull, grip, brakes: 0..1
+	var s: Dictionary = SPECS[id]; var top: float = s.redline / 60 * TAU * 0.31 / (s.gears[-1] * s.final) * 3.6; var drag := pow(s.torque * s.redline / 9549.0 * 1000 * 0.62 / (0.6 * s.get("cda", 0.68)), 0.333) * 3.6
+	return [clampf(minf(top, drag) / 285.0, 0.05, 1), clampf(s.torque / s.mass * 3.4, 0.05, 1), clampf((s.mu - 0.75) / 0.6, 0.05, 1), clampf((s.brake - 7) / 5.5, 0.05, 1)]

@@ -205,8 +205,14 @@ func _menu() -> void:
 	if FileAccess.file_exists("res://ui/intro.gd"): _btn(h, "الإنترو", _intro)
 	if not OS.has_feature("mobile"): _btn(h, "خروج", func(): get_tree().quit())
 	var w := VBoxContainer.new(); w.layout_direction = Control.LAYOUT_DIRECTION_LTR; _put(w, -64, 60, 560)
-	for q in [[Prefs.d.name, 32], [Garage.SPECS[Prefs.d.car].title, 25]]: var l := _text(w, q[0], q[1], PALE); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5)); l.add_theme_constant_override("outline_size", int(6 * _k()))
+	for q in [[Prefs.d.name, 32], [Garage.SPECS[Prefs.d.car].title, 25], [_n(Wallet.coins) + " كوينز", 28]]: var l := _text(w, q[0], q[1], PALE); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5)); l.add_theme_constant_override("outline_size", int(6 * _k()))
 	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["F11", "ملء الشاشة"]])
+func _n(x: int) -> String:   # 12500 -> 12,500
+	var s := str(absi(x)); var o := ""
+	while s.length() > 3: o = "," + s.right(3) + o; s = s.left(-3)
+	return ("-" if x < 0 else "") + s + o
+func _coins() -> void:
+	var l := _text(page, _n(Wallet.coins) + " كوينز", 28, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW, 10)); _put(l, -260, 52, 260, 58)
 func _intro() -> void: pass
 func _friends() -> void:
 	_page(0.0, "friends"); _preview(); _head("العب مع صحابك", _menu); var v := _box(64, 170, 660, true); v.add_theme_constant_override("separation", int(14 * _k()))
@@ -214,31 +220,29 @@ func _friends() -> void:
 	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _ready_to(mode: String) -> void:   # the rules, then go
 	who = 0; _page(0.0, "solo"); _preview(); _head({"solo": "العب لوحدك", "split": "شاشة مقسومة", "crew": "سواق وراكب"}[mode], _menu if mode == "solo" else _friends); var v := _box(64, 140, 820); _rules(v, true, mode != "crew")
-	var w := _box(64, 610 if mode != "crew" else 550, 820, true); w.add_theme_constant_override("separation", int(12 * _k()))
+	var w := _box(64, 680 if mode != "crew" else 610, 820, true); w.add_theme_constant_override("separation", int(12 * _k()))
 	if mode == "split":
 		for i in 2: _btn(w, "لاعب %d: %s" % [i + 1, Garage.SPECS[Prefs.d["car" if i == 0 else "car2"]].title], func(): who = i; _garage(func(): _ready_to(mode)))
 	_go_btn(w, "ابدأ السباق", func(): _go(mode)); _hints([["← →", "غيّر"], ["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _rules(v: Node, first := false, mate := true) -> void:
 	_row(v, "المنافسين", range(8), Prefs.d.rivals, func(i): Prefs.d.rivals = i, first, v is GridContainer); _row(v, "مستواهم", ["سهل", "متوسط", "صعب"], Prefs.d.level, func(i): Prefs.d.level = i); _row(v, "الزحمة", ["خفيفة", "عادية", "ساعة ذروة"], Prefs.d.traffic, func(i): Prefs.d.traffic = i)
+	if not v is GridContainer: _row(v, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i)
 	_yes(v, "تكسير العربيات", "damage", ["شغال", "مقفول"]); _yes(v, "رادارات السرعة", "radar", ["شغالة", "مقفولة"])
 	if mate: _yes(v, "راكب كمبيوتر بيرمي معاك", "mate", ["أيوه", "لأ"], func(): _preview())
 # ---------- garage ----------
-static func powers(id: String) -> Array:   # speed, pull, grip, brakes: 0..1
-	var s: Dictionary = Garage.SPECS[id]; var top: float = s.redline / 60 * TAU * 0.31 / (s.gears[-1] * s.final) * 3.6; var drag := pow(s.torque * s.redline / 9549.0 * 1000 * 0.62 / (0.6 * s.get("cda", 0.68)), 0.333) * 3.6
-	return [clampf(minf(top, drag) / 285.0, 0.05, 1), clampf(s.torque / s.mass * 3.4, 0.05, 1), clampf((s.mu - 0.75) / 0.6, 0.05, 1), clampf((s.brake - 7) / 5.5, 0.05, 1)]
 class Bar extends Control:
 	var a := 0.0; var b := 0.0; var shown := 0.0
 	func _process(d: float) -> void: shown = lerpf(shown, a, 1.0 - exp(-d * 10)); queue_redraw()
 	func _draw() -> void:   # fills from the right; the difference to the car you have is green or red
 		var W := size.x; var y := size.y * 0.36; var h := size.y * 0.28; draw_rect(Rect2(0, y, W, h), Color(1, 1, 1, 0.13)); var lo := minf(shown, b); var hi := maxf(shown, b); draw_rect(Rect2(W * (1 - lo), y, W * lo, h), PALE); draw_rect(Rect2(W * (1 - hi), y, W * (hi - lo), h), Color("35c46a") if shown > b else Color("d3202a"))
 func _garage(back: Callable) -> void:
-	_page(0.0, "garage"); var ids := Garage.SPECS.keys(); var key := "car" if who == 0 else "car2"; var pk := "paint" if who == 0 else "paint2"; var mine: String = Prefs.d[key]; var view := [mine]
+	_page(0.0, "garage"); var ids := Wallet.ranked(); var key := "car" if who == 0 else "car2"; var pk := "paint" if who == 0 else "paint2"; var mine: String = Prefs.d[key]; var view := [mine]; var ask := [""]
 	var leave := func() -> void: _preview(); back.call()
 	_head("الجراج" if who == 0 else "جراج لاعب 2", leave); _preview(); var v := _box(64, 130, 660); var title := _text(v, "", 34, PALE, false, true); var sub := _text(v, "", 22, SOFT); var bars := []; var nums := []
 	for t in ["السرعة", "التسارع", "الثبات", "الفرامل"]:
 		var h := HBoxContainer.new(); h.custom_minimum_size.y = 46 * _k(); v.add_child(h); _text(h, t, 26); var b := Bar.new(); b.custom_minimum_size = Vector2(290, 46) * _k(); h.add_child(b); bars.append(b); var n := _text(h, "", 24, PALE, true); n.custom_minimum_size.x = 60 * _k(); n.size_flags_horizontal = Control.SIZE_SHRINK_END; n.text_direction = Control.TEXT_DIRECTION_LTR; nums.append(n)
 	var tell := func() -> void:
-		var id: String = view[0]; title.text = Garage.SPECS[id].title; sub.text = "دي عربيتك" if id == Prefs.d[key] else "مقارنة بعربيتك: " + Garage.SPECS[Prefs.d[key]].title; var a := powers(id); var b := powers(Prefs.d[key])
+		var id: String = view[0]; title.text = Garage.SPECS[id].title; sub.text = "دي عربيتك" if id == Prefs.d[key] else "بتاعتك. Enter عشان تسوقها" if Wallet.has(id) else "سعرها %s كوينز%s" % [_n(Wallet.price(id)), "، Enter تشتريها" if Wallet.coins >= Wallet.price(id) else "، ناقصك %s" % _n(Wallet.price(id) - Wallet.coins)]; var a := Garage.powers(id); var b := Garage.powers(Prefs.d[key])
 		for i in 4: bars[i].a = a[i]; bars[i].b = b[i]; var g := roundi((a[i] - b[i]) * 100); nums[i].text = "" if g == 0 else "%+d" % g; nums[i].add_theme_color_override("font_color", Color("5fe08c") if g > 0 else Color("ff7a7a"))
 	var cr := PanelContainer.new(); v.add_child(cr); cr.focus_mode = Control.FOCUS_ALL; var ch := HBoxContainer.new(); ch.add_theme_constant_override("separation", int(7 * _k())); cr.add_child(ch); var cl := _text(ch, "اللون", 27); var sw := []
 	var tint := func() -> void:
@@ -260,9 +264,16 @@ func _garage(back: Callable) -> void:
 		var im := TextureRect.new(); im.layout_direction = Control.LAYOUT_DIRECTION_LTR; im.texture = load("res://assets/ui/cars/%s.webp" % id); im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; im.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; im.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(im); im.position = Vector2(6, 4) * _k(); im.size = Vector2(232, 130) * _k()
 		var l := _text(b, (Garage.SPECS[id].title as String).replace("ميتسوبيشي ", "").replace("بي إم دبليو", "بي إم"), 21, PALE, true); l.position = Vector2(4, 134) * _k(); l.size = Vector2(236, 38) * _k(); l.clip_text = true; l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.focus_entered.connect(func(): _tick(); l.add_theme_color_override("font_color", INK); view[0] = id; tell.call(); _preview(id)); b.focus_exited.connect(func(): l.add_theme_color_override("font_color", PALE))
-		b.pressed.connect(func(): _click(); Prefs.d[key] = id; Prefs.save(); net.update(); leave.call())
+		b.pressed.connect(func():
+			_click()
+			if not Wallet.has(id):
+				if Wallet.coins < Wallet.price(id): sub.text = "محتاج %s كوينز كمان. اكسب سباقات وغرّز أكتر" % _n(Wallet.price(id) - Wallet.coins); return
+				if ask[0] != id: ask[0] = id; sub.text = "تشتريها بـ %s كوينز؟ دوس تاني عشان تأكد" % _n(Wallet.price(id)); return
+				Wallet.buy(id)
+			Prefs.d[key] = id; Prefs.save(); net.update(); leave.call())
+		if not Wallet.has(id): im.modulate = Color(0.62, 0.65, 0.70); var pl := _text(b, _n(Wallet.price(id)), 22, INK, true, true); pl.add_theme_stylebox_override("normal", _flat(YELLOW if Wallet.coins >= Wallet.price(id) else PALE.darkened(0.2), 6, 0, PALE, 8, 0)); pl.position = Vector2(8, 8) * _k(); pl.size = Vector2(96, 34) * _k(); pl.mouse_filter = Control.MOUSE_FILTER_IGNORE; pl.text_direction = Control.TEXT_DIRECTION_LTR
 		if id == mine: b.grab_focus.call_deferred()
-	tell.call(); _hints([["← →", "عربية تانية"], ["Enter", "خدها"], ["↑", "اللون واللبس"], ["Esc", "رجوع"]])
+	_coins(); tell.call(); _hints([["← →", "عربية تانية"], ["Enter", "خدها"], ["↑", "اللون واللبس"], ["Esc", "رجوع"]])
 # ---------- settings ----------
 func _settings(tab := 0) -> void:
 	_page(0.62, "set"); _head("الإعدادات", func(): Prefs.save(); _menu()); var ap := func() -> void: Prefs.apply(world, get_viewport())
@@ -278,15 +289,17 @@ func _settings(tab := 0) -> void:
 		if ups.size() > 1: _row(v, "تكبير الصورة", ups.map(func(x): return Prefs.UPS[x]), maxi(0, ups.find(Prefs.d.up)), func(i): Prefs.d.up = ups[i]; ap.call())
 		if Prefs.can_make_frames(get_viewport()): _yes(v, "توليد الإطارات", "frames", ["شغال", "مقفول"], ap)
 		if ups.size() > 1: _yes(v, "إضاءة شاملة، تقيلة", "gi", ["أيوه", "لأ"], ap)
+		_yes(v, "ثبّت على 60 إطار، يقلل الدقة وقت الزحمة", "steady")
 		_yes(v, "ملء الشاشة", "full", ["أيوه", "لأ"], ap); _yes(v, "تثبيت الإطارات (VSync)", "vsync", ["أيوه", "لأ"], ap); _yes(v, "اعرض عدد الإطارات", "fps")
 	elif tab == 1:
 		var ten := range(11).map(func(x): return "%d%%" % (x * 10))
 		_row(v, "الصوت", ten, roundi(Prefs.d.volume * 10), func(i): Prefs.d.volume = i / 10.0; Prefs.sound(), true); _row(v, "المزيكا", ten, roundi(Prefs.d.music * 10), func(i): Prefs.d.music = i / 10.0; Prefs.sound())
 	elif tab == 2:
 		var n := HBoxContainer.new(); v.add_child(n); _text(n, "   اسمك", 27); _name_field(n)
-		_row(v, "الكاميرا", Prefs.VIEWS, Prefs.d.view, func(i): Prefs.d.view = i, true); _row(v, "التعليمات وإنت سايق", ["شغالة", "مقفولة"], Prefs.d.tips - 1 if Prefs.d.tips > 0 else 0, func(i): Prefs.d.tips = i + 1; Prefs.d.learned = []); _yes(v, "اسم المكان وإنت معدّي عليه", "names")
+		_row(v, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i, true); _text(v, "أركيد: العربية تروح مكان ما توجّهها وتظبط نفسها. واقعية: زي النسخة 0.2", 22, SOFT)
+		_row(v, "الكاميرا", Prefs.VIEWS, Prefs.d.view, func(i): Prefs.d.view = i); _row(v, "التعليمات وإنت سايق", ["شغالة", "مقفولة"], Prefs.d.tips - 1 if Prefs.d.tips > 0 else 0, func(i): Prefs.d.tips = i + 1; Prefs.d.learned = []); _yes(v, "اسم المكان وإنت معدّي عليه", "names")
 	else:
-		for q in [["بنزين / فرامل", "W / S أو ↑ / ↓"], ["دركسيون", "A / D أو ← / →"], ["فرامل يد", "المسافة"], ["نيترو", "Shift"], ["ارمي قدام / ورا", "E / Q"], ["رجّعني للطريق", "R"], ["الكاميرا / بص ورا", "C / X"], ["كلاكس", "H"], ["الراكب", "الماوس: شمال قدام، يمين ورا"], ["دراع", "RT / LT، وA يد، وB نيترو، وRB / LB رمي"]]:
+		for q in [["بنزين / فرامل", "W / S أو ↑ / ↓"], ["دركسيون", "A / D أو ← / →"], ["فرامل يد", "المسافة"], ["نيترو", "Shift"], ["ارمي قدام / ورا", "E / Q"], ["رجّعني للطريق", "R"], ["الكاميرا / بص ورا", "C / X"], ["كلاكس / المراية", "H / V"], ["الراكب", "الماوس: شمال قدام، يمين ورا"], ["دراع", "RT / LT، وA يد، وB نيترو، وRB / LB رمي"]]:
 			var g := HBoxContainer.new(); g.custom_minimum_size.y = 50 * _k(); v.add_child(g); _text(g, q[0], 26); _text(g, q[1], 26, YELLOW).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_hints([["Tab", "القسم اللي بعده"], ["← →", "غيّر"], ["Esc", "رجوع"]])
 var tab_now := 0
@@ -387,6 +400,10 @@ func _results() -> void:
 	for r: Racer in a:
 		var c := GOLD if r.human and r.local else Color.WHITE
 		for t in [str(r.place), r.name, Garage.SPECS[r.info.car].title, "%d:%05.2f" % [int(r.time) / 60, fmod(r.time, 60)] if r.time < 9000 else "خرج", "×%d" % r.best if r.best > 0 else "-", str(r.score) if r.human else "-"]: _text(g, t, 25, c)
+	if me and me.time < 9000 and not last.cfg.get("auto", false):
+		var pay := Wallet.pay(me.place, a.size(), last.cfg.get("level", 1), me.score, me.fines); var sum := 0; var why := PackedStringArray()
+		for q in pay: sum += q[1]; why.append("%s %+d" % [q[0], q[1]])
+		_text(v, "كسبت %s كوينز. معاك %s" % [_n(sum), _n(Wallet.coins)], 34, YELLOW, true, true); _text(v, "، ".join(why), 23, SOFT, true)
 	if not net.on: _go_btn(v, "سباق تاني", func(): last.cfg.seed = randi() % 100000; _launch(last.cfg, last.list), true); _btn(v, "القايمة", _quit_race)
 	elif net.host: _go_btn(v, "رجوع للأوضة", func(): net.back.rpc(); net.back(), true)
 	else: _text(v, "مستنيين صاحب الأوضة", 25, Color(1, 1, 1, 0.6), true); _btn(v, "اخرج", _quit_race)

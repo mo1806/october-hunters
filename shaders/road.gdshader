@@ -17,13 +17,19 @@ void fragment() {
 	vec2 uv = m / tile;
 	float n1 = texture(noise, m / 23.0).r;
 	float n2 = texture(noise, m / vec2(5.0, 61.0)).r;
-	float n3 = texture(noise, m / 1.7).r;
+	bool close = -VERTEX.z < 55.0;   // further away the small things are under a pixel: read less
+	vec2 dx = dFdx(m); vec2 dy = dFdy(m);
+	float n3 = 0.5; if (close) n3 = textureGrad(noise, m / 1.7, dx / 1.7, dy / 1.7).r;
 	// a second, rotated copy hides the tiling
 	vec2 uv2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * uv * 0.73;
 	float k = smoothstep(0.42, 0.58, n1);
-	vec3 c = mix(texture(alb, uv).rgb, texture(alb, uv2).rgb, k);
-	vec3 a = mix(texture(arm, uv).rgb, texture(arm, uv2).rgb, k);
-	vec3 nm = mix(texture(nor, uv).rgb, texture(nor, uv2).rgb, k);
+	vec3 c; vec3 a; vec3 nm; vec2 ux = dx / tile; vec2 uy = dy / tile;
+	if (!close) { c = textureGrad(alb, uv, ux, uy).rgb; a = vec3(1.0, 0.86, 0.0); nm = vec3(0.5, 0.5, 1.0); }
+	else if (k < 0.01) { c = textureGrad(alb, uv, ux, uy).rgb; a = textureGrad(arm, uv, ux, uy).rgb; nm = textureGrad(nor, uv, ux, uy).rgb; }
+	else {
+		mat2 rt = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)); vec2 vx = rt * ux * 0.73; vec2 vy = rt * uy * 0.73; c = textureGrad(alb, uv2, vx, vy).rgb; a = textureGrad(arm, uv2, vx, vy).rgb; nm = textureGrad(nor, uv2, vx, vy).rgb;
+		if (k < 0.99) { c = mix(textureGrad(alb, uv, ux, uy).rgb, c, k); a = mix(textureGrad(arm, uv, ux, uy).rgb, a, k); nm = mix(textureGrad(nor, uv, ux, uy).rgb, nm, k); }
+	}
 	float mac = dot(texture(macro, m / vec2(17.0, 41.0)).rgb, vec3(0.333));
 	c = mix(c, vec3(dot(c, vec3(0.30, 0.59, 0.11))), 0.62);
 	c *= tint * mix(0.75, 1.3, mac * 1.6) * mix(0.85, 1.12, n1);

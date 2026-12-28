@@ -7,9 +7,9 @@ var pad := 0
 var look_back := false
 var view: int = Prefs.d.view
 var auto_help := 1.0
-const K1 := {"up": [KEY_W], "down": [KEY_S], "left": [KEY_A], "right": [KEY_D], "hand": [KEY_SPACE], "nitro": [KEY_SHIFT], "fwd": [KEY_E], "back": [KEY_Q], "reset": [KEY_R], "cam": [KEY_C], "rear": [KEY_X], "horn": [KEY_H]}
-const K2 := {"up": [KEY_UP], "down": [KEY_DOWN], "left": [KEY_LEFT], "right": [KEY_RIGHT], "hand": [KEY_CTRL, KEY_ENTER], "nitro": [KEY_SLASH, KEY_KP_0], "fwd": [KEY_PERIOD, KEY_KP_1], "back": [KEY_COMMA, KEY_KP_2], "reset": [KEY_BACKSPACE], "cam": [KEY_L], "rear": [KEY_M], "horn": [KEY_K]}
-const PAD := {"hand": JOY_BUTTON_A, "nitro": JOY_BUTTON_B, "fwd": JOY_BUTTON_RIGHT_SHOULDER, "back": JOY_BUTTON_LEFT_SHOULDER, "reset": JOY_BUTTON_Y, "cam": JOY_BUTTON_X, "rear": JOY_BUTTON_LEFT_STICK, "horn": JOY_BUTTON_RIGHT_STICK}
+const K1 := {"up": [KEY_W], "down": [KEY_S], "left": [KEY_A], "right": [KEY_D], "hand": [KEY_SPACE], "nitro": [KEY_SHIFT], "fwd": [KEY_E], "back": [KEY_Q], "reset": [KEY_R], "cam": [KEY_C], "rear": [KEY_X], "horn": [KEY_H], "mirror": [KEY_V]}
+const K2 := {"up": [KEY_UP], "down": [KEY_DOWN], "left": [KEY_LEFT], "right": [KEY_RIGHT], "hand": [KEY_CTRL, KEY_ENTER], "nitro": [KEY_SLASH, KEY_KP_0], "fwd": [KEY_PERIOD, KEY_KP_1], "back": [KEY_COMMA, KEY_KP_2], "reset": [KEY_BACKSPACE], "cam": [KEY_L], "rear": [KEY_M], "horn": [KEY_K], "mirror": [KEY_J]}
+const PAD := {"hand": JOY_BUTTON_A, "nitro": JOY_BUTTON_B, "fwd": JOY_BUTTON_RIGHT_SHOULDER, "back": JOY_BUTTON_LEFT_SHOULDER, "reset": JOY_BUTTON_Y, "cam": JOY_BUTTON_X, "rear": JOY_BUTTON_LEFT_STICK, "horn": JOY_BUTTON_RIGHT_STICK, "mirror": JOY_BUTTON_DPAD_UP}
 var held := {}
 static var touch := {}          # filled by the on-screen buttons on phones
 func on(a: String) -> bool:
@@ -40,6 +40,7 @@ func _process(_d: float) -> void:
 		view = (view + 1) % 4
 		if alone: Prefs.d.view = view; Prefs.save()
 		if race.huds.has(r): race.huds[r].say(Prefs.VIEWS[view], Color.WHITE, 1.0); race.huds[r].did("cam")
+	if once("mirror"): Prefs.d.mirror = not Prefs.d.mirror; Prefs.save()
 	if race.state != "go" or r.time > 0: return
 	if once("reset"): race.reset(r)
 	if once("fwd"): race.items.throw(r, 1.0)

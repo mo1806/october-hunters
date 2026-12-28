@@ -363,7 +363,11 @@ func _green() -> void:
 			for i in range(v, src.size(), variants): xf.append(spin(src[i], y))
 			var a: Array = near.call(v); var a0 := spread(a[0], bark if m == palm else wood, xf, 0, swap, 70); var a1 := spread(a[1], m, xf, 0, swap, 70)
 			if far_.is_valid():
-				var b: Array = far_.call(v); hand_over(a1, spread(b[1], m, xf, swap, end, 140, false), swap); hand_over(a0, spread(b[0], bark if m == palm else wood, xf, swap, end, 140, false), swap)
+				var b: Array = far_.call(v)
+				for q in [[a1, b[1], m], [a0, b[0], bark if m == palm else wood]]:   # the shadow comes from the light version: same shape on the ground, a tenth of the leaves
+					for n in q[0].values(): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					for n in spread(q[1], q[2], xf, 0, 230.0, 70).values(): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; n.set_meta("shade", true)
+				hand_over(a1, spread(b[1], m, xf, swap, end, 140, false), swap); hand_over(a0, spread(b[0], bark if m == palm else wood, xf, swap, end, 140, false), swap)
 	kind.call(W.palms, 3, func(v): return Build.palm(v + 3, 5.4 + v * 0.9), func(v): return Build.palm(v + 3, 5.4 + v * 0.9, 3), palm, 190.0, 1000.0, -0.05)
 	kind.call(W.trees, 3, func(v): return Build.tree(40 + v, 2.2 + v * 0.3, Vector3(1.9, 1.6, 1.9), 13, 4200, 0.17), func(v): return Build.tree(40 + v, 2.2 + v * 0.3, Vector3(1.9, 1.6, 1.9), 13, 420, 0.52), leaf, 130.0, 900.0, -0.05)
 	kind.call(W.ball, 2, func(v): return Build.tree(60 + v, 1.5, Vector3(1.0, 0.95, 1.0), 16, 3600, 0.10), func(v): return Build.tree(60 + v, 1.5, Vector3(1.0, 0.95, 1.0), 16, 420, 0.30), clip, 120.0, 600.0, 0.0)

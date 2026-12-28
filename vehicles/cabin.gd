@@ -7,8 +7,7 @@ var needles := []
 var dials: SubViewport
 var dial_mat: StandardMaterial3D
 var gauge: Gauge
-var mirror: SubViewport          # rear view, only for the person inside
-var mirror_cam: Camera3D
+var sides: Array = []           # the two outside mirrors, only for the person inside
 var glass: MeshInstance3D
 static var mirrors := true
 static var mat := {}
@@ -103,21 +102,88 @@ func live(on: bool, car: Car) -> void:   # the dials are drawn only for the pers
 	if on == (dials != null): return
 	if not on:
 		dials.queue_free(); dials = null; gauge = null; dial_mat.emission_enabled = false; glass.material_override = plain
-		if mirror: mirror.queue_free(); mirror = null
-		return
+		for q in sides: q.queue_free()
+		sides.clear(); return
 	plain = glass.material_override
-	if mirrors:
-		mirror = SubViewport.new(); mirror.size = Vector2i(410, 90); mirror.render_target_update_mode = SubViewport.UPDATE_DISABLED; mirror.positional_shadow_atlas_size = 0; mirror.mesh_lod_threshold = 8.0; add_child(mirror); mirror_cam = Camera3D.new(); mirror_cam.far = 160; mirror_cam.near = 0.5; mirror_cam.keep_aspect = Camera3D.KEEP_WIDTH; mirror_cam.fov = 42; mirror.add_child(mirror_cam); of = car
-		var mm := StandardMaterial3D.new(); mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mm.albedo_color = Color(0.42, 0.43, 0.45); mm.albedo_texture = mirror.get_texture(); mm.uv1_scale.x = -1; mm.uv1_offset.x = 1; glass.material_override = mm
+	if Rear.now and Rear.now.car == car:
+		glass.material_override = _show(-1.0, 1.0)
+		for z in [-1.0, 1.0]:   # each shows its own side of the road behind, on the mirror the car already has
+			var g := door_mirror(car.body, car.id, car.size, z)
+			if not g: continue
+			var f := MeshInstance3D.new(); f.mesh = g; f.position.z = 0.004; f.material_override = _show(-0.42, 1.0 if z < 0 else 0.42); add_child(f); sides.append(f)
 	dials = SubViewport.new(); dials.size = Vector2i(1024, 398); dials.disable_3d = true; dials.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(dials); gauge = Gauge.new(); gauge.car = car; gauge.size = Vector2(1024, 398); dials.add_child(gauge)
 	dial_mat.emission_enabled = true; dial_mat.emission_texture = dials.get_texture(); dial_mat.emission_energy_multiplier = 1.5; dial_mat.emission_operator = BaseMaterial3D.EMISSION_OP_ADD; dial_mat.emission = Color.BLACK
 var plain: Material
-var of: Car
-var beat := 0
-func _process(_d: float) -> void:   # the mirror is redrawn every third frame
-	if not mirror: return
-	beat += 1; mirror_cam.global_transform = Transform3D(of.global_basis.orthonormalized() * Basis(Vector3.UP, PI), of.global_transform * Vector3(0, of.size.y * 0.80, of.size.z * 0.5 + 0.1))
-	if beat % 3 == 0: mirror.render_target_update_mode = SubViewport.UPDATE_ONCE
+static var found := {}
+static var glass_of := {}
+const NO_GLASS := {"swift": [Vector3(0.895, 0.988, -0.462), Vector2(0.098, 0.060)]}
+static func _fill(p: PackedVector3Array, mid: Vector3) -> PackedVector3Array:   # a plate as wide as the frame around it
+	var flat := PackedVector2Array(); var o := PackedVector3Array()
+	for x in p: flat.append(Vector2(x.x, x.y))
+	var hull := Geometry2D.convex_hull(flat); var rim: Array[Vector3] = []
+	for h in hull:
+		for x in p:
+			if Vector2(x.x, x.y).is_equal_approx(h): rim.append(mid + (x - mid) * 0.95); break
+	for i in rim.size() - 1: o.append_array([mid, rim[i], rim[i + 1]])
+	return o
+static func _root(home: Dictionary, k: Vector3i) -> Vector3i:
+	while home[k] != k: k = home[k]
+	return k
+# The glass of the car's own mirror, cut out of its body so that it has the right shape; a plain plate when the model has none.
+static func door_mirror(body: Node3D, id: String, size: Vector3, side: float) -> Mesh:
+	var key := "%s%d" % [id, int(side)]
+	if found.has(key): return found[key]
+	var seat := Car.seat_of(body, id); var best := PackedVector3Array(); var top := -INF
+	for m in body.get_children():
+		if not (m is MeshInstance3D) or not m.mesh: continue
+		var at: Transform3D = m.transform
+		for i in m.mesh.get_surface_count():
+			var arr: Array = m.mesh.surface_get_arrays(i); var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] else PackedInt32Array(range(v.size()))
+			var tris := []; var home := {}   # corner -> the piece it belongs to
+			for t in range(0, ix.size() - 2, 3):
+				var p := at * v[ix[t]]
+				if p.x * side < size.x * 0.36 or p.y < size.y * 0.50 or p.y > size.y * 0.86 or p.z < seat.z - 1.3 or p.z > seat.z - 0.1: continue
+				var q := at * v[ix[t + 1]]; var r := at * v[ix[t + 2]]; var n := (q - p).cross(r - p)
+				if n.length() > 2e-9 and absf(n.z) > n.length() * 0.80: tris.append([p, q, r, n * signf(n.z)])
+			for t in tris:
+				var root: Variant = null
+				for c in 3:
+					var k := Vector3i((t[c] * 2000.0).round())
+					if not home.has(k): home[k] = k
+					var h := _root(home, k)
+					if root == null: root = h
+					else: home[h] = root
+			var pieces := {}
+			for t in tris:
+				var k := _root(home, Vector3i((t[0] * 2000.0).round()))
+				if not pieces.has(k): pieces[k] = {"n": Vector3.ZERO, "p": PackedVector3Array()}
+				pieces[k].n += t[3] * 0.5; pieces[k].p.append_array([t[0], t[1], t[2]])
+			for g: Dictionary in pieces.values():   # the glass is one flat piece, the size of a hand, with free air beside it
+				var area: float = g.n.length()
+				if area < 0.004 or area > 0.05: continue
+				var d: Vector3 = g.n / area; var mid := Vector3.ZERO; var box_ := AABB(g.p[0], Vector3.ZERO); var bent := 0.0
+				for p in g.p: mid += p / g.p.size(); box_ = box_.expand(p)
+				for p in g.p: bent = maxf(bent, absf(d.dot(p - mid)))
+				if bent > 0.012 or box_.size.x < 0.08 or box_.size.x > 0.34 or box_.size.y < 0.045 or box_.size.y > 0.28: continue
+				var ring: bool = area < box_.size.x * box_.size.y * 0.35 and box_.size.x > 0.18 and box_.size.y > 0.12   # only the frame: the model has no glass in it
+				if not ring and area < box_.size.x * box_.size.y * 0.55: continue
+				var score: float = mid.z * 2.0 + mid.x * side + area * 5.0
+				if score > top: top = score; best = _fill(g.p, mid) if ring else g.p
+	if NO_GLASS.has(id):   # an open shell: an oval plate inside it
+		var o: Array = NO_GLASS[id]; best = PackedVector3Array(); var mid := Vector3(o[0].x * side, o[0].y, o[0].z)
+		var edge := func(q: int) -> Vector3: var x: float = cos(TAU * q / 24) * o[1].x; return mid + Vector3(x, sin(TAU * q / 24) * o[1].y, x * side * 0.36)   # turned to the driver
+		for q in 24: best.append_array([mid, edge.call(q), edge.call(q + 1)])
+	var b := AABB()
+	if best.size():
+		b = AABB(best[0], Vector3.ZERO)
+		for p in best: b = b.expand(p)
+	glass_of[key] = b.size
+	if best.is_empty(): return null   # no flat glass on this model: leave its body alone
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for p in best: st.set_uv(Vector2((p.x - b.position.x) / b.size.x, 1.0 - (p.y - b.position.y) / b.size.y)); st.add_vertex(p)
+	found[key] = st.commit(); return found[key]
+func _show(k: float, o: float) -> StandardMaterial3D:
+	var mm := StandardMaterial3D.new(); mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mm.albedo_color = Color(0.80, 0.82, 0.84); mm.albedo_texture = Rear.now.get_texture(); mm.uv1_scale.x = k; mm.uv1_offset.x = o; mm.cull_mode = BaseMaterial3D.CULL_DISABLED; return mm
 func turn(a: float) -> void: if wheel: wheel.get_child(0).rotation.z = a
 class Gauge extends Control:
 	var car: Car

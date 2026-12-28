@@ -29,7 +29,7 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	tough = not cfg.get("damage", true); Npc.tough = tough; add_child(items); items.race = self; items.setup(rng.randi()); var me := 0
 	for i in list.size():
 		var q: Dictionary = list[i]; var r := Racer.new(); racers.append(r); r.name = q.name; r.human = q.human; r.peer = q.get("peer", 1); r.local = net == null or (r.peer == net.id if r.human else net.host); r.bot_mate = q.get("mate", false); r.info = q; var looks := Person.LOOKS; var mine: String = q.get("look", looks[(i * 2 + cfg.get("seed", 1)) % 5]); var his: String = q.get("mate_look", looks[(i * 2 + 1 + cfg.get("seed", 1)) % 5]) if r.bot_mate or q.has("mate_look") else ""
-		var c := Car.make(q.car, Garage.PAINTS[q.paint], 0.12 if r.human else 0.3); c.name = "racer%d" % i; c.tough = tough; r.car = c; add_child(c); c.crew(mine if looks.has(mine) else looks[0], his if looks.has(his) or his == "" else looks[1]); c.remote = not r.local; r.off = lane.lane_off(1 + i % 2) if list.size() > 1 else -1.8; r.s = cfg.get("from", START) - (i / 2) * 7.5 - (i % 2) * 3.0; r.place = i + 1
+		var c := Car.make(q.car, Garage.PAINTS[q.paint], 0.12 if r.human else 0.3); c.name = "racer%d" % i; c.tough = tough; c.easy = r.human and Prefs.d.handling == 0 and not cfg.get("auto", false); r.car = c; add_child(c); c.crew(mine if looks.has(mine) else looks[0], his if looks.has(his) or his == "" else looks[1]); c.remote = not r.local; r.off = lane.lane_off(1 + i % 2) if list.size() > 1 else -1.8; r.s = cfg.get("from", START) - (i / 2) * 7.5 - (i % 2) * 3.0; r.place = i + 1
 		c.put(lane.frame(r.s, r.off)); c.position.y = 0.12; c.crashed.connect(_crash.bind(r)); traffic.racers.append(c); traffic.place[c] = [r.s, r.off]
 		if r.human: traffic.humans.append(c)
 		var lamp := Npc.tail_lamps(c.size); c.add_child(lamp); c.set_meta("red", lamp)
@@ -53,6 +53,7 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	_views(shown)
 	for r in racers:
 		var v := Voice.new(); v.car = r.car; v.mine = shown.has(r); r.car.add_child(v); voices[r] = v; _dress(r)
+	if cfg.get("radar", true): var rad := Radar.new(); rad.race = self; add_child(rad)
 	traffic.passed.connect(_near); traffic.begin(); _arch(START + 5.0, "البداية", "مول العرب"); _arch(FINISH, "النهاية", "هايبر وان")
 func _arch(s: float, big: String, small: String) -> void:   # inflatable-looking gate and a chequered line on the asphalt
 	var f := lane.frame(s); var g := Node3D.new(); add_child(g); g.global_transform = f; g.position.y = 0.0; var red := Build.flat(Color(0.45, 0.01, 0.012), 0.45); var dark := Build.flat(Color(0.02, 0.02, 0.024), 0.5)
@@ -78,10 +79,12 @@ func _views(shown: Array) -> void:
 	views = Control.new(); views.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); views.mouse_filter = Control.MOUSE_FILTER_IGNORE; var layer := CanvasLayer.new(); add_child(layer); layer.add_child(views); var root := get_viewport()
 	for i in shown.size():
 		var r: Racer = shown[i]; var cam := Chase.new(); cam.target = r.car; cam.driver = r.brain if r.brain is Driver else null; cams[r] = cam; cam.aboard = r.brain == null; var hud := Hud.new(); hud.race = self; hud.r = r; huds[r] = hud
+		if shown.size() == 1 and not OS.has_feature("mobile"): add_child(Rear.new(r.car)); Rear.now.no_shadows(world, [cam])
 		if shown.size() == 1: add_child(cam); cam.make_current(); views.add_child(hud); hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		else:
 			var box := SubViewportContainer.new(); box.stretch = true; box.anchor_right = 1; box.anchor_top = i * 0.5; box.anchor_bottom = i * 0.5 + 0.5; box.offset_top = 1 if i else 0; box.offset_bottom = 0 if i else -1; views.add_child(box); var sv := SubViewport.new(); box.add_child(sv); sv.world_3d = root.world_3d; sv.scaling_3d_mode = root.scaling_3d_mode; sv.scaling_3d_scale = root.scaling_3d_scale; sv.use_taa = root.use_taa; sv.positional_shadow_atlas_size = 0; sv.audio_listener_enable_3d = i == 0; sv.mesh_lod_threshold = root.mesh_lod_threshold * 2.0
 			sv.add_child(cam); cam.make_current(); sv.add_child(hud); hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); hud.small = true
+	if shown.size() == 1 and not cfg.get("auto", false): add_child(Steady.new())
 	if shown.size() > 1: root.disable_3d = true; Prefs.halve(world)
 func _exit_tree() -> void:
 	if get_viewport().disable_3d: get_viewport().disable_3d = false; Prefs.apply(world, get_viewport())
@@ -108,6 +111,7 @@ func _physics_process(d: float) -> void:
 		var f := lane.find(r.car.global_position, r.s); r.s = f.x; r.off = f.y; var c := r.car
 		_astray(r, d)
 		if not r.local: continue
+		if c.easy: var rd := lane.dir(r.s); c.road_yaw = atan2(-rd.x, -rd.z)
 		if c.trip: c.trip.edge = signf(r.off) if absf(r.off) > 3.6 else 0.0
 		if c.global_position.y < -0.45 and c.global_position.y > -4.0:   # slipped under the road: back on top, same speed
 			var up := c.global_transform; up.origin.y = 0.16; var v0 := c.linear_velocity; var w0 := c.angular_velocity

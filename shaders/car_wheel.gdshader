@@ -19,5 +19,5 @@ void fragment() {
 	float du = clamp(dirt * 0.7, 0.0, 0.6); c = mix(c, vec3(0.30, 0.25, 0.18), du * 0.55); r = mix(r, 0.9, du);
 	ALBEDO = c; ROUGHNESS = clamp(r, 0.05, 1.0); METALLIC = me; AO = m.r;
 	if (nor_on > 0.5) NORMAL_MAP = texture(nor, UV).rgb;
-	if (!FRONT_FACING) NORMAL = -NORMAL;
+	if (dot(NORMAL, VIEW) < 0.0) NORMAL = -NORMAL;   // some files have the tyre inside out
 }

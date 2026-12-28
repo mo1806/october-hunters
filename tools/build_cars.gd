@@ -11,7 +11,7 @@ const CARS := {
 	"vaz2104": {"hollow": 0.99, "turn": 180, "len": 4.12, "paint": "Body", "mode": 2, "gain": 1.7},
 	"lada2107b": {"hollow": 0.99, "turn": 180, "len": 4.15, "paint": "car_paint", "mode": 1},
 	"w124": {"hollow": 0.99, "turn": 180, "len": 4.66, "paint": "CarPaint", "mode": 1},
-	"corolla80": {"hollow": 0.99, "turn": 180, "len": 4.14, "paint": "^body", "mode": 1},
+	"corolla80": {"tyres": true, "hollow": 0.99, "turn": 180, "len": 4.14, "paint": "^body", "mode": 1},
 	"tucson": {"hollow": 1.03, "turn": 180, "len": 4.475, "paint": "varnish", "mode": 1, "glass": "^glass$", "brake": "brakelights_red", "inner": "sits_leather|interior|^panel$"},
 	"duster": {"hollow": 1.05, "turn": 180, "len": 4.315, "paint": "varnish", "mode": 1, "glass": "^glass$", "brake": "brakelights_red", "inner": "sits_leather|interior|^panel$"},
 	"sportage": {"hollow": 1.13, "turn": 180, "len": 4.44, "paint": "ethihad", "mode": 1, "glass": "window_glass", "brake": "^Translucent_Glass_Gray$", "drop": "edge_color", "inner": "Interior_8"},
@@ -65,6 +65,16 @@ func build(name_: String, o: Dictionary) -> void:
 			var nb := x.basis.inverse().transposed(); var nn := PackedVector3Array(); nn.resize(v.size()); var src: PackedVector3Array = ar[Mesh.ARRAY_NORMAL] if ar[Mesh.ARRAY_NORMAL] else PackedVector3Array()
 			for i in v.size(): nn[i] = (nb * src[i]).normalized() * (-1.0 if o.has("inward") else 1.0) if src.size() else Vector3.UP
 			var idx: PackedInt32Array = ar[Mesh.ARRAY_INDEX] if ar[Mesh.ARRAY_INDEX] else PackedInt32Array(range(v.size()))
+			var bad := 0
+			for i in nn.size(): bad += int(not (nn[i].length() > 0.5))
+			if bad > 0:   # a file without usable normals: make round ones from the triangles
+				var sums := {}; var fl_: float = -1.0 if (x.basis.determinant() < 0) != o.get("flip", false) else 1.0
+				for i in range(0, idx.size() - 2, 3):
+					var fn := (v[idx[i + 2]] - v[idx[i]]).cross(v[idx[i + 1]] - v[idx[i]]) * fl_
+					for q in 3: var key_ := Vector3i(v[idx[i + q]] * 2000.0); sums[key_] = sums.get(key_, Vector3.ZERO) + fn
+				for i in v.size():
+					if not (nn[i].length() > 0.5): nn[i] = (sums.get(Vector3i(v[i] * 2000.0), Vector3.UP) as Vector3).normalized()
+				print("normals made for ", mn, " ", bad, " of ", nn.size())
 			parts.append({"v": v, "n": nn, "u": ar[Mesh.ARRAY_TEX_UV], "i": idx, "m": mt, "flip": (x.basis.determinant() < 0) != o.get("flip", false)})
 			for q in v: box = AABB(q, Vector3.ZERO) if first else box.expand(q); first = false
 	if o.has("auto"):   # parked at an angle in the file: turn it to the narrowest outline

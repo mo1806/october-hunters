@@ -47,6 +47,7 @@ func _draw_landmarks(W: float, H: float, k: float) -> void:
 		draw_rect(Rect2(x, at_, w, 48 * k), Color(0.02, 0.02, 0.025, 0.55 * a)); draw_rect(Rect2(x if q[1] > 0 else x + w - 6 * k, at_, 6 * k, 48 * k), Color(1, 0.76, 0.22, a))
 		draw_string(font, Vector2(x + 32 * k, at_ + 34 * k), s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, Color(1, 1, 1, a)); y[q[1]] += 56 * k
 func _process(d: float) -> void:
+	flash = maxf(0.0, flash - d * 3.0)
 	for l in lines: l[2] -= d
 	lines = lines.filter(func(l): return l[2] > 0)
 	_cover(d)
@@ -139,10 +140,17 @@ func _draw() -> void:
 	t(str(int((c.linear_velocity.length() if c.trip and c.trip.on() else absf(c.speed)) * 3.6)), o + Vector2(-100 * k, 26 * k), int(78 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 200 * k); t("كم/س", o + Vector2(-60 * k, 58 * k), int(22 * k), Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, 120 * k)
 	t("R" if c.gear < 0 else str(c.gear), o + Vector2(-30 * k, 104 * k), int(38 * k), Color(1, 0.8, 0.4), HORIZONTAL_ALIGNMENT_CENTER, 60 * k)
 	if c.health < 0.97: draw_rect(Rect2(o.x - 80 * k, o.y - R - 32 * k, 160 * k, 7 * k), Color(0, 0, 0, 0.5)); draw_rect(Rect2(o.x - 80 * k, o.y - R - 32 * k, 160 * k * c.health, 7 * k), Color(0.3, 0.9, 0.35) if c.health > 0.55 else Color(1, 0.35, 0.1))
+	# mirror
+	var drop := 0.0
+	if Rear.now and Rear.now.car == c:
+		var eye_: Chase = race.cams[r]; var inside: bool = eye_.driver.view == 3 if eye_.driver else eye_.aboard or Prefs.d.view == 3; Rear.now.wanted = Prefs.d.mirror or inside
+		if Prefs.d.mirror and not inside:
+			var mw := 620.0 * k; var mh := 145.0 * k; var mr := Rect2((W - mw) / 2, 16 * k, mw, mh); drop = 158.0 * k; draw_style_box(_frame(), mr.grow(5 * k)); draw_set_transform(Vector2(mr.end.x, mr.position.y), 0, Vector2(-1, 1)); draw_texture_rect(Rear.now.get_texture(), Rect2(0, 0, mw, mh), false); draw_set_transform(Vector2.ZERO)
+	if flash > 0: draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, flash * 0.75))
 	# place, distance, progress along the road
 	t("%d" % r.place, Vector2(46, 128) * k, int(118 * k), Color(1, 0.84, 0.35) if r.place == 1 else Color.WHITE); t("/ %d" % race.racers.size(), Vector2(118, 128) * k, int(42 * k), Color(1, 1, 1, 0.75))
 	t("%d نقطة" % r.score, Vector2(50, 178) * k, int(30 * k), Color(1, 1, 1, 0.85)); var mm := int(race.clock) / 60; t("%d:%05.2f" % [mm, fmod(race.clock, 60)], Vector2(W - 250 * k, 66 * k), int(40 * k), Color.WHITE)
-	var bar := Rect2(W * 0.28, 40 * k, W * 0.44, 6 * k); draw_rect(bar, Color(1, 1, 1, 0.25))
+	var bar := Rect2(W * 0.28, 40 * k + drop, W * 0.44, 6 * k); draw_rect(bar, Color(1, 1, 1, 0.25))
 	for q: Racer in race.racers:
 		var f := clampf((q.s - Race.START) / (Race.FINISH - Race.START), 0, 1); draw_circle(bar.position + Vector2(bar.size.x * f, 3 * k), (11 if q == r else 7) * k, Color(1, 0.75, 0.15) if q == r else Color(0.95, 0.3, 0.2) if not q.human else Color(0.3, 0.8, 1))
 	t("هايبر وان  %.1f كم" % maxf(0, (Race.FINISH - r.s) / 1000.0), bar.position + Vector2(0, 42 * k), int(24 * k), Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, bar.size.x)
@@ -150,7 +158,7 @@ func _draw() -> void:
 	var box := Rect2(46 * k, H - 190 * k, 250 * k, 118 * k); draw_style_box(_panel(), box)
 	if r.item != "": t(Items.ALL[r.item].title + ("  ×%d" % r.left if r.left > 1 else ""), box.position + Vector2(0, 56 * k), int(42 * k), Color(1, 0.85, 0.4), HORIZONTAL_ALIGNMENT_CENTER, box.size.x); t("%s قدام    %s ورا" % [key("fwd"), key("back")], box.position + Vector2(0, 96 * k), int(22 * k), Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
 	else: t("مفيش أداة", box.position + Vector2(0, 56 * k), int(30 * k), Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, box.size.x); t("خد صندوق أو 5 غرز", box.position + Vector2(0, 94 * k), int(22 * k), Color(1, 1, 1, 0.45), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
-	if r.combo > 1: t("غرز ×%d" % r.combo, Vector2(0, 178 * k), int(54 * k), Color(1, 0.8, 0.25, clampf(r.combo_t, 0.2, 1)), HORIZONTAL_ALIGNMENT_CENTER, W)
+	if r.combo > 1: t("غرز ×%d" % r.combo, Vector2(0, 178 * k + drop), int(54 * k), Color(1, 0.8, 0.25, clampf(r.combo_t, 0.2, 1)), HORIZONTAL_ALIGNMENT_CENTER, W)
 	var y := H * 0.30
 	for l in lines: t(l[0], Vector2(0, y), int(44 * k), Color(l[1], clampf(l[2] * 3, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER, W); y += 56 * k
 	# who is close behind
@@ -172,6 +180,11 @@ func _draw() -> void:
 	if race.mate_seat == r:
 		var m := size / 2 + aim; draw_arc(m, 20 * k, 0, TAU, 24, Color(1, 1, 1, 0.9), 3 * k, true); draw_circle(m, 3.5 * k, Color(1, 0.3, 0.2))
 	if race.cfg.get("fps", false): t("%d fps" % Engine.get_frames_per_second(), Vector2(50 * k, H - 24 * k), int(22 * k), Color(0.7, 1, 0.7))
+var flash := 0.0
+static var fb: StyleBoxFlat
+static func _frame() -> StyleBoxFlat:
+	if not fb: fb = StyleBoxFlat.new(); fb.bg_color = Color(0.03, 0.03, 0.035); fb.set_corner_radius_all(16)
+	return fb
 static var sb: StyleBoxFlat
 static func _panel() -> StyleBoxFlat:
 	if not sb: sb = StyleBoxFlat.new(); sb.bg_color = Color(0.02, 0.02, 0.025, 0.55); sb.set_corner_radius_all(14)

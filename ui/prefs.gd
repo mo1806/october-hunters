@@ -1,8 +1,9 @@
 class_name Prefs
 # Saved choices and picture quality.
 static var save_off := false
-const FILE := "user://settings.cfg"
-static var d := {"quality": 2, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "traffic": 1, "level": 1, "damage": true, "names": true, "radar": true, "picked": false, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "frames": false, "gi": false, "v": 2}
+const FILE := "user://settings3.cfg"   # apart from 0.2, which would drop what it does not know
+const OLD := "user://settings.cfg"
+static var d := {"quality": 2, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "traffic": 1, "level": 1, "damage": true, "names": true, "radar": true, "steady": true, "mirror": true,  "handling": 0, "picked": false, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "frames": false, "gi": false, "v": 2}
 const LEVELS := ["ضعيف", "متوسط", "قوي"]
 # what each level needs. Measured here on an RTX 3050 at 1080p; the other cards are placed by their known strength next to it
 const NEEDS := ["كارت GTX 1050 أو RX 560 أو كارت داخلي حديث، ورامات 8 جيجا. تقليل في الضل والمسافات عشان السرعة.", "كارت GTX 1660 أو RTX 3050 أو RX 5600، ورامات 16 جيجا. الصورة كاملة من غير الانعكاسات التقيلة.", "كارت RTX 3060 Ti أو RTX 4060 أو RX 6700 وأعلى، ورامات 16 جيجا. كل حاجة شغالة: انعكاسات وضل بعيد وتفاصيل أكتر."]
@@ -19,7 +20,8 @@ const CROWD := [70, 120, 170]
 static func read() -> void:
 	var c := ConfigFile.new()
 	if OS.has_feature("mobile"): d.quality = 1; d.traffic = 0; d.rivals = 3
-	if c.load(FILE) == OK:
+	Wallet.read()
+	if c.load(FILE) == OK or c.load(OLD) == OK:
 		var old: bool = c.get_value("s", "v", 1) < 2
 		for k in d: d[k] = c.get_value("s", k, d[k])
 		d.picked = true   # chosen before: keep it
@@ -27,8 +29,8 @@ static func read() -> void:
 	if not d.picked and not OS.has_feature("mobile"):   # first start of this version: choose for the card
 		d.quality = guess(); d.picked = true
 	d.quality = clampi(d.quality, 0, 2); d.view = clampi(d.view, 0, 3)
-	if not Garage.SPECS.has(d.car): d.car = "evo9"
-	if not Garage.SPECS.has(d.car2): d.car2 = "e36"
+	if not Wallet.has(d.car): d.car = Wallet.FIRST[0]
+	if not Wallet.has(d.car2): d.car2 = Wallet.FIRST[1]
 	if not Person.LOOKS.has(d.look): d.look = "sport"
 	if not Person.LOOKS.has(d.mate_look): d.mate_look = "hoodie"
 static func save() -> void:
@@ -51,8 +53,9 @@ static func can_make_frames(vp: Viewport) -> bool: return "frame_generation" in 
 static func halve(w: Node3D) -> void:   # two pictures at once: shorter shadows, no working mirrors
 	Cabin.mirrors = false
 	for n in w.get_children():
-		if n is DirectionalLight3D: n.directional_shadow_mode = mini(n.directional_shadow_mode, 1) as DirectionalLight3D.ShadowMode; n.directional_shadow_max_distance *= 0.6
+		if n is DirectionalLight3D and n.layers != 1 << 19: n.directional_shadow_mode = mini(n.directional_shadow_mode, 1) as DirectionalLight3D.ShadowMode; n.directional_shadow_max_distance *= 0.6
 		if n is WorldEnvironment: n.environment.ssr_enabled = false; n.environment.sdfgi_enabled = false; n.environment.ssil_enabled = false
+static var scale := 1.0          # share of the screen the 3D picture is drawn at
 static func apply(w: Node3D, vp: Viewport) -> void:
 	var q: int = d.quality; var phone := OS.has_feature("mobile"); var desk := RenderingServer.get_current_rendering_method() == "forward_plus"; var gen: bool = d.frames and can_make_frames(vp)
 	if not phone and DisplayServer.get_name() != "headless":
@@ -66,6 +69,7 @@ static func apply(w: Node3D, vp: Viewport) -> void:
 		vp.fsr_sharpness = 0.35; vp.screen_space_aa = (Viewport.SCREEN_SPACE_AA_FXAA if q == 0 else Viewport.SCREEN_SPACE_AA_SMAA) if up == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 		if "frame_generation" in vp: vp.set("frame_generation", gen)
 	else: vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; vp.scaling_3d_scale = [0.55, 0.72, 0.90][q]; vp.use_taa = false; vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X][q]
+	scale = vp.scaling_3d_scale
 	vp.mesh_lod_threshold = ([3.5, 2.0, 1.2] if desk else [6.0, 4.0, 2.5])[q]
 	RenderingServer.directional_shadow_atlas_set_size(([2048, 4096, 4096] if desk else [1024, 2048, 2048])[q], true); RenderingServer.directional_soft_shadow_filter_set_quality(([1, 2, 3] if desk else [0, 1, 2])[q])
 	RenderingServer.environment_set_ssao_quality([0, 1, 2][q], true, 0.5, 2, 50, 300)
@@ -74,8 +78,8 @@ static func apply(w: Node3D, vp: Viewport) -> void:
 	for n in w.get_children():
 		if n.has_meta("swap"): n.visibility_range_begin = n.get_meta("swap") * [0.45, 0.65, 1.0][q]
 		# what never ends (all but the skyline, which throws no shadow) stops in the haze on the lighter levels
-		if n is GeometryInstance3D and (n.has_meta("endless") or n.visibility_range_end == 0.0 and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON): n.set_meta("endless", true); n.visibility_range_end = [1400.0, 1900.0, 0.0][q]
+		if n is GeometryInstance3D and (n.has_meta("endless") or n.visibility_range_end == 0.0 and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON): n.set_meta("endless", true); n.visibility_range_end = [1000.0, 1900.0, 0.0][q]
 		if n is WorldEnvironment:
 			var e: Environment = n.environment; e.sdfgi_enabled = desk and q == 2 and d.gi; e.sdfgi_cascades = 4; e.ssr_enabled = desk and q == 2; e.ssr_max_steps = 40; e.ssao_enabled = desk and q == 2; e.ssil_enabled = desk and q == 2 and d.gi; e.glow_enabled = desk or q > 0
 			e.ambient_light_energy = 1.0 if e.sdfgi_enabled else 0.85
-		if n is DirectionalLight3D: n.directional_shadow_max_distance = ([80, 100, 180] if desk else [45, 70, 110])[q]; n.directional_shadow_mode = ([0, 0, 2] if desk else [0, 0, 1])[q]; n.shadow_enabled = desk or q > 0
+		if n is DirectionalLight3D and n.layers != 1 << 19: n.directional_shadow_max_distance = ([60, 100, 180] if desk else [45, 70, 110])[q]; n.directional_shadow_mode = ([0, 0, 2] if desk else [0, 0, 1])[q]; n.shadow_enabled = desk or q > 0

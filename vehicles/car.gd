@@ -50,6 +50,9 @@ var wheels: Array[Wheel] = []
 var ray := PhysicsRayQueryParameters3D.new()
 var skid := 0.0              # loudest tyre slip, for sound and smoke
 var health := 1.0
+var easy := false              # arcade handling: goes where it is pointed, catches itself, drifts on the handbrake
+var road_yaw := NAN            # where the road goes, to line up with it while the wheel is let go
+var drift := 0.0              # seconds of the present handbrake slide
 var tough := false              # no dents and no loss of power, only the push
 var pull := 0.0              # bent steering
 var grip := 1.0              # changed by oil, water, nails
@@ -180,7 +183,8 @@ func _physics_process(d: float) -> void:
 	# air
 	var sp := v.length()
 	apply_central_force(-v * sp * (0.5 * 1.2 * spec.get("cda", 0.68) + drag_extra)); apply_central_force(-up * sp * sp * spec.get("down", 0.25))
-	if assist > 0.0 and touching >= 3 and speed > 7.0 and not (trip and trip.on()):   # stability control: brakes the spin, not the driver's turn
+	if easy: _arcade(b, up, v, d)
+	elif assist > 0.0 and touching >= 3 and speed > 7.0 and not (trip and trip.on()):   # stability control: brakes the spin, not the driver's turn
 		var lv := b.inverse() * v; var slide := atan2(lv.x, -lv.z); var yaw := angular_velocity.dot(up); var top_yaw: float = spec.mu * grip * 9.81 / speed
 		var want := clampf(-tan(steer_now) * speed / 2.6, -top_yaw, top_yaw); var free := deg_to_rad(18.0 if handbrake else 5.0)
 		var over := maxf(0.0, absf(slide) - free); var gain := assist * clampf(over * 9.0, 0.0, 1.0) * (0.35 if handbrake else 1.0)
@@ -189,10 +193,37 @@ func _physics_process(d: float) -> void:
 	if throttle < 0.02 and touching >= 3 and sp < 0.6: linear_velocity *= 0.86; angular_velocity *= 0.86   # parked cars do not creep
 	_show(d); last_v = v
 
+# Arcade handling on top of the same tyres and springs. The car turns at the rate the driver asks for, its path follows its nose,
+# a push or a spin dies out by itself and it never rolls. The handbrake lets the tail out to a steady angle. Heavy cars still turn and pull slower.
+func _arcade(b: Basis, up: Vector3, v: Vector3, d: float) -> void:
+	var I := inertia; var w := b.inverse() * angular_velocity
+	if up.y > 0.2:   # stays upright, also in the air
+		var tilt := b.inverse() * up.cross(Vector3.UP); apply_torque(b * Vector3((tilt.x * (0.0 if touching >= 2 else 9.0) - w.x * 2.5) * I.x, 0, (tilt.z * 14.0 - w.z * 5.0) * I.z))
+	if touching < 2: drift = 0.0; return
+	if trip and trip.on() and trip.kind != "smoke": drift = 0.0; return   # oil, nails and water still work
+	var side := v.dot(b.x); var fast := absf(speed); var hold: float = spec.mu * grip * 9.81 * 1.35; var slide := atan2(side, maxf(absf(speed), 0.1)); var hand := handbrake and speed > 7.0
+	var want := -tan(steer_now) * speed / 2.6; var top := hold / maxf(fast, 5.0)
+	if hand: want = -steer * minf(1.9, top * 1.5 + 0.35)
+	else:
+		want = clampf(want, -top, top)
+		if not is_nan(road_yaw) and absf(steer) < 0.05 and speed > 8.0:
+			var off_ := angle_difference(global_rotation.y, road_yaw)
+			if absf(off_) < 0.30: want += clampf(off_ * 2.2, -top * 0.5, top * 0.5)
+	if hand and absf(slide) > 0.62: want = lerpf(want, 0.0, clampf((absf(slide) - 0.62) * 4.0, 0, 1)) if signf(want) == signf(slide) else want   # a drift, not a spin
+	apply_torque(up * clampf((want - w.y) * 11.0, -16.0, 16.0) * I.y * clampf(fast / 4.0, 0.0, 1.0))
+	# sideways sliding turns into driving forwards
+	var k := (1.1 if hand else 5.0) * clampf(fast / 6.0, 0.0, 1.0); var f := clampf(-side * k, -hold * 0.8, hold * 0.8); apply_central_force(b.x * f * mass)
+	if throttle > 0.1 and speed > 4.0: apply_central_force(-b.z * mass * absf(f) * minf(0.9, absf(tan(slide)) + (0.25 if hand else 0.0)))
+	if throttle > 0.1 and gear > 0 and not hand: apply_central_force(-b.z * mass * throttle * power_cut * lerpf(2.2, 0.0, clampf(speed / 34.0, 0, 1)))   # stronger pull away
+	if brake > 0.1 and speed > 2.0: apply_central_force(b.z * mass * brake * 3.0)
+	drift = drift + d if hand and absf(slide) > 0.2 else 0.0
+	if drift > 0.35: nitro = minf(1.0, nitro + d * 0.10)   # a held slide fills the nitro
 func max_steer() -> float:   # radians the driver may ask for at this speed: no more than the tyres can use
 	var v := absf(speed); return minf(deg_to_rad(34.0), atan(2.6 * spec.mu * grip * 9.81 / maxf(v * v, 1.0)) + deg_to_rad(lerpf(6.4, 4.2, clampf(v / 55.0, 0.0, 1.0))))
 func _steering(d: float) -> void:
 	var v := absf(speed); var want := steer * max_steer()
+	if easy:   # quick to turn in, quicker to come back, no hidden corrections
+		want += pull * 0.35 * clampf(v / 18.0, 0.0, 1.0); var back := absf(want) < absf(steer_now) or signf(want) != signf(steer_now); steer_now = move_toward(steer_now, clampf(want, -0.62, 0.62), d * maxf(max_steer(), 0.05) * (11.0 if back else 6.5)); return
 	if v > 6.0 and assist > 0.0 and speed > 0:   # front wheels lean towards where the car really travels: catches slides
 		var lv := global_basis.inverse() * linear_velocity; var slide := atan2(lv.x, -lv.z)
 		want += clampf(slide * 0.75, -0.5, 0.5) * assist * clampf(absf(slide) * 7.0, 0.0, 1.0)

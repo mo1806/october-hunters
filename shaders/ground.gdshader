@@ -14,10 +14,12 @@ void fragment() {
 	float n2 = texture(noise, m / 7.3).r;
 	vec2 b = mat2(vec2(0.71, 0.70), vec2(-0.70, 0.71)) * m / (tile * 1.9);
 	float k = smoothstep(0.4, 0.6, n2);
-	vec3 c = mix(texture(alb, m / tile).rgb, texture(alb, b).rgb, k);
+	bool close = -VERTEX.z < 60.0; vec2 dx = dFdx(m) / tile; vec2 dy = dFdy(m) / tile; vec2 u = m / tile;
+	if (k > 0.5) { u = b; dx = mat2(vec2(0.71, 0.70), vec2(-0.70, 0.71)) * dx / 1.9; dy = mat2(vec2(0.71, 0.70), vec2(-0.70, 0.71)) * dy / 1.9; }   // the two scales meet on the noise line
+	vec3 c = textureGrad(alb, u, dx, dy).rgb;
 	c *= tint * mix(0.78, 1.18, n1) * mix(0.9, 1.1, n2);
 	ALBEDO = c; ROUGHNESS = 0.96; SPECULAR = 0.2;
-	AO = mix(texture(arm, m / tile).r, texture(arm, b).r, k);
-	NORMAL_MAP = mix(texture(nor, m / tile).rgb, texture(nor, b).rgb, k);
+	AO = 1.0; NORMAL_MAP = vec3(0.5, 0.5, 1.0);
+	if (close) { AO = textureGrad(arm, u, dx, dy).r; NORMAL_MAP = textureGrad(nor, u, dx, dy).rgb; }
 	NORMAL_MAP_DEPTH = 1.1;
 }

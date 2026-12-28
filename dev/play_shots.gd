@@ -1,13 +1,14 @@
 extends Node
 # Starts the real game and takes pictures at given seconds. Args: mode seconds...   (menu = only the menu)
 func _ready() -> void:
-	var a := OS.get_cmdline_user_args(); var m: Node = load("res://ui/main.tscn").instantiate(); Prefs.read(); Prefs.d.full = false; Prefs.d.vsync = false; Prefs.save_off = true
-	for q in ["view", "quality", "car", "tips"]:
-		if a.has("--" + q): var x: String = a[a.find("--" + q) + 1]; Prefs.d[q] = int(x) if q != "car" else x
+	var a := OS.get_cmdline_user_args(); var m: Node = load("res://ui/main.tscn").instantiate(); Prefs.read(); Prefs.d.full = false; Prefs.d.vsync = false; Prefs.save_off = true; Wallet.owned = Garage.SPECS.keys(); Wallet.loaded = true
 	if a.has("--fresh"): Prefs.d.learned = []
 	var i := a.find("--shots"); var marks := []
 	for k in range(i + 1, a.size() - int(a.has("--end"))): marks.append(float(a[k]))
-	add_child(m); DisplayServer.window_set_size(Vector2i(1920, 1080)); var n := 0
+	add_child(m); Prefs.d.full = false; Prefs.d.vsync = false; Wallet.owned = Garage.SPECS.keys()   # the menu reads the settings itself
+	for q in ["view", "quality", "car", "tips"]:
+		if a.has("--" + q): var x: String = a[a.find("--" + q) + 1]; Prefs.d[q] = int(x) if q != "car" else x
+	DisplayServer.window_set_size(Vector2i(1920, 1080)); var n := 0
 	while not m.show_car and not m.race: await get_tree().process_frame
 	print('menu after %d ms' % Time.get_ticks_msec())
 	Prefs.d.full = false
