@@ -240,6 +240,8 @@ func build(n: Node3D, id: String) -> void:
 		for i in bs.size() - 1: var a := i * 2; sh.add_index(a); sh.add_index(a + 2); sh.add_index(a + 1); sh.add_index(a + 2); sh.add_index(a + 3); sh.add_index(a + 1)
 		var sm := sh.commit(); put(sm, 2, black, Transform3D()); dyed.erase([sm, 2, black]); var hol: Array = trim.get_meta("hol")
 		hollow = [Vector4(hol[0], hol[1], hol[2], hol[3]), Vector4(hol[4], hol[5], hol[6], hol[7]), Vector4(hol[8], hol[9], z0 - 0.95, z0 + 1.05)]
+		var mid := bs[bs.size() / 2]
+		if mid.z > z0 - 1.10: hollow[2] = Vector4(maxf(hol[8], mid.y - 0.012), hol[9] + 0.03, z0 - 1.17, z0 + 1.05); print_verbose("short nose ", id)   # the glass stands behind the end of our dashboard: the bonnet must not show on it
 		if trim.get_surface_count() > 3:
 			var pane := ArrayMesh.new(); pane.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, trim.surface_get_arrays(3)); var gi := MeshInstance3D.new(); gi.mesh = pane; gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; gi.visibility_range_end = 60.0; add_child(gi)
 			for m in n.get_children():

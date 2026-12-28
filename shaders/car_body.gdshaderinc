@@ -76,6 +76,9 @@ void fragment() {
 		shine = w.rgb * w.a * f * cc; c *= 1.0 - 0.45 * f * cc; RADIANCE = vec4(w.rgb, w.a * 0.85 * cc); cc *= 1.0 - w.a;
 	}
 	ALBEDO = c; ROUGHNESS = clamp(r, 0.04, 1.0); METALLIC = me; CLEARCOAT = cc; CLEARCOAT_ROUGHNESS = 0.04; AO = m.r;
+#ifdef HOLLOW
+	if (eye > 0.5 && abs(cp.x) > 0.82 && on.z > 0.25) { ROUGHNESS = max(ROUGHNESS, 0.5); METALLIC = 0.0; SPECULAR = 0.15; CLEARCOAT = 0.0; ALBEDO *= 0.30; }   // rims of the door mirrors: headlights behind must not turn them into lamps
+#endif
 	EMISSION = light_col * light * mix(1.0, smoothstep(0.15, 0.6, (t.r - t.b) / max(t.r, 0.01)), lamp_tex) + shine;
 	if (nor_on > 0.5) NORMAL_MAP = texture(nor, UV).rgb;
 }
