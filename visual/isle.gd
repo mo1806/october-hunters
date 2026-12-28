@@ -140,5 +140,5 @@ func build(world:Node3D,site:Dictionary) -> void:
 	w.spread(w.cyl(2.04,.105,.65,8),Build.flat(Color("d7b78a"),.81),parasols,0,320,170)
 	var bark:=Build.shader("res://shaders/bark.gdshader",{"noise":w.noise})
 	var leaf:=Build.shader("res://shaders/leaf.gdshader",{})
-	w.spread(w.whole(Build.palm(17,8.4),bark,leaf),null,palms,0,490,170)
-	w.spread(w.whole(Build.tree(54,.19,Vector3(1.34,1.04,1.12),9,740,.17),bark,leaf),null,planting,0,240,170)
+	w.grove(w.whole(Build.palm(17,8.4),bark,leaf),w.whole(Build.palm(17,8.4,3),bark,leaf),palms,95,490,170)
+	w.grove(w.whole(Build.tree(54,.19,Vector3(1.34,1.04,1.12),9,740,.17),bark,leaf),w.whole(Build.tree(54,.19,Vector3(1.34,1.04,1.12),9,148,0.36),bark,leaf),planting,70,240,170)

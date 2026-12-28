@@ -48,6 +48,6 @@ static func build(w: Node3D) -> void:
 	var palm:=Build.shader("res://shaders/leaf.gdshader",{})
 	var wood:=Build.shader("res://shaders/bark.gdshader",{"noise":w.noise})
 	var green:=Build.shader("res://shaders/leaf.gdshader",{"young":Color(.055,.12,.025),"tip":Color(.16,.22,.043)})
-	w.spread(w.whole(Build.palm(12,6.7),wood,palm),null,sticks,0,430,120)
-	w.spread(w.whole(Build.tree(76,.27,Vector3(1.85,1.22,1.8),9,970,.23),wood,green),null,shrubs,0,230,100)
+	w.grove(w.whole(Build.palm(12,6.7),wood,palm),w.whole(Build.palm(12,6.7,3),wood,palm),sticks,95,430,120)
+	w.grove(w.whole(Build.tree(76,.27,Vector3(1.85,1.22,1.8),9,970,.23),wood,green),w.whole(Build.tree(76,.27,Vector3(1.85,1.22,1.8),9,194,0.48),wood,green),shrubs,70,230,100)
 	w._gantry(1231.0,[["الشيخ زايد","Sheikh Zayed",0],["محور ٢٦ يوليو","26th of July",1],["ميدان لبنان","Lebanon Sq.",1]])

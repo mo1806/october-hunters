@@ -1,10 +1,9 @@
 extends Node
 var m
-var path := "user://career_lab.cfg"
+var path := "user://career.cfg"
 var profile := {"cash":1600,"xp":0,"wins":0,"events":0,"id":"aveo","cars":{"aveo":84},"parts":{}}
 var sandbox := {}
 var market_id := "logan"
-var cinema := true
 var status := ""
 const COST := [1100,750,550,350]
 const PARTS := ["تيربو  •  عزم أعلى ٢٠٪","فتيس  •  نقل أسرع ونسب أقصر","عفشة  •  سوست ومساعدين رياضية","شكمان  •  صوت أعمق وعزم أعلى ٣٪"]
@@ -43,7 +42,7 @@ func home():
 	m._btn(v,"تعديل ميكانيكي  •  جولة وسباق سريع",tune)
 	m._btn(v,"افتح العربية  •  Evo IX",service)
 	m._btn(v,"معالم المدينة",visit)
-	m._row(v,"التصوير السينمائي",["شغال","مقفول"],0 if cinema else 1,func(i): cinema=i==0)
+	m._row(v,"التصوير السينمائي",["شغال","مقفول"],0 if Prefs.d.cinema else 1,func(i): Prefs.d.cinema=i==0; Prefs.save())
 	m._text(v,"اضغط P أثناء السواقة للتصوير",24,m.SOFT,true)
 func funds(v):
 	m._text(v,"%s كوينز    •    %d سمعة    •    %d فوز"%[m._n(profile.cash),profile.xp,profile.wins],29,m.YELLOW,true,true)
@@ -142,6 +141,7 @@ func launch(paid,auto:=false):
 		for i in 1+rank_id()/2:
 			list.append({"name":["شادي","حازم","نور"][i],"car":["aveo","logan","carens","corolla22","e36"][rank_id()],"human":false,"paint":i+1})
 	else:
+		cfg.stage=5
 		cfg.route=m.world.STAGES[5]
 		cfg.from=7065.2
 	m._launch(cfg,list)
@@ -167,6 +167,7 @@ func visit(i:=0):
 	m._head("معالم المدينة",home)
 	var v=m._box(56,200,360,true)
 	for j in SPOTS.size(): m._btn(v,SPOTS[j][0],visit.bind(j),i==j)
+	m._btn(v,"ممشى زايد",m._walk)
 	m._btn(v,"نهار / ليل",func(): Weather.apply(m.world,0 if Weather.kind==1 else 1))
 	var t=frame(i)
 	m.cam.attributes=null
@@ -237,7 +238,7 @@ func capture():
 	m.ui.visible=shown
 	notice.text="اتحفظت في الصور  •  "+file if result==OK else "الملف متحفظش"
 func _input(e):
-	if not m.lab or not m.race: return
+	if not m.race: return
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
 			KEY_P:

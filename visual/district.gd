@@ -19,8 +19,8 @@ func make(world):
 	w.W.visitors=visitors
 	var bark=Build.shader("res://shaders/bark.gdshader",{"noise":w.noise})
 	var leaf=Build.shader("res://shaders/leaf.gdshader",{})
-	w.spread(w.whole(Build.palm(17,8.4),bark,leaf),null,palms,0,460,170)
-	w.spread(w.whole(Build.tree(54,.19,Vector3(1.34,1.04,1.12),9,740,.17),bark,leaf),null,planting,0,195,150)
+	w.grove(w.whole(Build.palm(17,8.4),bark,leaf),w.whole(Build.palm(17,8.4,3),bark,leaf),palms,95,460,170)
+	w.grove(w.whole(Build.tree(54,.19,Vector3(1.34,1.04,1.12),9,740,.17),bark,leaf),w.whole(Build.tree(54,.19,Vector3(1.34,1.04,1.12),9,148,0.36),bark,leaf),planting,70,195,150)
 	w.spread(w.cyl(2.04,.105,.65,8),pearl,parasols,0,210,170)
 func crowd(x,z,n):
 	for i in n:

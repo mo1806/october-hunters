@@ -31,8 +31,6 @@ var fare: Fare                  # the microbus job
 func from() -> float: return START - 135.0 + cfg.get("from", 135.0)   # the checks may begin further along
 func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	world = w; cfg = cfg_; net = net_; rng.seed = cfg.get("seed", 1); stretch = world.STAGES[clampi(cfg.get("stage", 0), 0, world.STAGES.size() - 1)]
-	if cfg.get("preview",false):
-		stretch = {"name":"شروق في زايد","a":7065.2,"b":7365.2,"from":"زايد","to":"نهاية التجربة"}
 	if cfg.has("route"): stretch=cfg.route
 	START = stretch.a; FINISH = stretch.b; lane = world.lane(); add_child(traffic); traffic.remote = net != null and not net.host; traffic.setup(world, cfg.get("traffic", 70), rng.randi())
 	tough = not cfg.get("damage", true); Npc.tough = tough; add_child(items); items.race = self; items.setup(rng.randi(), not cfg.get("fare", false) and not cfg.get("roam",false)); var me := 0; var cops := 0

@@ -92,13 +92,7 @@ func start() -> SurfaceTool:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); return st
 func done(st: SurfaceTool, mat: Material, far := 0.0, tangents := true) -> MeshInstance3D:
 	if tangents: st.generate_tangents()
-	var data:=st.commit_to_arrays()
-	var mesh:=ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
-	var m:=Build.add(self,mesh,mat)
-	m.set_meta("source_arrays",data)
-	m.visibility_range_end=far
-	return m
+	var m := Build.add(self, null, mat); m.visibility_range_end = far; m.set_meta("arrays", st.commit_to_arrays()); return m   # the card gets it only once, after everything has been joined
 func bx(st: SurfaceTool, t: Transform3D, c: Vector3, s: Vector3) -> void:
 	var h := s * 0.5
 	for f: Array in [[Vector3.BACK, Vector3.RIGHT, s.x, s.y, h.z, h.x, h.y], [Vector3.FORWARD, Vector3.LEFT, s.x, s.y, h.z, h.x, h.y], [Vector3.RIGHT, Vector3.FORWARD, s.z, s.y, h.x, h.z, h.y], [Vector3.LEFT, Vector3.BACK, s.z, s.y, h.x, h.z, h.y]]:
@@ -115,7 +109,7 @@ func text(s: String, size: float, t: Transform3D, p: Vector3, col: Color, far :=
 	l.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS; l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	l.transform = t * Transform3D(Basis.IDENTITY, p); l.visibility_range_end = minf(far, maxf(120.0, size * 420.0)); add_child(l); return l   # letters under two pixels are not drawn
 # instances split into cells so what is behind the camera or far away costs nothing
-func spread(mesh: Mesh, mat: Material, xf: Array[Transform3D], from := 0.0, far := 0.0, cell := 130.0, shadow := true) -> Dictionary:
+func spread(mesh: Mesh, mat: Material, xf: Array[Transform3D], from := 0.0, far := 0.0, cell := 130.0, shadow := true, distant: Mesh = null) -> Dictionary:
 	var g := {}; var kids := []
 	for x in xf:
 		var k := Vector2i(floori(x.origin.x / cell), floori(x.origin.z / cell))
@@ -137,10 +131,12 @@ func spread(mesh: Mesh, mat: Material, xf: Array[Transform3D], from := 0.0, far 
 	for k: Vector2i in h:
 		var o := Vector3((k.x + 0.5) * big, 0, (k.y + 0.5) * big); var q: Array[Transform3D] = []
 		for x: Transform3D in h[k]: q.append(Transform3D(x.basis, x.origin - o))
-		var n := Build.many(self, mesh, mat, q, far + cell); n.position = o; n.visibility_range_begin = 480.0; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; h[k] = n
+		var n := Build.many(self, distant if distant else mesh, mat, q, far + cell); n.position = o; n.visibility_range_begin = 480.0; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; h[k] = n
 	for c in kids: hold_on(c[1], h[Vector2i(floori(c[0].x / 3.0), floori(c[0].y / 3.0))])
 	return g
 # the light cell decides when its four detailed ones show, so a plant is never drawn twice or not at all
+func grove(near: Mesh, light: Mesh, xf: Array[Transform3D], swap: float, end: float, cell: float) -> void:   # plants set by hand: every leaf close by, the light version beyond
+	spread(near, null, xf, 0, swap, cell); spread(light, null, xf, swap, end, cell, false)
 func hand_over(near: Dictionary, light: Dictionary, swap: float) -> void:
 	for k: Vector2i in light: light[k].set_meta("swap", swap)
 	for k: Vector2i in near: near[k].set_meta("near", swap); near[k].visibility_range_end = swap + 150.0; hold_on(near[k], light[Vector2i(floori(k.x / 2.0), floori(k.y / 2.0))])
@@ -198,6 +194,7 @@ func _sand(c: Color) -> ShaderMaterial:
 	return Build.shader("res://shaders/ground.gdshader", {"alb": Build.tex("dense_sand_diff"), "nor": Build.tex("dense_sand_nor"), "arm": Build.tex("dense_sand_arm"), "noise": noise, "tint": c})
 
 func _streets() -> void:
+	var joint := Build.flat(Color(0.075, 0.075, 0.08), 0.6); joint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var mats := {}
 	for r: Dictionary in W.roads:
 		var half: float = r.half; var e: float = half + r.sh; var y: float = r.y; var key := "%s%s" % [r.half, r.k == "service"]
@@ -227,6 +224,12 @@ func _streets() -> void:
 				st = start()
 				sweep(st, path, PackedVector2Array([Vector2(e, 0), Vector2(e, 0.85), Vector2(e + 0.28, 0.85), Vector2(e + 0.28, -1.0), Vector2(e - 1.5, -1.6), Vector2(-e + 1.5, -1.6), Vector2(-e - 0.28, -1.0), Vector2(-e - 0.28, 0.85), Vector2(-e, 0.85), Vector2(-e, 0)]), a, b)
 				done(st, cast)
+				if half > 5:   # steel joints between the spans
+					st = start()
+					for i in range(ceili(a / 7.0) * 7, b, 7):
+						var t := path[i + 1] - path[i]; var rr := Vector3(-t.z, 0, t.x).normalized() * (e - 0.05); var f := t.normalized() * 0.17; var o := path[i] + Vector3.UP * 0.016
+						Build.quad(st, o - rr - f, o - rr + f, o + rr + f, o + rr - f, Vector2(0, 0), Vector2(0, 1), Vector2(1, 1), Vector2(1, 0))
+					done(st, joint, 260.0, false)
 				if range(a, b + 1).any(func(i): return path[i].y < 3.6):   # solid ramp until there is room for piers
 					st = start(); var low := func(i: int) -> PackedVector2Array: var foot := -path[i].y - 0.1 if path[i].y < 3.6 else -1.05; return PackedVector2Array([Vector2(e + 0.24, -0.9), Vector2(e + 0.24, minf(foot, -0.95)), Vector2(-e - 0.24, minf(foot, -0.95)), Vector2(-e - 0.24, -0.9)])
 					sweep(st, path, PackedVector2Array(), a, b, low); done(st, cast)
@@ -307,6 +310,12 @@ func _line() -> void:
 			Build.quad(st, Vector3(a.x, a.y, d), Vector3(a.x, a.y, -d), Vector3(b.x, b.y, -d), Vector3(b.x, b.y, d), Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
 		spread(st.commit(), cast, by[k], 0, 0, 300)
 
+	var st := start()
+	for q: Array in W.get("portals", []):   # where the line passes over the asphalt: a leg on each side and a beam between them
+		var a := Vector3(q[0], 0, q[1]); var b := Vector3(q[2], 0, q[3]); var h: float = q[4]; var d := b - a; var t := Transform3D(Basis(Vector3.UP, atan2(-d.z, d.x)), a)
+		for x in [0.0, d.length()]: bx(st, t, Vector3(x, (h - 1.0) * 0.5, 0), Vector3(1.5, h - 1.0, 1.7))
+		bx(st, t, Vector3(d.length() * 0.5, h - 1.0, 0), Vector3(d.length() + 2.4, 2.0, 2.0))
+	if W.get("portals", []).size(): done(st, cast)
 func _catwalk(steel: Material) -> void:   # the walkway for the workers between the two beams, with its railing
 	if W.get("two", []).size() < 2: return
 	var two := Mono.tracks(W); var mid := PackedVector3Array(); var j := 0; var runs := []; var post: Array[Transform3D] = []; var arm: Array[Transform3D] = []; var stop: Array[Vector3] = []
@@ -336,12 +345,12 @@ func _furniture() -> void:
 	var pole: Array[Transform3D] = []; var arm: Array[Transform3D] = []; var head: Array[Transform3D] = []; var foot: Array[Transform3D] = []; var ad: Array[Transform3D] = []
 	var i := 0
 	for q: Array in W.lamps:
-		var b := Basis(Vector3.UP, q[2]); var o := v3(q); i += 1
+		var b := Basis(Vector3.UP, q[2]); var o := v3(q, q[4] if q.size() > 4 else 0.0); i += 1
 		pole.append(Transform3D(Basis.IDENTITY, o + Vector3.UP * 6.1)); foot.append(Transform3D(b, o + Vector3.UP * 0.35))
 		for s in [-1.0, 1.0]:
 			arm.append(Transform3D(b * Basis(Vector3.BACK, -s * deg_to_rad(74)), o + b * Vector3(s * 0.95, 12.25, 0)))
 			head.append(Transform3D(b * Basis(Vector3.BACK, s * deg_to_rad(10)), o + b * Vector3(s * 2.15, 12.56, 0)))
-		if (i / 12) % 2 == 0: ad.append(Transform3D(b, o + Vector3.UP * 4.4))
+		if (i / 12) % 2 == 0 and q.size() < 5: ad.append(Transform3D(b, o + Vector3.UP * 4.4))
 	var grey := Build.flat(Color(0.30, 0.34, 0.39), 0.45, 0.6)
 	spread(cyl(0.13, 0.055, 12.0, 14), grey, pole, 0, 1400, 260); spread(cyl(0.045, 0.035, 2.0, 10), grey, arm, 0, 900, 260)
 	var hb := BoxMesh.new(); hb.size = Vector3(0.62, 0.07, 0.26); spread(hb, grey, head, 0, 900, 260)
@@ -426,7 +435,7 @@ func _green() -> void:
 	var clip := Build.shader("res://shaders/leaf.gdshader", {"young": Color(0.040, 0.085, 0.018), "tip": Color(0.085, 0.150, 0.030)})
 	var dry := Build.shader("res://shaders/leaf.gdshader", {"young": Color(0.115, 0.120, 0.060), "tip": Color(0.225, 0.215, 0.120)})
 	# every plant has a detailed version for close by and a light one for far away
-	var kind := func(src: Array, variants: int, near: Callable, far_: Callable, m: Material, swap: float, end: float, y: float) -> void:
+	var kind := func(src: Array, variants: int, near: Callable, far_: Callable, m: Material, swap: float, end: float, y: float, last := Callable()) -> void:
 		for v in variants:
 			var xf: Array[Transform3D] = []
 			for i in range(v, src.size(), variants): xf.append(spin(src[i], y))
@@ -435,11 +444,11 @@ func _green() -> void:
 				var b := whole(far_.call(v), trunk, m)   # the shadow comes from the light version: same shape on the ground, a tenth of the leaves
 				for n in a.values(): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				for n in spread(b, null, xf, 0, 280.0, 140).values(): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; n.set_meta("shade", true)
-				hand_over(a, spread(b, null, xf, swap, end, 140, false), swap)
-	kind.call(W.palms, 3, func(v): return Build.palm(v + 3, 5.4 + v * 0.9), func(v): return Build.palm(v + 3, 5.4 + v * 0.9, 3), palm, 190.0, 1000.0, -0.05)
-	kind.call(W.trees, 3, func(v): return Build.tree(40 + v, 2.2 + v * 0.3, Vector3(1.9, 1.6, 1.9), 13, 4200, 0.17), func(v): return Build.tree(40 + v, 2.2 + v * 0.3, Vector3(1.9, 1.6, 1.9), 13, 420, 0.52), leaf, 175.0, 900.0, -0.05)
+				hand_over(a, spread(b, null, xf, swap, end, 140, false, whole(last.call(v), trunk, m) if last.is_valid() else null), swap)
+	kind.call(W.palms, 3, func(v): return Build.palm(v + 3, 5.4 + v * 0.9), func(v): return Build.palm(v + 3, 5.4 + v * 0.9, 3), palm, 190.0, 1000.0, -0.05, func(v): return Build.palm(v + 3, 5.4 + v * 0.9, 7))
+	kind.call(W.trees, 3, func(v): return Build.tree(40 + v, 2.2 + v * 0.3, Vector3(1.9, 1.6, 1.9), 13, 4200, 0.17), func(v): return Build.tree(40 + v, 2.2 + v * 0.3, Vector3(1.9, 1.6, 1.9), 13, 420, 0.52), leaf, 175.0, 900.0, -0.05, func(v): return Build.tree(40 + v, 2.2 + v * 0.3, Vector3(1.9, 1.6, 1.9), 7, 110, 1.0))
 	kind.call(W.ball, 2, func(v): return Build.tree(60 + v, 1.5, Vector3(1.0, 0.95, 1.0), 16, 3600, 0.10), func(v): return Build.tree(60 + v, 1.5, Vector3(1.0, 0.95, 1.0), 16, 420, 0.30), clip, 155.0, 600.0, 0.0)
-	kind.call(W.bush, 3, func(v): return Build.tree(70 + v, 0.05, Vector3(0.6, 0.4, 0.6), 7, 800, 0.09), Callable(), dry, 230.0, 0.0, 0.24)
+	kind.call(W.bush, 3, func(v): return Build.tree(70 + v, 0.05, Vector3(0.6, 0.4, 0.6), 7, 800, 0.09), func(v): return Build.tree(70 + v, 0.05, Vector3(0.6, 0.4, 0.6), 7, 170, 0.20), dry, 120.0, 230.0, 0.24)
 
 # ---------- ordinary buildings ----------
 func wall(st: SurfaceTool, p: Array, h: float, c: Color, y0 := -0.3) -> void:
@@ -721,7 +730,11 @@ func _station(s: Dictionary) -> void:
 	done(sky, dark, 0, false)
 	var base := start(); bx(base, t, Vector3(0, y0 + 0.45, 0), Vector3(2 * L + 2, 1.1, 2 * w + 0.8)); done(base, white, 0, false)
 	base = start(); bx(base, t, Vector3(0, y0 - 0.7, 0), Vector3(2 * L, 1.3, 2 * w - 1))
-	for x in [-42.0, -14.0, 14.0, 42.0]: bx(base, t, Vector3(x, (y0 - 1.3 - hi) / 2, 0), Vector3(2.4, y0 - 1.3 + hi, 5.5)); bx(base, t, Vector3(x, y0 - 1.9, 0), Vector3(2.6, 1.2, 17))
+	for k in 4:
+		var x: float = [-42.0, -14.0, 14.0, 42.0][k]; var legs: Array = s.get("legs", [0, 0, 0, 0])
+		if legs[k] == null: continue
+		var z: float = legs[k]; var z0 := minf(-8.5, z - 2.75); var z1 := maxf(8.5, z + 2.75)
+		bx(base, t, Vector3(x, (y0 - 1.3 - hi) / 2, z), Vector3(2.4, y0 - 1.3 + hi, 5.5)); bx(base, t, Vector3(x, y0 - 1.9, (z0 + z1) / 2), Vector3(2.6, 1.2, z1 - z0))
 	done(base, cast, 0, false)
 	for x in [-1.0, 1.0]: # louvred gables, open where the trains pass
 		var g := start()

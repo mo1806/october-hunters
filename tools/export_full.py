@@ -59,10 +59,21 @@ for w in D:
     if t.get('name') == 'محور 26 يوليو' and t.get('bridge') and t.get('highway') in ('trunk', 'motorway'):
         s = along([xz(p) for p in w['geometry']]); lay = max(1, int(t.get('layer', 1)))
         if s.max() - s.min() > 60 and not (s.min() < B and s.max() > A): k = (RS >= s.min()) & (RS <= s.max()); UP[k] = np.maximum(UP[k], 6.9 * lay if lay == 1 else 12.6)
+# from the desert road to Ard El Lewa the corridor is one long viaduct that rises and falls (told by a driver who knows it; the map marks only some spans)
+HIGH = (15250., 29300.); cross = []
+for w in D:
+    t = w['tags']
+    if (t.get('highway') in ('trunk', 'motorway', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'service') and t.get('name') != 'محور 26 يوليو') or t.get('waterway') == 'canal' or t.get('railway') == 'rail':
+        x = LineString([xz(p) for p in w['geometry']])
+        if len(x.coords) > 1 and x.intersects(LINE):
+            for q in getattr(x.intersection(LINE), 'geoms', [x.intersection(LINE)]): cross.append(along([(q.centroid.x, q.centroid.y)])[0])
+wave = 8.0 + 2.7 * np.sin((RS - HIGH[0]) * 2 * np.pi / 720. + .6) + 1.0 * np.sin((RS - HIGH[0]) * 2 * np.pi / 1370. + 2.1)
+for c in cross: wave = np.maximum(wave, 6.9 - .03 * np.maximum(0, np.abs(RS - c) - 25))
+k = (RS >= HIGH[0]) & (RS <= HIGH[1]); UP[k] = np.maximum(UP[k], wave[k]); print('viaduct', HIGH, 'over', len([c for c in cross if HIGH[0] < c < HIGH[1]]), 'roads and canals, height %.1f to %.1f' % (wave[k].min(), wave[k].max()))
 if UP.max() > 0:
     raw = UP.copy(); on = np.nonzero(np.r_[raw[0] > 0, np.diff(raw) != 0, True])[0]
     for lo, hi in zip(on[:-1], on[1:]):
-        if raw[lo] > 0: d = np.maximum(0, np.maximum(RS[lo] - RS, RS - RS[hi - 1])); UP = np.maximum(UP, raw[lo] - .038 * d)
+        if raw[lo] > 0 and (hi - lo > 3 or lo % 4 == 0 or lo in (k.argmax(), len(k) - 1 - k[::-1].argmax())): d = np.maximum(0, np.maximum(RS[lo] - RS, RS - RS[hi - 1])); UP = np.maximum(UP, raw[lo] - .038 * d)
     k = np.exp(-.5 * (np.arange(-30, 31) / 9.) ** 2); UP = np.convolve(np.pad(UP, 30, 'edge'), k / k.sum(), 'valid'); UP[UP < .02] = 0
     UP *= np.clip((TOTAL - 60 - RS) / 260, 0, 1); UP *= np.clip((np.minimum(np.abs(RS - A), np.abs(RS - B))) / 100, 0, 1) if False else 1
 UP[(RS >= A - 5) & (RS <= B + 5)] = 0
@@ -82,6 +93,26 @@ C = {'trunk': (7.2, 4, .7, .100, 500, 22), 'motorway': (7.2, 4, .7, .100, 500, 2
      'trunk_link': (2.6, 1, .5, .082, 420, 7), 'motorway_link': (2.9, 1, .5, .081, 420, 9), 'primary_link': (3.0, 1, .5, .076, 420, 9), 'secondary_link': (2.8, 1, .4, .072, 420, 7), 'tertiary': (3.6, 2, .3, .066, 380, 9),
      'tertiary_link': (2.6, 1, .3, .062, 300, 6), 'unclassified': (3.3, 2, .3, .056, 330, 6), 'residential': (2.9, 1, .3, .050, 260, 5), 'service': (2.5, 1, .2, .044, 170, 3)}
 MAIN = 'محور 26 يوليو'; roads = []; spans = []
+W_ = []
+for c in chain([w for w in D if w['tags'].get('name') == MAIN and w['tags'].get('highway') in ('trunk', 'motorway')]):
+    p = smooth(c, 22)
+    if along(p[-1:])[0] < along(p[:1])[0] - 300: W_.append(p)
+W_.sort(key=lambda p: -along(p[:1])[0]); out = []
+for p in W_: print('  other way', round(along(p[:1])[0]), '->', round(along(p[-1:])[0]), 'points', len(p)); out.append(p)
+w_all = out[0]
+for p in out[1:]:
+    s_end = along(w_all[-1:])[0]; k = along(p) < s_end - 1
+    if k.sum() > 5: w_all = np.vstack([w_all, p[k]])
+w_all = resample(w_all, 4.0)
+# where the map draws the two directions nearly on top of each other the other one moves out, so that both keep their full width and a barrier fits between
+WIDE = 17.3
+def gap(p): s_ = along(p); q, n = frame(s_, 0); return s_, ((np.asarray(p, float)[:, :2] - q) * n).sum(1), n
+gs, gd, _ = gap(w_all); grid = np.arange(0, TOTAL + 5, 5.); o_ = np.argsort(gs); dd = np.interp(grid, gs[o_], gd[o_]); need = np.maximum(0, WIDE - dd); need[(grid > A - 150) & (grid < B + 150)] = 0
+mx = np.array([need[max(0, k - 8):k + 9].max() for k in range(len(need))]); kr = np.exp(-.5 * (np.arange(-30, 31) / 10.) ** 2); PUSH = np.maximum(np.convolve(np.pad(mx, 30, 'edge'), kr / kr.sum(), 'valid'), 0)
+print('other way moved out', [(int(grid[a_]), int(grid[b_ - 1]), round(float(PUSH[a_:b_].max()), 1)) for a_, b_ in runs(PUSH > .3, 3)])
+def apart(p):
+    s_, d_, n = gap(p); w = np.interp(s_, grid, PUSH); near_ = np.abs(d_ - np.interp(s_, grid, dd)) < 5.0; return np.asarray(p, float)[:, :2] + n * (w * near_)[:, None]
+w_all = apart(w_all); WL = LineString(w_all); shapely.prepare(WL)
 for w in D:   # real bridges of the other roads: long ones, or over the corridor; small ones over ditches stay level
     t = w['tags']
     if t.get('bridge') and t.get('highway') in C and t.get('name') != MAIN:
@@ -96,13 +127,16 @@ for k, (half, lanes, sh, y, far, sg) in C.items():
     for main, ways in groups.items():
         for c in chain(ways):
             for p in clip(smooth(c, sg), far):
-                d = dist(p); lk = k.endswith('_link')
+                if main and len(p) > 2 and np.median(dist(p)) >= 6: p = apart(p)
+                d = dist(p); lk = k.endswith('_link'); side = ((p[:, :2] - frame(along(p), 0)[0]) * frame(along(p), 0)[1]).sum(1)
+                if lk and side.min() < -9 and side.max() > 9: lk = False   # crosses the corridor: it passes below
                 if main: h = up(p)
                 else:
                     on = np.zeros(len(p), bool); hit = BR.query(shapely.points(p), 'dwithin', 2.0); on[hit[0]] = True; u_ = up(p); h = np.zeros(len(p)); s_ = cum(p)
                     if lk: m_ = np.clip(1 - (d - 20) / 90, 0, 1); h = u_ * m_ * m_ * (3 - 2 * m_)   # ramps leave a raised road at its height
-                    under = (d < 14) & (u_ > 4) & (not lk)
+                    d2 = np.minimum(d, shapely.distance(WL, shapely.points(p))); under = (d2 < 60) & (u_ > 4) & (not lk)
                     for i_ in np.nonzero(on & ~under)[0][::3]: h = np.maximum(h, 6.9 - .045 * np.maximum(0, np.abs(s_ - s_[i_]) - 6))
+                    if not lk: h = np.where(u_ > 4, np.minimum(h, np.maximum(0, d2 - 24) * .05), h)   # low enough where the viaduct passes over
                     if h.max() > 0: kr = np.exp(-.5 * (np.arange(-12, 13) / 5.) ** 2); h = np.convolve(np.pad(h, 12, 'edge'), kr / kr.sum(), 'valid')
                 roads.append(dict(k=k, name=MAIN if main else '', half=half, lanes=lanes, sh=sh, y=y, bridge=False, main=main, p=p, h=h))
 # the lane drawn for the race is the race lane itself
@@ -192,9 +226,14 @@ for e in E.values():   # stations that are only a point on the map: a box of the
 print('stations', [(s['ar'], s['en'], round(along([s['p'].mean(0)])[0])) for s in stations])
 over = [r for r in roads if r['bridge']]; ot = shapely.STRtree([LineString(r['p']).buffer(r['half'] + 3) for r in over])
 def beam_height(p):
-    h = np.full(len(p), 9.4)
+    h = np.full(len(p), 9.4); t_ = np.gradient(p, axis=0); t_ /= np.hypot(*t_.T)[:, None]; sp_ = cum(p); mate = TWO[1][[int(np.argmin(((TWO[1] - q) ** 2).sum(1))) for q in p]]
+    for s in stations:   # a station whose hall (107 x 24 m) reaches over a raised carriageway stands above it as a whole
+        c = s['p'].mean(0); i = int(np.argmin(((p - c) ** 2).sum(1))); ax = t_[i]; n = np.array([-ax[1], ax[0]]); hall = Polygon([c + ax * x * 54 + n * z * 12.5 for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+        top = [r['h'][shapely.distance(shapely.points(r['p']), hall) < 12].max(initial=0) for r in over if r['main'] and LineString(r['p']).distance(hall) < r['half'] + r['sh'] + 1]
+        if top and max(top) > 1: h[np.abs(sp_ - sp_[i]) < 66] = max(top) + 8.4; print('station', s['ar'], 'lifted over the road', round(float(max(top)), 1))
     for i, q in enumerate(p):
-        for k in ot.query(Point(q), 'intersects'): r = over[k]; j_ = int(np.argmin(((r['p'] - q) ** 2).sum(1))); h[i] = max(h[i], r['h'][j_] + 6.5 if r['h'][j_] > 1 else 9.4)
+        for q in (q, mate[i]):   # either beam
+            for k in ot.query(Point(q), 'intersects'): r = over[k]; j_ = int(np.argmin(((r['p'] - q) ** 2).sum(1))); h[i] = max(h[i], r['h'][j_] + 6.9 if r['h'][j_] > 1 else 9.4)
     s = cum(p); out = h.copy()
     for i in np.nonzero(h > 9.4)[0]: out = np.maximum(out, h[i] - .035 * np.maximum(0, np.abs(s - s[i]) - 14))
     k = np.exp(-.5 * (np.arange(-24, 25) / 8.) ** 2); return np.convolve(np.pad(out, 24, 'edge'), k / k.sum(), 'valid')
@@ -248,20 +287,10 @@ for r in roads:
             if h[k] > 3.3 and not shapely.intersects(solid_ground, Point(q[k]).buffer(1.0)): i = int(which([q[k]])[0]); u = q[min(k + 1, len(q) - 1)] - q[max(k - 1, 0)]; piece[i]['fly'].append([round(q[k][0] - org[i][0], 2), round(q[k][1] - org[i][1], 2), round(math.atan2(*u), 3), round(float(h[k]), 2), r['half']])
 # ---- streams of ordinary traffic besides the race lane ----
 streams = []
-west = [r for r in roads if r['main'] and not r.get('race')]; W_ = []
-for c in chain([w for w in D if w['tags'].get('name') == MAIN and w['tags'].get('highway') in ('trunk', 'motorway')]):
-    p = smooth(c, 22)
-    if along(p[-1:])[0] < along(p[:1])[0] - 300: W_.append(p)
-W_.sort(key=lambda p: -along(p[:1])[0]); out = []
-for p in W_: print('  other way', round(along(p[:1])[0]), '->', round(along(p[-1:])[0]), 'points', len(p)); out.append(p)
-w_all = out[0]
-for p in out[1:]:
-    s_end = along(w_all[-1:])[0]; k = along(p) < s_end - 1
-    if k.sum() > 5: w_all = np.vstack([w_all, p[k]])
-w_all = resample(w_all, 4.0); streams.append(dict(lanes=4, y=.1, p=w_all, h=np.interp(along(w_all), RS, UP)))
+streams.append(dict(lanes=4, y=.1, p=w_all, h=np.interp(along(w_all), RS, UP)))
 for r in roads:
     if r['k'] in ('secondary', 'primary', 'tertiary') and not r['bridge'] and cum(r['p'])[-1] > 450 and r['lanes'] > 1:
-        d = dist(r['p']); t = np.gradient(r['p'], axis=0); t /= np.hypot(*t.T)[:, None]; m = np.abs((t * np.c_[frame(along(r['p']), 0)[1][:, 1], -frame(along(r['p']), 0)[1][:, 0]]).sum(1)) > .93
+        d = dist(r['p']); t = np.gradient(r['p'], axis=0); t /= np.hypot(*t.T)[:, None]; wd = 7.9 + (r['lanes'] - 1) * 1.65 + 1.9; m = (d > wd) & (shapely.distance(WL, shapely.points(r['p'])) > wd) & (np.abs((t * np.c_[frame(along(r['p']), 0)[1][:, 1], -frame(along(r['p']), 0)[1][:, 0]]).sum(1)) > .93)
         for a_, b_ in runs((d < 95) & m, 110): streams.append(dict(lanes=r['lanes'], y=r['y'], p=r['p'][a_:b_], h=np.zeros(b_ - a_)))
 print('streams', len(streams), [round(cum(s['p'])[-1]) for s in streams])
 km = lambda s: round(float(s), 1)

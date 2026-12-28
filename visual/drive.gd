@@ -57,7 +57,7 @@ func _process(d):
 	if refresh<=0:
 		refresh=.68
 		probe.global_position=hero.global_position+Vector3.UP*(1.2+randf()*.015)
-	if race.clock>=next_weather:
+	if race.cfg.get("roam",false) and race.clock>=next_weather:   # in a race the weather stays as chosen
 		next_weather=race.clock+28
 		index=(index+1)%cycle.size()
 		var old=[sun.light_energy,sun.light_color,env.fog_density,env.fog_light_color,Weather.wet]
