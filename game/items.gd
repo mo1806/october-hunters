@@ -156,9 +156,10 @@ func stain(o: Object, at: Vector3, n: Vector3, kind: String) -> void:
 	if not o is Node3D: return
 	var m := MeshInstance3D.new(); var p := QuadMesh.new(); p.size = Vector2.ONE * randf_range(0.5, 0.75); m.mesh = p; var s := StandardMaterial3D.new(); s.albedo_texture = splat_tex(); s.albedo_color = {"egg": Color(0.95, 0.70, 0.10), "flour": Color(0.90, 0.88, 0.84), "melon": Color(0.70, 0.05, 0.05)}.get(kind, Color(0.55, 0.03, 0.01)); s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; s.alpha_scissor_threshold = 0.35; s.roughness = 0.12; s.cull_mode = BaseMaterial3D.CULL_DISABLED; m.material_override = s
 	(o as Node3D).add_child(m); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.global_transform = Transform3D(Basis.looking_at(-n, Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT), at + n * 0.03); var e := m.create_tween(); e.tween_interval(14); e.tween_callback(m.queue_free)
-static var splat: ImageTexture
-static func splat_tex() -> ImageTexture:
+static var splat: Texture2D
+static func splat_tex() -> Texture2D:
 	if splat: return splat
+	if ResourceLoader.exists("res://assets/ui/splat.webp"): splat = load("res://assets/ui/splat.webp"); return splat   # made once by dev/bake_splat
 	var n := 256; var im := Image.create(n, n, false, Image.FORMAT_RGBA8); var g := RandomNumberGenerator.new(); g.seed = 5; var blobs := [[Vector2(128, 128), 52.0]]
 	for i in 26:
 		var a := g.randf() * TAU; var l := g.randf_range(40, 112); blobs.append([Vector2(128, 128) + Vector2.from_angle(a) * l, g.randf_range(4, 24) * (1.25 - l / 140)])

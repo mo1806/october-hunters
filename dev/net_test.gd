@@ -12,6 +12,7 @@ func _ready() -> void:
 	if a.has("--hit") and a.has("--host"):   # our car is hit twice: everybody must see it
 		for q in [[4.0, "oil"], [9.0, "egg"]]: get_tree().create_timer(q[0]).timeout.connect(func(): r.racers[0].immune = 0; r.items.hurt(r.racers[0], q[1], null); print("HOST hit by ", q[1]))
 	if a.has("--hit"): watch_hits(me, r)
+	if a.has("--swap"): swaps(me, r, m, a.has("--ride"))
 	var end := float(a[a.find("--secs") + 1]) if a.has("--secs") else 20.0; var say := 5.0
 	while is_instance_valid(r) and r.clock < end:
 		await get_tree().process_frame
@@ -36,3 +37,19 @@ func watch_hits(me: String, r: Race) -> void:
 		if on != was: was = on; print("%s sees host car %s at %.2f, looks %s" % [me, "trip " + t.kind if on else "steady", r.clock, r.racers[0].look if "look" in r.racers[0] else "?"])
 		for h: Hud in r.huds.values():
 			if h.goo and h.goo.visible != goo: goo = h.goo.visible; print("%s view covered %s at %.2f" % [me, goo, r.clock])
+
+func swaps(me: String, r: Race, m: Node, rider: bool) -> void:   # the passenger asks at 6 s, the driver agrees; back again at 14 s the other way round
+	var q: Racer = r.racers.filter(func(x): return x.human)[0]
+	var tell := func(w: String): print("SWAP %s %s %.1f: drives %s, brain %s, s%.0f v%.1f remote %s, mate_seat %s, rides %s" % [me, w, r.clock, q.local, q.brain.get_script().get_global_name() if q.brain else "none", q.s, q.car.linear_velocity.length(), q.car.remote, r.mate_seat != null, m.net.ride])
+	for k in [[6.0, true], [14.0, false]]:
+		while r.clock < k[0]: await get_tree().process_frame
+		if k[1]: tell.call("before")
+		if rider == k[1]: r.swap(q)
+		while r.clock < k[0] + 1.0: await get_tree().process_frame
+		print("SWAP %s offer %.1f" % [me, r.offer])
+		if r.offer > 0: r.swap(q)
+		while r.clock < k[0] + 2.0: await get_tree().process_frame
+		tell.call("after")
+		if q.brain is Driver: var e := InputEventKey.new(); e.physical_keycode = KEY_W; e.keycode = KEY_W; e.pressed = true; Input.parse_input_event(e)
+		while r.clock < k[0] + 5.0: await get_tree().process_frame
+		tell.call("3 s later")

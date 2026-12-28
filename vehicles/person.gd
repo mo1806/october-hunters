@@ -106,9 +106,9 @@ func _process(d: float) -> void:
 	clock += d; t_throw += d
 	var c := get_viewport().get_camera_3d(); var far := c.global_position.distance_to(global_position) if c else 0.0
 	if far > 90 and t_throw > 1: return
-	skip += 1
-	if far > 28 and skip % 3: return
-	pose(d * (3.0 if far > 28 else 1.0))
+	skip += 1; var each := 1 if no_head or t_throw < 1.0 or out > 0.6 and far < 14 else 6 if far > 28 else 3 if far > 9 else 2   # seen small and through glass: fewer poses
+	if skip % each: return
+	pose(d * each)
 # ---------- bones ----------
 func _put(b: String) -> void:   # follow the parent, own rest
 	var i: int = ix[b]; G[i] = (G[P[i]] if P[i] >= 0 else Transform3D()) * L[i]

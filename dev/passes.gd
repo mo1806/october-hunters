@@ -2,7 +2,7 @@ extends Node
 # Time of every drawing stage on the card and on the processor, averaged, while the race stands still.
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS; Prefs.read(); Prefs.save_off = true; Prefs.d.full = false; Prefs.d.vsync = false; Prefs.d.view = 0; var a := OS.get_cmdline_user_args(); Prefs.d.quality = int(a[a.find("--q") + 1]) if a.has("--q") else 1
-	var m: Node = load("res://ui/main.tscn").instantiate(); add_child(m); DisplayServer.window_set_size(Vector2i(1920, 1080)); var v := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(v, true)
+	var m: Node = load("res://ui/main.tscn").instantiate(); add_child(m); Prefs.d.quality = int(a[a.find("--q") + 1]) if a.has("--q") else 1; Prefs.d.full = false; Prefs.d.view = 0; Prefs.d.rivals = 5; DisplayServer.window_set_size(Vector2i(1920, 1080)); var v := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(v, true)
 	while not m.race: await get_tree().process_frame
 	while m.race.clock < 7: await get_tree().process_frame
 	for run in ["frozen", "far 700"]:

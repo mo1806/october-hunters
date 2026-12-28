@@ -58,6 +58,7 @@ func _enter(n: Npc, first := false) -> void:
 			if o.live and o.stream == k and absf(o.s - s) < 16.0 + o.size.z and o.lane == l: ok = false; break
 		if ok: n.enter(L, k, l, s); return
 
+var by := []                    # per stream, sorted by place
 func _physics_process(_d: float) -> void:
 	tick += 1; var d := 2.0 / Engine.physics_ticks_per_second
 	if tick % 2 == 0:
@@ -67,19 +68,32 @@ func _physics_process(_d: float) -> void:
 	if remote:
 		if tick % 2 == 0: _follow(d)
 		return
-	if tick % 2 != 0: return
-	var by := []
-	for i in streams.size(): by.append([])
-	wrecks.clear()
-	for n in cars:
-		if n.loose: wrecks.append(n)
-		if n.live and not n.loose: by[n.stream].append(n)
-	for k in streams.size():
-		var row: Array = by[k]; row.sort_custom(func(a, b): return a.s < b.s)
-		for i in row.size(): _think(row[i], row, i, d)
-	for n in cars:
+	var half := tick % 2   # one half of the cars at each step
+	if half == 0:
+		by.clear()
+		for i in streams.size(): by.append([])
+		wrecks.clear()
+		for n in cars:
+			if n.loose: wrecks.append(n)
+			if n.live and not n.loose: by[n.stream].append(n)
+		for row: Array in by: row.sort_custom(func(a, b): return a.s < b.s)
+	for row: Array in by:
+		for i in row.size():
+			var n: Npc = row[i]
+			if n.index % 2 != half or not n.live or n.loose: continue
+			if half == n.index % 2 and tick / 2 % 2 == n.index / 2 % 2: n.away = _away(n)
+			if not n.away: _think(n, row, i, d)
+			elif tick / 2 % 2 == n.index / 2 % 2: _think(n, row, i, d * 2.0)
+	for i in range(half, cars.size(), 2):
+		var n: Npc = cars[i]
+		if n.away and n.live and not n.loose:   # nobody is near: half as often
+			if tick / 2 % 2 != n.index / 2 % 2: continue
+			n.drive(d * 2.0)
+			if n.s > n.path.length - 12 or n.s < 2: n.rest()
+			elif tick / 4 % 4 == n.index / 4 % 4 and _gone(n): n.rest()
+			continue
 		if not n.live:
-			if tick % 12 == (n.index % 6) * 2: _enter(n)
+			if tick / 2 % 6 == n.index / 2 % 6: _enter(n)
 			continue
 		if n.loose:
 			n.loose_t += d
@@ -89,13 +103,18 @@ func _physics_process(_d: float) -> void:
 		n.drive(d); _watch(n)
 		var L := n.path
 		if n.s > L.length - 12 or n.s < 2: n.rest(); continue
-		if n.index % 8 == (tick / 2) % 8:
-			var gone := true
-			for h in humans:
-				var to := n.global_position - h.global_position; var a := to.dot(streams[0].dir(clampf(place.get(h, [130.0])[0], 0, 5900)))
-				if a > -110 and a < 720: gone = false
-			if gone: n.rest()
+		if n.index / 2 % 8 == (tick / 2) % 8:
+			if _gone(n): n.rest()
 
+func _gone(n: Npc) -> bool:
+	for h in humans:
+		var to := n.global_position - h.global_position; var a := to.dot(streams[0].dir(clampf(place.get(h, [130.0])[0], 0, 5900)))
+		if a > -110 and a < 720: return false
+	return true
+func _away(n: Npc) -> bool:
+	for r in racers:
+		if is_instance_valid(r) and r.global_position.distance_squared_to(n.global_position) < 48000.0: return false
+	return true
 func _think(n: Npc, row: Array, i: int, d: float) -> void:
 	var gap := 200.0; var lv := n.v; var my := n.path.lane_off(n.lane)
 	for j in range(i + 1, mini(i + 14, row.size())):
@@ -143,6 +162,7 @@ func _free(n: Npc, l: int, row: Array) -> bool:
 	return true
 func _watch(n: Npc) -> void:
 	for r in humans:
+		if n.stream == 0 and absf(place.get(r, [n.s])[0] - n.s) > 75.0: n.was.erase(r); continue
 		var to := r.global_position - n.global_position; var a := to.dot(n.ahead())
 		if absf(a) > 60: n.was.erase(r); continue
 		var b: float = n.was.get(r, a); n.was[r] = a

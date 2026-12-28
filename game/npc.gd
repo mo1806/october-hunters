@@ -125,6 +125,7 @@ func drive(d: float) -> void:   # called by Traffic about 30 times a second
 func _chase(t: Transform3D, d: float) -> void:
 	linear_velocity = (t.origin - global_position) / d; angular_velocity = Vector3(0, wrapf(t.basis.get_euler().y - global_rotation.y, -PI, PI) / d * 0.6, 0)
 static var eyes := PackedVector3Array()   # where the players' cameras are
+var away := false               # far from every racer: thinks half as often
 var whole := true               # false: too far for wheels and cabin, only the light piece is left
 func _process(d: float) -> void:
 	var near := 1e12
