@@ -27,7 +27,7 @@ func _ready() -> void:
 	await get_tree().process_frame; await get_tree().process_frame
 	world = load("res://world/corridor.tscn").instantiate(); world.game = true; world.built.connect(func(x): bar.value = x); world.process_mode = PROCESS_MODE_PAUSABLE; add_child(world)
 	while bar.value < 1.0: await get_tree().process_frame
-	Prefs.apply(world, get_viewport()); add_child(cam); cam.far = 5000; cam.fov = 42; cam.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF; cam.make_current(); music.stream = Voice.sound("music"); music.bus = "Music"; add_child(music); music.play()
+	Prefs.apply(world, get_viewport()); add_child(cam); cam.far = 5000; cam.fov = 42; cam.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF; cam.make_current(); add_child(Radio.new(music)); music.stream = Voice.sound("music"); music.bus = "Music"; add_child(music); music.play()
 	var city := AudioStreamPlayer.new(); city.stream = Voice.sound("city"); city.volume_db = -14; add_child(city); city.play()
 	if Prefs.d.name == "": Prefs.d.name = ["نمس", "صقر", "فهد", "ديب", "غزال"].pick_random() + " " + str(randi_range(10, 99))
 	net.listen(); _menu(); _args()
@@ -332,7 +332,7 @@ func _settings(tab := 0) -> void:
 		_row(v, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i, true); _text(v, "أركيد: العربية تروح مكان ما توجّهها وتظبط نفسها. واقعية: زي النسخة 0.2", 22, SOFT)
 		_row(v, "الكاميرا", Prefs.VIEWS, Prefs.d.view, func(i): Prefs.d.view = i); _row(v, "التعليمات وإنت سايق", ["شغالة", "مقفولة"], Prefs.d.tips - 1 if Prefs.d.tips > 0 else 0, func(i): Prefs.d.tips = i + 1; Prefs.d.learned = []); _yes(v, "اسم المكان وإنت معدّي عليه", "names")
 	else:
-		for q in [["بنزين / فرامل", "W / S أو ↑ / ↓"], ["دركسيون", "A / D أو ← / →"], ["فرامل يد", "المسافة"], ["نيترو", "Shift"], ["ارمي قدام / ورا", "E / Q"], ["رجّعني للطريق", "R"], ["الكاميرا / بص ورا", "C / X"], ["كلاكس / المراية", "H / V"], ["الراكب", "الماوس: شمال قدام، يمين ورا"], ["دراع", "RT / LT، وA يد، وB نيترو، وRB / LB رمي"]]:
+		for q in [["بنزين / فرامل", "W / S أو ↑ / ↓"], ["دركسيون", "A / D أو ← / →"], ["فرامل يد", "المسافة"], ["نيترو", "Shift"], ["ارمي قدام / ورا", "E / Q"], ["رجّعني للطريق", "R"], ["الكاميرا / بص ورا", "C / X"], ["كلاكس / المراية", "H / V"], ["الراديو / تبديل السواق", "N / T"], ["الراكب", "الماوس: شمال قدام، يمين ورا"], ["دراع", "RT / LT، وA يد، وB نيترو، وRB / LB رمي"]]:
 			var g := HBoxContainer.new(); g.custom_minimum_size.y = 50 * _k(); v.add_child(g); _text(g, q[0], 26); _text(g, q[1], 26, YELLOW).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_hints([["Tab", "القسم اللي بعده"], ["← →", "غيّر"], ["Esc", "رجوع"]])
 var tab_now := 0
@@ -411,6 +411,7 @@ func _launch(cfg: Dictionary, list: Array) -> void:
 	_end_race(); last = {"cfg": cfg, "list": list}; _clear()
 	if show_car: show_car.queue_free(); show_car = null
 	Weather.apply(world, cfg.get("sky", 0)); race = Race.new(); race.process_mode = PROCESS_MODE_PAUSABLE; add_child(race); cfg.fps = Prefs.d.fps or cfg.auto; race.setup(world, cfg, list, net if cfg.mode == "net" else null); race.over.connect(_results); music.volume_db = -16
+	if Radio.now.at >= 0: Radio.now.play()
 	if DisplayServer.is_touchscreen_available() and OS.has_feature("mobile"): pads = Touch.new(); ui.add_child(pads)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	for i in 6: await get_tree().process_frame
@@ -419,7 +420,7 @@ func _launch(cfg: Dictionary, list: Array) -> void:
 	else: race.start()
 func _end_race() -> void:
 	if pads: pads.queue_free(); pads = null
-	get_tree().paused = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; music.volume_db = 0; net.race = null
+	get_tree().paused = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; music.volume_db = 0; Radio.now.stop(); net.race = null
 	if race: race.queue_free(); race = null
 func _pause() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; get_tree().paused = not net.on; _page(0.45); page_name = ""; var v := _mid(560); _text(v, "وقفة", 48, PALE, true, true); _sign(v, "كمل", _resume, true, 78)
@@ -429,6 +430,21 @@ func _resume() -> void: _clear(); get_tree().paused = false; Input.mouse_mode = 
 func _quit_race() -> void:
 	if net.on: net.stop()
 	_end_race(); _menu()
+func _again() -> void:   # the best moments once more, then back to the results
+	var had := page; had.visible = false; get_viewport().gui_release_focus(); race.film.set_process(true); race.film.at = -1; race.film.clips.clear(); Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	race.film.over.connect(func():
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if race: race.film.set_process(false); for r in race.racers: r.car.visible = true
+		if race: race.film.layer.visible = false
+		if not is_instance_valid(had) or page != had: return
+		had.visible = true
+		for b in had.find_children("*", "Button", true, false):
+			if b.visible and b.focus_mode == Control.FOCUS_ALL: b.grab_focus(); break
+		, CONNECT_ONE_SHOT)
+	race.film.play(font)
+func _film_btn(v: Node) -> void:
+	if not race.film or not race.film.can(): return
+	var b := _btn(v, "شوف أحسن اللقطات", func(): pass); b.pressed.connect(func(): b.disabled = true; b.visible = false; _again())
 func _fare_results() -> void:
 	var f := race.fare; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; _page(0.4); var v := _mid(820); _text(v, "آخر الخط", 58, YELLOW, true, true); var g := GridContainer.new(); g.columns = 2; g.layout_direction = Control.LAYOUT_DIRECTION_RTL; g.add_theme_constant_override("h_separation", int(60 * _k())); g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(g); var t: float = race.racers[0].time
 	for q in [["ركاب وصلوا", str(f.carried)], ["ركاب فاتوك", str(f.missed)], ["الأجرة", str(f.money)], ["بقشيش الغرز", str(f.tips)], ["ضاع من الخبط والتأخير", str(f.lost)], ["الوقت", "%d:%02d" % [int(t) / 60, int(t) % 60]]]: _text(g, q[0], 28, SOFT); _text(g, q[1], 28)
@@ -466,4 +482,5 @@ func _results() -> void:
 	elif not net.on: _go_btn(v, "سباق تاني", func(): last.cfg.seed = randi() % 100000; _launch(last.cfg, last.list), true); _btn(v, "القايمة", _quit_race)
 	elif net.host: _go_btn(v, "رجوع للأوضة", func(): net.back.rpc(); net.back(), true)
 	else: _text(v, "مستنيين صاحب الأوضة", 25, Color(1, 1, 1, 0.6), true); _btn(v, "اخرج", _quit_race)
+	_film_btn(v)
 	print("RESULTS ", a.map(func(r): return "%s %s %d %.1fs best%d score%d crashes%d resets%d" % [r.name, r.info.car, r.place, r.time, r.best, r.score, r.crashes, r.resets]))

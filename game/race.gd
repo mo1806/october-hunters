@@ -23,6 +23,7 @@ var rng := RandomNumberGenerator.new()
 var send_t := 0
 var tough := false               # the host chose that cars do not break
 var ending := false
+var film: Replay                # what happened, to show it again
 var fare: Fare                  # the microbus job
 
 func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
@@ -57,6 +58,7 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	_views(shown)
 	for r in racers:
 		var v := Voice.new(); v.car = r.car; v.mine = shown.has(r); r.car.add_child(v); voices[r] = v; _dress(r)
+	if shown.size(): film = Replay.new(); add_child(film); film.begin(self, racers.find(shown[0])); film.set_process(false)
 	if cfg.get("fare", false): fare = Fare.new(); add_child(fare); fare.begin(self, racers[0])
 	if cfg.get("radar", true): var rad := Radar.new(); rad.race = self; add_child(rad)
 	traffic.passed.connect(_near); traffic.begin(); _arch(START + 5.0, "البداية", "مول العرب"); _arch(FINISH, "النهاية", "هايبر وان")
@@ -146,6 +148,7 @@ func _physics_process(d: float) -> void:
 			elif r.human and c.speed > 3: r.stuck = 0.0
 			if r.human and r.stuck > 5: reset(r)
 	_order()
+	if film and state == "go": film.tick()
 	if net:
 		send_t += 1
 		if send_t % 2 == 0: net.send(self, send_t / 2)
@@ -183,6 +186,7 @@ func _order() -> void:
 	for i in a.size(): a[i].place = i + 1
 func _finish(r: Racer, t: float) -> void:
 	r.time = t; _order()
+	if film and r.human and r == racers[film.main]: film.mark(r, "end", 1.0, "النهاية")
 	if fare: fare.arrive()
 	for p: Person in [r.car.pilot, r.car.mate]:
 		if p and (p.rides or r.place == 1): p.cheer = 3.5
@@ -276,6 +280,7 @@ func _crash(strength: float, at: Vector3, other: Object, dv: Vector3, r: Racer) 
 	if other is Npc and r.local and strength > 0.9:
 		traffic.hit(r.car, other, dv, at); other.net_hold = 0.5
 		if net and not net.host: net.bump(other.index, (-dv * r.car.mass / other.mass).limit_length(22.0), at)
+	if film and strength > 3.0 and r.human: film.mark(r, "hit", strength, "أكبر خبطة")
 	if strength > 2.5:
 		r.crashes += 1
 		if r.combo > 1 and r.human: say(r, "الغرزة اتكسرت", Color(1, 0.4, 0.3))
@@ -286,6 +291,7 @@ func _near(car: Car, _n: Npc, gap: float, fast: float) -> void:
 	var close := gap < 1.15
 	if close: r.combo += 1; r.combo_t = 4.5; r.best = maxi(r.best, r.combo)
 	var p := int((40 + (180 * (1.2 - gap) if close else 0.0)) * maxi(1, r.combo) * clampf(fast / 20.0, 0.5, 2.0)); r.score += p; r.car.nitro = minf(1.0, r.car.nitro + (0.07 + 0.07 * (1.15 - gap) if close else 0.015))
+	if close and film and r.human: film.mark(r, "pass", r.combo * 0.35 + (1.15 - gap) * 2.0 + fast * 0.03, "أحسن غرزة  ×%d" % r.combo if r.combo > 1 else "أحسن غرزة")
 	if close:
 		snd("near", r, Vector3.INF, 0.5); snd("whoosh", null, _n.global_position)
 		say(r, ("غرزة" if gap > 0.55 else "غرزة على الشعرة") + ("  ×%d" % r.combo if r.combo > 1 else "") + "   +%d" % p, Color(1, 0.8, 0.25))
