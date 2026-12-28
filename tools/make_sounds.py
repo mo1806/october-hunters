@@ -58,3 +58,23 @@ x = np.zeros(n)
 for a in (.02, .44, .86, 1.25):
     i = int(a * R); l = min(int(.3 * R), n - i); u = np.arange(l) / R; x[i:i + l] += np.tanh(np.sin(2 * np.pi * 85 * u) * np.exp(-u / .05) * 2 + band(noise(.3)[:l], 150, 5000, .5) * np.exp(-u / .03) * 14)
 save('choke', x + .25 * np.sign(np.sin(2 * np.pi * 21 * tt)) * band(noise(1.5)[:n], 80, 900) * 3 * np.exp(-tt / 1.2))
+# the intro: 20 seconds at 100 beats a minute, cut to ui/intro.gd (4.8, 8.4, 12, 13.2, 14.4 and the name at 15.6)
+N = R * 20; m = np.zeros(N + R * 4); beat = .6; T = np.arange(N) / R
+def put(x, at, g): i = int(at * R); m[i:i + len(x)] += x[:len(m) - i] * g
+pad = sum(np.sin(2 * np.pi * f * T + 1.5 * np.sin(2 * np.pi * .11 * T + k)) * (1 + .4 * np.sin(2 * np.pi * (.13 + .03 * k) * T)) for k, f in enumerate((55, 82.4, 110, 116.5, 164.8)))
+m[:N] += .10 * pad * np.minimum(1, T / 2.5) * np.where(T < 15.6, 1, .8) * np.minimum(1, np.maximum(0, 20 - T) / 2.2)
+for i, (at, d) in enumerate(((.6, 4), (1.8, 3), (2.4, 2), (3.0, 1), (3.6, 2), (4.2, 0))): put(pluck(220 * 2 ** (sc[d] / 12), 1.6), at, .16)
+b = 8
+while b * beat < 15.0:
+    a = b * beat; k = b - 8; put(dum(), a, 1.0); put(tek(), a + beat / 2, .34); put(tek(), a + beat * .75, .2)
+    if k % 2: put(tek(), a, .5)
+    for e in range(2): q = (0, 0, 1, 0, 2, 1, 0, 6)[(k * 2 + e) % 8]; put(pluck(55 * 2 ** ((sc[q] - (12 if q == 6 else 0)) / 12), .34), a + e * beat / 2, .40)
+    if k >= 6: put(pluck(220 * 2 ** (sc[(0, 2, 3, 4, 5, 4, 3, 1)[k % 8]] / 12), .5), a, .16)
+    if k >= 12: [put(tek(), a + beat * z / 4, .22) for z in range(4)]
+    b += 1
+def boom(l): u = np.arange(int(R * l)) / R; return np.sin(2 * np.pi * (34 * u + 30 * (1 - np.exp(-u * 14)) / 14)) * np.exp(-u / (l * .3)) + .5 * band(noise(l)[:len(u)], 90, 6000, .6) * np.exp(-u / .16) * 3
+for a in (4.8, 8.4, 12.0): put(boom(1.4), a, .9)
+u = np.arange(int(R * 1.3)) / R; put(band(noise(1.3)[:len(u)], 500, 7000, .5) * (u / 1.3) ** 3 * 5, 14.3, .5)
+put(boom(3.5), 15.6, 1.7)
+for d in (0, 2, 4): put(pluck(110 * 2 ** (sc[d] / 12), 3.8), 15.62, .30); put(pluck(220 * 2 ** (sc[d] / 12), 3.8), 15.64, .16)
+save('intro', np.tanh(m[:N] * 1.1), False, .75)

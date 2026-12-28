@@ -73,6 +73,7 @@ func setup(kind_: String, paint: Color, i: int) -> void:
 				if a.get_meta("kind", "") in ["paint", "far"]: c.set_shader_parameter("paint", paint)
 				looks[key][a] = c
 			m.set_surface_override_material(k, looks[key][a])
+	Car._plates(body, kind)
 	if info.has("driver"):   # somebody at the wheel, only drawn when close
 		var h := MeshInstance3D.new(); h.mesh = Person.still(Person.LOOKS[i % 5]); h.position = Car.seat_of(body, kind) * Vector3(-1, 1, 1); h.rotation.y = PI; h.visibility_range_end = 38.0; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; h.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(h)
 	radius = W[0][1]; mass = info.mass; collision_layer = 4; collision_mask = 1 | 2 | 4; can_sleep = false; max_contacts_reported = 4

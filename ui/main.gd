@@ -31,6 +31,7 @@ func _ready() -> void:
 	var city := AudioStreamPlayer.new(); city.stream = Voice.sound("city"); city.volume_db = -14; add_child(city); city.play()
 	if Prefs.d.name == "": Prefs.d.name = ["نمس", "صقر", "فهد", "ديب", "غزال"].pick_random() + " " + str(randi_range(10, 99))
 	net.listen(); _menu(); _args()
+	if not Prefs.d.intro and OS.get_cmdline_user_args().is_empty() and get_parent() == get_tree().root and not net.testing(): _intro()
 func _args() -> void:   # used by the automatic checks: --go solo|split|crew  --auto  --host  --join
 	var a := OS.get_cmdline_user_args(); var auto := a.has("--auto")
 	if a.has("--host"): net.open(); lobby = true; _lobby()
@@ -48,7 +49,7 @@ const POSES := {"main": [Vector3(-3.6, 0.75, 5.2), Vector3(-0.87, 0.72, -0.75), 
 var pose := "main"
 var eye := [Vector3.ZERO, Vector3.ZERO, 0.0]
 func _process(d: float) -> void:
-	if race or not show_car: return
+	if race or film or not show_car: return
 	spin += d; var q: Array = POSES[pose]; var f := 1.0 - exp(-d * 4.0)
 	if eye[2] == 0.0: f = 1.0
 	eye[0] = (eye[0] as Vector3).lerp(q[0], f); eye[1] = (eye[1] as Vector3).lerp(q[1], f); eye[2] = lerpf(eye[2], q[2], f); var b: Transform3D = world.lane_frame(SPOT, -1.8); b.origin.y = 0.10
@@ -202,7 +203,7 @@ func _menu() -> void:
 	var v := _box(64, 330, 600, true); v.add_theme_constant_override("separation", int(14 * _k()))
 	_sign(v, "العب لوحدك", func(): _ready_to("solo"), true, 92, "سباق سريع من مول العرب لهايبر وان"); _sign(v, "العب مع صحابك", _friends, false, 92, "أونلاين، أو على نفس الجهاز"); _sign(v, "الجراج", func(): _garage(_menu), false, 92, "%d عربية، واللون واللبس" % Garage.SPECS.size()); _sign(v, "الإعدادات", func(): _settings(), false, 92, "الجرافيك والصوت واللعب")
 	var h := HBoxContainer.new(); h.layout_direction = Control.LAYOUT_DIRECTION_RTL; v.add_child(h); _btn(h, "المفاتيح", func(): _settings(3))
-	if FileAccess.file_exists("res://ui/intro.gd"): _btn(h, "الإنترو", _intro)
+	_btn(h, "الإنترو", _intro)
 	if not OS.has_feature("mobile"): _btn(h, "خروج", func(): get_tree().quit())
 	var w := VBoxContainer.new(); w.layout_direction = Control.LAYOUT_DIRECTION_LTR; _put(w, -64, 60, 560)
 	for q in [[Prefs.d.name, 32], [Garage.SPECS[Prefs.d.car].title, 25], [_n(Wallet.coins) + " كوينز", 28]]: var l := _text(w, q[0], q[1], PALE); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5)); l.add_theme_constant_override("outline_size", int(6 * _k()))
@@ -213,7 +214,11 @@ func _n(x: int) -> String:   # 12500 -> 12,500
 	return ("-" if x < 0 else "") + s + o
 func _coins() -> void:
 	var l := _text(page, _n(Wallet.coins) + " كوينز", 28, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW, 10)); _put(l, -260, 52, 260, 58)
-func _intro() -> void: pass
+var film: Intro
+func _intro() -> void:
+	_clear(); page = null; Prefs.d.intro = true; Prefs.save(); music.stream_paused = true; Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	if show_car: show_car.visible = false
+	film = Intro.new(); add_child(film); film.over.connect(func(): film = null; music.stream_paused = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; eye[2] = 0.0; show_car.visible = true; _menu()); film.begin(self)
 func _friends() -> void:
 	_page(0.0, "friends"); _preview(); _head("العب مع صحابك", _menu); var v := _box(64, 170, 660, true); v.add_theme_constant_override("separation", int(14 * _k()))
 	_sign(v, "أونلاين أو واي فاي", func(): lobby = true; _lobby(), true, 104, "كل واحد على جهازه، بكود الأوضة"); _sign(v, "شاشة مقسومة", func(): _ready_to("split"), false, 104, "لاعبين على نفس الجهاز، كل واحد بعربيته"); _sign(v, "سواق وراكب", func(): _ready_to("crew"), false, 104, "نفس العربية: واحد يسوق والتاني يرمي")
