@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Sends the project to GitHub and starts the builds there. Usage: dev/cloud/send.sh owner/name [nobuild]
+# Sends the project to GitHub; starts the builds there only when told to. Usage: dev/cloud/send.sh owner/name [build]
 # The code goes with git. The big files (cars, pictures, engines) are not in git: they wait in a release called "files",
 # in a few packs named after their content, so only a pack that changed is sent again.
 set -e; R=${0:A:h:h:h}; cd $R; H=~/Games/tools/gh/gh; repo=$1; T=$(mktemp -d); L=dev/cloud/packs.txt; export COPYFILE_DISABLE=1
@@ -18,4 +18,4 @@ cp ~/Games/tools/dl/templates/templates/windows_release_x86_64.exe $K/win/plain/
 (cd $K; find . -type f) | pack engines $K
 if ! cmp -s $T/list $L; then cp $T/list $L; git add $L; git -c user.name="October Hunters" -c user.email="dev@localhost" commit -qm "Packs for the cloud builds" -- $L; fi
 rm -rf $T; git -c http.postBuffer=209715200 -c credential.helper= -c credential.helper="!$H auth git-credential" push -q https://github.com/$repo.git HEAD:main; echo "code sent"
-[[ $2 == nobuild ]] || { $H workflow run build.yml -R $repo --ref main; echo "build started"; }
+[[ $2 != build ]] || { $H workflow run build.yml -R $repo --ref main; echo "build started"; }

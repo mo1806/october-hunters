@@ -67,6 +67,7 @@ static func sheet(what: String, w: float, glow: float) -> ArrayMesh:   # a piece
 static func tall(what: String, w: float) -> float: return w * AT[what].size.y / AT[what].size.x
 var bag := {}                   # material -> SurfaceTool
 var fine := false               # small parts, only drawn from close by
+var hollow: Array = []          # where the car's own model must not show inside, for shaders/car_in.gdshader
 var skin: ShaderMaterial        # the one material of everything inside
 var hand: ShaderMaterial        # the same on parts that move
 var art: ShaderMaterial
@@ -228,6 +229,37 @@ func build(n: Node3D, id: String) -> void:
 	fine = false; _seats(S, w, seat, seat2, sk, low, steel, old); _doors(S, w, fl, up, low, ins, ik, seat, seat2, sk, steel, dark, old)
 	# ---- roof lining, pillars, visors, mirror ----
 	var g := screen(n, id, S); var B: Vector3 = g[0]; var T: Vector3 = g[1]; var M: Vector3 = g[2]; var short := maxf(0.0, S.y + 0.885 - M.y); M.y += short; T.y += short; var back := z0 + 1.15; var ry := M.y - 0.012; var edge := minf(T.x, w - 0.02)
+	var trim: ArrayMesh = load("res://assets/cabin/%s_trim.res" % id) if ResourceLoader.exists("res://assets/cabin/%s_trim.res" % id) else null
+	if trim and roof.get_luminance() < 0.03: roof = roof.lerp(Color(0.05, 0.05, 0.053), 0.6)   # a black lining still shows its shape
+	if trim:   # sides with an opening for every window, lining and rubber, cut to the glass of this very car (tools/cabin_trim.py)
+		var te: Array = trim.get_meta("edge"); T = Vector3(te[0], te[1], te[2]); M = Vector3(0, te[3], te[4]); ry = _over(trim, M.z + 0.16) + 0.008; edge = te[0]
+		for k in 3:
+			var one := ArrayMesh.new(); one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, trim.surface_get_arrays(k)); var kc: Color = [roof * 0.62 if not old else dark, roof, black][k]; put(one, 9 if k < 2 and not (old and k == 0) else 0, kc, Transform3D()); dyed.erase([one, 9 if k < 2 and not (old and k == 0) else 0, kc])
+		var bs: PackedVector3Array = trim.get_meta("base"); var sh := SurfaceTool.new(); sh.begin(Mesh.PRIMITIVE_TRIANGLES)   # from the dashboard to the foot of the windscreen
+		for i in bs.size(): sh.set_normal(Vector3(0, 0.25, 1).normalized()); sh.add_vertex(Vector3(bs[i].x, bs[i].y, minf(bs[i].z, z0 - 1.10))); sh.set_normal(Vector3(0, 0.25, 1).normalized()); sh.add_vertex(Vector3(bs[i].x * 1.02, top + 0.035, z0 - 1.10))
+		for i in bs.size() - 1: var a := i * 2; sh.add_index(a); sh.add_index(a + 2); sh.add_index(a + 1); sh.add_index(a + 2); sh.add_index(a + 3); sh.add_index(a + 1)
+		var sm := sh.commit(); put(sm, 2, black, Transform3D()); dyed.erase([sm, 2, black]); var hol: Array = trim.get_meta("hol")
+		hollow = [Vector4(hol[0], hol[1], hol[2], hol[3]), Vector4(hol[4], hol[5], hol[6], hol[7]), Vector4(hol[8], hol[9], z0 - 0.95, z0 + 1.05)]
+		if trim.get_surface_count() > 3:
+			var pane := ArrayMesh.new(); pane.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, trim.surface_get_arrays(3)); var gi := MeshInstance3D.new(); gi.mesh = pane; gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; gi.visibility_range_end = 60.0; add_child(gi)
+			for m in n.get_children():
+				if m is MeshInstance3D and m.mesh and not gi.material_override:
+					for i in m.mesh.get_surface_count(): var a: Material = m.get_active_material(i); if a and a.get_meta("kind", "") == "glass": gi.material_override = a; break
+		for e in [-1.0, 1.0]: rod(Vector3(e * (w - 0.02), S.y + 0.60, z0 + 0.32), Vector3(e * (w - 0.02), fl + 0.1, z0 + 0.36), 0.012, 2, black, 4); box(Vector3(e * sx, _over(trim, M.z + 0.125) - 0.012, M.z + 0.125), Vector3(0.150, 0.006, 0.066), 0.005, 9, roof, Vector3(0.05, 0, 0))
+	else: _plain_roof(M, T, B, w, ry, edge, back, sx, z0, fl, S, roof, dark, black, old)
+	fine = true; put(tube(0.018, 0.018, 0.012), 4, steel, Transform3D(Basis(), Vector3(0, ry - 0.020, M.z + 0.20))); box(Vector3(0, ry - 0.018, M.z + 0.22), Vector3(0.060, 0.008, 0.045), 0.007, 9, roof)
+	var my := minf(S.y + 0.755, M.y - 0.075); var mz := lerpf(B.z, M.z, clampf((my - B.y) / maxf(0.05, M.y - B.y), 0.0, 1.0)) + 0.085; mz = clampf(mz, z0 - 0.66, z0 - 0.42); var mb := Basis.from_euler(Vector3(0.10, -0.22, 0))
+	fine = false; put(soft(Vector3(0.115, 0.032, 0.012), 0.012, 4), 0, black, Transform3D(mb, Vector3(0, my, mz))); rod(Vector3(0, my + 0.02, mz - 0.01), Vector3(0, minf(ry, my + 0.065), mz - 0.035), 0.006, 0, black, 8)
+	var mq := QuadMesh.new(); mq.size = Vector2(0.205, 0.045); var mir := stuff(Color(0.75, 0.78, 0.80), 0.03, 0.0, 1.0); mir.metallic = 1.0; glass = MeshInstance3D.new(); glass.mesh = mq; glass.material_override = mir; glass.transform = Transform3D(mb, Vector3(-0.0028, my, mz + 0.0135)); glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; glass.visibility_range_end = 12.0; add_child(glass)
+	_toys(S, w, top, my, mz, low)
+	for k in bag:
+		var b := MeshInstance3D.new(); b.mesh = (bag[k] as SurfaceTool).commit(); b.material_override = k[0]; b.visibility_range_end = 5.0 if k[1] else 36.0; b.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(b)
+	bag.clear(); _wheel(Vector3(-sx, S.y + 0.30, z0 - 0.47), low, dark, black, steel, ins, ik, old)
+func _over(m: ArrayMesh, z: float) -> float:   # height of the lining above the middle of the car
+	var y := 9.0
+	for p in m.surface_get_arrays(1)[Mesh.ARRAY_VERTEX]: if absf(p.x) < 0.14 and absf(p.z - z) < 0.06: y = minf(y, p.y)
+	return y
+func _plain_roof(M: Vector3, T: Vector3, B: Vector3, w: float, ry: float, edge: float, back: float, sx: float, z0: float, fl: float, S: Vector3, roof: Color, dark: Color, black: Color, old: bool) -> void:
 	var lin := SurfaceTool.new(); lin.begin(Mesh.PRIMITIVE_TRIANGLES)   # the lining: a shallow arch from the windscreen to the back
 	for i in 13:
 		for k in 5:
@@ -241,14 +273,6 @@ func build(n: Node3D, id: String) -> void:
 		beam(pt, Vector3(e * (T.x + 0.01), T.y - 0.02, back), 0.014, 0.018, 9, roof * 0.55)   # along the doors
 		rod(Vector3(e * (w - 0.02), S.y + 0.60, z0 + 0.32), Vector3(e * (w - 0.02), fl + 0.1, z0 + 0.36), 0.012, 2, black, 4)   # belt
 		box(Vector3(e * sx, ry - 0.022, M.z + 0.125), Vector3(0.150, 0.006, 0.066), 0.005, 9, roof, Vector3(0.05, 0, 0))
-	fine = true; put(tube(0.018, 0.018, 0.012), 4, steel, Transform3D(Basis(), Vector3(0, ry - 0.020, M.z + 0.20))); box(Vector3(0, ry - 0.018, M.z + 0.22), Vector3(0.060, 0.008, 0.045), 0.007, 9, roof)
-	var my := minf(S.y + 0.755, M.y - 0.075); var mz := lerpf(B.z, M.z, clampf((my - B.y) / maxf(0.05, M.y - B.y), 0.0, 1.0)) + 0.085; mz = clampf(mz, z0 - 0.66, z0 - 0.42); var mb := Basis.from_euler(Vector3(0.10, -0.22, 0))
-	fine = false; put(soft(Vector3(0.115, 0.032, 0.012), 0.012, 4), 0, black, Transform3D(mb, Vector3(0, my, mz))); rod(Vector3(0, my + 0.02, mz - 0.01), Vector3(0, minf(ry, my + 0.065), mz - 0.035), 0.006, 0, black, 8)
-	var mq := QuadMesh.new(); mq.size = Vector2(0.205, 0.045); var mir := stuff(Color(0.75, 0.78, 0.80), 0.03, 0.0, 1.0); mir.metallic = 1.0; glass = MeshInstance3D.new(); glass.mesh = mq; glass.material_override = mir; glass.transform = Transform3D(mb, Vector3(-0.0028, my, mz + 0.0135)); glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; glass.visibility_range_end = 12.0; add_child(glass)
-	_toys(S, w, top, my, mz, low)
-	for k in bag:
-		var b := MeshInstance3D.new(); b.mesh = (bag[k] as SurfaceTool).commit(); b.material_override = k[0]; b.visibility_range_end = 5.0 if k[1] else 36.0; b.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(b)
-	bag.clear(); _wheel(Vector3(-sx, S.y + 0.30, z0 - 0.47), low, dark, black, steel, ins, ik, old)
 func _slats(p: Vector3, hw: float, hh: float, n: int, c: Color) -> void:
 	for k in n: box(p + Vector3(0, lerpf(-hh, hh, (k + 0.5) / n), 0), Vector3(hw, 0.0018, 0.005), 0.0015, 0, Color(0.05, 0.05, 0.052), Vector3(0.5, 0, 0), 1)
 	box(p + Vector3(0, 0, 0.004), Vector3(0.004, hh * 0.9, 0.003), 0.002, 0, c, Vector3.ZERO, 1)
@@ -337,8 +361,15 @@ func _toys(S: Vector3, w: float, top: float, my: float, mz: float, low: Color) -
 		for i in 3: own(hang, tube(0.003, 0.026 - i * 0.004, 0.036, 3), 2, Color(0.01, 0.20, 0.06), Transform3D(Basis().scaled(Vector3(1, 1, 0.12)), Vector3(0, -0.095 + i * 0.020, 0)))
 func swing(g: Vector2, d: float) -> void:   # what hangs under the mirror goes the other way than the car
 	if hang and hang.get_child_count(): hang.rotation.z = lerpf(hang.rotation.z, clampf(-g.x * 0.7, -0.9, 0.9), 1.0 - exp(-d * 4.0)); hang.rotation.x = lerpf(hang.rotation.x, clampf(g.y * 0.6, -0.8, 0.8), 1.0 - exp(-d * 4.0))
+func _hide(on: bool, car: Car) -> void:   # this one car leaves out what its model has behind our linings
+	if hollow.is_empty(): return
+	var a: Shader = load("res://shaders/car.gdshader"); var b: Shader = load("res://shaders/car_in.gdshader")
+	for m in car.mats:
+		if m.shader == (a if on else b): m.shader = b if on else a
+		if on and m.shader == b: m.set_shader_parameter("hol_a", hollow[0]); m.set_shader_parameter("hol_b", hollow[1]); m.set_shader_parameter("hol_c", hollow[2])
 func live(on: bool, car: Car) -> void:   # the dials are drawn only for the person looking at them
 	if on == (dials != null): return
+	_hide(on, car)
 	if not on:
 		dials.queue_free(); dials = null; gauge = null; dial_mat.emission_enabled = false; glass.material_override = plain
 		for q in sides: q.queue_free()
