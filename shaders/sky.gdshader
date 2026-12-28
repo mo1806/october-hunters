@@ -17,7 +17,12 @@ void sky() {
 		vec3 dust=mix(vec3(.77,.54,.41),vec3(2.4,1.04,.29),warm);
 		c=mix(dust,high,1.-exp(-elev*5.3));
 		vec2 uv=EYEDIR.xz/(elev+.058)*vec2(1.0,2.15);
-		float a=puff(uv*.69)*.49+puff(uv*1.82+5.)*.26+puff(uv*3.4+1.0)*.14+puff(uv*8.3+6.)*.08+puff(uv*18.4)*.03;
+		float a=puff(uv*.69)*.49+puff(uv*1.82+5.)*.26+puff(uv*3.4+1.0)*.14;
+#ifdef LEAN
+		a+=.055;
+#else
+		a+=puff(uv*8.3+6.)*.08+puff(uv*18.4)*.03;
+#endif
 		float cl=smoothstep(.46,.68,a)*smoothstep(.03,.24,elev);
 		c=mix(c,mix(vec3(1.14,.73,.49),vec3(.17,.21,.28),smoothstep(.52,.70,a))* (.65+warm*1.8), cl*.79);
 		c+=vec3(1.0,.47,.12)*(.24*exp(-sun*2.7)+1.85*exp(-sun*8.0)+4.1*exp(-sun*33.0));

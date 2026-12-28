@@ -89,7 +89,15 @@ void fragment() {
 		c *= mix(1.,.68+.38*smoothstep(.12,.87,cp.y),pm);
 		shine = w.rgb * w.a * f * cc; c *= 1.0 - 0.45 * f * cc; RADIANCE = vec4(w.rgb, w.a * 0.36 * cc); cc *= 1.0 - w.a;
 	}
-	ALBEDO = c; ROUGHNESS = clamp(r, 0.04, 1.0); METALLIC = me; CLEARCOAT = cc; CLEARCOAT_ROUGHNESS = 0.19; AO = m.r;
+	ALBEDO = c; ROUGHNESS = clamp(r, 0.04, 1.0); METALLIC = me; AO = m.r;
+#ifdef LEAN
+	SPECULAR = mix(0.5, 0.8, cc); ROUGHNESS = mix(ROUGHNESS, 0.17, cc * 0.75);   // one shine instead of paint and lacquer apart
+	float lac = cc; float lac_r = 0.19;
+#define CLEARCOAT lac
+#define CLEARCOAT_ROUGHNESS lac_r
+#else
+	CLEARCOAT = cc; CLEARCOAT_ROUGHNESS = 0.19;
+#endif
 #ifdef HOLLOW
 	if (eye > 0.5 && abs(cp.x) > 0.82 && on.z > 0.25) { ROUGHNESS = max(ROUGHNESS, 0.5); METALLIC = 0.0; SPECULAR = 0.15; CLEARCOAT = 0.0; ALBEDO *= 0.30; }   // rims of the door mirrors: headlights behind must not turn them into lamps
 #endif

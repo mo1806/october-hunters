@@ -10,5 +10,11 @@ void fragment() {
 	float du = clamp(dirt * (0.25 + 1.1 * low) * (0.8 + 0.3 * n), 0.0, 0.85); c = mix(c, vec3(0.30, 0.25, 0.18), du * 0.75); r = mix(r, 0.9, du); cc *= 1.0 - du;
 	float k = smoothstep(0.25, 0.75, scrape + 0.35 * (n - 0.5)); c = mix(c, vec3(0.16, 0.155, 0.15), k * 0.8); r = mix(r, 0.55, k); me = mix(me, 0.7, k); cc *= 1.0 - k;
 	if (!FRONT_FACING) { c *= 0.35; cc = 0.0; }
-	ALBEDO = c; ROUGHNESS = clamp(r, 0.04, 1.0); METALLIC = me; CLEARCOAT = cc; CLEARCOAT_ROUGHNESS = 0.04;
+	ALBEDO = c; ROUGHNESS = clamp(r, 0.04, 1.0); METALLIC = me; 
+#ifdef LEAN
+	ROUGHNESS = mix(ROUGHNESS, 0.15, cc * 0.75);
+#else
+	CLEARCOAT = cc; CLEARCOAT_ROUGHNESS = 0.04;
+#endif
+
 }

@@ -1,0 +1,76 @@
+extends Node
+# What a weak phone or a computer without a card has to carry: card time, processor time, draw calls, triangles, memory; then the same with one thing taken away at a time.
+# Args: --q 0|1|2, --phone, --parts; the renderer comes from --rendering-method.
+var v: Viewport
+func look(n := 60) -> Array:   # [card ms, drawing on the processor ms, draws, triangles]
+	for i in 8: await get_tree().process_frame
+	var g := []; var c := []
+	for i in n:
+		await get_tree().process_frame
+		g.append(RenderingServer.viewport_get_measured_render_time_gpu(v.get_viewport_rid())); c.append(RenderingServer.viewport_get_measured_render_time_cpu(v.get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu())
+	g.sort(); c.sort(); return [g[n / 2], c[n / 2], Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)]
+func _process(_d: float) -> void:
+	if not DisplayServer.window_can_draw(): RenderingServer.force_draw(false)
+func _ready() -> void:
+	seed(7); process_mode = PROCESS_MODE_ALWAYS; Prefs.save_off = true; Wallet.loaded = true; var a := OS.get_cmdline_user_args(); var q := int(a[a.find("--q") + 1]) if a.has("--q") else 0
+	var m: Node = load("res://ui/main.tscn").instantiate(); add_child(m); v = get_viewport()
+	for k in {"full": false, "vsync": false, "quality": q, "rivals": 5, "traffic": 1, "view": int(a[a.find("--view") + 1]) if a.has("--view") else 0, "steady": false, "sky": 0}: Prefs.d[k] = {"full": false, "vsync": false, "quality": q, "rivals": 5, "traffic": 1, "view": int(a[a.find("--view") + 1]) if a.has("--view") else 0, "steady": false, "sky": 0}[k]
+	DisplayServer.window_set_size(Vector2i(1600, 720) if a.has("--phone") else Vector2i(1366, 768))
+	while not m.race or m.race.clock < 7: await get_tree().process_frame
+	Engine.max_fps = 0; DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), true)
+	var t0 := Time.get_ticks_usec(); var pr := 0.0; var ph := 0.0; var n := 150
+	for i in n: await get_tree().process_frame; pr += Performance.get_monitor(Performance.TIME_PROCESS); ph += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
+	print("WEAK q ", q, " ", RenderingServer.get_current_rendering_method(), " picture ", v.get_visible_rect().size, " x ", v.scaling_3d_scale, " traffic ", m.race.traffic.get_child_count(), " frame ms %.1f  scripts %.1f  physics %.1f" % [(Time.get_ticks_usec() - t0) / 1000.0 / n, pr / n * 1000, ph / n * 1000])
+	print("MEM textures %.0f MB  buffers %.0f MB  nodes %d" % [Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1e6, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1e6, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+	get_tree().paused = true; var b := await look(); print("BASE card %.2f  processor %.2f  draws %d  triangles %dk" % [b[0], b[1], b[2], b[3] / 1000])
+	v.get_texture().get_image().save_jpg("user://weak_%s_%d.jpg" % [RenderingServer.get_current_rendering_method(), q], 0.92)
+	if not a.has("--parts"): get_tree().quit(); return
+	var say := func(what: String) -> void: var z := await look(30); print("  without %-22s card %+.2f  processor %+.2f  draws %+d  triangles %+dk" % [what, z[0] - b[0], z[1] - b[1], z[2] - b[2], (z[3] - b[3]) / 1000])
+	if a.has("--shaders"):   # every kind of surface painted plain, one after the other: what its colouring costs
+		var by := {}; var plain := StandardMaterial3D.new(); plain.albedo_color = Color(0.4, 0.4, 0.4)
+		for x in m.find_children("*", "GeometryInstance3D", true, false):
+			if not x.is_visible_in_tree(): continue
+			var me: Mesh = x.mesh if x is MeshInstance3D else (x.multimesh.mesh if x is MultiMeshInstance3D and x.multimesh else null)
+			if not me: continue
+			var mt: Material = x.material_override if x.material_override else (x.get_active_material(0) if x is MeshInstance3D else me.surface_get_material(0)); var k: String = mt.shader.resource_path.get_file() if mt is ShaderMaterial and mt.shader else "standard"
+			if not by.has(k): by[k] = []
+			by[k].append(x)
+		var all := []
+		for k in by: all.append_array(by[k])
+		by["EVERYTHING"] = all
+		for k in by:
+			var was: Array = by[k].map(func(x): return x.material_override)
+			for x in by[k]: x.material_override = plain
+			await say.call("colours of " + k + " x%d" % was.size())
+			for i in was.size(): by[k][i].material_override = was[i]
+		get_tree().quit(); return
+	var sun: Array = m.world.find_children("*", "DirectionalLight3D", true, false).filter(func(x): return x.visible and x.shadow_enabled)
+	for s in sun: s.shadow_enabled = false
+	await say.call("sun shadows")
+	for s in sun: s.shadow_enabled = true
+	var groups := {"traffic": [m.race.traffic], "racers": m.race.racers.map(func(r): return r.car), "whole world": [m.world], "all of 2D": m.find_children("*", "CanvasLayer", true, false) + m.find_children("*", "Control", false, false)}
+	for k in groups:
+		var was := []
+		for x in groups[k]: was.append(x.visible); x.visible = false
+		await say.call(k)
+		for i in was.size(): groups[k][i].visible = was[i]
+	var kinds := {}
+	for x in m.world.find_children("*", "GeometryInstance3D", true, false):
+		if not x.is_visible_in_tree(): continue
+		var p: Node = x
+		while p.get_parent() != m.world and p.get_parent().get_parent() != m.world and p.get_parent(): p = p.get_parent()
+		var k: String = x.get_class() + " " + str(x.name).rstrip("0123456789").replace("@", "").left(16)
+		if x is MultiMeshInstance3D: k += " " + str(x.multimesh.mesh.resource_path.get_file() if x.multimesh and x.multimesh.mesh else "")
+		if not kinds.has(k): kinds[k] = []
+		kinds[k].append(x)
+	var rows := []
+	for k in kinds:
+		var d := 0
+		for x in kinds[k]: x.visible = false
+		for i in 4: await get_tree().process_frame
+		d = int(b[3] - Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)); rows.append([d, int(b[2] - Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), k, kinds[k].size()])
+		for x in kinds[k]: x.visible = true
+	rows.sort_custom(func(x, y): return x[0] > y[0])
+	for r in rows.slice(0, 22): print("   KIND %-46s x%d  triangles %dk  draws %d" % [r[2], r[3], r[0] / 1000, r[1]])
+	for f in [0.8, 0.5]: v.scaling_3d_scale *= f; await say.call("resolution x%.1f more" % f)
+	get_tree().quit()

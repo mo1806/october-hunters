@@ -6,7 +6,7 @@ uniform float seed = 0.0;
 varying float scrape;
 varying vec3 cp;
 vec3 dent(vec3 v, inout vec3 n, inout float sc) {
-	sc = 0.0;
+	sc = 0.0; if (dent_at[0].w <= 0.0) return v;   // the first hit takes the first place
 	vec3 o = v;
 	for (int i = 0; i < 10; i++) {
 		float r = dent_at[i].w; if (r <= 0.0) continue;

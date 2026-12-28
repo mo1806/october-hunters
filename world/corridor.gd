@@ -131,7 +131,7 @@ func spread(mesh: Mesh, mat: Material, xf: Array[Transform3D], from := 0.0, far 
 	for k: Vector2i in h:
 		var o := Vector3((k.x + 0.5) * big, 0, (k.y + 0.5) * big); var q: Array[Transform3D] = []
 		for x: Transform3D in h[k]: q.append(Transform3D(x.basis, x.origin - o))
-		var n := Build.many(self, distant if distant else mesh, mat, q, far + cell); n.position = o; n.visibility_range_begin = 480.0; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; h[k] = n
+		var n := Build.many(self, distant if distant else mesh, mat, q, far + cell); n.position = o; n.visibility_range_begin = 480.0; n.set_meta("big", 480.0); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; h[k] = n
 	for c in kids: hold_on(c[1], h[Vector2i(floori(c[0].x / 3.0), floori(c[0].y / 3.0))])
 	return g
 # the light cell decides when its four detailed ones show, so a plant is never drawn twice or not at all
@@ -513,7 +513,7 @@ func _town() -> void:
 	# the town beyond the front rows: plain blocks, only ever seen from far away
 	var g := {}; var m := plaster(Vector2(0.44, 0.48)); var tints := [Color(0.90, 0.78, 0.62), Color(0.84, 0.70, 0.54), Color(0.93, 0.88, 0.78), Color(0.78, 0.66, 0.54)] if not W.get("brick", false) else [Color(0.58, 0.31, 0.21), Color(0.64, 0.38, 0.27), Color(0.80, 0.70, 0.58), Color(0.54, 0.30, 0.22)]
 	for b: Array in W.far:
-		var k := Vector2i(floori(b[0] / 420), floori(b[1] / 420))
+		var k := Vector2i(floori(b[0] / 1100), floori(b[1] / 1100))
 		if not g.has(k): g[k] = []
 		g[k].append(b)
 	for k in g:

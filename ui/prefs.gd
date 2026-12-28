@@ -109,6 +109,17 @@ static func fit(gen: bool) -> void:   # the size of the whole picture: drawn sma
 static var fitted := -1
 static var stage_scale := 1.0     # the same for the menu, found by trying
 static var scale := 1.0          # share of the screen the 3D picture is drawn at
+const LEAN := ["road", "ground", "car", "car_in", "car_one", "sky"]
+static var leaned := false
+static func lean(on: bool) -> void:   # the lightest level draws road, soil and cars with shorter programs: the same files with LEAN set
+	if on == leaned: return
+	leaned = on
+	for n in LEAN:
+		var s: Shader = load("res://shaders/%s.gdshader" % n); if not kept.has(n): kept[n] = s
+		var c := s.code.replace("\n#define LEAN\n", "\n")
+		if on: var i := c.find("\n", c.find("shader_type")); c = c.insert(i, "\n#define LEAN")
+		s.code = c
+static var kept := {}            # so that the changed programs are not read again from the disk
 static func apply(w: Node3D, vp: Viewport, stage := false) -> void:   # stage: the menu, where one car stands still, gets the best this machine has
 	var phone := phone_like(); var q: int = d.quality if not stage else (mini(d.quality + 1, 2) if phone else 2); var desk := RenderingServer.get_current_rendering_method() == "forward_plus"; var gen: bool = d.frames and can_make_frames(vp)
 	if not phone and DisplayServer.get_name() != "headless":
@@ -126,12 +137,12 @@ static func apply(w: Node3D, vp: Viewport, stage := false) -> void:   # stage: t
 		vp.fsr_sharpness = 0.35; vp.screen_space_aa = (Viewport.SCREEN_SPACE_AA_FXAA if q == 0 else Viewport.SCREEN_SPACE_AA_SMAA) if up == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 		if stage: vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2; vp.scaling_3d_scale = stage_scale; vp.fsr_sharpness = 0.2; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED   # whatever the race uses: DLSS and FSR 3 refuse some sizes, and with the soft background that showed a second small picture
 		if "frame_generation" in vp: vp.set("frame_generation", gen and not stage)
-	else: vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; vp.scaling_3d_scale = SHARPS[clampi(d.sharp, 0, 5)] if phone and d.sharp > 0 and not stage else [0.55, 0.72, 0.90][q]; vp.use_taa = false; vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X][q]
-	scale = vp.scaling_3d_scale
-	vp.mesh_lod_threshold = ([3.5, 2.0, 1.2] if desk else [6.0, 4.0, 2.5])[q]
+	else: vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; vp.scaling_3d_scale = SHARPS[clampi(d.sharp, 0, 5)] if phone and d.sharp > 0 and not stage else [0.78, 0.84, 1.0][q]; vp.use_taa = false; vp.msaa_3d = Viewport.MSAA_2X   # soft edges cost these chips little; without them everything looks made of blocks
+	scale = vp.scaling_3d_scale; lean(d.quality == 0); vp.anisotropic_filtering_level = Viewport.ANISOTROPY_2X if q == 0 else Viewport.ANISOTROPY_4X
+	vp.mesh_lod_threshold = ([3.5, 2.0, 1.2] if desk else [4.0, 3.0, 2.0])[q]
 	RenderingServer.directional_shadow_atlas_set_size(([2048, 4096, 4096] if desk else [1024, 2048, 2048])[q], true); RenderingServer.directional_soft_shadow_filter_set_quality(([1, 2, 3] if desk else [0, 1, 2])[q])
 	RenderingServer.environment_set_ssao_quality([0, 1, 2][q], true, 0.5, 2, 50, 300)
-	if phone: Engine.max_fps = [30, 45, 60][q]
+	if phone: Engine.max_fps = 60
 	if not w: return
 	dress(w.parts() if w.has_method("parts") else w.get_children())
 	for n in w.get_children():
@@ -143,6 +154,8 @@ static func apply(w: Node3D, vp: Viewport, stage := false) -> void:   # stage: t
 static func dress(nodes: Array, _of: Node3D = null) -> void:   # what the graphics level says about the things of the world, also for a piece that has just been built
 	var q: int = d.quality
 	for n in nodes:
-		if n.has_meta("swap"): n.visibility_range_begin = n.get_meta("swap") * [0.34, 0.50, 1.0][q]
+		if n.has_meta("swap"): n.visibility_range_begin = n.get_meta("swap") * [0.13, 0.50, 1.0][q]
+		if n.has_meta("big"): n.visibility_range_begin = n.get_meta("big") * [0.5, 0.8, 1.0][q]   # nine cells in one, sooner
+		if n.has_meta("folk"): n.visibility_range_end = [150.0, 226.0, 226.0][q]
 		# what never ends (all but the skyline, which throws no shadow) stops in the haze on the lighter levels
 		if n is GeometryInstance3D and (n.has_meta("endless") or n.visibility_range_end == 0.0 and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON): n.set_meta("endless", true); n.visibility_range_end = [1000.0, 1900.0, 0.0][q]

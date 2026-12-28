@@ -105,8 +105,16 @@ func suit(t: Dictionary) -> void:
 	for i in wheels.size(): wheels[i].at.y=points[i][0].y+d
 	body.get_node("Under").position.y=.028+d
 const NEAR := 46.0              # beyond this a car is one light piece
-static func lighten(n: Node3D, near := NEAR) -> void:
+static var light := {}           # car -> its lighter pieces for the distance (tools/far_fix.gd), for the models whose own were as heavy as the car
+static func lighten(n: Node3D, near: float = [30.0, 38.0, NEAR][Prefs.d.quality]) -> void:
 	if not n.has_node("Far"): return
+	var id_ := n.scene_file_path.get_file().get_basename()
+	if not light.has(id_):
+		light[id_] = {}
+		for k in ["Far", "Shade"]:
+			var p := "res://assets/light/%s_%s.res" % [id_, k.to_lower()]
+			if ResourceLoader.exists(p): light[id_][k] = load(p)
+	for k in light[id_]: if n.has_node(k): (n.get_node(k) as MeshInstance3D).mesh = light[id_][k]
 	for m: MeshInstance3D in n.get_children():
 		if m.name == "Far": m.visibility_range_begin = near; m.visibility_range_begin_margin = 2.0
 		elif m.name == "Shade": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.visibility_range_end = near; m.visibility_range_end_margin = 2.0

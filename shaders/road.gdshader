@@ -14,6 +14,26 @@ uniform float yellow = 0.0;
 uniform float painted = 1.0;
 uniform vec3 tint : source_color = vec3(0.80, 0.79, 0.77);
 float band(float d, float w) { float a = fwidth(d) + 0.004; return 1.0 - smoothstep(w - a, w + a, abs(d)); }
+#ifdef LEAN
+// the light level: the same road from a third of the reading. LEAN is put in by Prefs.lean()
+void fragment() {
+	vec2 m = UV; vec2 uv = m / tile; bool close = -VERTEX.z < 40.0;
+	float n1 = texture(noise, m / 23.0).r; float n2 = texture(noise, m / vec2(5.0, 61.0)).r;
+	vec4 q = texture(alb, uv); vec3 c = mix(q.rgb, vec3(dot(q.rgb, vec3(0.30, 0.59, 0.11))), 0.62) * tint * mix(0.80, 1.22, n2) * mix(0.82, 1.15, n1); float n3 = clamp(q.g * 2.2, 0.0, 1.0);
+	float lw = 2.0 * half_width / float(lanes); float lx = fract((m.x + half_width) / lw) * lw - lw * 0.5; float inside = step(abs(m.x), half_width);
+	float tr = (abs(lx) - 0.78) / 0.30; float track = inside * (0.55 + 0.6 * n2) / (1.0 + tr * tr * tr * tr); float ol = lx / 0.34; float oil = inside * smoothstep(0.35, 0.75, n2) / (1.0 + ol * ol * ol * ol);
+	c *= 1.0 - 0.20 * track - 0.30 * oil; float rough = clamp(0.88 - 0.17 * track - 0.12 * oil, 0.32, 1.0);
+	float edge = band(abs(m.x) - (half_width - 0.05), 0.075); float dl = abs(fract((m.x + half_width) / lw + 0.5) - 0.5) * lw; float mid = step(abs(m.x), half_width - 1.0);
+	float paint = max(edge, band(dl, 0.075) * step(fract(m.y / 12.0), 0.34) * inside * mid) * mix(0.55, 0.92, smoothstep(0.35, 0.60, n1 * 0.6 + n3 * 0.4)) * painted;
+	float sand = smoothstep(half_width - 0.6, half_width + 1.1, abs(m.x) + (n1 - 0.5) * 1.6); float lane_mask = inside * painted * (1.0 - paint) * (1.0 - sand);
+	c *= mix(vec3(1.0), vec3(0.55, 0.62, 0.72) * (1.14 - 0.25 * track), lane_mask);
+	c = mix(c, mix(vec3(0.74, 0.73, 0.69), vec3(0.72, 0.52, 0.12), yellow * step(m.x, 0.0) * edge), paint); c = mix(c, vec3(0.8, 0.38, 0.052), edge * smoothstep(half_width - 0.18, half_width + 0.12, abs(m.x)) * painted * 0.85);
+	c = mix(c, vec3(0.36, 0.29, 0.20), sand * 0.55); rough = mix(mix(rough, 0.58, paint), 0.95, sand); float sp = 0.47; float dep = 0.6;
+	if (wet > 0.0) { float pool = smoothstep(0.42, 0.62, n2 * 0.75 + 0.28 * track + 0.35 * sand); c *= mix(1.0, mix(0.62, 0.42, pool), wet); rough = mix(rough, mix(max(0.16, rough * 0.42), 0.04, pool), wet); dep *= mix(1.0, 0.3, pool * wet); sp = mix(sp, 0.6, wet); }
+	if (close && painted > 0.5) { float st = step(dl, 0.055) * step(abs((fract(m.y / 12.0) - 0.67) * 12.0), 0.05) * mid; c = mix(c, vec3(0.80, 0.78, 0.70), st); EMISSION = vec3(1.0, 0.86, 0.55) * st * night * 1.6; }
+	ALBEDO = c; ROUGHNESS = rough; SPECULAR = sp; NORMAL_MAP = texture(nor, uv).rgb; NORMAL_MAP_DEPTH = dep;
+}
+#else
 void fragment() {
 	vec2 m = UV;
 	vec2 uv = m / tile;
@@ -105,3 +125,4 @@ void fragment() {
 	ALBEDO = c; ROUGHNESS = rough; AO = a.r; SPECULAR = sp;
 	NORMAL_MAP = nm; NORMAL_MAP_DEPTH = dep;
 }
+#endif
