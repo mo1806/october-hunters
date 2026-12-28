@@ -17,7 +17,7 @@ static func build(w: Node3D) -> void:
 				var u := rng.randf(); var v := rng.randf()
 				if u + v > 1.0: u = 1.0 - u; v = 1.0 - v
 				var c: Vector2 = p[0] + (p[1] - p[0]) * u + (p[2] - p[0]) * v; at.append([Vector3(c.x, q[1], c.y), d.normalized(), minf(d.length() * 0.35, 14.0) if rng.randf() < 0.55 else 0.0])
-	for q: Dictionary in Places.data().places:   # by the doors
+	for q: Dictionary in w.P.places:   # by the doors
 		if absf(q.off) > 130: continue
 		var f := Places.frame(w, q); var n := rng.randi_range(2, 5) if q.kind != "gate" else 2
 		for i in n: var o: Vector3 = f * Vector3(rng.randf_range(-0.4, 0.4) * q.w, 0.12, rng.randf_range(2.0, 5.0)); var g := f.basis.x; at.append([o, Vector2(g.x, g.z) * (1.0 if rng.randf() < 0.5 else -1.0), rng.randf_range(4.0, minf(12.0, q.w * 0.4)) if rng.randf() < 0.4 else 0.0])
@@ -33,14 +33,16 @@ static func build(w: Node3D) -> void:
 		var s: int = 0 if a[2] > 0.0 else rng.randi_range(1, 3); var k := [rng.randi() % 5, s, floori(a[0].x / CELL), floori(a[0].z / CELL)]
 		if not groups.has(k): groups[k] = []
 		var yaw := atan2(a[1].x, a[1].y) + (0.0 if s == 0 else rng.randf() * TAU); groups[k].append([Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * rng.randf_range(0.94, 1.05)), a[0]), Color(rng.randf(), a[2], rng.randf_range(1.0, 1.45), 0)])
-	var mats := {}
 	for k in groups:
-		var g: Array = groups[k]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = figure(Person.LOOKS[k[0]], k[1], mats); mm.instance_count = g.size(); var mid := Vector3.ZERO
+		var g: Array = groups[k]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = figure(Person.LOOKS[k[0]], k[1]); mm.instance_count = g.size(); var mid := Vector3.ZERO
 		for x in g: mid += x[0].origin / g.size()
 		for i in g.size(): mm.set_instance_transform(i, Transform3D(g[i][0].basis, g[i][0].origin - mid)); mm.set_instance_custom_data(i, g[i][1])
 		var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.position = mid; n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; n.visibility_range_end = 150.0 + CELL * 0.4; n.lod_bias = 0.5; n.extra_cull_margin = 14.0; n.set_meta("folk", true); w.add_child(n)
 	print("people on the pavements: ", at.size(), " in ", groups.size(), " groups")
-static func figure(who: String, stance: int, mats: Dictionary) -> Mesh:
+static var mats := {}
+static func warm() -> void:   # the figures need the tree, so they are made before the pieces, which are built elsewhere
+	for who in Person.LOOKS.slice(0, 5): for s in 4: figure(who, s)
+static func figure(who: String, stance: int) -> Mesh:
 	var key := who + str(stance)
 	if mats.has(key): return mats[key]
 	var src: ArrayMesh = Person.still(who, stance); var im := ImporterMesh.new()

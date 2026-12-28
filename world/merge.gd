@@ -25,57 +25,80 @@ static func dyed(m: Material) -> Material:   # the same surface, taking its colo
 	if n is StandardMaterial3D: n.albedo_color = Color.WHITE; n.vertex_color_use_as_albedo = true; n.vertex_color_is_srgb = true
 	else: n.set_shader_parameter("tint", Color.WHITE)
 	return n
+static var shapes := {}          # corners of the ready-made shapes, by their sizes: asking the card for them is slow
+static func arrays_of(m: MeshInstance3D) -> Array:
+	if m.has_meta("arrays"): return m.get_meta("arrays")
+	var k := m.mesh.get_class()
+	for p in m.mesh.get_property_list(): if p.usage & PROPERTY_USAGE_STORAGE and not p.name in ["resource_local_to_scene", "resource_name", "resource_path", "script", "material", "_surfaces", "custom_aabb"]: k += str(m.mesh.get(p.name)) + ","
+	if not m.mesh is PrimitiveMesh: k = str(m.mesh.get_instance_id())
+	if not shapes.has(k): shapes[k] = m.mesh.surface_get_arrays(0)
+	return (shapes[k] as Array).duplicate()
 static func run(w: Node3D) -> void:
 	var g := {}; var was := 0; var now := 0; var known := {}
 	for n in w.get_children():
-		if n.get_class() != "MeshInstance3D" or not (n as MeshInstance3D).material_override: continue
-		var m := n as MeshInstance3D
-		if m.mesh.get_surface_count() != 1 or m.get_child_count(): continue
-		var a := m.mesh.surface_get_arrays(0); var coloured: bool = a[Mesh.ARRAY_COLOR] != null and a[Mesh.ARRAY_COLOR].size() > 0; var mk := [m.material_override, coloured]
+		if n.get_class() != "MeshInstance3D": continue
+		var m := n as MeshInstance3D; var fresh: bool = m.has_meta("arrays")
+		if not fresh and (not m.mesh or not m.material_override or m.mesh.get_surface_count() != 1 or m.get_child_count()): continue
+		var a := arrays_of(m); if a.is_empty() or a[Mesh.ARRAY_VERTEX] == null or a[Mesh.ARRAY_VERTEX].is_empty(): w.remove_child(m); m.free(); continue
+		var coloured: bool = a[Mesh.ARRAY_COLOR] != null and a[Mesh.ARRAY_COLOR].size() > 0; var mk := [m.material_override, coloured]
 		if not known.has(mk): known[mk] = look(m.material_override, coloured)
-		var q: Array = known[mk]; var b := m.global_transform * m.get_aabb(); var tang: bool = a[Mesh.ARRAY_TANGENT] != null and a[Mesh.ARRAY_TANGENT].size() > 0; var uv: bool = a[Mesh.ARRAY_TEX_UV] != null and a[Mesh.ARRAY_TEX_UV].size() > 0
+		var q: Array = known[mk]; var tang: bool = a[Mesh.ARRAY_TANGENT] != null and a[Mesh.ARRAY_TANGENT].size() > 0; var uv: bool = a[Mesh.ARRAY_TEX_UV] != null and a[Mesh.ARRAY_TEX_UV].size() > 0
 		var uv2: bool = m.material_override is ShaderMaterial and m.material_override.shader.resource_path.contains("/home")   # their second UV says what each wall is
-		if not uv2: a[Mesh.ARRAY_TEX_UV2] = null
-		for x in [Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]: a[x] = null
-		if not a[Mesh.ARRAY_INDEX] or a[Mesh.ARRAY_INDEX].is_empty(): a[Mesh.ARRAY_INDEX] = PackedInt32Array(range(a[Mesh.ARRAY_VERTEX].size()))   # joined with a mesh that has a list of corners, one without it would silently not be drawn
-		if q[1] != null:
-			var c := PackedColorArray(); c.resize(a[Mesh.ARRAY_VERTEX].size()); c.fill(q[1] if m.material_override is StandardMaterial3D else (q[1] as Color).srgb_to_linear()); a[Mesh.ARRAY_COLOR] = c
+		# everything into the piece's own frame, and into plain triangles without a list of corners
+		var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var N: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var T: Variant = a[Mesh.ARRAY_TANGENT] if tang else null; var U: Variant = a[Mesh.ARRAY_TEX_UV] if uv else null; var U2: Variant = a[Mesh.ARRAY_TEX_UV2] if uv2 else null; var C: Variant = a[Mesh.ARRAY_COLOR] if coloured else null
+		if m.transform != Transform3D.IDENTITY:
+			V = m.transform * V; var turn := Transform3D(m.transform.basis.inverse().transposed(), Vector3.ZERO); N = turn * N
+			if m.transform.basis.get_scale() != Vector3.ONE: for i in N.size(): N[i] = N[i].normalized()
+			if tang: for i in V.size(): var x := (m.transform.basis * Vector3(T[i * 4], T[i * 4 + 1], T[i * 4 + 2])).normalized(); T[i * 4] = x.x; T[i * 4 + 1] = x.y; T[i * 4 + 2] = x.z
+		var I: Variant = a[Mesh.ARRAY_INDEX]
+		if I != null and I.size():
+			V = _deal(V, I); N = _deal(N, I); U = _deal(U, I); U2 = _deal(U2, I); C = _deal(C, I); T = _deal4(T, I)
+		if q[1] != null: C = PackedColorArray(); C.resize(V.size()); C.fill(q[1] if m.material_override is StandardMaterial3D else (q[1] as Color).srgb_to_linear())
+		var b := AABB(V[0], Vector3.ZERO); for i in range(0, V.size(), 1 if V.size() < 600 else 3): b = b.expand(V[i])
 		var long := maxf(b.size.x, maxf(b.size.y, b.size.z)); var end := m.visibility_range_end
 		for z in [[5.0, 350.0], [18.0, 800.0], [40.0, 1500.0]]:   # small things stop where they are a few pixels
 			if long <= z[0]: end = z[1] if end == 0.0 else minf(end, z[1]); break
-		var base := [q[0], end, m.visibility_range_begin, m.cast_shadow, m.gi_mode, coloured, tang, uv, uv2]; was += 1
-		var pieces := {}
-		if b.size.x <= CELL and b.size.z <= CELL: var e := b.get_center(); pieces[Vector2i(floori(e.x / CELL), floori(e.z / CELL))] = a
-		else:   # cut by triangle
-			var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var I: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] else PackedInt32Array(range(V.size())); var part := {}; var t := m.global_transform
-			for i in range(0, I.size() - 2, 3):
-				var e := t * ((V[I[i]] + V[I[i + 1]] + V[I[i + 2]]) / 3.0); var k := Vector2i(floori(e.x / CELL), floori(e.z / CELL))
-				if not part.has(k): part[k] = []
-				part[k].append_array([I[i], I[i + 1], I[i + 2]])
-			for k in part:
-				var u := {}; var idx := PackedInt32Array(); var from := PackedInt32Array()
-				for i in part[k]:
-					if not u.has(i): u[i] = from.size(); from.append(i)
-					idx.append(u[i])
-				var o := []; o.resize(Mesh.ARRAY_MAX); o[Mesh.ARRAY_INDEX] = idx
-				for x in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
-					if a[x] == null or a[x].size() == 0: continue
-					var z: Variant = a[x].duplicate(); z.resize(from.size())
-					for i in from.size(): z[i] = a[x][from[i]]
-					o[x] = z
-				if tang:
-					var z := PackedFloat32Array(); z.resize(from.size() * 4); var T: Variant = a[Mesh.ARRAY_TANGENT]
-					for i in from.size():
-						for j in 4: z[i * 4 + j] = T[from[i] * 4 + j]
-					o[Mesh.ARRAY_TANGENT] = z
-				pieces[k] = o
-		for p in pieces:
+		var base := [q[0], end, m.visibility_range_begin, m.cast_shadow, m.gi_mode, coloured, tang, uv, uv2]; was += 1; var parts := {}
+		if b.size.x <= CELL and b.size.z <= CELL: var e := b.get_center(); parts[Vector2i(floori(e.x / CELL), floori(e.z / CELL))] = [[0, V.size()]]
+		else:   # cut where the cells meet: runs of triangles that follow each other in one cell
+			var last := Vector2i(1 << 30, 0); var from := 0
+			for i in range(0, V.size() + 1, 3):
+				var k := Vector2i(1 << 30, 1)
+				if i < V.size(): var e := (V[i] + V[i + 1] + V[i + 2]) / 3.0; k = Vector2i(floori(e.x / CELL), floori(e.z / CELL))
+				if k == last: continue
+				if i > from:
+					if not parts.has(last): parts[last] = []
+					parts[last].append([from, i])
+				last = k; from = i
+		for p: Vector2i in parts:
 			var k := base + [p]
-			if not g.has(k): g[k] = {"mat": dyed(m.material_override) if q[1] != null else m.material_override, "st": SurfaceTool.new(), "o": Vector3(p.x + 0.5, 0, p.y + 0.5) * CELL}; g[k].st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, pieces[p]); g[k].st.append_from(am, 0, Transform3D(Basis.IDENTITY, -g[k].o) * m.global_transform)
+			if not g.has(k): g[k] = {"mat": dyed(m.material_override) if q[1] != null else m.material_override, "o": Vector3(p.x + 0.5, 0, p.y + 0.5) * CELL, "V": PackedVector3Array(), "N": PackedVector3Array(), "C": PackedColorArray(), "U": PackedVector2Array(), "U2": PackedVector2Array(), "T": PackedFloat32Array()}
+			var o: Dictionary = g[k]
+			for r: Array in parts[p]:
+				var all: bool = r[0] == 0 and r[1] == V.size(); o.V.append_array(V if all else V.slice(r[0], r[1])); o.N.append_array(N if all else N.slice(r[0], r[1]))
+				if C != null: o.C.append_array(C if all else C.slice(r[0], r[1]))
+				if uv: o.U.append_array(U if all else U.slice(r[0], r[1]))
+				if uv2: o.U2.append_array(U2 if all else U2.slice(r[0], r[1]))
+				if tang: o.T.append_array(T if all else T.slice(r[0] * 4, r[1] * 4))
 		w.remove_child(m); m.free()
 	var mats := {}
 	for k in g:
 		if not mats.has(k[0]): mats[k[0]] = g[k].mat
-		var n := MeshInstance3D.new(); n.mesh = g[k].st.commit(); n.material_override = mats[k[0]]; n.position = g[k].o; n.visibility_range_end = k[1] + (CELL * 0.5 if k[1] > 0 else 0.0); n.visibility_range_begin = k[2]; n.cast_shadow = k[3]; n.gi_mode = k[4]; w.add_child(n); now += 1
+		var o: Dictionary = g[k]; var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = Transform3D(Basis.IDENTITY, -o.o) * (o.V as PackedVector3Array); a[Mesh.ARRAY_NORMAL] = o.N
+		if o.C.size(): a[Mesh.ARRAY_COLOR] = o.C
+		if o.U.size(): a[Mesh.ARRAY_TEX_UV] = o.U
+		if o.U2.size(): a[Mesh.ARRAY_TEX_UV2] = o.U2
+		if o.T.size(): a[Mesh.ARRAY_TANGENT] = o.T
+		var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); o.clear()
+		var n := MeshInstance3D.new(); n.mesh = am; n.material_override = mats[k[0]]; n.position = Vector3(k[-1].x + 0.5, 0, k[-1].y + 0.5) * CELL; n.visibility_range_end = k[1] + (CELL * 0.5 if k[1] > 0 else 0.0); n.visibility_range_begin = k[2]; n.cast_shadow = k[3]; n.gi_mode = k[4]; w.add_child(n); now += 1
 	print("merged %d meshes into %d, %d kinds of surface" % [was, now, mats.size()])
+static func _deal(a: Variant, I: PackedInt32Array) -> Variant:
+	if a == null: return null
+	var o: Variant = a.duplicate(); o.resize(I.size())
+	for i in I.size(): o[i] = a[I[i]]
+	return o
+static func _deal4(a: Variant, I: PackedInt32Array) -> Variant:
+	if a == null: return null
+	var o := PackedFloat32Array(); o.resize(I.size() * 4)
+	for i in I.size(): for j in 4: o[i * 4 + j] = a[I[i] * 4 + j]
+	return o

@@ -45,22 +45,29 @@ var sound := AudioStreamPlayer.new()
 var fell := 0.0
 func _ready() -> void:
 	physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF
-	if night > 0: _lamps()
+	if night > 0:
+		for p: Node3D in get_parent().pieces.values(): _lamps(p)
 	if wet > 0:
 		pour = MeshInstance3D.new(); pour.mesh = _cones(); veil = Build.shader("res://shaders/rain.gdshader", {}); pour.material_override = veil; pour.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; pour.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; pour.custom_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40)); add_child(pour)
 		sound.stream = Voice.sound("rain"); sound.volume_db = -9.0; add_child(sound)
 		if sound.stream: sound.play()
 func _exit_tree() -> void:
 	if now == self: now = null
-func _lamps() -> void:   # every pole: two warm lights that fade out with distance, and a glow that is seen from far
-	var W: Dictionary = get_parent().W; var glow := glow_quad(Color(1.0, 0.66, 0.32), 1.5); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = glow; var at: Array[Vector3] = []
+	for n in lit: if is_instance_valid(n): n.queue_free()
+var lit: Array[Node3D] = []     # the street lamps, one group in each piece of the road
+static func greet(p: Node3D) -> void:   # a piece of the road has just come
+	if now and night > 0.0: now._lamps(p)
+	for l in p.get_children():
+		if l is Label3D and l.shaded: l.set_meta("day", true); l.shaded = night == 0.0
+func _lamps(p: Node3D) -> void:   # every pole: two warm lights that fade out with distance, and a glow that is seen from far
+	var W: Dictionary = p.W; var home := Node3D.new(); p.add_child(home); lit.append(home); var glow := glow_quad(Color(1.0, 0.66, 0.32), 1.5); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = glow; var at: Array[Vector3] = []
 	for q: Array in W.lamps:
 		var b := Basis(Vector3.UP, q[2]); var o := Vector3(q[0], 0, q[1])
 		for s in [-1.0, 1.0]: at.append(o + b * Vector3(s * 2.15, 12.45, 0))
-		var l := SpotLight3D.new(); l.light_cull_mask = OUT; l.light_color = Color(1.0, 0.70, 0.40); l.light_energy = 110.0; l.spot_range = 27.0; l.spot_angle = 66.0; l.spot_attenuation = 1.1; l.spot_angle_attenuation = 0.7; l.light_specular = 0.6; l.position = o + Vector3.UP * 12.4; l.rotation.x = -PI / 2; l.distance_fade_enabled = true; l.distance_fade_begin = 95.0; l.distance_fade_length = 40.0; l.light_bake_mode = Light3D.BAKE_DISABLED; add_child(l)
+		var l := SpotLight3D.new(); l.light_cull_mask = OUT; l.light_color = Color(1.0, 0.70, 0.40); l.light_energy = 110.0; l.spot_range = 27.0; l.spot_angle = 66.0; l.spot_attenuation = 1.1; l.spot_angle_attenuation = 0.7; l.light_specular = 0.6; l.position = o + Vector3.UP * 12.4; l.rotation.x = -PI / 2; l.distance_fade_enabled = true; l.distance_fade_begin = 95.0; l.distance_fade_length = 40.0; l.light_bake_mode = Light3D.BAKE_DISABLED; home.add_child(l)
 	mm.instance_count = at.size()
 	for i in at.size(): mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, at[i]))
-	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(n)
+	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; home.add_child(n)
 static func glow_quad(c: Color, z: float) -> QuadMesh:
 	var q := QuadMesh.new(); q.size = Vector2(z, z); q.material = Build.shader("res://shaders/glow.gdshader", {"col": c}); return q
 static func _cones() -> ArrayMesh:   # three open tubes, one inside the other; uv = around and along

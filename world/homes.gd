@@ -54,6 +54,7 @@ func _house(b: Dictionary) -> void:
 		4: _classic()
 		5: _block()
 		6: _flats()
+		7: _brick()
 	_top()
 # ---- parts ----
 func ink(s: SurfaceTool, col: Color, kind := 0.0, more := 0.0) -> void: s.set_color(col); s.set_uv2(Vector2(kind, more))
@@ -98,7 +99,7 @@ func pick(a: Array) -> Color: return a[rng.randi() % a.size()]
 func _top() -> void:   # stair hut, water tank, dish
 	var x := W * rng.randf_range(-0.22, 0.22); ink(rf, c); w.bx(rf, t, Vector3(x, H + 1.1, -D * 0.2), Vector3(3.4, 2.7, 3.8))
 	if rng.randf() < 0.6: tanks.append(t * Transform3D(Basis.IDENTITY, Vector3(-x - signf(x) * 1.6, H + 0.4, -D * rng.randf_range(0.1, 0.3))))
-	if near and look != 2 and look != 3: for i in rng.randi() % 3: dishes.append(t * Transform3D(Basis(Vector3.UP, rng.randf_range(-0.6, 0.6)) * Basis(Vector3.RIGHT, 0.9), Vector3(W * rng.randf_range(-0.42, 0.42), H + 1.1, D * 0.5 - rng.randf_range(0.6, 3.0))))
+	if near and look != 2 and look != 3: for i in rng.randi() % (3 if look != 7 else 6): dishes.append(t * Transform3D(Basis(Vector3.UP, rng.randf_range(-0.6, 0.6)) * Basis(Vector3.RIGHT, 0.9), Vector3(W * rng.randf_range(-0.42, 0.42), H + 1.1, D * 0.5 - rng.randf_range(0.6, 3.0))))
 func aircon(n: int) -> void:
 	for i in n: box(Vector3((float(rng.randi() % bays()) + 0.5) / bays() * W - W * 0.5 + 1.15, (1 + rng.randi() % maxi(1, fl - 1)) * F + 0.55, D * 0.5 + 0.2), Vector3(0.80, 0.55, 0.34), Color(0.70, 0.70, 0.67), 2)
 # ---- looks ----
@@ -185,6 +186,21 @@ func _flats() -> void:   # newer flats: grey bands behind long white balconies
 		for k in range(1, fl + 1): box(Vector3(q[0], k * F - 0.04, D * 0.5 + 0.7), Vector3(q[1], 0.34, 1.4), WHITE); if k < fl: rail(q[0], k * F + 0.12, D * 0.5, D * 0.5 + 1.33, q[1] - 0.1, 0.95, 2 if c.r < 0.7 else 0, IRON)
 		for x in [-1.0, 1.0]: box(Vector3(q[0] + x * (q[1] * 0.5 - 0.1), H * 0.5 + F * 0.5, D * 0.5 + 0.7), Vector3(0.22, H - F, 1.36), WHITE)
 	aircon(2)
+const REDS := [Color(0.56, 0.27, 0.17), Color(0.62, 0.33, 0.21), Color(0.50, 0.25, 0.17), Color(0.66, 0.38, 0.25)]
+func _brick() -> void:   # informal flats: bare red brick between concrete slabs and columns, some fronts plastered, iron bars waiting on the roof
+	var plain := rng.randf() < 0.28; c = pick(TOWN) if plain else pick(REDS); var n := bays(); var f := []; var shop := rng.randf() < 0.4 and near
+	for i in n: f.append([4 if shop else (1 if (i + fl) % 2 == 0 else 0), 1])
+	var bare: Color = pick(REDS); var z1 := D * 0.5; block(0, -D * 0.5, z1, W, -0.3, H + 0.8, f, c, 0 if plain else 7, 0)
+	if plain: for q in [1.0, -1.0]: side(turn(PI * 0.5 * q, Vector3(W * 0.5 * q + 0.03 * q, 0, 0)), D, -0.3, H + 0.8, [[2, maxi(1, roundi(D / 3.4))]], bare, 7)
+	if not near: return
+	for i in n:
+		if f[i][0] != 1 and not shop: continue
+		if (i + fl) % 2: continue
+		var x := (i + 0.5) / n * W - W * 0.5
+		for k in range(1, fl): balcony(x, k * F, z1, W / n - 0.2, 0.95, -1, Color(0.46, 0.44, 0.41), pick(TOWN) if rng.randf() < 0.5 else bare)
+	for x in [-1.0, 1.0]:
+		for z in [-1.0, 1.0]: box(Vector3(x * (W * 0.5 - 0.2), H + 1.5, z * (D * 0.5 - 0.2)), Vector3(0.3, 1.5, 0.3), Color(0.44, 0.42, 0.39))
+	aircon(1 + rng.randi() % 3)
 # ---- the walls around the compounds ----
 func _walls(mt: Material, mr: Material) -> void:
 	var g := {}

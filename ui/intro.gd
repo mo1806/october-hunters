@@ -55,12 +55,12 @@ func end() -> void:
 	over.emit(); queue_free()
 func car(id: String, s: float, off: float, v: float, d: float) -> Node3D:   # puts a car on the road, leaning and steering as its place changes
 	var c: Dictionary = cars[id]; var n: Node3D = c.node; var side := clampf((off - c.off) / maxf(d, 0.004), -9.0, 9.0) if n.visible else 0.0; c.off = off; c.lean = lerpf(c.lean, side, 1.0 - exp(-d * 9.0))
-	var f: Transform3D = world.lane_frame(s, off); f.origin.y = 0.10; n.visible = true; n.global_transform = f * Transform3D(Basis(Vector3.UP, -atan2(c.lean, maxf(v, 8.0)) * 1.2), Vector3.ZERO)
+	var f: Transform3D = world.lane_frame(s + world.base(), off); f.origin.y = 0.10; n.visible = true; n.global_transform = f * Transform3D(Basis(Vector3.UP, -atan2(c.lean, maxf(v, 8.0)) * 1.2), Vector3.ZERO)
 	for w: Node3D in c.wheels: w.rotate_object_local(Vector3.RIGHT, -v / 0.32 * d)
 	return n
 func hide_all() -> void:
 	for c in cars.values(): c.node.visible = false; c.lean = 0.0
-func at(s: float, off: float, h: float) -> Vector3: var p: Vector3 = world.lane_frame(s, off).origin; p.y = h + 0.1; return p
+func at(s: float, off: float, h: float) -> Vector3: var p: Vector3 = world.lane_frame(s + world.base(), off).origin; p.y = h + 0.1; return p
 func look(from: Vector3, to: Vector3, fov: float, shake := 0.0) -> void:
 	cam.fov = fov; cam.global_position = from + Vector3(sin(t * 31.0), sin(t * 37.0 + 1.0), 0) * shake; cam.look_at(to)
 var shot := -1

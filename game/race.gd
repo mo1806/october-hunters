@@ -1,8 +1,9 @@
 class_name Race extends Node3D
 # One race on the corridor: grid, countdown, rules, scoring, results. `setup` gives the world and who takes part.
 signal over
-const START := 135.0
-const FINISH := 5790.0
+var START := 135.0              # metres along the whole road, set from the chosen stretch
+var FINISH := 5790.0
+var stretch := {}
 var world: Node3D
 var lane: Lane
 var traffic := Traffic.new()
@@ -26,14 +27,15 @@ var ending := false
 var film: Replay                # what happened, to show it again
 var fare: Fare                  # the microbus job
 
+func from() -> float: return START - 135.0 + cfg.get("from", 135.0)   # the checks may begin further along
 func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
-	world = w; cfg = cfg_; net = net_; rng.seed = cfg.get("seed", 1); lane = Lane.make(Array(world.rt), 4, 0.10); add_child(traffic); traffic.remote = net != null and not net.host; traffic.setup(world, cfg.get("traffic", 70), rng.randi())
+	world = w; cfg = cfg_; net = net_; rng.seed = cfg.get("seed", 1); stretch = world.STAGES[clampi(cfg.get("stage", 0), 0, world.STAGES.size() - 1)]; START = stretch.a; FINISH = stretch.b; lane = world.lane(); add_child(traffic); traffic.remote = net != null and not net.host; traffic.setup(world, cfg.get("traffic", 70), rng.randi())
 	tough = not cfg.get("damage", true); Npc.tough = tough; add_child(items); items.race = self; items.setup(rng.randi(), not cfg.get("fare", false)); var me := 0; var cops := 0
 	for i in list.size():
 		var q: Dictionary = list[i]; var r := Racer.new(); racers.append(r); r.name = q.name; r.human = q.human; r.peer = q.get("peer", 1); r.local = net == null or (r.peer == net.id if r.human else net.host); r.bot_mate = q.get("mate", false); r.info = q; r.cop = q.get("cop", false); var looks := Person.LOOKS; var mine: String = q.get("look", looks[(i * 2 + cfg.get("seed", 1)) % 5]); var his: String = q.get("mate_look", looks[(i * 2 + 1 + cfg.get("seed", 1)) % 5]) if r.bot_mate or q.has("mate_look") else ""
-		var c := Car.make(q.car, Garage.PAINTS[q.paint], 0.12 if r.human else 0.3); c.name = "racer%d" % i; c.tough = tough; c.easy = r.human and Prefs.d.handling == 0 and not cfg.get("auto", false); r.car = c; add_child(c); c.suit(Garage.trim(q.get("trim"))); c.crew(mine if looks.has(mine) else looks[0], his if looks.has(his) or his == "" else looks[1]); c.remote = not r.local; r.off = lane.lane_off(1 + i % 2) if list.size() > 1 else -1.8; r.s = cfg.get("from", START) - (i / 2) * 7.5 - (i % 2) * 3.0; r.place = i + 1
-		if r.cop: r.s = cfg.get("from", START) - 78.0 - 9.0 * cops; r.off = lane.lane_off(cops % 4); cops += 1
-		c.put(lane.frame(r.s, r.off)); c.position.y = 0.12; c.crashed.connect(_crash.bind(r)); traffic.racers.append(c); traffic.place[c] = [r.s, r.off]
+		var c := Car.make(q.car, Garage.PAINTS[q.paint], 0.12 if r.human else 0.3); c.name = "racer%d" % i; c.tough = tough; c.easy = r.human and Prefs.d.handling == 0 and not cfg.get("auto", false); r.car = c; add_child(c); c.suit(Garage.trim(q.get("trim"))); c.crew(mine if looks.has(mine) else looks[0], his if looks.has(his) or his == "" else looks[1]); c.remote = not r.local; r.off = lane.lane_off(1 + i % 2) if list.size() > 1 else -1.8; r.s = from() - (i / 2) * 7.5 - (i % 2) * 3.0; r.place = i + 1
+		if r.cop: r.s = from() - 78.0 - 9.0 * cops; r.off = lane.lane_off(cops % 4); cops += 1
+		c.put(lane.frame(r.s, r.off)); c.position.y += 0.02; c.crashed.connect(_crash.bind(r)); traffic.racers.append(c); traffic.place[c] = [r.s, r.off]
 		if r.human: traffic.humans.append(c)
 		var lamp := Npc.tail_lamps(c.size); c.add_child(lamp); c.set_meta("red", lamp)
 		if Weather.night > 0: c.add_child(Weather.beam(c.size)); c.add_child(Weather.headlights(c.size, r.human and r.local))
@@ -61,9 +63,9 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	if shown.size(): film = Replay.new(); add_child(film); film.begin(self, racers.find(shown[0])); film.set_process(false)
 	if cfg.get("fare", false): fare = Fare.new(); add_child(fare); fare.begin(self, racers[0])
 	if cfg.get("radar", true): var rad := Radar.new(); rad.race = self; add_child(rad)
-	traffic.passed.connect(_near); traffic.begin(); _arch(START + 5.0, "البداية", "مول العرب"); _arch(FINISH, "النهاية", "هايبر وان")
+	traffic.passed.connect(_near); traffic.begin(); _arch(START + 5.0, "البداية", stretch.from); _arch(FINISH, "النهاية", stretch.to)
 func _arch(s: float, big: String, small: String) -> void:   # inflatable-looking gate and a chequered line on the asphalt
-	var f := lane.frame(s); var g := Node3D.new(); add_child(g); g.global_transform = f; g.position.y = 0.0; var red := Build.flat(Color(0.45, 0.01, 0.012), 0.45); var dark := Build.flat(Color(0.02, 0.02, 0.024), 0.5)
+	var f := lane.frame(s); var g := Node3D.new(); add_child(g); g.global_transform = f; g.position.y -= 0.10; var red := Build.flat(Color(0.45, 0.01, 0.012), 0.45); var dark := Build.flat(Color(0.02, 0.02, 0.024), 0.5)
 	for q in [[Vector3(-9.1, 3.3, 0), Vector3(1.0, 6.6, 1.0), red], [Vector3(9.1, 3.3, 0), Vector3(1.0, 6.6, 1.0), red], [Vector3(0, 7.2, 0), Vector3(19.2, 1.9, 1.0), dark]]:
 		var b := BoxMesh.new(); b.size = q[1]; var m := MeshInstance3D.new(); m.mesh = b; m.material_override = q[2]; m.position = q[0]; g.add_child(m)
 	for k in [1.0, -1.0]:
@@ -120,8 +122,9 @@ func _physics_process(d: float) -> void:
 		if not r.local: continue
 		if c.easy: var rd := lane.dir(r.s); c.road_yaw = atan2(-rd.x, -rd.z)
 		if c.trip: c.trip.edge = signf(r.off) if absf(r.off) > 3.6 else 0.0
-		if c.global_position.y < -0.45 and c.global_position.y > -4.0:   # slipped under the road: back on top, same speed
-			var up := c.global_transform; up.origin.y = 0.16; var v0 := c.linear_velocity; var w0 := c.angular_velocity
+		var floor_y := lane.rise(r.s) if absf(r.off) < 9.0 else 0.0; var over_ := c.global_position.y - floor_y
+		if over_ < -0.45 and over_ > -4.0:   # slipped under the road: back on top, same speed
+			var up := c.global_transform; up.origin.y = floor_y + 0.16; var v0 := c.linear_velocity; var w0 := c.angular_velocity
 			if up.basis.y.y < 0.7: up.basis = lane.frame(r.s, r.off).basis
 			c.put(up); c.linear_velocity = Vector3(v0.x, 0, v0.z); c.angular_velocity = w0 * 0.3; sunk += 1
 		for k in r.fx.keys():
@@ -143,7 +146,7 @@ func _physics_process(d: float) -> void:
 		if state == "go" and r.time == 0:
 			if r.s >= FINISH and r.cop: r.time = 9999.0
 			elif r.s >= FINISH: _finish(r, clock)
-			if c.global_position.y < -4 or c.global_position.y > 30 or absf(r.off) > 260: reset(r)
+			if over_ < -4 or over_ > 30 or absf(r.off) > 260: reset(r)
 			if c.global_basis.y.y < 0.3 and c.linear_velocity.length() < 2.5: r.stuck += d * 2
 			elif r.human and c.speed > 3: r.stuck = 0.0
 			if r.human and r.stuck > 5: reset(r)
@@ -203,7 +206,7 @@ func _end_soon() -> void:
 func _guess() -> void:   # those still driving get the time they would need
 	for r in racers:
 		if r.time == 0 and r.cop: r.time = 9999.0
-		if r.time == 0: r.time = clock + (FINISH - r.s) / clampf(r.s / maxf(clock, 1), 15, 60)
+		if r.time == 0: r.time = clock + (FINISH - r.s) / clampf((r.s - START) / maxf(clock, 1), 15, 60)
 	_order()
 
 func _process(_d: float) -> void:
@@ -307,7 +310,7 @@ func reset(r: Racer) -> void:
 			if n.live:
 				var d := n.global_position.distance_to(lane.at(r.s, o)); free = minf(free, d)
 		if free > room + 0.5: room = free; best = o
-	var c := r.car; c.put(lane.frame(clampf(r.s, 20, 5880), best), 9.0); c.position.y = 0.16; c.collision_mask = 1; c.collision_layer = 0; ghost[r] = 1.5
+	var c := r.car; c.put(lane.frame(clampf(r.s, 20, lane.length - 20.0), best), 9.0); c.position.y += 0.06; c.collision_mask = 1; c.collision_layer = 0; ghost[r] = 1.5
 	if guard > 0: r.fx["shield"] = guard
 	if c.health < 0.7: c.repair(); c.health = 0.75
 func honk(r: Racer) -> void: snd("horn_bus" if fare else Garage.HORNS[Garage.trim(r.info.get("trim")).horn], null, r.car.global_position + r.car.global_basis.z * -2)

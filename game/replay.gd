@@ -94,13 +94,13 @@ func _shoot(c: Dictionary, d: float) -> void:
 	var r: Racer = race.racers[c.i]; var x := r.car.global_transform; var p := x.origin + Vector3.UP * 0.7; var L := race.lane; var s := L.find(x.origin).x; back_ += d; var look := p
 	if held:   # the win picture: low, in front, a little to the side
 		var z := r.car.size.z; var way := -1.0 if L.find(x.origin).y < 0.0 else 1.0; cam.global_position = x * Vector3(way * (3.3 + 0.25 * sin(back_ * 0.4)), 0.95, -z * 0.5 - 3.2); cam.fov = 46; look = x * Vector3(-way * 0.35, 0.62, 0)
-	elif c.kind == "end": cam.global_position = L.at(Race.FINISH + 11.0 if absf(s - Race.FINISH) < 200 else s + 11.0, 1.6) + Vector3.UP * 0.9; cam.fov = clampf(1100.0 / maxf(12.0, cam.global_position.distance_to(p)), 18.0, 58.0)
+	elif c.kind == "end": cam.global_position = L.at(race.FINISH + 11.0 if absf(s - race.FINISH) < 200 else s + 11.0, 1.6) + Vector3.UP * 0.9; cam.fov = clampf(1100.0 / maxf(12.0, cam.global_position.distance_to(p)), 18.0, 58.0)
 	elif t < c.mid - 1.3:   # beside the car, turning around it
 		var a: float = (t - c.from) * 0.55 + 0.5; cam.global_position = p + x.basis.orthonormalized() * (Vector3(sin(a), 0.10, -cos(a)) * 6.0); cam.fov = 52
 	else:   # from the side of the road where it happened
 		var m := _frame(c.mid); var f := frames[m[0]]; var o := Vector3(f[c.i * 10], 0, f[c.i * 10 + 2]); var ss := L.find(o).x; cam.global_position = L.at(ss + 9.0, 7.3 if L.find(o).y < 0 else -7.3) + Vector3.UP * 1.15; cam.fov = clampf(700.0 / maxf(10.0, cam.global_position.distance_to(p)), 20.0, 62.0)
 	var at_ := L.find(cam.global_position, s)
-	if absf(at_.y) > 7.4: cam.global_position = L.at(at_.x, signf(at_.y) * 7.4) + Vector3.UP * (cam.global_position.y - L.y)   # stays inside the barriers
+	if absf(at_.y) > 7.4: cam.global_position = L.at(at_.x, signf(at_.y) * 7.4) + Vector3.UP * (cam.global_position.y - L.at(at_.x).y)   # stays inside the barriers
 	if cam.global_position.distance_to(look) > 0.2: cam.look_at(look)
 	var o := cam.global_position; var into := maxf(0.0, (-cam.global_basis.z).dot(to_sun)); lens.exposure_multiplier = lerpf(1.0, 0.42, smoothstep(0.0, 0.8, into))   # looking into the sun the road would burn out
 	for i in race.racers.size():

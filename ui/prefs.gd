@@ -3,7 +3,7 @@ class_name Prefs
 static var save_off := false
 const FILE := "user://settings3.cfg"   # apart from 0.2, which would drop what it does not know
 const OLD := "user://settings.cfg"
-static var d := {"quality": 2, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "kind": 0, "sky": 0, "trims": {}, "plate": "", "plates": [], "touch_way": 0, "touch_gas": false, "touch_size": 1, "touch_feel": 1, "touch_flip": false, "radio": "", "traffic": 1, "level": 1, "damage": true, "names": true, "radar": true, "steady": true, "mirror": true,  "handling": 0, "picked": false, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "frames": false, "gi": false, "intro": false, "v": 2}
+static var d := {"quality": 2, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "stage": 0, "kind": 0, "sky": 0, "trims": {}, "plate": "", "plates": [], "touch_way": 0, "touch_gas": false, "touch_size": 1, "touch_feel": 1, "touch_flip": false, "radio": "", "traffic": 1, "level": 1, "damage": true, "names": true, "radar": true, "steady": true, "mirror": true,  "handling": 0, "picked": false, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "frames": false, "gi": false, "intro": false, "v": 2}
 const LEVELS := ["ضعيف", "متوسط", "قوي"]
 # what each level needs. Measured here on an RTX 3050 at 1080p; the other cards are placed by their known strength next to it
 const NEEDS := ["كارت GTX 1050 أو RX 560 أو كارت داخلي حديث، ورامات 8 جيجا. تقليل في الضل والمسافات عشان السرعة.", "كارت GTX 1660 أو RTX 3050 أو RX 5600، ورامات 16 جيجا. الصورة كاملة من غير الانعكاسات التقيلة.", "كارت RTX 3060 Ti أو RTX 4060 أو RX 6700 وأعلى، ورامات 16 جيجا. كل حاجة شغالة: انعكاسات وضل بعيد وتفاصيل أكتر."]
@@ -100,12 +100,16 @@ static func apply(w: Node3D, vp: Viewport, stage := false) -> void:   # stage: t
 	RenderingServer.environment_set_ssao_quality([0, 1, 2][q], true, 0.5, 2, 50, 300)
 	if phone: Engine.max_fps = [30, 45, 60][q]
 	if not w: return
+	dress(w.parts() if w.has_method("parts") else w.get_children())
 	for n in w.get_children():
-		if n.has_meta("swap"): n.visibility_range_begin = n.get_meta("swap") * [0.34, 0.50, 1.0][q]
-		# what never ends (all but the skyline, which throws no shadow) stops in the haze on the lighter levels
-		if n is GeometryInstance3D and (n.has_meta("endless") or n.visibility_range_end == 0.0 and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON): n.set_meta("endless", true); n.visibility_range_end = [1000.0, 1900.0, 0.0][q]
 		if n is WorldEnvironment:
 			var e: Environment = n.environment; e.sdfgi_enabled = desk and q == 2 and d.gi; e.sdfgi_cascades = 4; e.ssr_enabled = desk and q == 2; e.ssr_max_steps = 40; e.ssao_enabled = desk and q == 2; e.ssil_enabled = desk and q == 2 and (d.gi or stage); e.glow_enabled = desk or q > 0
 			e.ambient_light_energy = 1.0 if e.sdfgi_enabled else 0.85
 		if n is DirectionalLight3D and n.layers != 1 << 19: n.directional_shadow_max_distance = ([55, 80, 180] if desk else [45, 70, 110])[q]; n.directional_shadow_mode = ([0, 0, 2] if desk else [0, 0, 1])[q]; n.shadow_enabled = desk or q > 0
 	Weather.apply(w, Weather.kind)
+static func dress(nodes: Array, _of: Node3D = null) -> void:   # what the graphics level says about the things of the world, also for a piece that has just been built
+	var q: int = d.quality
+	for n in nodes:
+		if n.has_meta("swap"): n.visibility_range_begin = n.get_meta("swap") * [0.34, 0.50, 1.0][q]
+		# what never ends (all but the skyline, which throws no shadow) stops in the haze on the lighter levels
+		if n is GeometryInstance3D and (n.has_meta("endless") or n.visibility_range_end == 0.0 and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON): n.set_meta("endless", true); n.visibility_range_end = [1000.0, 1900.0, 0.0][q]

@@ -115,8 +115,11 @@ func enter(p: Lane, st: int, l: int, s_: float) -> void:
 	if dents.size(): dents.clear(); _send()
 	if smoke: smoke.emitting = false
 	_rail(true); global_transform = p.frame(s, off); linear_velocity = -global_basis.z * v; angular_velocity = Vector3.ZERO; reset_physics_interpolation()
+var hilly := false
+func _hill(on: bool) -> void:   # on a slope it may rise and tip
+	hilly = on; axis_lock_linear_y = not on; axis_lock_angular_x = not on; axis_lock_angular_z = not on
 func _rail(on: bool) -> void:   # on rails it needs no ground
-	gravity_scale = 0.0 if on else 1.0; axis_lock_linear_y = on; axis_lock_angular_x = on; axis_lock_angular_z = on; contact_monitor = not on; continuous_cd = not on; angular_damp = 0.0 if on else 0.6; collision_mask = 2 if on else 7
+	hilly = false; gravity_scale = 0.0 if on else 1.0; axis_lock_linear_y = on; axis_lock_angular_x = on; axis_lock_angular_z = on; contact_monitor = not on; continuous_cd = not on; angular_damp = 0.0 if on else 0.6; collision_mask = 2 if on else 7
 
 func drive(d: float) -> void:   # called by Traffic about 30 times a second
 	v = maxf(0.0, v + acc * d); s += v * d; red.visible = acc < -1.2 or stop_for > 0.0
@@ -125,7 +128,14 @@ func drive(d: float) -> void:   # called by Traffic about 30 times a second
 	var t := path.frame(s + v * d, off); var side := (path.lane_off(lane) - from_off) / MOVE * 6.0 * move_t * (1.0 - move_t) if move_t < 1.0 else 0.0
 	_chase(t.rotated_local(Vector3.UP, clampf(side / maxf(v, 6.0), -0.2, 0.2)), d)
 func _chase(t: Transform3D, d: float) -> void:
-	linear_velocity = (t.origin - global_position) / d; angular_velocity = Vector3(0, wrapf(t.basis.get_euler().y - global_rotation.y, -PI, PI) / d * 0.6, 0)
+	var high := t.origin.y > path.y + 0.004 or global_position.y > path.y + 0.004
+	if high != hilly: _hill(high)
+	linear_velocity = (t.origin - global_position) / d
+	if high:
+		var e := (t.basis * global_basis.orthonormalized().inverse()).get_rotation_quaternion()
+		if e.w < 0.0: e = -e
+		angular_velocity = Vector3(e.x, e.y, e.z) * 2.0 / d * 0.6; return
+	angular_velocity = Vector3(0, wrapf(t.basis.get_euler().y - global_rotation.y, -PI, PI) / d * 0.6, 0)
 static var eyes := PackedVector3Array()   # where the players' cameras are
 var away := false               # far from every racer: thinks half as often
 var whole := true               # false: too far for wheels and cabin, only the light piece is left

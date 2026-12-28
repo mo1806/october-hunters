@@ -7,33 +7,30 @@ var t: Transform3D
 var bag := {}   # material -> SurfaceTool of the place being built
 var p: Dictionary
 static var D := {}
-static var mats := {}
+var mats := {}
 static func data() -> Dictionary:
 	if D.is_empty(): D = JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json"))
 	return D
 # [along the road, left +1 / right -1, name] in driving order, for the name that shows while passing
 static func names() -> Array:
-	var o := []
-	for q: Dictionary in data().places: o.append([q.s, signf(q.off), q.name])
-	for q: Dictionary in data().known: o.append([q.s, signf(q.off), q.name])
-	o.sort_custom(func(a, b): return a[0] < b[0]); return o
+	return JSON.parse_string(FileAccess.get_file_as_string("res://data/names.json"))
 static func room(world: Node3D) -> void:   # before anything is built: filler houses and plants leave the plots, show cars move in
 	var W: Dictionary = world.W
-	for k: String in data().cut:
+	for k: String in world.P.cut:
 		var skip := {}; var keep := []
-		for i in D.cut[k]: skip[int(i)] = true
+		for i in world.P.cut[k] + W.get("cut", {}).get(k, []): skip[int(i)] = true
 		for i in W[k].size():
 			if not skip.has(i): keep.append(W[k][i])
 		W[k] = keep
-	for q: Dictionary in D.places:
+	for q: Dictionary in world.P.places:
 		if q.kind != "show": continue
 		var f := frame(world, q); var n := int(q.w / 4.6)
 		for i in n:
 			var o: Vector3 = f * Vector3((i - (n - 1) * 0.5) * 4.4, 0, 6.2); var d: Vector3 = f.basis * Vector3(0.45, 0, 1).normalized(); W.slots.append([o.x, o.z, atan2(d.x, d.z), float((i * 5 + int(q.s)) % 6), 0.0])
 static func frame(world: Node3D, q: Dictionary) -> Transform3D: return world.face(q.s, q.off, 0.0, 0.0 if q.off > 0 else PI)
 static func build(world: Node3D) -> void:
-	var o := Places.new(); o.w = world; mats.clear()
-	for q: Dictionary in data().places: o.p = q; o.t = frame(world, q); o.call("_" + q.kind); o._flush()
+	var o := Places.new(); o.w = world
+	for q: Dictionary in world.P.places: o.p = q; o.t = frame(world, q); o.call("_" + q.kind); o._flush()
 	o._signs()
 func paint(c: Variant, rough := 0.45, metal := 0.0) -> Material:
 	var k := [c, rough, metal]
@@ -178,12 +175,53 @@ func _slides() -> void:   # water park: slide towers and coloured tubes over blu
 			var f := i / 40.0; var a := -PI / 2 + f * TAU * turns; var q := Vector3(x + cos(a) * 3.6 * minf(1, f * 5), lerpf(h + 0.5, 0.7, f), z + 6.0 + sin(a) * 3.8); bar(m, prev, q, 1.15); prev = q
 			if i % 10 == 0 and q.y > 1.5: b(paint("#d8dadb", 0.4, 0.3), q.x, 0, q.z, 0.25, q.y, 0.25)
 
+func _mosque() -> void:   # stone prayer hall with arched windows, a dome and one or two minarets with a crescent
+	var W: float = p.w; var d: float = p.d; var h: float = p.h; base(6); var s := own("mosque" + p.col, func(): return Build.pbr("concrete_wall_009", 2.4, Color(p.col) * 1.12)); var tr := paint(p.alt, 0.5); var gold := paint(Color(0.55, 0.36, 0.09), 0.3, 0.8); var dark := paint("#22282e", 0.2)
+	b(s, 0, 0, -d * 0.5, W, h, d); b(tr, 0, h - 0.7, -d * 0.5, W + 0.3, 0.4, d + 0.3); b(s, 0, h, -d * 0.5, W + 0.1, 0.8, d + 0.1)
+	for i in int(W / 1.4): b(s, -W * 0.5 + 0.7 + i * 1.4, h + 0.8, -0.1, 0.7, 0.6, 0.3)
+	var n := maxi(3, int(W / 4.4)); var u := W / n
+	for i in n:
+		var x := -W * 0.5 + u * (i + 0.5)
+		if absf(x) < u * 0.6: continue
+		b(dark, x, 1.6, 0.03, 1.2, h * 0.42, 0.12); _arc(dark, x, 1.6 + h * 0.42, 0.03, 0.6); b(tr, x, 1.35, 0.06, 1.7, 0.22, 0.2)
+	b(s, 0, 0, 0.5, u * 1.5, h * 0.92, 1.6); b(dark, 0, 0.1, 1.32, u * 0.8, h * 0.42, 0.1); _arc(dark, 0, 0.1 + h * 0.42, 1.32, u * 0.4); b(tr, 0, h * 0.92, 0.5, u * 1.6, 0.3, 1.8); word(p.sign, 0, h * 0.80, 1.34, u * 1.4, 1.3)
+	var r := minf(W, d) * 0.24; rod(s, 0, h, -d * 0.5, r * 1.06, r * 0.55, -1, 24); _dome(tr if p.alt != p.col else s, Vector3(0, h + r * 0.55, -d * 0.5), r); _moon(gold, Vector3(0, h + r * 1.62, -d * 0.5), 0.5)
+	for x in ([-1.0, 1.0] if W > 30 else [1.0]):
+		var q: float = x * (W * 0.5 - 1.4); var z := -1.6; var m := maxf(h * 2.3, 20.0); b(s, q, 0, z, 2.6, m * 0.45, 2.6); rod(s, q, m * 0.45, z, 1.1, m * 0.33, -1, 8); b(tr, q, m * 0.45, z, 3.1, 0.35, 3.1); rod(tr, q, m * 0.78, z, 1.7, 0.35, -1, 8); rod(s, q, m * 0.78, z, 0.75, m * 0.13, -1, 8); rod(tr, q, m * 0.91, z, 0.9, m * 0.10, 0.05, 12); _moon(gold, Vector3(q, m * 1.01, z), 0.35)
+func _arc(m: Material, x: float, y: float, z: float, r: float) -> void:   # half round top of an opening
+	for i in 5: var a := (i + 0.5) / 5.0; b(m, x, y + r * i / 5.0, z, 2.0 * r * sqrt(1.0 - a * a), r / 5.0 + 0.01, 0.1)
+func _dome(m: Material, o: Vector3, r: float) -> void:
+	var i := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = r; s.height = r * 1.1; s.is_hemisphere = true; s.radial_segments = 28; s.rings = 10; i.mesh = s; i.material_override = m; i.transform = t * Transform3D(Basis.IDENTITY, o); w.add_child(i)
+func _moon(m: Material, o: Vector3, r: float) -> void:
+	bar(m, o - Vector3.UP * 0.2, o + Vector3.UP * r, 0.07); var prev := Vector3.ZERO
+	for i in 9:
+		var a := lerpf(-3.9, 0.76, i / 8.0); var q := o + Vector3(cos(a) * r, r * 2.0 + sin(a) * r, 0)
+		if i: bar(m, prev, q, 0.10)
+		prev = q
+func _ball() -> void:   # a football on a stepped plinth in a round garden
+	var c := Vector3(0, 0, -5.0); rod(own("garden", func(): return Build.flat(Color(0.05, 0.10, 0.025), 0.95)), 0, 0, c.z, 7.5, 0.28, -1, 40); var g := paint(p.col); var gold := paint(Color(0.60, 0.40, 0.10), 0.3, 0.8)
+	for i in 3: rod(plaster(), 0, 0.2 + i * 0.4, c.z, 4.2 - i * 0.8, 0.45, -1, 32)
+	rod(g, 0, 1.4, c.z, 1.7, 2.6, 0.9, 20); rod(gold, 0, 4.0, c.z, 1.0, 0.3, 1.3, 20); word(p.sign, 0, 2.7, c.z + 1.5, 3.0, 1.4)
+	var i := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = 2.2; s.height = 4.4; s.radial_segments = 32; s.rings = 16; i.mesh = s; i.material_override = paint("#ecebe6", 0.35); i.transform = t * Transform3D(Basis.IDENTITY, Vector3(0, 6.3, c.z)); w.add_child(i)
+	for k in 12:   # black patches where a football has them
+		var f := (1.0 + sqrt(5.0)) * 0.5; var v: Vector3 = [Vector3(0, 1, f), Vector3(0, -1, f), Vector3(0, 1, -f), Vector3(0, -1, -f), Vector3(1, f, 0), Vector3(-1, f, 0), Vector3(1, -f, 0), Vector3(-1, -f, 0), Vector3(f, 0, 1), Vector3(-f, 0, 1), Vector3(f, 0, -1), Vector3(-f, 0, -1)][k].normalized()
+		var j := MeshInstance3D.new(); j.mesh = w.cyl(0.62, 0.70, 0.12, 5); j.material_override = paint("#141416", 0.35); j.transform = t * Transform3D(Basis(Quaternion(Vector3.UP, v)), Vector3(0, 6.3, c.z) + v * 2.13); w.add_child(j)
+func _stop() -> void:   # microbus or bus station: long shelters, benches, the board with where they go; the microbuses wait in rows
+	var W: float = p.w; var d: float = p.d; var h: float = p.h; b(own("yard", func(): return Build.pbr("concrete_pavement", 2.4, Color(0.42, 0.42, 0.43))), 0, -0.05, -d * 0.5 + 1.5, W + 4, 0.13, d + 5); var c := paint(p.col); var y := paint(p.alt); var st := paint("#8d9094", 0.4, 0.5)
+	var n := maxi(1, int(W / 13.0))
+	for i in n:
+		var x := -W * 0.5 + W * (i + 0.5) / n
+		for q in [-4.0, 4.0]: b(st, x + q, 0, -d + 2.0, 0.18, 3.1, 0.18)
+		b(c, x, 3.1, -d + 2.4, 10.0, 0.22, 3.4); b(y, x, 3.0, -d + 4.1, 10.0, 0.3, 0.1); b(st, x, 0.45, -d + 1.7, 7.0, 0.08, 0.5)
+		for q in [-3.0, 0.0, 3.0]: b(st, x + q, 0, -d + 1.7, 0.08, 0.45, 0.4)
+	for x in [-1.0, 1.0]: b(st, x * minf(W * 0.3, 7.0), 0, 0.6, 0.25, h, 0.25)
+	b(c, 0, h - 1.4, 0.6, minf(W * 0.8, 17.0), 1.9, 0.3); b(y, 0, h - 1.55, 0.62, minf(W * 0.8, 17.0), 0.16, 0.34); word(p.sign, 0, h - 0.45, 0.78, minf(W * 0.74, 16.0), 1.6, null, 0.4)
 # ---------- blue road signs for what the trees or other buildings hide ----------
 func _signs() -> void:
 	var L := [[], []]; var all := []
-	for q: Dictionary in D.places:
+	for q: Dictionary in w.P.places:
 		if absf(q.off) > 84: all.append([q.s, q.off, (q.name as String)])
-	for q: Dictionary in D.known:
+	for q: Dictionary in w.P.known:
 		if absf(q.off) > 150: all.append([q.s, q.off, q.name])
 	all.sort_custom(func(x, y): return x[0] < y[0]); p = {"ink": "#f4f4f2"}
 	var navy := paint(Color(0.010, 0.05, 0.19), 0.7); var rim := paint("#e8e8e6")
@@ -193,7 +231,7 @@ func _signs() -> void:
 		row.append([maxf(s, 60.0), [q[2]]])
 	for i in 2:
 		for q: Array in L[i]:
-			var x := -9.3 if i == 0 else 9.3; var n: int = q[1].size(); var h := n * 0.85 + 0.25; t = w.face(q[0], 0, 0, -PI / 2)
+			var x := -9.3 if i == 0 else 9.3; var n: int = q[1].size(); var h := n * 0.85 + 0.25; t = w.face(q[0], 0, 0, -PI / 2); t.origin.y += w.lift(q[0])
 			b(paint("#8d9094", 0.4, 0.5), x - 1.2, 0, -0.1, 0.12, 2.6 + h, 0.12); b(paint("#8d9094", 0.4, 0.5), x + 1.2, 0, -0.1, 0.12, 2.6 + h, 0.12); b(rim, x, 2.5, 0, 3.9, h + 0.1, 0.06); b(navy, x, 2.55, 0.02, 3.8, h, 0.06)
 			for k in n: w.text(("← " if i == 0 else "") + q[1][k] + (" →" if i == 1 else ""), minf(0.62, 6.6 / (q[1][k].length() + 2.0)), t, Vector3(x, 2.55 + h - 0.55 - k * 0.85, 0.06), Color(0.95, 0.95, 0.95), 260)
 	_flush()

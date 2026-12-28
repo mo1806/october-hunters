@@ -17,25 +17,25 @@ var park := 0.0                 # seconds standing in the bay
 var tick := 0.0
 var rng := RandomNumberGenerator.new()
 var open := false
-static func list(world: Node3D) -> Array:   # the stops along the road, named after what stands beside them
-	var a := []; var names := Places.names(); var s := Race.START + 260.0; var used := {}
-	while s < Race.FINISH - 220.0:
+func list() -> Array:   # the stops along the road, named after what stands beside them
+	var a := []; var names := Places.names(); var s := race.START + 260.0; var used := {}
+	while s < race.FINISH - 220.0:
 		var best := ""; var bd := 170.0
 		for q in names:
 			var g: float = absf(q[0] - s) + (40.0 if q[1] > 0 else 0.0)
 			if g < bd and not used.has(q[2]): bd = g; best = q[2]
 		if best == "": best = "الكيلو %d" % int(s / 1000.0 + 1)
 		used[best] = true; a.append({"s": s, "name": best, "wait": [], "people": [], "done": false}); s += GAP
-	a.append({"s": Race.FINISH, "name": "هايبر وان", "wait": [], "people": [], "done": false}); return a
+	a.append({"s": race.FINISH, "name": race.stretch.to, "wait": [], "people": [], "done": false}); return a
 func begin(race_: Race, r_: Racer) -> void:
-	race = race_; r = r_; rng.seed = race.cfg.get("seed", 1) + 5; stops = list(race.world)
+	race = race_; r = r_; rng.seed = race.cfg.get("seed", 1) + 5; stops = list()
 	for i in stops.size() - 1:
 		var look := rng.randi() % 5
 		for k in rng.randi_range(1, 4): stops[i].wait.append({"to": mini(stops.size() - 1, i + rng.randi_range(2, 5)), "who": Person.LOOKS[(look + k) % 5]})
 		_bay(stops[i])
 	r.car.crashed.connect(_hit); race.traffic.passed.connect(_passed); _call_people()
 func _bay(q: Dictionary) -> void:   # yellow marks on the asphalt, a sign with the name
-	var n := Node3D.new(); add_child(n); n.global_transform = race.lane.frame(q.s, 0.0); n.position.y = 0.0; q.node = n; var yellow := Build.flat(Color(0.75, 0.46, 0.02), 0.8); var X := 5.55   # to the right is +x
+	var n := Node3D.new(); add_child(n); n.global_transform = race.lane.frame(q.s, 0.0); n.position.y -= 0.10; q.node = n; var yellow := Build.flat(Color(0.75, 0.46, 0.02), 0.8); var X := 5.55   # to the right is +x
 	for b in [[Vector3(X - 1.75, 0.115, 0), Vector2(0.14, ZONE * 2)], [Vector3(X + 1.85, 0.115, 0), Vector2(0.14, ZONE * 2)], [Vector3(X, 0.115, ZONE), Vector2(3.7, 0.14)], [Vector3(X, 0.115, -ZONE), Vector2(3.7, 0.14)]]:
 		var p := PlaneMesh.new(); p.size = b[1]; var m := MeshInstance3D.new(); m.mesh = p; m.material_override = yellow; m.position = b[0]; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.visibility_range_end = 260.0; n.add_child(m)
 	var l := Label3D.new(); l.text = "ميكروباص"; l.font = race.world.font; l.font_size = 128; l.pixel_size = 0.0068; l.rotation = Vector3(-PI / 2, 0, 0); l.position = Vector3(X, 0.125, 2.0); l.modulate = Color(0.85, 0.55, 0.04); l.shaded = true; l.outline_size = 0; l.visibility_range_end = 140.0; n.add_child(l)

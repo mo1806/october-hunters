@@ -157,7 +157,7 @@ func _land(q: Dictionary, h: Dictionary) -> void:
 			if r and r.local: hurt(r, kind, q.by)
 		return
 	if o is Car or o is Npc: at = (o as Node3D).global_position
-	at.y = 0.11; var f: Vector2 = race.lane.find(at); lay(kind, at, f, q.by)
+	var f: Vector2 = race.lane.find(at); at.y = 0.11 + (race.lane.rise(f.x) if absf(f.y) < 9.0 else 0.0); lay(kind, at, f, q.by)
 func stain(o: Object, at: Vector3, n: Vector3, kind: String) -> void:
 	if not o is Node3D: return
 	var m := MeshInstance3D.new(); var p := QuadMesh.new(); p.size = Vector2.ONE * randf_range(0.5, 0.75); m.mesh = p; var s := StandardMaterial3D.new(); s.albedo_texture = splat_tex(); s.albedo_color = {"egg": Color(0.95, 0.70, 0.10), "flour": Color(0.90, 0.88, 0.84), "melon": Color(0.70, 0.05, 0.05)}.get(kind, Color(0.55, 0.03, 0.01)); s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; s.alpha_scissor_threshold = 0.35; s.roughness = 0.12; s.cull_mode = BaseMaterial3D.CULL_DISABLED; m.material_override = s

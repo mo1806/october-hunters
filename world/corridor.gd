@@ -1,5 +1,6 @@
 extends "res://world/stretch.gd"
-# The real corridor, Mall of Arabia to Hyper One (5.9 km), from data/world.json (OpenStreetMap).
+# One piece of the real corridor, from data/w/p<number>.json (OpenStreetMap). Built away from the tree on a second thread, see world/whole.gd.
+# Number 2 is the first stretch, Mall of Arabia to Hyper One (5.9 km), with its buildings made by eye. All places count from the start of the piece.
 # x = east, z = south. `at(s, off)` turns "metres along the road, metres to the left" into a place.
 
 var W: Dictionary
@@ -28,33 +29,29 @@ func face(s: float, off: float, y := 0.0, turn := 0.0) -> Transform3D:
 	var d := at(s + 2) - at(s - 2)
 	return Transform3D(Basis(Vector3.UP, atan2(-d.z, d.x) + turn), at(s, off, y))
 
-signal built(share: float)
-static var game := false   # the game shows progress while building, and brings its own cars and camera
-func _ready() -> void:
-	rng.seed = 26
-	font = FontVariation.new(); font.base_font = load("res://assets/fonts/Cairo.ttf"); font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 800}
-	W = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
+var number := 2
+var world: Node3D
+var first := false          # the first stretch
+var share_ := 0.0           # how much of it is built
+var P: Dictionary           # shops and other places in this piece
+var up := PackedFloat32Array()
+func _ready() -> void: pass
+func build() -> void:
+	first = number == 2; var t0 := Time.get_ticks_msec(); rng.seed = 26 + number * 7
+	W = JSON.parse_string(FileAccess.get_file_as_string("res://data/w/p%d.json" % number)); P = Places.data() if first else {"places": W.places, "own": [], "known": [], "cut": {}}
 	for p: Array in W.route:
 		rs.append(0.0 if rt.is_empty() else rs[-1] + rt[-1].distance_to(Vector2(p[0], p[1]))); rt.append(Vector2(p[0], p[1]))
-	Homes.room(self); Places.room(self)
-	_sky()
+	for x: float in W.up: up.append(x)
+	if first: Homes.room(self)
+	Places.room(self); var log_ := ""
+	for f in [["_ground", 0.06], ["_streets", 0.12], ["_line", 0.18], ["_furniture", 0.24], ["_rails", 0.28], ["_green", 0.33], ["_houses", 0.55], ["_town", 0.62], ["_landmarks", 0.68], ["_places", 0.72], ["_boards", 0.75]]:
+		var t := Time.get_ticks_msec(); call(f[0]); share_ = f[1]; log_ += "%s %d  " % [f[0], Time.get_ticks_msec() - t]
+	var t1 := Time.get_ticks_msec(); Merge.run(self); share_ = 0.95; log_ += "merge %d  " % (Time.get_ticks_msec() - t1); t1 = Time.get_ticks_msec(); Colliders.build(self); log_ += "colliders %d  " % (Time.get_ticks_msec() - t1); t1 = Time.get_ticks_msec(); Walkers.build(self); share_ = 1.0
+	print("piece %d: %d ms, %d nodes   %s" % [number, Time.get_ticks_msec() - t0, get_child_count(), log_])
+func hold_on(n: Node, by: Node) -> void: n.set_meta("by", by)   # shown only while `by` lets it; set once both are in the tree
+func link() -> void:
 	for n in get_children():
-		if n is WorldEnvironment: n.environment.fog_sun_scatter = 0.06; n.environment.fog_density = 0.0006
-	for f in ["_ground", "_streets", "_line", "_furniture", "_rails", "_green", "_houses", "_town", "_landmarks", "_places", "_boards"]:
-		if game: built.emit({"_ground": 0.02, "_streets": 0.08, "_line": 0.18, "_furniture": 0.28, "_rails": 0.33, "_green": 0.38, "_houses": 0.55, "_town": 0.70, "_landmarks": 0.80, "_places": 0.85, "_boards": 0.88}[f]); await get_tree().process_frame; await get_tree().process_frame
-		var t := Time.get_ticks_msec(); call(f); print(f, " ", Time.get_ticks_msec() - t, " ms")
-	if game:
-		built.emit(0.90); await get_tree().process_frame; await get_tree().process_frame
-		var t1 := Time.get_ticks_msec(); Merge.run(self); print("merge ", Time.get_ticks_msec() - t1, " ms"); built.emit(0.94); await get_tree().process_frame
-		var t := Time.get_ticks_msec(); Colliders.build(self); print("colliders ", Time.get_ticks_msec() - t, " ms")
-		var probe := ReflectionProbe.new(); probe.size = Vector3(16000, 60, 16000); probe.position = at(150, 0, 2.2); probe.max_distance = 400; probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.enable_shadows = true; add_child(probe)
-		t = Time.get_ticks_msec(); Walkers.build(self); print("walkers ", Time.get_ticks_msec() - t, " ms")
-		var mo := Mono.new(W); add_child(mo); built.emit(1.0); return
-	_car("res://assets/cars/CarConcept.glb", Vector3.ZERO)
-	put_car(3130.0, -1.8)
-	add_child(cam); cam.far = 6000; cam.near = 0.08; cam.make_current()
-	_view("drive")
-
+		if n.has_meta("by"): n.visibility_parent = n.get_path_to(n.get_meta("by")); n.remove_meta("by")
 func lane_frame(s: float, off: float) -> Transform3D:
 	var d := at(s + 1.5) - at(s - 1.5); return Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), at(s, off))
 func put_car(s: float, off: float) -> void:
@@ -92,7 +89,7 @@ func start() -> SurfaceTool:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); return st
 func done(st: SurfaceTool, mat: Material, far := 0.0, tangents := true) -> MeshInstance3D:
 	if tangents: st.generate_tangents()
-	var m := Build.add(self, st.commit(), mat); m.visibility_range_end = far; return m
+	var m := Build.add(self, null, mat); m.visibility_range_end = far; m.set_meta("arrays", st.commit_to_arrays()); return m   # the card gets it only once, after everything has been joined
 func bx(st: SurfaceTool, t: Transform3D, c: Vector3, s: Vector3) -> void:
 	var h := s * 0.5
 	for f: Array in [[Vector3.BACK, Vector3.RIGHT, s.x, s.y, h.z, h.x, h.y], [Vector3.FORWARD, Vector3.LEFT, s.x, s.y, h.z, h.x, h.y], [Vector3.RIGHT, Vector3.FORWARD, s.z, s.y, h.x, h.z, h.y], [Vector3.LEFT, Vector3.BACK, s.z, s.y, h.x, h.z, h.y]]:
@@ -132,20 +129,18 @@ func spread(mesh: Mesh, mat: Material, xf: Array[Transform3D], from := 0.0, far 
 		var o := Vector3((k.x + 0.5) * big, 0, (k.y + 0.5) * big); var q: Array[Transform3D] = []
 		for x: Transform3D in h[k]: q.append(Transform3D(x.basis, x.origin - o))
 		var n := Build.many(self, mesh, mat, q, far + cell); n.position = o; n.visibility_range_begin = 480.0; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; h[k] = n
-	for c in kids: c[1].visibility_parent = c[1].get_path_to(h[Vector2i(floori(c[0].x / 3.0), floori(c[0].y / 3.0))])
+	for c in kids: hold_on(c[1], h[Vector2i(floori(c[0].x / 3.0), floori(c[0].y / 3.0))])
 	return g
 # the light cell decides when its four detailed ones show, so a plant is never drawn twice or not at all
 func hand_over(near: Dictionary, light: Dictionary, swap: float) -> void:
 	for k: Vector2i in light: light[k].set_meta("swap", swap)
-	for k: Vector2i in near: near[k].set_meta("near", swap); near[k].visibility_range_end = swap + 150.0; near[k].visibility_parent = near[k].get_path_to(light[Vector2i(floori(k.x / 2.0), floori(k.y / 2.0))])
+	for k: Vector2i in near: near[k].set_meta("near", swap); near[k].visibility_range_end = swap + 150.0; hold_on(near[k], light[Vector2i(floori(k.x / 2.0), floori(k.y / 2.0))])
 func spin(p: Array, y := 0.0, k := 1.0) -> Transform3D: return Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * p[2] * k), v3(p, y))
 func cyl(r0: float, r1: float, h: float, n := 20) -> CylinderMesh:
 	var c := CylinderMesh.new(); c.bottom_radius = r0; c.top_radius = r1; c.height = h; c.radial_segments = n; c.rings = 1; return c
 
 # ---------- ground and roads ----------
 func _ground() -> void:
-	var p := PlaneMesh.new(); p.size = Vector2(9000, 8000); p.subdivide_width = 8; p.subdivide_depth = 8
-	Build.add(self, p, _sand(Color(1.02, 0.93, 0.82)), Vector3(-200, -0.03, 200))
 	var tri := func(v: Array, y: float, mat: Material) -> void:
 		if v.is_empty(): return
 		var st := start()
@@ -159,6 +154,14 @@ func _ground() -> void:
 	var lot := Build.shader("res://shaders/road.gdshader", {"alb": Build.tex("asphalt_pit_lane_diff"), "nor": Build.tex("asphalt_pit_lane_nor"), "arm": Build.tex("asphalt_pit_lane_arm"), "macro": Build.tex("aerial_asphalt_01_diff"), "noise": noise, "half_width": 90000.0, "lanes": 90000, "painted": 0.0})
 	tri.call(W.lots, 0.035, lot); tri.call(W.fore, 0.045, Build.pbr("concrete_pavement", 2.0, Color(0.92, 0.86, 0.78)))
 	_parked()
+	if W.has("soil"): tri.call(W.soil, 0.015, _sand(Color(0.50, 0.36, 0.25)))   # ploughed fields
+	if W.has("water"):
+		var wt := Build.shader("res://shaders/canal.gdshader", {"noise": noise}); tri.call(W.water, 0.02, wt)
+	for g: Array in W.get("iron", []):   # railway: ballast, sleepers, two rails
+		var p := line(g, 0.0); var st := start(); sweep(st, p, PackedVector2Array([Vector2(-2.4, -0.05), Vector2(-1.7, 0.28), Vector2(1.7, 0.28), Vector2(2.4, -0.05)])); done(st, Build.pbr("concrete_wall_008", 0.7, Color(0.42, 0.38, 0.34)))
+		st = start()
+		for x in [-0.72, 0.72]: sweep(st, p, PackedVector2Array([Vector2(x - 0.04, 0.28), Vector2(x - 0.04, 0.44), Vector2(x + 0.04, 0.44), Vector2(x + 0.04, 0.28)]))
+		done(st, Build.flat(Color(0.30, 0.22, 0.17), 0.4, 0.7), 600.0, false)
 	tri.call(W.paths, 0.04, Build.pbr("concrete_pavement", 1.6, Color(1.0, 0.90, 0.76)))
 func _parked() -> void:
 	var paints := [Color(0.62, 0.63, 0.64), Color(0.30, 0.31, 0.33), Color(0.018, 0.018, 0.020), Color(0.70, 0.70, 0.68), Color(0.24, 0.015, 0.018), Color(0.03, 0.06, 0.15)]; var lines: Array[Transform3D] = []
@@ -206,6 +209,9 @@ func _streets() -> void:
 				st = start()
 				sweep(st, path, PackedVector2Array([Vector2(e, 0), Vector2(e, 0.85), Vector2(e + 0.28, 0.85), Vector2(e + 0.28, -1.0), Vector2(e - 1.5, -1.6), Vector2(-e + 1.5, -1.6), Vector2(-e - 0.28, -1.0), Vector2(-e - 0.28, 0.85), Vector2(-e, 0.85), Vector2(-e, 0)]), a, b)
 				done(st, cast)
+				if range(a, b + 1).any(func(i): return path[i].y < 3.6):   # solid ramp until there is room for piers
+					st = start(); var low := func(i: int) -> PackedVector2Array: var foot := -path[i].y - 0.1 if path[i].y < 3.6 else -1.05; return PackedVector2Array([Vector2(e + 0.24, -0.9), Vector2(e + 0.24, minf(foot, -0.95)), Vector2(-e - 0.24, minf(foot, -0.95)), Vector2(-e - 0.24, -0.9)])
+					sweep(st, path, PackedVector2Array(), a, b, low); done(st, cast)
 			a = b
 	var kerb := Build.shader("res://shaders/kerb.gdshader", {"alb": Build.tex("concrete_wall_009_diff"), "nor": Build.tex("concrete_wall_009_nor"), "noise": noise})
 	for k: Array in W.kerbs:
@@ -283,7 +289,14 @@ func _line() -> void:
 			Build.quad(st, Vector3(a.x, a.y, d), Vector3(a.x, a.y, -d), Vector3(b.x, b.y, -d), Vector3(b.x, b.y, d), Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
 		spread(st.commit(), cast, by[k], 0, 0, 300)
 
+	var st := start()
+	for q: Array in W.get("portals", []):   # where the line passes over the asphalt: a leg on each side and a beam between them
+		var a := Vector3(q[0], 0, q[1]); var b := Vector3(q[2], 0, q[3]); var h: float = q[4]; var d := b - a; var t := Transform3D(Basis(Vector3.UP, atan2(-d.z, d.x)), a)
+		for x in [0.0, d.length()]: bx(st, t, Vector3(x, (h - 1.0) * 0.5, 0), Vector3(1.5, h - 1.0, 1.7))
+		bx(st, t, Vector3(d.length() * 0.5, h - 1.0, 0), Vector3(d.length() + 2.4, 2.0, 2.0))
+	if W.get("portals", []).size(): done(st, cast)
 func _catwalk(steel: Material) -> void:   # the walkway for the workers between the two beams, with its railing
+	if W.get("two", []).size() < 2: return
 	var two := Mono.tracks(W); var mid := PackedVector3Array(); var j := 0; var runs := []; var post: Array[Transform3D] = []; var arm: Array[Transform3D] = []; var stop: Array[Vector3] = []
 	for s: Dictionary in W.stations: stop.append(Vector3(s.p[0][0] + s.p[4][0], 0, s.p[0][1] + s.p[4][1]) * 0.5)
 	for a in two[0].p:
@@ -335,11 +348,14 @@ func _furniture() -> void:
 				xs.append(ad[j])
 				for s in [0.0, PI]: text(looks[k][1], 0.36, ad[j] * Transform3D(Basis(Vector3.UP, s), Vector3.ZERO), Vector3(0, 0.1, 0.125), Color(0.95, 0.95, 0.95), 110)
 		spread(fm, looks[k][0], xs, 0, 900, 260)
+	for g: Array in W.get("gantries", []): _gantry(g[0], g[1])
+	if not first: return
 	_gantry(620, [["طريق وصلة دهشور", "Dahshur Link Rd.", 0], ["الشيخ زايد", "Sheikh Zayed", 1], ["محور ٢٦ يوليو", "26th of July Corridor", 1]])
 	_gantry(2560, [["المدينة التعليمية", "Educational City", 0], ["الشيخ زايد", "Sheikh Zayed", 1], ["ميدان لبنان", "Lebanon Sq.", 1]])
 	_gantry(3500, [["الشيخ زايد - مدخل ٢", "Sheikh Zayed Gate 2", 0], ["ميدان لبنان", "Lebanon Sq.", 1], ["القاهرة", "Cairo", 1]])
 	_gantry(5180, [["الشيخ زايد - مدخل ١", "Sheikh Zayed Gate 1", 0], ["طريق إسكندرية الصحراوي", "Alexandria Desert Rd.", 1], ["القاهرة", "Cairo", 1]])
 
+func lift(s: float) -> float: return 0.0 if up.is_empty() else up[clampi(rs.bsearch(s), 0, up.size() - 1)]
 # concrete barriers along both edges of the race road, one light piece every three metres
 const RAIL := 7.86              # metres from the middle of the road to the inner foot of the barrier
 func _rails() -> void:
@@ -352,10 +368,12 @@ func _rails() -> void:
 			var a: Vector2 = prof[i]; var b: Vector2 = prof[i + 1]; var c: Vector2 = prof[6 - i]; var d: Vector2 = prof[7 - i]
 			if k > 0: Build.quad(st, Vector3(d.x, d.y, z), Vector3(c.x, c.y, z), Vector3(b.x, b.y, z), Vector3(a.x, a.y, z), d, c, b, a)
 			else: Build.quad(st, Vector3(a.x, a.y, -z), Vector3(b.x, b.y, -z), Vector3(c.x, c.y, -z), Vector3(d.x, d.y, -z), a, b, c, d)
-	st.generate_tangents(); var mesh := st.commit(); var plain: Array[Transform3D] = []; var mark: Array[Transform3D] = []; var length: float = 0.0; var L := Lane.make(Array(rt), 4, 0.0); length = L.length; var s := 30.0
-	while s < length - 2.0:
+	st.generate_tangents(); var mesh := st.commit(); var plain: Array[Transform3D] = []; var mark: Array[Transform3D] = []; var length: float = 0.0; var L := Lane.make(Array(rt), 4, 0.0, up); length = L.length; var s := 1.5
+	while s < length - 0.4:
 		for side in [1.0, -1.0]:   # x of the piece points away from the road
-			var f := L.frame(s, RAIL * side); f.basis = f.basis * Basis(Vector3.UP, PI if side > 0 else 0.0); f.basis = Basis(f.basis.x, Vector3.UP, f.basis.z); f.origin.y = 0.09; plain.append(f)
+			var f := L.frame(s, RAIL * side); f.basis = f.basis * Basis(Vector3.UP, PI if side > 0 else 0.0); f.basis = Basis(f.basis.x, Vector3.UP, f.basis.z); f.origin.y += 0.09
+			if up.size() and absf(L.slope(s)) > 0.002: f.basis = Basis(f.basis.x, Vector3.UP, f.basis.z + Vector3.UP * L.slope(s) * (1.0 if side > 0 else -1.0))
+			plain.append(f)
 			if int(s / 3.0) % 4 == 0: mark.append(f * Transform3D(Basis.IDENTITY, Vector3(0.195, 0.66, 0)))
 		s += 3.0
 	var cm := Build.pbr("concrete_wall_008", 1.7, Color(1.0, 0.98, 0.94)); cm.emission_enabled = true; cm.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY; cm.emission_texture = cm.albedo_texture; cm.emission = Color(0.80, 0.78, 0.74); cm.emission_energy_multiplier = 0.16   # light thrown back by the road
@@ -363,7 +381,7 @@ func _rails() -> void:
 	var rb := BoxMesh.new(); rb.size = Vector3(0.03, 0.10, 0.16); var rm := Build.flat(Color(0.85, 0.42, 0.02), 0.25); rm.emission_enabled = true; rm.emission = Color(0.9, 0.38, 0.02); rm.emission_energy_multiplier = 0.5; spread(rb, rm, mark, 0, 170, 195, false)
 func _gantry(s: float, panels: Array) -> void:
 	# arched lattice truss on ladder legs, as on the real road; it faces drivers coming along the route
-	var t := face(s, 0, 0, -PI / 2); var st := start(); var L := 8.9
+	var t := face(s, 0, 0, -PI / 2); t.origin.y += lift(s); var st := start(); var L := 8.9
 	var y := func(x: float) -> float: return 7.2 + 0.9 * (1.0 - pow(x / L, 2))
 	var bar := func(a: Vector3, b: Vector3, r: float) -> void:
 		var d := b - a; var ax := Basis.looking_at(d.normalized(), Vector3.UP if absf(d.normalized().y) < 0.95 else Vector3.RIGHT)
@@ -441,16 +459,16 @@ func _houses() -> void:
 	# mapped buildings without a model of their own
 	var own := ["جالريا 40", "أركان بلازا مول", "Crown Plaza Hotel - West Cairo", "هايبر وان Hyper One", "Nile University", "Sheikh Zayed", "موبيل 1", "هيئة المجتمعات العمرانية الجديدة"]
 	for b: Dictionary in W.buildings:
-		if b.name in own or b.name in Places.data().own or b.id == 1319214387.0 or b.id == 1319212822.0: continue
+		if b.name in own or b.name in P.own or b.id == 1319214387.0 or b.id == 1319212822.0: continue
 		var p: Array = ccw(b.p); var mall: bool = b.name != "" or b.id in [1470403447.0, 1470398449.0, 1470398458.0]; var small := _area(p) < 260
-		if b.name == "": _shell(p, 0, 3 if not small else 2, 3.8, 5.0, {}) if mall else _plain(p, 10.0 if not small else 6.4)
+		if b.name == "": _shell(p, 0, 3 if not small else 2, 3.8, 5.0, {}) if mall else _plain(p, 10.0 if not small else 6.4) if not b.has("floors") else _plain(p, b.floors * 3.2 + 0.8, Color(0.62, 0.36, 0.25) if W.get("brick", false) and int(b.id) % 2 else Color(0.9, 0.84, 0.74))
 		elif small: _plain(p, 5.2)
-		else: _shell(p, 0, 4 if b.name != "The ISLE" else 3, 4.2, 6.0, {"stone": [stone, white, cast][int(b.id) % 3], "pier": 0.7, "band": 1.1})
+		else: _shell(p, 0, mini(int(b.get("floors", 4)), 12) if b.name != "The ISLE" else 3, 4.2, 6.0, {"stone": [stone, white, cast][int(b.id) % 3], "pier": 0.7, "band": 1.1})
 		if b.name != "" and not small: _name(b.name if b.en == "" or b.name.contains("Isle") else b.name + "\n" + b.en, p, 17.0 if b.name != "The ISLE" else 11.5)
 		elif b.name != "": _name(b.name, p, 4.4, 0.8)
 func _town() -> void:
 	# the town beyond the front rows: plain blocks, only ever seen from far away
-	var g := {}; var m := plaster(Vector2(0.44, 0.48)); var tints := [Color(0.90, 0.78, 0.62), Color(0.84, 0.70, 0.54), Color(0.93, 0.88, 0.78), Color(0.78, 0.66, 0.54)]
+	var g := {}; var m := plaster(Vector2(0.44, 0.48)); var tints := [Color(0.90, 0.78, 0.62), Color(0.84, 0.70, 0.54), Color(0.93, 0.88, 0.78), Color(0.78, 0.66, 0.54)] if not W.get("brick", false) else [Color(0.58, 0.31, 0.21), Color(0.64, 0.38, 0.27), Color(0.80, 0.70, 0.58), Color(0.54, 0.30, 0.22)]
 	for b: Array in W.far:
 		var k := Vector2i(floori(b[0] / 420), floori(b[1] / 420))
 		if not g.has(k): g[k] = []
@@ -465,8 +483,8 @@ func _area(p: Array) -> float:
 	var a := 0.0
 	for i in p.size(): a += p[i][0] * p[(i + 1) % p.size()][1] - p[(i + 1) % p.size()][0] * p[i][1]
 	return absf(a) * 0.5
-func _plain(p: Array, h: float) -> void:
-	var st := start(); wall(st, p, h, Color(0.9, 0.84, 0.74)); done(st, plaster(Vector2(0.6, 0.5))); st = start(); cap(st, p, h - 0.5); done(st, cast, 0, false)
+func _plain(p: Array, h: float, col := Color(0.9, 0.84, 0.74)) -> void:
+	var st := start(); wall(st, p, h, col); done(st, plaster(Vector2(0.6, 0.5))); st = start(); cap(st, p, h - 0.5); done(st, cast, 0, false)
 # sign on the long wall that faces the corridor
 func _name(s: String, p: Array, y: float, size := 2.6) -> void:
 	var c := Vector3.ZERO
@@ -514,8 +532,9 @@ func _foot(n: String) -> Dictionary:
 
 # ---------- landmarks, modelled by eye from photos; footprints from the map ----------
 func _landmarks() -> void:
-	_galleria(); _arkan(); _crowne(); _authority(); _hyper(); _mall(); _mobil()
 	for s: Dictionary in W.stations: _station(s)
+	if not first: return
+	_galleria(); _arkan(); _crowne(); _authority(); _hyper(); _mall(); _mobil()
 	for f: Array in [[1590.0, -30.0, 46.0], [5400.0, -27.0, 62.0]]: _footbridge(f[0], f[1], f[2])
 
 func _galleria() -> void:
@@ -657,7 +676,7 @@ func _station(s: Dictionary) -> void:
 		c += v3(s.p[i]) / n; var e := v3(s.p[i + 1]) - v3(s.p[i])
 		if e.length() > ax.length(): ax = e
 	if ax.x < 0: ax = -ax
-	var t := Transform3D(Basis(Vector3.UP, atan2(-ax.z, ax.x)), c); var L := 52.0; var w := 11.0; var y0 := 7.6
+	var hi: float = s.get("h", 0.0); var t := Transform3D(Basis(Vector3.UP, atan2(-ax.z, ax.x)), c + Vector3.UP * hi); var L := 52.0; var w := 11.0; var y0 := 7.6
 	var panel := Build.shader("res://shaders/panels.gdshader", {"a": Color(0.40, 0.43, 0.49), "b": Color(0.36, 0.39, 0.45), "tile": Vector2(1.2, 0.6), "share": 0.5, "metal": 0.55, "rough": 0.38, "vary": 0.04, "noise": noise})
 	var vault := func(st: SurfaceTool, x0: float, x1: float, prof: PackedVector2Array) -> void:
 		for i in prof.size() - 1:
@@ -687,13 +706,13 @@ func _station(s: Dictionary) -> void:
 	done(sky, dark, 0, false)
 	var base := start(); bx(base, t, Vector3(0, y0 + 0.45, 0), Vector3(2 * L + 2, 1.1, 2 * w + 0.8)); done(base, white, 0, false)
 	base = start(); bx(base, t, Vector3(0, y0 - 0.7, 0), Vector3(2 * L, 1.3, 2 * w - 1))
-	for x in [-42.0, -14.0, 14.0, 42.0]: bx(base, t, Vector3(x, (y0 - 1.3) / 2, 0), Vector3(2.4, y0 - 1.3, 5.5)); bx(base, t, Vector3(x, y0 - 1.9, 0), Vector3(2.6, 1.2, 17))
+	for x in [-42.0, -14.0, 14.0, 42.0]: bx(base, t, Vector3(x, (y0 - 1.3 - hi) / 2, 0), Vector3(2.4, y0 - 1.3 + hi, 5.5)); bx(base, t, Vector3(x, y0 - 1.9, 0), Vector3(2.6, 1.2, 17))
 	done(base, cast, 0, false)
 	for x in [-1.0, 1.0]: # louvred gables, open where the trains pass
 		var g := start()
 		for z in [-9.3, 0.0, 9.3]: bx(g, t, Vector3(x * L, y0 + 4.5, z), Vector3(0.5, 8.4, 0.9 if z == 0.0 else 2.6))   # room for the trains
 		bx(g, t, Vector3(x * L, y0 + 9.7, 0), Vector3(0.5, 2.0, 21)); done(g, dark, 0, false)
-	var ar := "جامعة النيل" if s.name == "Nile University" else "الشيخ زايد"; var en := "Nile University" if s.name == "Nile University" else "Sheikh Zayed"
+	var names: Array = {"Nile University": ["جامعة النيل", "Nile University"], "Sheikh Zayed": ["الشيخ زايد", "Sheikh Zayed"], "Alexandria Desert Road": ["طريق إسكندرية الصحراوي", "Alexandria Desert Road"], "Mansouriya": ["المنصورية", "Mansouriya"], "Mariouteya": ["المريوطية", "Mariouteya"], "Bashteel": ["بشتيل", "Bashteel"], "بشتيل": ["بشتيل", "Bashteel"], "MISR University of Science and Technology": ["جامعة مصر", "MUST University"]}.get(s.name, ["محطة الدائري", "Ring Road"]); var ar: String = names[0]; var en: String = names[1]
 	for z in [0.0, PI]: text(ar + "   " + en, 1.5, t * Transform3D(Basis(Vector3.UP, z), Vector3.ZERO), Vector3(-30, y0 + 6.6, w + 0.1), Color(0.05, 0.08, 0.16), 700)
 
 func _footbridge(s: float, right: float, left_: float) -> void:

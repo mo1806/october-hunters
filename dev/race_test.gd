@@ -4,6 +4,8 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); var n := int(a[0]) if a.size() else 5; var tr := int(a[1]) if a.size() > 1 else 70; var lim := float(a[2]) if a.size() > 2 else 260.0
 	var w: Node3D = load("res://world/corridor.tscn").instantiate(); w.game = true; add_child(w)
 	while (await w.built) < 1.0: pass
+	var num := func(k: String, d: float) -> float: return float(a[a.find(k) + 1]) if a.has(k) else d
+	var stage := int(num.call("--stage", 0)); if stage: await w.show_stage(stage)
 	for i in 5: await get_tree().process_frame
 	var ids := Garage.SPECS.keys(); var list := []
 	for i in n + 1: list.append({"name": "R%d" % i, "human": i == 0, "car": ids[i % ids.size()], "paint": i % 9})
@@ -12,7 +14,7 @@ func _ready() -> void:
 		for i in 3: list.append({"name": "COP%d" % i, "human": false, "cop": true, "car": ["corolla22", "logan", "lancermid"][i], "paint": 1})
 	AudioServer.add_bus(); AudioServer.set_bus_name(1, "Cars")
 	if a.has("--rain"): Weather.apply(w, 4)
-	var r := Race.new(); add_child(r); r.setup(w, {"seed": int(a[3]) if a.size() > 3 and a[3].is_valid_int() else 7, "traffic": tr, "auto": true, "chase": chase}, list); r.start(); var t0 := Time.get_ticks_msec(); var f0 := Engine.get_physics_frames(); var knocks := [0]; r.traffic.knocked.connect(func(_n): knocks[0] += 1)
+	var r := Race.new(); add_child(r); r.setup(w, {"seed": int(a[3]) if a.size() > 3 and a[3].is_valid_int() else 7, "traffic": tr, "auto": true, "chase": chase, "stage": stage, "from": num.call("--from", 135.0)}, list); r.start(); var t0 := Time.get_ticks_msec(); var f0 := Engine.get_physics_frames(); var knocks := [0]; r.traffic.knocked.connect(func(_n): knocks[0] += 1)
 	for q in r.racers:
 		q.car.crashed.connect(func(sp, _a, o, _d): if sp > 2.0: print("  hit %.1fs %s %s s%.0f o%.1f %.0fkm/h dv%.1f with %s goal %.1f free %.0f" % [r.clock, q.name, q.info.car, q.s, q.off, q.car.speed * 3.6, sp, o.name if o else "?", q.brain.goal, q.brain.free]))
 	var seen := {}; var idle := {}

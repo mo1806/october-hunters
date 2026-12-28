@@ -14,20 +14,18 @@ var moves := 0                   # lane changes so far
 var remote := false
 var fill := 1.0                 # density setting
 var rng := RandomNumberGenerator.new()
-var finish := 5900.0
+var boxes: Array[Rect2] = []    # where each stream lies, to pass over those far away
+func _box(L: Lane) -> Rect2:
+	var b := Rect2(L.p[0], Vector2.ZERO)
+	for q in L.p: b = b.expand(q)
+	return b.grow(100.0)
 
 func setup(world: Node3D, count: int, seed_: int) -> void:
-	rng.seed = seed_; var R: Array = world.W.roads; streams.append(Lane.make(Array(world.rt), 4, 0.10))
-	var parts := {1: [1], 2: [6, 7, 15], 3: [14, 8, 9]}
-	for k in [1, 2, 3]:
-		var pts := []; var y := 0.1
-		for i in parts[k]:
-			y = R[i].y
-			if k == 1: pts.append_array(R[i].p)
-			else: streams.append(Lane.make(R[i].p, int(R[i].lanes), y))
-		if k == 1: streams.append(Lane.make(pts, 4, y))
+	rng.seed = seed_; var o: Vector2 = world.shift; streams.append(world.lane())
+	for q: Dictionary in world.road().streams: streams.append(Lane.make(q.p.map(func(x): return Vector2(x[0], x[1]) - o), int(q.lanes), q.y, q.h if q.h.size() else null))
 	share = [0.62, 0.22]
-	for i in streams.size() - 2: share.append(0.16 / (streams.size() - 2))
+	for i in streams.size() - 2: share.append(0.16)
+	for L in streams: boxes.append(_box(L))
 	var bag := []
 	for k in Garage.TRAFFIC:
 		for i in Garage.TRAFFIC[k].w: bag.append(k)
@@ -43,10 +41,13 @@ func _sees(p: Vector3) -> float:
 func _enter(n: Npc, first := false) -> void:
 	if humans.is_empty(): return
 	var h: Car = humans[rng.randi() % humans.size()]
+	var flat := Vector2(h.global_position.x, h.global_position.z); var pick: Array[int] = []; var sum := 0.0
+	for k in streams.size(): if boxes[k].has_point(flat): pick.append(k); sum += share[k]
+	if pick.is_empty(): return
 	for go in 6:
-		var x := rng.randf(); var k := 0
-		while k < share.size() - 1 and x > share[k]: x -= share[k]; k += 1
-		var L := streams[k]; var here := L.find(h.global_position); var with := L.dir(clampf(here.x, 0, L.length)).dot(streams[0].dir(clampf(place.get(h, [130.0])[0], 0, streams[0].length))) > 0
+		var x := rng.randf() * sum; var i := 0
+		while i < pick.size() - 1 and x > share[pick[i]]: x -= share[pick[i]]; i += 1
+		var k := pick[i]; var L := streams[k]; var here := Vector2(place[h][0], place[h][1]) if k == 0 and place.has(h) else L.find(h.global_position); var with := L.dir(clampf(here.x, 0, L.length)).dot(streams[0].dir(clampf(place.get(h, [130.0])[0], 0, streams[0].length))) > 0
 		if here.y > 90 or here.y < -90: continue
 		var far := rng.randf_range(65, 640) if first else rng.randf_range(420, 680); var s := here.x + (far if with else -far)
 		if first and not with and rng.randf() < 0.3: s = here.x - far * 0.4
@@ -108,7 +109,7 @@ func _physics_process(_d: float) -> void:
 
 func _gone(n: Npc) -> bool:
 	for h in humans:
-		var to := n.global_position - h.global_position; var a := to.dot(streams[0].dir(clampf(place.get(h, [130.0])[0], 0, 5900)))
+		var to := n.global_position - h.global_position; var a := to.dot(streams[0].dir(clampf(place.get(h, [130.0])[0], 0, streams[0].length)))
 		if a > -110 and a < 720: return false
 	return true
 func _away(n: Npc) -> bool:

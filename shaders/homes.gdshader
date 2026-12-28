@@ -52,6 +52,10 @@ void fragment() {
 	} else if (s == 5) {
 		float c = step(0.55, h21(vec2(id.x, 2.0) + floor(house * 9.0))); base = mix(base, vec3(0.70, 0.45, 0.28), c * 0.75 * step(0.3, house));
 		base *= 1.0 - 0.25 * near * (1.0 - smoothstep(0.02, 0.03 + px, abs(fract(g.y + 0.5) - 0.5) * FH));
+	} else if (s == 7) {   // bare brick: courses, then the concrete frame of slabs and columns
+		vec2 b = vec2(UV.x / 0.25 + floor(y / 0.085) * 0.5, y / 0.085); vec2 e = abs(fract(b) - 0.5); float gap = max(smoothstep(0.44, 0.48, e.x), smoothstep(0.36, 0.44, e.y)); float n2 = 1.0 - smoothstep(0.008, 0.035, px);
+		base *= 0.92 + 0.22 * (h21(floor(b)) - 0.5) * n2; base = mix(base, vec3(0.44, 0.39, 0.34), gap * 0.6 * n2);
+		float fr_ = max(1.0 - smoothstep(0.15, 0.15 + px, abs(fract(g.y + 0.5) - 0.5) * FH), 1.0 - smoothstep(0.14, 0.14 + px, abs(fract(g.x + 0.5) - 0.5) * BAY)); base = mix(base, vec3(0.40, 0.385, 0.36), fr_);
 	} else if (s == 0) base *= 1.0 - 0.22 * (1.0 - smoothstep(0.04, 0.05 + px, abs(fract(g.y + 0.5) - 0.5) * FH));
 	if (s != 2 && s != 3 && k != 6) base *= mix(0.70, 1.0, smoothstep(0.0, 0.9, y));
 	float streak = texture(noise, vec2(UV.x / 1.3, y / 14.0)).r; float under = open ? (1.0 - smoothstep(h.x, h.x + 0.15, abs(p.x))) * (1.0 - smoothstep(0.0, 1.1, -h.y - p.y)) * step(p.y, -h.y) : 0.0;

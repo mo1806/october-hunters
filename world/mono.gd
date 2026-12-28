@@ -5,6 +5,8 @@ const TOP := 2.40            # top of the beam above the height kept in the data
 const PITCH := 12.15         # from the middle of one car to the next
 const FAST := 23.0
 const PULL := 1.1
+# [beam, metres from its start, direction]: about one every 3 km each way
+const PLAN := [[1, 900.0, 1.0], [1, 3800.0, 1.0], [1, 6980.0, 1.0], [1, 10200.0, 1.0], [1, 13600.0, 1.0], [1, 17200.0, 1.0], [1, 20600.0, 1.0], [1, 23900.0, 1.0], [0, 2400.0, -1.0], [0, 5880.0, -1.0], [0, 9300.0, -1.0], [0, 12700.0, -1.0], [0, 16100.0, -1.0], [0, 19500.0, -1.0], [0, 22900.0, -1.0], [0, 26000.0, -1.0]]
 class Track:
 	var p := PackedVector3Array(); var at := PackedFloat32Array(); var length := 0.0
 	func add(q: Vector3) -> void:
@@ -41,35 +43,37 @@ class Train:
 		for i in 4:
 			var m := s + (1.5 - i) * PITCH * way; var a := road.pos(m + 4.2 * way); var b := road.pos(m - 4.2 * way); var f := (a - b).normalized(); cars[i].transform = Transform3D(Basis.looking_at(f if i < 3 else -f), (a + b) * 0.5 + Vector3.UP * TOP)
 var trains: Array[Train] = []
-static func tracks(W: Dictionary) -> Array[Track]:   # both from the start of the corridor to its end
+static func tracks(W: Dictionary, shift := Vector2.ZERO) -> Array[Track]:   # both from the start of the road to its end: 0 on the left, 1 on the right
 	var o: Array[Track] = []
-	for q in [[[1, false], [0, true]], [[3, true], [2, true]]]:
+	for q: Array in W.two:
 		var t := Track.new()
-		for k in q:
-			var l: Array = W.beams[k[0]].duplicate()
-			if k[1]: l.reverse()
-			for x in l: t.add(Vector3(x[0], x[1], x[2]))
+		for x: Array in q: t.add(Vector3(x[0] - shift.x, x[1], x[2] - shift.y))
 		o.append(t)
 	return o
-func _init(W: Dictionary) -> void:
-	name = "Mono"; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; var two := tracks(W); var ends := [_loft(true), _loft(false)]; var art := load("res://assets/mono/art.png"); var mats := []
+func _init(W: Dictionary, shift := Vector2.ZERO) -> void:
+	name = "Mono"; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; var two := tracks(W, shift); var ends := [_loft(true), _loft(false)]; var art := load("res://assets/mono/art.png"); var mats := []
 	for q in [[1.0, Color(1, 0.96, 0.88)], [0.0, Color.WHITE], [1.0, Color(1, 0.02, 0.02)]]: mats.append(Build.shader("res://shaders/train.gdshader", {"art": art, "nose": q[0], "lamp": Vector3(q[1].r, q[1].g, q[1].b)}))
 	var black := Build.flat(Color(0.03, 0.03, 0.034), 0.8)
-	for q in [[1, 520.0, 1.0], [1, 3700.0, 1.0], [0, 2600.0, -1.0]]:
+	for q in PLAN:
 		var t := Train.new(); t.road = two[q[0]]; t.s = q[1]; t.way = q[2]; t.v = FAST; t.from = 40.0; t.to = t.road.length - 40.0
 		for st: Dictionary in W.stations:
-			var c := Vector3.ZERO; var l: Array = st.p.slice(0, -1)
-			for x in l: c += Vector3(x[0], 0, x[1]) / l.size()
+			var c := Vector3(st.p[0] - shift.x, 0, st.p[1] - shift.y)
 			var h := t.road.near(c + Vector3.UP * 9.4)
 			if h > t.from + 60 and h < t.to - 60: t.stops.append(h)
 		for i in 4:
 			var m := MeshInstance3D.new(); m.mesh = ends[0 if i in [0, 3] else 1]; m.set_meta("end", i); m.material_override = mats[[0, 1, 1, 2][i]]; m.visibility_range_end = 1800.0; add_child(m); t.cars.append(m)
 			if i < 3: var g := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(2.75, 3.5, 0.7); g.mesh = bm; g.position = Vector3(0, 0.95, 6.05); g.material_override = black; g.visibility_range_end = 700.0; m.add_child(g)
 		trains.append(t); t.place()
-	trains[0].ahead = trains[1]; trains[1].ahead = trains[0]
+	for way in [1.0, -1.0]:
+		var row := trains.filter(func(q): return q.way == way); row.sort_custom(func(a, b): return a.s * way < b.s * way)
+		for i in row.size(): row[i].ahead = row[(i + 1) % row.size()]
 func _process(d: float) -> void:
 	var c := get_viewport().get_camera_3d()
-	for t in trains: var seen := c != null and minf(c.global_position.distance_to(t.road.pos(t.from)), c.global_position.distance_to(t.road.pos(t.to))) < 900.0; t.step(minf(d, 0.1), seen); t.place()
+	for t in trains:
+		var seen := c != null and minf(c.global_position.distance_to(t.road.pos(t.from)), c.global_position.distance_to(t.road.pos(t.to))) < 900.0; t.step(minf(d, 0.1), seen)
+		var by := c == null or c.global_position.distance_squared_to(t.road.pos(t.s)) < 4.0e6
+		for m in t.cars: m.visible = by
+		if by: t.place()
 # ---------- the body ----------
 const HALF := [[0.0, 0.12], [0.5, 0.12], [0.5, -1.25], [1.15, -1.27], [1.44, -1.08], [1.53, -0.5], [1.57, 0.2], [1.57, 0.8], [1.555, 1.4], [1.51, 1.95], [1.43, 2.38], [1.27, 2.70], [1.0, 2.91], [0.6, 3.03], [0.0, 3.08]]
 const RISE := [[0.0, 0.42], [0.1, 0.80], [0.35, 1.12], [1.0, 1.64], [1.9, 2.25], [2.8, 2.70], [3.8, 3.0], [4.6, 3.08], [99.0, 3.08]]
