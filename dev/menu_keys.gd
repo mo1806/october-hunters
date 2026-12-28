@@ -19,16 +19,16 @@ func find(t: String) -> Button:
 	for b in buttons(m.page): if t in b.text: return b
 	return null
 func _ready() -> void:
-	Prefs.read(); Prefs.save_off = true; m = load("res://ui/main.tscn").instantiate(); add_child(m)
+	Prefs.read(); Prefs.save_off = true; m = load("res://ui/main.tscn").instantiate(); add_child(m); Prefs.d.full = false; DisplayServer.window_set_size(Vector2i(1920, 1080))
 	while not m.show_car: await get_tree().process_frame
 	await key(KEY_F24); Prefs.d.rivals = 3; Wallet.owned = Garage.SPECS.keys(); Prefs.d.car = "e36"
 	ok("starts on play alone", m.page_name == "main" and f() == find("العب لوحدك"))
 	await key(KEY_DOWN); ok("down", f() == find("العب مع صحابك")); await key(KEY_UP); await key(KEY_ENTER); ok("enter opens rules", m.page_name == "solo")
-	await key(KEY_LEFT); ok("left raises rivals", Prefs.d.rivals == 4); await key(KEY_RIGHT); await key(KEY_RIGHT); ok("right lowers", Prefs.d.rivals == 2)
+	await key(KEY_DOWN); await key(KEY_LEFT); ok("left raises rivals", Prefs.d.rivals == 4); await key(KEY_RIGHT); await key(KEY_RIGHT); ok("right lowers", Prefs.d.rivals == 2)
 	for i in 12: if f() != find("ابدأ السباق"): await key(KEY_DOWN)
 	ok("reaches start", f() == find("ابدأ السباق")); await key(KEY_ESCAPE); ok("esc back", m.page_name == "main")
 	await click(find("الجراج")); ok("mouse opens garage", m.page_name == "garage"); await key(KEY_LEFT); await get_tree().process_frame; ok("next car shown, not taken", Prefs.d.car == "e36" and m.seen[0] != "e36"); var want: String = m.seen[0]; await key(KEY_UP); ok("up leaves the strip", f() is PanelContainer)
-	await key(KEY_UP); await key(KEY_UP); var pt: int = Prefs.d.paint; await key(KEY_LEFT); ok("colour changes", Prefs.d.paint != pt); await key(KEY_ESCAPE); ok("esc keeps old car", Prefs.d.car == "e36" and m.page_name == "main" and m.seen[0] == "e36")
+	await key(KEY_UP); await key(KEY_UP); await key(KEY_UP); var pt: int = Prefs.d.paint; await key(KEY_LEFT); ok("colour changes", Prefs.d.paint != pt); await key(KEY_ESCAPE); ok("esc keeps old car", Prefs.d.car == "e36" and m.page_name == "main" and m.seen[0] == "e36")
 	m._garage(m._menu); await key(KEY_F24); await key(KEY_LEFT); await key(KEY_ENTER); ok("enter takes the car", Prefs.d.car == want and m.page_name == "main")
 	await click(find("الإعدادات")); ok("settings", m.page_name == "set" and m.tab_now == 0); await key(KEY_TAB); ok("tab", m.tab_now == 1); await pad(JOY_BUTTON_RIGHT_SHOULDER); ok("pad shoulder", m.tab_now == 2); await pad(JOY_BUTTON_LEFT_SHOULDER); ok("pad other shoulder", m.tab_now == 1); await pad(JOY_BUTTON_B); ok("pad B back", m.page_name == "main")
 	await pad(JOY_BUTTON_DPAD_DOWN); await pad(JOY_BUTTON_A); ok("pad A friends", m.page_name == "friends"); await pad(JOY_BUTTON_A); ok("pad A online", m.page_name == "lobby" and not m.net.on); await key(KEY_ESCAPE); ok("back to friends", m.page_name == "friends")

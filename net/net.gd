@@ -132,7 +132,9 @@ func begin(cfg: Dictionary, bots: Array) -> void:   # host only
 	var list := []
 	for p in people:
 		if people[p].ride: continue
-		var one := {"name": people[p].name, "car": people[p].car, "paint": people[p].paint, "trim": people[p].get("trim", {}), "human": true, "peer": p, "mate": false, "look": people[p].look}
+		var nm: String = people[p].name; var tw := 2   # two people with one name would share their cup points
+		while list.any(func(q): return q.name == nm): nm = "%s %d" % [people[p].name, tw]; tw += 1
+		var one := {"name": nm, "car": people[p].car, "paint": people[p].paint, "trim": people[p].get("trim", {}), "human": true, "peer": p, "mate": false, "look": people[p].look}
 		for q in people:
 			if people[q].ride == p: one["mate_look"] = people[q].look
 		list.append(one)

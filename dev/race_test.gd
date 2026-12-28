@@ -2,8 +2,8 @@ extends Node3D
 # A whole race with nobody at the wheel. Args: rivals, traffic, seconds. Prints how it went.
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); var n := int(a[0]) if a.size() else 5; var tr := int(a[1]) if a.size() > 1 else 70; var lim := float(a[2]) if a.size() > 2 else 260.0
-	var w: Node3D = load("res://world/corridor.tscn").instantiate(); w.game = true; add_child(w); await w.built
-	while w.get_child_count() < 200: await w.built
+	var w: Node3D = load("res://world/corridor.tscn").instantiate(); w.game = true; add_child(w)
+	while (await w.built) < 1.0: pass
 	for i in 5: await get_tree().process_frame
 	var ids := Garage.SPECS.keys(); var list := []
 	for i in n + 1: list.append({"name": "R%d" % i, "human": i == 0, "car": ids[i % ids.size()], "paint": i % 9})

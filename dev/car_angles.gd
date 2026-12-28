@@ -3,7 +3,7 @@ extends Node
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); var one := a.size() > 0; get_window().size = Vector2i(960, 540); var v := SubViewport.new(); v.size = Vector2i(960, 540) if one else Vector2i(640, 360); v.own_world_3d = true; v.render_target_update_mode = SubViewport.UPDATE_ALWAYS; v.transparent_bg = not one; v.msaa_3d = Viewport.MSAA_4X; add_child(v)
 	var e := Environment.new(); e.sky = Sky.new(); var m := PanoramaSkyMaterial.new(); m.panorama = load("res://assets/sky/qwantani_late_afternoon_puresky.hdr"); e.sky.sky_material = m; e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.background_mode = Environment.BG_SKY if one else Environment.BG_CLEAR_COLOR; e.sky_rotation = Vector3(0, 2.2, 0)
-	var w := WorldEnvironment.new(); w.environment = e; v.add_child(w); var s := DirectionalLight3D.new(); s.rotation_degrees = Vector3(-38, 150, 0); s.light_energy = 2.2; s.shadow_enabled = true; v.add_child(s)
+	var w := WorldEnvironment.new(); w.environment = e; v.add_child(w); var s := DirectionalLight3D.new(); s.rotation_degrees = Vector3(-38, 150, 0); s.light_energy = 3.4 if not one else 2.2; e.tonemap_exposure = 1.45 if not one else 1.0; s.shadow_enabled = true; v.add_child(s)
 	if one: var p := PlaneMesh.new(); p.size = Vector2(60, 60); var f := MeshInstance3D.new(); f.mesh = p; f.material_override = Build.flat(Color(0.12, 0.12, 0.12), 0.9); v.add_child(f)
 	var c := Camera3D.new(); v.add_child(c); c.fov = 15 if not one else 32; c.near = 0.05
 	DirAccess.make_dir_recursive_absolute("res://assets/ui/cars")

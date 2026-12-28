@@ -13,7 +13,9 @@ func _ready() -> void:
 				r.items.slicks.clear(); r.items.lay(k, v.car.global_position, Vector2(v.s, v.off), a); await get_tree().physics_frame
 				if v.fx.size(): break
 			var hit: bool = v.fx.size() > 0; var ok := hit == (who == 1); bad += int(not ok); print("%s %s: %s %s" % [k, "thrower" if who == 0 else "other", "hit" if hit else "untouched", "ok" if ok else "WRONG"])
-	for k in ["egg", "tomato"]:
+	for k in ["egg", "tomato", "flour", "melon"]:
 		for who in 2:
 			var v: Racer = r.racers[who]; v.immune = 0; v.fx.clear(); r.items.hurt(v, k, r.racers[0]); var hit: bool = v.fx.size() > 0; var ok := hit == (who == 1); bad += int(not ok); print("%s %s: %s %s" % [k, "thrower" if who == 0 else "other", "hit" if hit else "untouched", "ok" if ok else "WRONG"])
+	for k in ["egg", "melon", "nails"]:   # a shield stops exactly one hit
+		var v: Racer = r.racers[1]; v.immune = 0; v.fx.clear(); r.items.raise_shield(v); r.items.hurt(v, k, r.racers[0]); var one: bool = v.fx.is_empty(); v.immune = 0; r.items.hurt(v, k, r.racers[0]); var two: bool = v.fx.size() > 0; bad += int(not (one and two)); print("shield against %s: stopped %s, second one lands %s" % [k, one, two])
 	print("OWN bad %d" % bad); get_tree().quit()

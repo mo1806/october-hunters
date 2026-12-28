@@ -3,10 +3,18 @@ extends Node
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); var i := a.find("--lag"); var me := "HOST" if a.has("--host") else "JOIN"
 	if i >= 0: Net.lag = float(a[i + 1]); Net.loss = float(a[i + 2])
-	Prefs.read(); Prefs.d.name = me + str(OS.get_process_id() % 100); Prefs.d.rivals = 2; Prefs.d.traffic = 0; Prefs.d.full = false; Prefs.save_off = true
+	Prefs.read(); Prefs.d.name = me + str(OS.get_process_id() % 100); Prefs.d.rivals = 2; Prefs.d.traffic = 0; Prefs.d.full = false; Prefs.save_off = true; Wallet.loaded = true
 	var m: Node = load("res://ui/main.tscn").instantiate(); add_child(m)
+	for k in ["kind", "sky", "traffic", "rivals"]: if a.has("--" + k): Prefs.d[k] = int(a[a.find("--" + k) + 1])
+	if a.has("--tough"): Prefs.d.damage = false
+	if a.has("--fit"): Prefs.d.car = "aveo" if me == "HOST" else "swift"; Prefs.d.trims = {"aveo": {"rim": 3, "low": 1, "art": 2, "horn": 1, "matt": 1}, "swift": {"rim": 2, "low": 2, "art": 1, "horn": 3, "matt": 0}}; Prefs.d.plate = "OCT " + me[0]; m.net.update()
+	if a.has("--old"):   # somebody with another version knocks
+		m.net.lost.connect(func(why): print(me, " STATE sent away: ", why)); await get_tree().create_timer(4.0).timeout
+		if me == "JOIN": print("JOIN STATE on ", m.net.on, " people ", m.net.people.size()); m.net.hello.rpc_id(1, m.net._me(), 3)
+		await get_tree().create_timer(5.0).timeout; print(me, " STATE on ", m.net.on, " people ", m.net.people.size()); get_tree().quit(); return
 	while not m.race: await get_tree().process_frame
-	var r: Race = m.race; print(me, " in race, waiting")
+	var r: Race = m.race; print(me, " in race, waiting"); print("%s STATE sky %d grip %.2f chase %s damage off %s cops %d | " % [me, Weather.kind, Weather.grip(), r.cfg.get("chase", false), r.tough, r.racers.filter(func(q): return q.cop).size()], r.racers.map(func(q): return "%s:%s:%s" % [q.name, q.info.get("car", "?"), JSON.stringify(q.info.get("trim", {}))]))
+	if a.has("--cup"): await cup(m, me); return
 	if a.has("--ride"): ride(m, r)
 	if a.has("--host") and a.has("--give"): get_tree().create_timer(3.0).timeout.connect(func(): r.items.give(r.racers[0], "egg"))
 	if a.has("--hit") and a.has("--host"):   # our car is hit twice: everybody must see it
@@ -53,3 +61,15 @@ func swaps(me: String, r: Race, m: Node, rider: bool) -> void:   # the passenger
 		if q.brain is Driver: var e := InputEventKey.new(); e.physical_keycode = KEY_W; e.keycode = KEY_W; e.pressed = true; Input.parse_input_event(e)
 		while r.clock < k[0] + 5.0: await get_tree().process_frame
 		tell.call("3 s later")
+
+func cup(m: Node, me: String) -> void:   # three short races; the host presses "next"
+	for n in 3:
+		while not m.race or m.race.state != "done" or m.last.cfg.cup.at != n + 1: await get_tree().process_frame
+		await get_tree().create_timer(2.0).timeout; print("%s CUP race %d points before %s places %s" % [me, n + 1, m.last.cfg.cup.pts, m.race.racers.map(func(q): return "%s=%d" % [q.name, q.place])]); print("%s SCREEN %s" % [me, " / ".join(words(m.ui).filter(func(t): return "السباق" in t or "بطل" in t))])
+		if me == "HOST" and n < 2:
+			for b in m.ui.find_children("*", "Button", true, false): if b.text == "السباق الجاي" and b.is_visible_in_tree(): b.pressed.emit(); break
+	await get_tree().create_timer(1.0).timeout; get_tree().quit()
+func words(n: Node) -> Array:
+	var o := [n.text] if n is Label else []
+	for c in n.get_children(): o += words(c)
+	return o

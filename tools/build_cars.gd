@@ -7,7 +7,7 @@ const CARS := {
 	"lancermid": {"hollow": 1.11, "turn": 180, "len": 4.62, "paint": "^Material$", "mode": 1},
 	"e36": {"hollow": 0.99, "turn": 180, "len": 4.43, "paint": "CarPaint|MainColor", "mode": 1, "drop": "Scene"},
 	"nexia": {"hollow": 0.99, "turn": 180, "len": 4.48, "paint": "Body", "mode": 2, "gain": 2.6},
-	"logan": {"hollow": 1.24, "turn": 180, "len": 4.25, "paint": "Kuzov", "mode": 2, "gain": 1.7},
+	"logan": {"hollow": 1.24, "flap": true, "turn": 180, "len": 4.25, "paint": "Kuzov", "mode": 2, "gain": 1.7},
 	"vaz2104": {"hollow": 0.99, "turn": 180, "len": 4.12, "paint": "Body", "mode": 2, "gain": 1.7},
 	"lada2107b": {"hollow": 0.99, "turn": 180, "len": 4.15, "paint": "car_paint", "mode": 1},
 	"w124": {"hollow": 0.99, "turn": 180, "len": 4.66, "paint": "CarPaint", "mode": 1},
@@ -214,7 +214,16 @@ func hollow(parts: Array, W: Array, high: float, roof: float, o: Dictionary) -> 
 	var y := high - roof; var z: float = (W[0][0].z + W[2][0].z) * 0.5 + 0.12; var out_ := 0
 	for p in parts:
 		var mn: String = p.m.resource_name if p.m else ""; var all := rx(o.get("inner", "interior|dashboard|seats|steering|gearbox")).search(mn) != null; var glass := rx(o.get("glass", "glass|window|windshield|tinted")).search(mn) != null or (o.has("brake") and rx(o.brake).search(mn) != null)
-		if glass and not all: continue
+		if glass and not all:
+			if o.has("flap"):   # the glass of the old inside mirror: small pieces well behind the windscreen
+				var gv: PackedVector3Array = p.v; var gi: PackedInt32Array = p.i; var left := PackedInt32Array(); var cut := []
+				for i in range(0, gi.size() - 2, 3):
+					var q := [gv[gi[i]], gv[gi[i + 1]], gv[gi[i + 2]]]; var small := true
+					for u: Vector3 in q: small = small and absf(u.x) < 0.22 and u.y > y + 0.40 and u.z > z - 1.0 and u.z < z + 0.3
+					if small: cut.append(q)
+					else: left.append_array([gi[i], gi[i + 1], gi[i + 2]])
+				p.i = left; print("  old mirror glass ", cut.size(), " ", mn, " ", cut.slice(0, 3))
+			continue
 		var painted: bool = o.paint != "" and rx(o.paint).search(mn) != null
 		var v: PackedVector3Array = p.v; var keep := PackedInt32Array(); var idx: PackedInt32Array = p.i
 		for i in range(0, idx.size() - 2, 3):
