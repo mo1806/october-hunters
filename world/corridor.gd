@@ -180,6 +180,7 @@ func _sand(c: Color) -> ShaderMaterial:
 	return Build.shader("res://shaders/ground.gdshader", {"alb": Build.tex("dense_sand_diff"), "nor": Build.tex("dense_sand_nor"), "arm": Build.tex("dense_sand_arm"), "noise": noise, "tint": c})
 
 func _streets() -> void:
+	var joint := Build.flat(Color(0.075, 0.075, 0.08), 0.6); joint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var mats := {}
 	for r: Dictionary in W.roads:
 		var half: float = r.half; var e: float = half + r.sh; var y: float = r.y; var key := "%s%s" % [r.half, r.k == "service"]
@@ -209,6 +210,12 @@ func _streets() -> void:
 				st = start()
 				sweep(st, path, PackedVector2Array([Vector2(e, 0), Vector2(e, 0.85), Vector2(e + 0.28, 0.85), Vector2(e + 0.28, -1.0), Vector2(e - 1.5, -1.6), Vector2(-e + 1.5, -1.6), Vector2(-e - 0.28, -1.0), Vector2(-e - 0.28, 0.85), Vector2(-e, 0.85), Vector2(-e, 0)]), a, b)
 				done(st, cast)
+				if half > 5:   # steel joints between the spans
+					st = start()
+					for i in range(ceili(a / 7.0) * 7, b, 7):
+						var t := path[i + 1] - path[i]; var rr := Vector3(-t.z, 0, t.x).normalized() * (e - 0.05); var f := t.normalized() * 0.17; var o := path[i] + Vector3.UP * 0.016
+						Build.quad(st, o - rr - f, o - rr + f, o + rr + f, o + rr - f, Vector2(0, 0), Vector2(0, 1), Vector2(1, 1), Vector2(1, 0))
+					done(st, joint, 260.0, false)
 				if range(a, b + 1).any(func(i): return path[i].y < 3.6):   # solid ramp until there is room for piers
 					st = start(); var low := func(i: int) -> PackedVector2Array: var foot := -path[i].y - 0.1 if path[i].y < 3.6 else -1.05; return PackedVector2Array([Vector2(e + 0.24, -0.9), Vector2(e + 0.24, minf(foot, -0.95)), Vector2(-e - 0.24, minf(foot, -0.95)), Vector2(-e - 0.24, -0.9)])
 					sweep(st, path, PackedVector2Array(), a, b, low); done(st, cast)
@@ -324,12 +331,12 @@ func _furniture() -> void:
 	var pole: Array[Transform3D] = []; var arm: Array[Transform3D] = []; var head: Array[Transform3D] = []; var foot: Array[Transform3D] = []; var ad: Array[Transform3D] = []
 	var i := 0
 	for q: Array in W.lamps:
-		var b := Basis(Vector3.UP, q[2]); var o := v3(q); i += 1
+		var b := Basis(Vector3.UP, q[2]); var o := v3(q, q[4] if q.size() > 4 else 0.0); i += 1
 		pole.append(Transform3D(Basis.IDENTITY, o + Vector3.UP * 6.1)); foot.append(Transform3D(b, o + Vector3.UP * 0.35))
 		for s in [-1.0, 1.0]:
 			arm.append(Transform3D(b * Basis(Vector3.BACK, -s * deg_to_rad(74)), o + b * Vector3(s * 0.95, 12.25, 0)))
 			head.append(Transform3D(b * Basis(Vector3.BACK, s * deg_to_rad(10)), o + b * Vector3(s * 2.15, 12.56, 0)))
-		if (i / 12) % 2 == 0: ad.append(Transform3D(b, o + Vector3.UP * 4.4))
+		if (i / 12) % 2 == 0 and q.size() < 5: ad.append(Transform3D(b, o + Vector3.UP * 4.4))
 	var grey := Build.flat(Color(0.30, 0.34, 0.39), 0.45, 0.6)
 	spread(cyl(0.13, 0.055, 12.0, 14), grey, pole, 0, 1400, 260); spread(cyl(0.045, 0.035, 2.0, 10), grey, arm, 0, 900, 260)
 	var hb := BoxMesh.new(); hb.size = Vector3(0.62, 0.07, 0.26); spread(hb, grey, head, 0, 900, 260)
@@ -706,7 +713,11 @@ func _station(s: Dictionary) -> void:
 	done(sky, dark, 0, false)
 	var base := start(); bx(base, t, Vector3(0, y0 + 0.45, 0), Vector3(2 * L + 2, 1.1, 2 * w + 0.8)); done(base, white, 0, false)
 	base = start(); bx(base, t, Vector3(0, y0 - 0.7, 0), Vector3(2 * L, 1.3, 2 * w - 1))
-	for x in [-42.0, -14.0, 14.0, 42.0]: bx(base, t, Vector3(x, (y0 - 1.3 - hi) / 2, 0), Vector3(2.4, y0 - 1.3 + hi, 5.5)); bx(base, t, Vector3(x, y0 - 1.9, 0), Vector3(2.6, 1.2, 17))
+	for k in 4:
+		var x: float = [-42.0, -14.0, 14.0, 42.0][k]; var legs: Array = s.get("legs", [0, 0, 0, 0])
+		if legs[k] == null: continue
+		var z: float = legs[k]; var z0 := minf(-8.5, z - 2.75); var z1 := maxf(8.5, z + 2.75)
+		bx(base, t, Vector3(x, (y0 - 1.3 - hi) / 2, z), Vector3(2.4, y0 - 1.3 + hi, 5.5)); bx(base, t, Vector3(x, y0 - 1.9, (z0 + z1) / 2), Vector3(2.6, 1.2, z1 - z0))
 	done(base, cast, 0, false)
 	for x in [-1.0, 1.0]: # louvred gables, open where the trains pass
 		var g := start()

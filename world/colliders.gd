@@ -77,7 +77,7 @@ func _all() -> void:
 	for q: Array in D.piers: post(q[0], q[1], 1.0, q[4])
 	for q: Array in D.get("portals", []): post(q[0], q[1], 0.9, q[4]); post(q[2], q[3], 0.9, q[4])
 	for q: Array in D.fly: post(q[0], q[1], 0.9, q[3])
-	for q: Array in D.lamps: post(q[0], q[1], 0.14, 8.0)
+	for q: Array in D.lamps: post(q[0], q[1], 0.14, 8.0 + (q[4] if q.size() > 4 else 0.0))
 	for q: Array in D.boards: post(q[0], q[1], 0.62, 9.0)
 	for q: Array in D.mupi: box(Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], 1.8, q[1])), Vector3(1.25, 3.6, 0.2))
 	for q: Array in D.trees + D.palms:
@@ -92,7 +92,9 @@ func _all() -> void:
 		for i in n:
 			c += w.v3(s.p[i]) / n; var e: Vector3 = w.v3(s.p[i + 1]) - w.v3(s.p[i])
 			if e.length() > ax.length(): ax = e
-		for x in [-42.0, -14.0, 14.0, 42.0]: box(Transform3D(Basis(Vector3.UP, atan2(-ax.z, ax.x)), c) * Transform3D(Basis.IDENTITY, Vector3(x, 3, 0)), Vector3(2.4, 6, 5.5))
+		var tall: float = 6.0 + s.get("h", 0.0); var legs: Array = s.get("legs", [0, 0, 0, 0])
+		for k in 4:
+			if legs[k] != null: box(Transform3D(Basis(Vector3.UP, atan2(-ax.z, ax.x)), c) * Transform3D(Basis.IDENTITY, Vector3([-42.0, -14.0, 14.0, 42.0][k], tall / 2, legs[k])), Vector3(2.4, tall, 5.5))
 	for b: Dictionary in D.buildings + D.infill:
 		if b.has("gone"): continue
 		if not _near(b.p[0][0], b.p[0][1], 170 if w.first else 45): continue

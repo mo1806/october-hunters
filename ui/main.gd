@@ -27,7 +27,7 @@ func _ready() -> void:
 	font = FontVariation.new(); font.base_font = load("res://assets/fonts/Cairo.ttf"); font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}; heavy = FontVariation.new(); heavy.base_font = font.base_font; heavy.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 900}
 	net.name = "Net"; add_child(net); net.changed.connect(func(): if lobby and not race: _lobby()); net.launch.connect(_launch); net.lost.connect(func(w): _lost(w)); add_child(acc); acc.swapped.connect(func(): if page_name == "main": _menu()); add_child(ui); ui.layer = 5; _loading(); Prefs.sound()
 	await get_tree().process_frame; await get_tree().process_frame
-	world = load("res://world/corridor.tscn").instantiate(); world.game = true; world.built.connect(func(x): bar.value = x); world.process_mode = PROCESS_MODE_PAUSABLE; add_child(world)
+	world = load("res://world/corridor.tscn").instantiate(); world.game = true; world.built.connect(func(x): if is_instance_valid(bar): bar.value = x); world.process_mode = PROCESS_MODE_PAUSABLE; add_child(world)
 	while bar.value < 1.0: await get_tree().process_frame
 	Prefs.apply(world, get_viewport()); add_child(cam); cam.far = 5000; cam.fov = 42; cam.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF; cam.make_current(); add_child(Radio.new(music)); music.stream = Voice.sound("music"); music.bus = "Music"; add_child(music); music.play()
 	var city := AudioStreamPlayer.new(); city.stream = Voice.sound("city"); city.volume_db = -14; add_child(city); city.play()
@@ -205,7 +205,7 @@ func _logo(v: Node, size: int, mid := false) -> void:
 		for i in 2: c.draw_string(f, Vector2(-8 * _k(), size * (0.80 + 0.90 * i) * _k()), ["OCTOBER", "HUNTERS"][i], HORIZONTAL_ALIGNMENT_CENTER if mid else HORIZONTAL_ALIGNMENT_RIGHT, c.size.x, int(size * _k()), [PALE, YELLOW][i]))
 func _loading() -> void:
 	_page(); var c := ColorRect.new(); c.color = Color(0.03, 0.036, 0.05); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.add_child(c); var v := VBoxContainer.new(); page.add_child(v); v.set_anchors_preset(Control.PRESET_CENTER); v.grow_horizontal = Control.GROW_DIRECTION_BOTH; v.grow_vertical = Control.GROW_DIRECTION_BOTH; v.custom_minimum_size.x = 900 * _k(); v.add_theme_constant_override("separation", 0)
-	_logo(v, 110, true); _text(v, "محور ٢٦ يوليو. من مول العرب لهايبر وان.", 30, PALE, true); var g := Control.new(); g.custom_minimum_size.y = 40 * _k(); v.add_child(g); bar = ProgressBar.new(); bar.max_value = 1; bar.show_percentage = false; bar.custom_minimum_size.y = 12 * _k(); v.add_child(bar)
+	_logo(v, 110, true); _text(v, "محور ٢٦ يوليو. من أكتوبر لميدان لبنان.", 30, PALE, true); var g := Control.new(); g.custom_minimum_size.y = 40 * _k(); v.add_child(g); bar = ProgressBar.new(); bar.max_value = 1; bar.show_percentage = false; bar.custom_minimum_size.y = 12 * _k(); v.add_child(bar)
 var seen := ["", -1, "", "", false]
 func _preview(id := "", force := false) -> void:
 	if id == "": id = Prefs.d["car" if who == 0 else "car2"]
@@ -286,14 +286,14 @@ func _friends() -> void:
 	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _ready_to(mode: String) -> void:   # the rules, then go
 	who = 0; rules_for = mode; _page(0.0, "solo"); _preview(); _head({"solo": "العب لوحدك", "split": "شاشة مقسومة", "crew": "سواق وراكب"}[mode], _menu if mode == "solo" else _friends); var v := _box(64, 134, 820); _rules(v, true, mode != "crew")
-	var w := _box(64, 812 if mode != "crew" else 742, 820, true); w.add_theme_constant_override("separation", int(12 * _k()))
+	var w := _box(64, 878 if mode != "crew" else 808, 820, true); w.add_theme_constant_override("separation", int(12 * _k()))
 	if mode == "split":
 		var two := HBoxContainer.new(); two.layout_direction = Control.LAYOUT_DIRECTION_RTL; two.add_theme_constant_override("separation", int(12 * _k())); w.add_child(two)
 		for i in 2: _btn(two, "لاعب %d: %s" % [i + 1, Garage.SPECS[Prefs.d["car" if i == 0 else "car2"]].title], func(): who = i; _garage(func(): _ready_to(mode)))
 	_go_btn(w, "ابدأ السباق", func(): _go(mode)); _hints([["← →", "غيّر"], ["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _rules(v: Node, first := false, mate := true) -> void:
 	if Weather.kind != Prefs.d.sky: Weather.apply(world, Prefs.d.sky); _shine()
-	_row(v, "الطريق", world.STAGES.map(func(q): return "%s   %.1f كم" % [q.name, (q.b - q.a) / 1000.0]), clampi(Prefs.d.stage, 0, world.STAGES.size() - 1), func(i): Prefs.d.stage = i, first)
+	_row(v, "الطريق", world.STAGES.map(func(q): return "%s   %.1f كم" % [q.name, (q.b - q.a) / 1000.0]), clampi(Prefs.d.stage, 0, world.STAGES.size() - 1), func(i): Prefs.d.stage = i, first, true)
 	_row(v, "النوع", ["سباق", "بطولة 3", "بطولة 5", "مطاردة"] + (["ميكروباص"] if rules_for == "solo" else []), Prefs.d.kind if Prefs.d.kind < 4 or rules_for == "solo" else 0, func(i): Prefs.d.kind = i); _row(v, "المنافسين", range(8), Prefs.d.rivals, func(i): Prefs.d.rivals = i, false, v is GridContainer); _row(v, "مستواهم", ["سهل", "متوسط", "صعب"], Prefs.d.level, func(i): Prefs.d.level = i); _row(v, "الزحمة", ["خفيفة", "عادية", "ساعة ذروة"], Prefs.d.traffic, func(i): Prefs.d.traffic = i)
 	if not v is GridContainer: _row(v, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i)
 	_row(v, "الجو", Weather.NAMES, Prefs.d.sky, func(i): Prefs.d.sky = i; Weather.apply(world, i); _shine())
@@ -459,7 +459,7 @@ func _lobby() -> void:
 		var s := _text(h, "جاهز" if q.get("ok", false) else "لسه", 25, Color("5fe08c") if q.get("ok", false) else SOFT); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; s.size_flags_stretch_ratio = 0.4
 	var y := 252.0 + maxf(4, net.people.size()) * (66 if net.people.size() < 6 else 47)
 	if net.host:
-		var rv: Container = _box(-64, y, left); var gr := GridContainer.new(); gr.columns = 2; gr.layout_direction = Control.LAYOUT_DIRECTION_RTL; gr.add_theme_constant_override("h_separation", int(26 * _k())); rv.add_child(gr); rv = gr; _rules(gr, false, false); y += 242; var b := _box(-64, y, left, true); var all: bool = ok >= net.people.size() - 1; var s := _go_btn(b, "ابدأ السباق" if all else "ابدأ من غير ما تستنى الباقي", func(): _go("net")); s.set_meta("id", "go"); focus["go"] = s
+		var rv: Container = _box(-64, y, left); var gr := GridContainer.new(); gr.columns = 2; gr.layout_direction = Control.LAYOUT_DIRECTION_RTL; gr.add_theme_constant_override("h_separation", int(26 * _k())); rv.add_child(gr); rv = gr; _rules(gr, false, false); y += 302; var b := _box(-64, y, left, true); var all: bool = ok >= net.people.size() - 1; var s := _go_btn(b, "ابدأ السباق" if all else "ابدأ من غير ما تستنى الباقي", func(): _go("net")); s.set_meta("id", "go"); focus["go"] = s
 		for i in rv.get_child_count(): rv.get_child(i).set_meta("id", "r%d" % i); focus["r%d" % i] = rv.get_child(i)
 	elif not net.people.is_empty():
 		var b := _box(-64, y, left, true); var s := _go_btn(b, "أنا جاهز" if not net.ok else "استنى، لسه", func(): net.ok = not net.ok; net.update()); s.set_meta("id", "go"); focus["go"] = s; _text(b, "صاحب الأوضة هو اللي بيبدأ السباق ويختار القواعد", 23, PALE, true)
@@ -502,9 +502,9 @@ func _launch(cfg: Dictionary, list: Array) -> void:
 	if list.is_empty(): _end_race(); lobby = true; _lobby(); return
 	_end_race(); last = {"cfg": cfg, "list": list}; _clear()
 	if show_car: show_car.queue_free(); show_car = null
-	if world.ready_for != cfg.get("stage", 0): await _travel(cfg.get("stage", 0))
-	else: world.home()
-	if last.get("cfg") != cfg: return   # something else was started or stopped meanwhile
+	var on: float = cfg.get("from", 135.0) - 135.0   # the checks may begin further along
+	if not world.at_start(cfg.get("stage", 0), on): await _travel(cfg.get("stage", 0), on)
+	if not is_same(last.get("cfg"), cfg): return   # something else was started or stopped meanwhile
 	Weather.apply(world, cfg.get("sky", 0)); race = Race.new(); race.process_mode = PROCESS_MODE_PAUSABLE; add_child(race); cfg.fps = Prefs.d.fps or cfg.auto; race.setup(world, cfg, list, net if cfg.mode == "net" else null); race.over.connect(_results); music.volume_db = -16
 	if Radio.now.at >= 0: Radio.now.play()
 	if Prefs.phone_like(): pads = Touch.new(); pads.crew = cfg.mode in ["crew", "net"]; pads.stop.connect(_back); ui.add_child(pads)
@@ -513,8 +513,8 @@ func _launch(cfg: Dictionary, list: Array) -> void:
 	if not race: return
 	if cfg.mode == "net": net.loaded(race)
 	else: race.start()
-func _travel(n: int) -> void:   # the road of another stretch has to be built first
-	_loading(); await get_tree().process_frame; await get_tree().process_frame; await world.show_stage(n); _clear()
+func _travel(n: int, on: float) -> void:   # the road of another stretch has to be built first
+	_loading(); await get_tree().process_frame; await get_tree().process_frame; await world.show_stage(n, on); _clear()
 func _end_race() -> void:
 	if pads: pads.queue_free(); pads = null
 	get_tree().paused = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; music.volume_db = 0; Radio.now.stop(); net.race = null

@@ -38,5 +38,17 @@ def clear(W, i):
         fly.append(q)
     for k in ('lamps', 'boards', 'mupi'):
         if W.get(k) and k != 'mupi': W[k] = [q for q in W[k] if abs(so([np.array(q[:2]) + o])[1][0]) > 8.45]
+    a, b = ROAD['edge'][i], ROAD['edge'][i + 1]   # street lamps of the viaduct stand on the parapet between the two directions, with their height as a fifth number
+    for s in np.arange(np.ceil(a / 34) * 34, b, 34.):
+        y = float(np.interp(s, RS, UP))
+        if y < 2: continue
+        (p,), (n,) = frame([s], [8.05]); w = float(np.arctan2(n[1], -n[0])); W['lamps'].append([*(p - o).round(2).tolist(), round(w, 2), 2.0, round(y + .5, 2)])
+        j = int(np.argmin(((OP - p) ** 2).sum(1))); d = OP[j] - RT[int(np.argmin(((RT - OP[j]) ** 2).sum(1)))]; far = float(np.hypot(*d))
+        if far > 24 and OH[j] > 2: q = OP[j] - d / far * 8.05; W['lamps'].append([*(q - o).round(2).tolist(), round(w, 2), 2.0, round(float(OH[j]) + .5, 2)])
+    for q in W.get('stations', []):   # the four legs of a station step aside, out of both carriageways
+        p = np.array(q['p'], float) + o; c = p[:-1].mean(0); e = np.diff(p, axis=0); ax = e[np.hypot(*e.T).argmax()]; ax = ax / np.hypot(*ax); ax = -ax if ax[0] < 0 else ax; n = np.array([-ax[1], ax[0]]); q['legs'] = []
+        free = lambda m: abs(so([m])[1][0]) > 11.6 and other([m])[0][0] > 11.6
+        for x in (-42, -14, 14, 42): q['legs'].append(next((round(float(z), 1) for z in sorted(np.arange(-16, 16.1, .5), key=abs) if free(c + ax * x + n * z)), None))
+        if any(q['legs']) or None in q['legs']: print('station', q['ar'], 'legs', q['legs'])
     if W['fly'] != fly or cut or W['portals']: print('piece %d: %d joining roads cut, %d portals, %d columns out' % (i, cut, len(W['portals']), len(W['fly']) - len(fly)))
     W['fly'] = fly; return W

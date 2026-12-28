@@ -66,7 +66,7 @@ func parts() -> Array:
 	return o
 # ---------- choosing a stretch ----------
 var ready_for := -1
-func show_stage(n: int) -> void:   # `built` tells how far it is
+func show_stage(n: int, on := 0.0) -> void:   # `built` tells how far it is
 	n = clampi(n, 0, STAGES.size() - 1); var st: Dictionary = STAGES[n]
 	if ready_for != n:
 		stage = n; ready_for = n; var R := road(); var first: int = R.first; var a := piece_at(st.a); var b := piece_at(st.b); var lo := Vector2.INF; var hi := -Vector2.INF
@@ -76,7 +76,7 @@ func show_stage(n: int) -> void:   # `built` tells how far it is
 				if k >= a and k <= b: lo = lo.min(q); hi = hi.max(q)
 			_move(((lo + hi) * 0.5).round())
 		else: _move(Vector2.ZERO)
-	wanted.clear(); for s: float in [st.a - 60.0, st.a + 1300.0]: if not wanted.has(piece_at(maxf(0.0, s))): wanted.append(piece_at(maxf(0.0, s)))
+	wanted.clear(); for s: float in [st.a + on - 60.0, st.a + on + 1300.0]: if not wanted.has(piece_at(maxf(0.0, s))): wanted.append(piece_at(maxf(0.0, s)))
 	var want := wanted.duplicate(); var t0 := Time.get_ticks_msec(); hold = true; _start()
 	while want.any(func(k): return not pieces.has(k)):
 		var share := 0.0
@@ -84,7 +84,8 @@ func show_stage(n: int) -> void:   # `built` tells how far it is
 		built.emit(0.02 + 0.92 * share / want.size()); await get_tree().process_frame; _step(true)
 	hold = false; probe.position = at(st.a + 20.0, 0, 2.2)
 	print("stretch ", n, " ready in ", Time.get_ticks_msec() - t0, " ms")
-func home() -> void: await show_stage(stage)   # pieces behind may have gone
+func at_start(n: int, on := 0.0) -> bool:   # is the beginning of this stretch in the picture
+	return ready_for == n and pieces.has(piece_at(maxf(0.0, STAGES[n].a + on - 60.0))) and pieces.has(piece_at(STAGES[n].a + on + 1300.0))
 var ends := PackedInt32Array()
 func piece_at_i(i: int) -> int:
 	if ends.is_empty():
