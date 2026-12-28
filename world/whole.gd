@@ -34,6 +34,7 @@ static func road() -> Dictionary:
 	return ROAD
 static func base() -> float: return road().a      # where Mall of Arabia - Hyper One begins
 func _ready() -> void:
+	Ads.mats()   # before any piece is made on the other thread
 	rng.seed = 26; font = FontVariation.new(); font.base_font = load("res://assets/fonts/Cairo.ttf"); font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 800}
 	_sky()
 	for n in get_children():

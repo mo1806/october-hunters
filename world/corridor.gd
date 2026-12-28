@@ -278,7 +278,8 @@ func _line() -> void:
 			done(st, rail, 420.0, false); a = e
 	_catwalk(steel)
 	# round column with the wide V head seen all along the corridor; some carry advertising wraps
-	var red := Build.flat(Color(0.52, 0.018, 0.020), 0.5); var by := {}; var col: Array[Transform3D] = []; var wrap: Array[Transform3D] = []; var seat: Array[Transform3D] = []
+	var by := {}; var col: Array[Transform3D] = []; var wrap := []; var seat: Array[Transform3D] = []
+	for k in Ads.TALL: wrap.append([] as Array[Transform3D])
 	var i := 0
 	for q: Array in W.piers:
 		i += 1
@@ -288,11 +289,10 @@ func _line() -> void:
 		by[k].append(Transform3D(b, o + Vector3.UP * h))
 		col.append(Transform3D(b.scaled_local(Vector3(1, h - 2.4, 1)), o + Vector3.UP * (h - 2.4) * 0.5))
 		if q[5] == 0 and (i / 9) % 3 == 1:
-			wrap.append(Transform3D(b, o + Vector3.UP * 3.4))
-			for sgn in [1.0, -1.0]:
-				var t := Transform3D(b.rotated(Vector3.UP, -sgn * PI / 2 + PI / 2), o)
-				text("صيادين\nأكتوبر", 0.40, t, Vector3(0, 4.4, 1.03), Color(1, 1, 1), 170); text("OCTOBER\nHUNTERS", 0.25, t, Vector3(0, 3.0, 1.03), Color(1, 1, 1), 170)
-	spread(cyl(1.0, 1.0, 1.0, 36), cast, col, 0, 0, 300); spread(cyl(1.015, 1.015, 5.2, 36), red, wrap, 0, 900, 300)
+			wrap[(i / 9) % Ads.TALL].append(Transform3D(b, o + Vector3.UP * 3.4))
+	spread(cyl(1.0, 1.0, 1.0, 36), cast, col, 0, 0, 300)
+	for k in Ads.TALL:
+		if wrap[k].size(): spread(cyl(1.015, 1.015, 5.2, 36), Ads.wrap[k], wrap[k], 0, 900, 300)
 	var sm := BoxMesh.new(); sm.size = Vector3(0.9, 0.36, 1.3); spread(sm, cast, seat, 0, 700, 300)
 	var jm := BoxMesh.new(); jm.size = Vector3(0.815, 2.11, 0.05); var gaps: Array[Transform3D] = []   # the joint between two beams
 	for t in seat: gaps.append(t.translated(Vector3.UP * 1.20))
@@ -360,15 +360,12 @@ func _furniture() -> void:
 	for q: Array in W.mupi:
 		var b := Basis(Vector3.UP, q[2]); stand.append(Transform3D(b, v3(q, 0.9))); ad.append(Transform3D(b, v3(q, 2.6)))
 	var sb := BoxMesh.new(); sb.size = Vector3(0.14, 1.6, 0.14); spread(sb, dark, stand, 0, 500, 260); spread(box, dark, ad, 0, 900, 260)
-	var fm := BoxMesh.new(); fm.size = Vector3(1.13, 1.98, 0.22)
-	var looks := [[Build.shader("res://shaders/sign.gdshader", {"col": Color(0.55, 0.012, 0.016)}), "صيادين\nأكتوبر"], [Build.shader("res://shaders/sign.gdshader", {"col": Color(0.015, 0.018, 0.028)}), "غرّز\nصح"], [Build.shader("res://shaders/sign.gdshader", {"col": Color(0.60, 0.20, 0.01)}), "المحور\nمش للكل"]]
-	for k in 3:
+	var face := _faces(Vector2(1.13, 1.98), 0.112)
+	for k in Ads.TALL:   # a row of lamp posts carries one advert
 		var xs: Array[Transform3D] = []
 		for j in ad.size():
-			if (j / 14) % 3 == k:
-				xs.append(ad[j])
-				for s in [0.0, PI]: text(looks[k][1], 0.36, ad[j] * Transform3D(Basis(Vector3.UP, s), Vector3.ZERO), Vector3(0, 0.1, 0.125), Color(0.95, 0.95, 0.95), 110)
-		spread(fm, looks[k][0], xs, 0, 900, 260)
+			if (j / 10 + number) % Ads.TALL == k: xs.append(ad[j])
+		if xs.size(): spread(face, Ads.tall[k], xs, 0, 900, 260)
 	for g: Array in W.get("gantries", []): _gantry(g[0], g[1])
 	if not first: return
 	_gantry(620, [["طريق وصلة دهشور", "Dahshur Link Rd.", 0], ["الشيخ زايد", "Sheikh Zayed", 1], ["محور ٢٦ يوليو", "26th of July Corridor", 1]])
@@ -764,23 +761,19 @@ func _footbridge(s: float, right: float, left_: float) -> void:
 
 func _places() -> void: Places.build(self)
 
-# ---------- billboards with the game's own adverts ----------
+# ---------- billboards: real things, new ones every race (world/ads.gd) ----------
+func _faces(s: Vector2, z: float) -> ArrayMesh:   # the same picture on both sides, readable from both
+	var t := SurfaceTool.new(); t.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for d in [1.0, -1.0]:
+		for q in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]: t.set_normal(Vector3(0, 0, d)); t.set_uv(q); t.add_vertex(Vector3((q.x - 0.5) * s.x * d, (0.5 - q.y) * s.y, z * d))
+	return t.commit()
 func _boards() -> void:
-	var ads := [["OCTOBER HUNTERS", "المحور مش للكل", Color(0.30, 0.035, 0.004), Color(1.0, 0.8, 0.5)], ["غرّز صح", "أقرب غرزة = نيترو أكتر", Color(0.012, 0.016, 0.040), Color(1.0, 0.62, 0.08)],
-		["كشري المحور", "سخن لحد باب العربية", Color(0.34, 0.17, 0.006), Color(0.10, 0.01, 0.005)], ["اللي جنبك بيرمي؟", "دوّر على راكب جامد", Color(0.02, 0.16, 0.17), Color(0.95, 0.95, 0.9)]]
+	var big := _faces(Vector2(14.6, 6.8), 0.40); var n := number * 5
 	for b: Array in W.boards:
-		var ad: Array = ads[int(b[3]) % 4]; var s := 0.0; var o := v3(b)
+		var o := v3(b); n += 1
 		# turned a little towards oncoming traffic: left side faces the other carriageway, right side faces us
 		var d := Vector3(cos(b[2]), 0, -sin(b[2])); var yaw := atan2(d.x, d.z) + (0.0 if b[4] > 0 else PI)
-		for flip in [0.0, PI]:
-			var t := Transform3D(Basis(Vector3.UP, yaw + flip), o)
-			solid(t, Vector3(0, 13.2, 0.42), Vector3(14.6, 6.8, 0.1), Build.shader("res://shaders/sign.gdshader", {"col": ad[2]}))
-			var screen=preload("res://visual/board.gd").new()
-			screen.ads=ads
-			screen.index=int(b[3])%4
-			screen.timer=4.+screen.index
-			screen.lines=[text(ad[0],1.27,t,Vector3(0,14.7,.5),Color.WHITE,1300,1.),text(ad[1],1.01,t,Vector3(0,11.8,.5),Color("ffdc89"),1300,1.)]
-			screen.lines[0].add_child(screen)
+		var pic := preload("res://visual/board.gd").new(); pic.mesh = big; pic.index = n % Ads.WIDE; pic.timer = 5.0 + n % 7; pic.material_override = Ads.wide[pic.index]; pic.transform = Transform3D(Basis(Vector3.UP, yaw), o + Vector3.UP * 13.2); pic.visibility_range_end = 1300.0; pic.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(pic)
 		var t := Transform3D(Basis(Vector3.UP, yaw), o)
 		solid(t, Vector3(0, 13.2, 0), Vector3(15, 7.2, 0.7), dark); solid(t, Vector3(0, 9.5, 0), Vector3(12, 0.5, 1.8), dark)
 		var leg := MeshInstance3D.new(); leg.mesh = cyl(0.62, 0.55, 9.8, 24); leg.material_override = dark; leg.position = o + Vector3.UP * 4.9; add_child(leg)

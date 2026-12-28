@@ -378,7 +378,7 @@ func _rules(v: Node, first := false, mate := true) -> void:
 	_row(v, "النوع", ["سباق", "بطولة 3", "بطولة 5", "مطاردة"] + (["ميكروباص"] if rules_for == "solo" else []), Prefs.d.kind if Prefs.d.kind < 4 or rules_for == "solo" else 0, func(i): Prefs.d.kind = i); _row(v, "المنافسين", range(8), Prefs.d.rivals, func(i): Prefs.d.rivals = i, false, v is GridContainer); _row(v, "مستواهم", ["سهل", "متوسط", "صعب"], Prefs.d.level, func(i): Prefs.d.level = i); _row(v, "الزحمة", ["خفيفة", "عادية", "ساعة ذروة"], Prefs.d.traffic, func(i): Prefs.d.traffic = i)
 	if not v is GridContainer: _row(v, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i)
 	_row(v, "الجو", Weather.NAMES, Prefs.d.sky, func(i): Prefs.d.sky = i; Weather.apply(world, i); _shine())
-	_yes(v, "تكسير العربيات", "damage", ["شغال", "مقفول"]); _yes(v, "رادارات السرعة", "radar", ["شغالة", "مقفولة"])
+	_yes(v, "تكسير العربيات (في الواقعية بس)", "damage", ["شغال", "مقفول"]); _yes(v, "رادارات السرعة", "radar", ["شغالة", "مقفولة"])
 	if mate: _yes(v, "راكب كمبيوتر بيرمي معاك", "mate", ["أيوه", "لأ"], func(): _preview())
 # ---------- garage ----------
 class Bar extends Control:
@@ -497,7 +497,7 @@ func _settings(tab := 0) -> void:
 		_row(v, "الصوت", ten, roundi(Prefs.d.volume * 10), func(i): Prefs.d.volume = i / 10.0; Prefs.sound(), true); _row(v, "المزيكا", ten, roundi(Prefs.d.music * 10), func(i): Prefs.d.music = i / 10.0; Prefs.sound())
 	elif tab == 2:
 		var n := HBoxContainer.new(); v.add_child(n); _text(n, "   اسمك", 27); _name_field(n)
-		_row(v, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i, true); _text(v, "أركيد: العربية تروح مكان ما توجّهها وتظبط نفسها. واقعية: زي النسخة 0.2", 22, SOFT)
+		_row(v, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i, true); _text(v, "أركيد: العربية تروح مكان ما توجّهها وتظبط نفسها ومبتبوظش. واقعية: زي النسخة 0.2، والخبط بيبوّظ", 22, SOFT)
 		_row(v, "الكاميرا", Prefs.VIEWS, Prefs.d.view, func(i): Prefs.d.view = i); _row(v, "التعليمات وإنت سايق", ["شغالة", "مقفولة"], Prefs.d.tips - 1 if Prefs.d.tips > 0 else 0, func(i): Prefs.d.tips = i + 1; Prefs.d.learned = []); _yes(v, "اسم المكان وإنت معدّي عليه", "names")
 	else:
 		if Prefs.phone_like(): _touch_rows(v, true)
@@ -566,7 +566,7 @@ func _lost(w: String) -> void:
 	lobby = true; _lobby(); var l := _text(page, w, 32, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW)); _put(l, -(_wide() - 900) / 2, 40, 900, 70)
 # ---------- race ----------
 func _go(mode: String, auto := false) -> void:
-	var da := OS.get_cmdline_user_args(); var cfg := {"mode": mode, "seed": randi() % 100000, "traffic": Prefs.CROWD[Prefs.d.traffic], "level": Prefs.d.level, "damage": Prefs.d.damage, "radar": Prefs.d.radar, "stage": int(da[da.find("--stage") + 1]) if da.has("--stage") else Prefs.d.stage, "sky": Prefs.d.sky, "auto": auto, "from": float(da[da.find("--from") + 1]) if da.has("--from") else 135.0, "fps": Prefs.d.fps or auto}; var bots := []; var ids := Garage.SPECS.keys(); ids.shuffle(); var names := ["حودة", "كيمو", "الأسطى عبده", "بوجي", "زيزو", "شيكا", "تامر", "ميدو"]; names.shuffle(); var top: int = Garage.SPECS[Prefs.d.car].price
+	var da := OS.get_cmdline_user_args(); var cfg := {"mode": mode, "seed": randi() % 100000, "traffic": Prefs.CROWD[Prefs.d.traffic], "level": Prefs.d.level, "damage": Prefs.breaks(), "radar": Prefs.d.radar, "stage": int(da[da.find("--stage") + 1]) if da.has("--stage") else Prefs.d.stage, "sky": Prefs.d.sky, "auto": auto, "from": float(da[da.find("--from") + 1]) if da.has("--from") else 135.0, "fps": Prefs.d.fps or auto}; var bots := []; var ids := Garage.SPECS.keys(); ids.shuffle(); var names := ["حودة", "كيمو", "الأسطى عبده", "بوجي", "زيزو", "شيكا", "تامر", "ميدو"]; names.shuffle(); var top: int = Garage.SPECS[Prefs.d.car].price
 	ids.sort_custom(func(a, b): return absi(Garage.SPECS[a].price - top) < absi(Garage.SPECS[b].price - top))
 	for i in Prefs.d.rivals: bots.append({"name": names[i], "car": ids[i % 5], "paint": randi() % Garage.PAINTS.size(), "trim": {"rim": randi() % 7 if i % 2 else 0, "art": randi() % 6 if i % 3 == 0 else 0, "low": i % 2, "horn": i % 5}, "human": false, "mate": true})
 	if Prefs.d.kind in [1, 2]: cfg["cup"] = {"of": [3, 5][Prefs.d.kind - 1], "at": 1, "pts": {}}

@@ -8,6 +8,7 @@ const LEVELS := ["ضعيف", "متوسط", "قوي"]
 # what each level needs. Measured here on an RTX 3050 at 1080p; the other cards are placed by their known strength next to it
 const NEEDS := ["كارت GTX 1050 أو RX 560 أو كارت داخلي حديث، ورامات 8 جيجا. تقليل في الضل والمسافات عشان السرعة.", "كارت GTX 1660 أو RTX 3050 أو RX 5600، ورامات 16 جيجا. الصورة كاملة من غير الانعكاسات التقيلة.", "كارت RTX 3060 Ti أو RTX 4060 أو RX 6700 وأعلى، ورامات 16 جيجا. كل حاجة شغالة: انعكاسات وضل بعيد وتفاصيل أكتر."]
 const NEEDS_PHONE := ["موبايل اقتصادي، ورامات 4 جيجا. أخف صورة، من غير ضل.", "موبايل متوسط (Snapdragon 700 أو Dimensity 7000)، ورامات 6 جيجا. فيه ضل ولمعة.", "موبايل قوي (Snapdragon 8 أو Dimensity 8000 وأعلى)، ورامات 8 جيجا. أوضح صورة، لحد 60 إطار، وبتسخّن أكتر."]
+static func breaks() -> bool: return d.handling == 1 and d.damage   # arcade cars never break
 static func phone_guess(n: String) -> int:   # from the name of the picture chip
 	n = n.to_lower(); var m := RegEx.create_from_string("(adreno|mali-g|immortalis-g|xclipse|powervr).*?(\\d+)").search(n)
 	if not m: return 1

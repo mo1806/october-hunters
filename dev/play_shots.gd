@@ -1,7 +1,7 @@
 extends Node
 # Starts the real game and takes pictures at given seconds. Args: mode seconds...   (menu = only the menu)
 func _ready() -> void:
-	seed(7)
+	seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 7)
 	var a := OS.get_cmdline_user_args(); var m: Node = load("res://ui/main.tscn").instantiate(); Prefs.read(); Prefs.d.full = false; Prefs.d.vsync = false; Prefs.save_off = true; Wallet.owned = Garage.SPECS.keys(); Wallet.loaded = true
 	if a.has("--fresh"): Prefs.d.learned = []
 	var i := a.find("--shots"); var marks := []
