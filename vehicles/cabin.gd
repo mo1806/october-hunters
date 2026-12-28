@@ -381,11 +381,19 @@ func live(on: bool, car: Car) -> void:   # the dials are drawn only for the pers
 			var g := door_mirror(car.body, car.id, car.size, z)
 			if not g: continue
 			var f := MeshInstance3D.new(); f.mesh = g; f.position.z = 0.004; f.material_override = _show(-0.42, 1.0 if z < 0 else 0.42); add_child(f); sides.append(f)
+			var rk := "%s%d" % [car.id, int(z)]
+			if rim_of.has(rk): var ri := MeshInstance3D.new(); ri.mesh = rim_of[rk]; var rm := StandardMaterial3D.new(); rm.albedo_color = Color(0.03, 0.03, 0.032); rm.roughness = 0.45; rm.cull_mode = BaseMaterial3D.CULL_DISABLED; ri.material_override = rm; add_child(ri); sides.append(ri)
+	if Weather.night > 0.5:   # what the dials and the street give at night: without it the cabin is a black hole
+		var seat := Car.seat_of(car.body, car.id)
+		for q in [[Vector3(-seat.x * 0.5, seat.y + 0.40, seat.z - 0.42), Cabin.tone(v.lit).lerp(Color.WHITE, 0.45), 0.10], [Vector3(0, seat.y + 0.72, seat.z - 0.10), Color(1.0, 0.86, 0.70), 0.085]]:
+			var o := OmniLight3D.new(); o.position = q[0]; o.light_color = q[1]; o.light_energy = q[2]; o.omni_range = 1.9; o.omni_attenuation = 0.7; o.light_specular = 0.2; o.light_cull_mask = Weather.IN; add_child(o); sides.append(o)
 	dials = SubViewport.new(); dials.size = Vector2i(1024, 398); dials.disable_3d = true; dials.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(dials); gauge = Gauge.new(); gauge.car = car; gauge.v = v; gauge.lit = Cabin.tone(v.lit).linear_to_srgb(); gauge.hand = Cabin.tone(v.needle).linear_to_srgb(); gauge.size = Vector2(1024, 398); dials.add_child(gauge)
 	dial_mat.emission_enabled = true; dial_mat.emission_texture = dials.get_texture(); dial_mat.emission_energy_multiplier = 2.6; dial_mat.emission_operator = BaseMaterial3D.EMISSION_OP_ADD; dial_mat.emission = Color.BLACK
 var plain: Material
 static var found := {}
 static var glass_of := {}
+static var rim_of := {}
+const TORN := ["carens", "cerato"]
 const NO_GLASS := {"swift": [Vector3(0.895, 0.988, -0.462), Vector2(0.098, 0.060)]}
 static func _fill(p: PackedVector3Array, mid: Vector3) -> PackedVector3Array:   # a plate as wide as the frame around it
 	var flat := PackedVector2Array(); var o := PackedVector3Array()
@@ -443,6 +451,17 @@ static func door_mirror(body: Node3D, id: String, size: Vector3, side: float) ->
 		var o: Array = NO_GLASS[id]; best = PackedVector3Array(); var mid := Vector3(o[0].x * side, o[0].y, o[0].z)
 		var edge := func(q: int) -> Vector3: var x: float = cos(TAU * q / 24) * o[1].x; return mid + Vector3(x, sin(TAU * q / 24) * o[1].y, x * side * 0.36)   # turned to the driver
 		for q in 24: best.append_array([mid, edge.call(q), edge.call(q + 1)])
+	if id in TORN and best.size():   # a scanned mirror with torn edges: a clean plate and glass just in front of it
+		var bb := AABB(best[0], Vector3.ZERO)
+		for p in best: bb = bb.expand(p)
+		var mid := bb.get_center(); mid.z = bb.end.z + 0.012; var hx := bb.size.x * 0.5; var hy := bb.size.y * 0.5 * (0.80 if id == "carens" else 0.92); var rs := SurfaceTool.new(); rs.begin(Mesh.PRIMITIVE_TRIANGLES); best = PackedVector3Array()
+		var at := func(q: int, w: float, h: float, off: float, z: float) -> Vector3: var c := cos(TAU * q / 40); var n := sin(TAU * q / 40); return mid + Vector3(signf(c) * pow(absf(c), 0.62) * w - side * off, signf(n) * pow(absf(n), 0.62) * h, z)
+		for q in 40:
+			best.append_array([mid + Vector3(-side * 0.022, 0, 0.004), at.call(q, hx + 0.020, hy + 0.006, 0.022, 0.004), at.call(q + 1, hx + 0.020, hy + 0.006, 0.022, 0.004)])
+			var a1: Vector3 = at.call(q, hx + 0.050, hy + 0.026, 0.034, 0.0); var a2: Vector3 = at.call(q + 1, hx + 0.050, hy + 0.026, 0.034, 0.0); var deep := Vector3(0, 0, -0.05)
+			for p in [mid, a1, a2]: rs.set_normal(Vector3(0, 0, 1)); rs.add_vertex(p)
+			for p in [a1, a1 + deep, a2, a2, a1 + deep, a2 + deep]: rs.set_normal(((p - mid) * Vector3(1, 1, 0)).normalized()); rs.add_vertex(p)
+		rim_of[key] = rs.commit()
 	var b := AABB()
 	if best.size():
 		b = AABB(best[0], Vector3.ZERO)
