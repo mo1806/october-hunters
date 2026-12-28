@@ -10,7 +10,7 @@ func _ready() -> void:
 	var i := a.find("--at") + 1; var out := OS.get_environment("OUT")
 	while i > 0 and i < a.size() and a[i].is_valid_float():
 		var s := float(a[i]); var off: float = get_.call("--off", 1.8); var way := -1.0 if a.has("--back") else 1.0; c.position = w.at(s, off, get_.call("--up", 1.5)); c.look_at(w.at(s + 45.0 * way, off * 0.6 + get_.call("--side", 0.0), 1.9 + get_.call("--look", 0.0)))
-		for f in 20: await get_tree().process_frame
+		for f in 40: await get_tree().process_frame
 		while w.making or w.wanted.any(func(k): return not w.pieces.has(k)): await get_tree().process_frame
 		for f in 45: await get_tree().process_frame
 		var t0 := Time.get_ticks_usec(); for f in 40: await get_tree().process_frame

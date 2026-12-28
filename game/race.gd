@@ -75,7 +75,7 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	if shown.size() and not cfg.get("roam",false): film = Replay.new(); add_child(film); film.begin(self, racers.find(shown[0])); film.set_process(false)
 	if cfg.get("fare", false): fare = Fare.new(); add_child(fare); fare.begin(self, racers[0])
 	if cfg.get("radar", true): var rad := Radar.new(); rad.race = self; add_child(rad)
-	if cfg.get("damage", true) and not cfg.get("fare", false) and not cfg.get("roam", false) and not cfg.has("route"): pit = Pit.new(); pit.race = self; add_child(pit)
+	if cfg.get("damage", true) and not cfg.get("fare", false) and not cfg.get("roam", false) and not cfg.has("route") and not cfg.get("preview", false): pit = Pit.new(); pit.race = self; add_child(pit)
 	traffic.passed.connect(_near); traffic.begin()
 	if cfg.get("cinema",false) and shown.size()==1:
 		drive=preload("res://visual/drive.gd").new()
@@ -154,6 +154,7 @@ func _physics_process(d: float) -> void:
 					c.shell(0.0)
 					if net: net.stain(racers.find(r), "shield", 0.0)
 		c.grip = Weather.grip() * (0.09 if r.fx.has("oil") else 0.16 if r.fx.has("wet") else 0.84 if r.fx.has("flat") else 1.0); c.power_cut = c.get_meta("boost", 1.0) * (0.45 if r.fx.has("flat") else 0.0 if r.fx.has("wet") or r.fx.has("cough") or r.fx.has("oil") else 1.0)
+		if cfg.get("fuel_reserve",false): c.power_cut*=.38
 		if not r.fx.has("flat"): c.flat = -1
 		c.drag_extra = 0.9 if r.fx.has("flat") else 0.0
 		if ghost.has(r):

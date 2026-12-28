@@ -241,6 +241,8 @@ func _input(e):
 	if not m.race: return
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
+			KEY_F:
+				if not m.page and is_instance_valid(m.fuel) and m.fuel.near_pump(): m.fuel.open()
 			KEY_P:
 				if shooting: leave_photo()
 				elif not m.page: photo()
@@ -332,7 +334,7 @@ func map_page():
 	m._page(.37,"map")
 	var v=m._mid(630)
 	m._text(v,"انتقال على المحور",43,m.YELLOW,true,true)
-	for spot in [["مدخل أكتوبر",170.],["مول العرب",6210.],["المحطة",6740.],["ممشى زايد",7065.],["أركان",9670.],["هايبر وان",11650.],["ميدان لبنان",29200.]]:
+	for spot in [["مدخل أكتوبر",170.],["جامعة ماست",5050.],["مول العرب",6210.],["المحطة",6740.],["ممشى زايد",7065.],["أركان",9670.],["هايبر وان",11650.],["ميدان لبنان",29200.]]:
 		m._btn(v,spot[0],jump.bind(spot[1]))
 	m._btn(v,"كمل السواقة",m._resume,true)
 func jump(s):

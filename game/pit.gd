@@ -25,7 +25,7 @@ static func gate(s: float) -> bool:   # does this bit of the right barrier open
 	for q: Dictionary in SITES:
 		var d := absf(s - q.s)
 		if d > ends(q) + 6.0: continue
-		return d < snappedf(ends(q), 6.0) - 3.0 and d > split(q)
+		return d < snappedf(ends(q), 6.0) - 3.0 and d > split(q) - 3.0  # include the half-length of the six-metre barrier collider
 	return false
 static func on(s: float, off: float) -> bool:   # is this place on the way, with room for a stroll
 	for q: Dictionary in SITES:

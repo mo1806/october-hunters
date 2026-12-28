@@ -37,6 +37,12 @@ func doors(x,z,n):
 	box(strip,x,3.57,z+.21,3.04*n,.048,.165)
 func mall():
 	t=w.face(300,122)
+	# The gate marker and the glazed entrance are separate points on the forecourt.
+	box(bronze,-147,3.31,10,4.92,6.62,.62)
+	for side in [-1,1]: box(strip,-147+side*2.37,3.35,10.34,.06,6.49,.08)
+	w.text("بوابة",.83,t,Vector3(-147,5.55,10.36),text_color,290,.7)
+	w.text("1",3.24,t,Vector3(-147,3.48,10.36),text_color,290,1.)
+	w.text("GATE",.76,t,Vector3(-147,1.22,10.36),text_color,290,.7)
 	for x in [-95.,60.]:
 		box(paving,x,.087,7.5,76,.18,15)
 		box(floor_glass,x,9,5.13,22,17.95,.11)
@@ -45,6 +51,17 @@ func mall():
 		box(bronze,x,4.05,6,19,.31,2.4)
 		box(strip,x,3.88,7.19,18.7,.052,.04)
 		doors(x,5.55,5)
+		box(bronze,x,13.39,5.47,19.8,5.95,.29)
+		for y in [10.43,16.37]: box(strip,x,y,5.64,19.8,.055,.07)
+		for arch in 4:
+			var z=7.+arch*1.65
+			for j in 24:
+				var a=(j+.5)*PI/24
+				var tilt=atan2(2.7*cos(a),-9.*sin(a))
+				var length=Vector2(9.*sin(a),2.7*cos(a)).length()*PI/24
+				box(bronze,x+9.*cos(a),4.+2.7*sin(a),z,length+.06,.24,.23,tilt)
+				box(strip,x+9.*cos(a),3.95+2.7*sin(a),z+.13,length+.01,.048,.045,tilt)
+			for side in [-1,1]: box(bronze,x+side*9.,2.06,z,.22,3.98,.24)
 		for s in [-1,1]:
 			for j in 3:
 				palm(x+s*(14+j*8),9,.87+j*.09)
@@ -65,10 +82,13 @@ func arkan():
 			for j in 11:
 				var x=mid-15.6+j*3.12
 				box(bronze,x,y,z,1.83,3.16,.23)
-				box(w.glassy,x,y,z+.14,1.61,2.91,.09)
+				box(floor_glass if (j*3+level*7+int(mid))%8<3 else w.glassy,x,y,z+.14,1.61,2.91,.09)
 				box(black,x,y+.43,z+.23,1.65,.07,.065)
 				box(clay,x,y-1.62,z+.18,2.23,.18,.62)
 			box(stone,mid,y-1.95,z,35.7,.41,1.15)
+		if mid==22.:
+			box(bronze,mid,22.39,.28,13,3.38,.36)
+			w.text("A R K A N",1.72,t,Vector3(mid,22.45,.51),text_color,480,1.)
 		for j in 33: box(black,mid-16+j,25.25,.07,.051,1.28,.055)
 		box(bronze,mid,25.87,.07,32,.08,.08)
 		box(stone,mid-17.2,13.22,-1.5,2.18,26.44,4.6)
@@ -117,6 +137,18 @@ func hyper():
 	box(red,8,4.16,7.52,11.1,1.11,.62)
 	w.text("أهلاً بكم في هايبر وان",.39,t,Vector3(8,4.12,7.86),Color.WHITE,140,1.)
 	doors(8,7.5,3)
+	for side in [-1,1]:
+		var x=8+side*2.35
+		box(red,x,3.09,7.84,4.42,.62,.13)
+		w.text("دخول   ENTRY" if side>0 else "خروج   EXIT",.32,t,Vector3(x,3.09,7.93),Color.WHITE,95,.8)
+		for j in 8:
+			var cx=8+side*(7.2+j*.38)
+			box(pearl,cx,.79,9.2,.07,.53,.58)
+			box(red,cx,1.09,9.2,.07,.08,.65)
+			for k in [-1,1]:
+				box(black,cx,.28,9.2+k*.25,.17,.17,.068)
+				box(pearl,cx,.46,9.2+k*.25,.046,.34,.046)
+				for layer in 4: box(pearl,cx-side*.32,.58+.09*layer,9.2+k*.27,.71,.027,.022)
 	for dx in [-7,0,7]: w.W.isle_lights.append(t*Vector3(8+dx,4.6,9.2))
 	for j in 15:
 		box(black,-6+j*2,.66,15,.14,.97,.14)
@@ -134,26 +166,30 @@ func station():
 			box(pearl,x,1.5,z,1.15,.89,.76)
 			box(black,x,1.54,z+.395,.91,.51,.02)
 			w.text("92   •   95",.154,t,Vector3(x,1.545,z+.42),text_color,75,1.)
-		var car=Car.model(["aveo","corolla22","e36"][j],Garage.PAINTS[j+1],.19).node
-		w.add_child(car)
-		car.transform=t*Transform3D(Basis(Vector3.UP,PI),Vector3(x+2.55,.124,8.48))
-		var prev=Vector3(.55,1.5,7.07)
-		for i in 13:
-			var u=(i+1)/13.
-			var p=Vector3(.55+1.14*u,1.5-.63*u-.84*sin(PI*u),7.07+.51*sin(PI*u)+.17*u)
-			var a=p-prev
-			box(black,x+(prev.x+p.x)*.5,(prev.y+p.y)*.5,(prev.z+p.z)*.5,.049,a.length()+.025,.062,-atan2(a.x,a.y))
-			prev=p
-		box(gold,x+1.55,.92,7.26,.33,.14,.12,-.46)
-		var man=Build.add(w,Person.still(Person.LOOKS[j],1),null)
-		man.transform=t*Transform3D(Basis(Vector3.UP,2.15),Vector3(x+1.1,.14,8.11))
-		man.visibility_range_end=107
-	for i in 33: box(gold if i%2 else black,-16+i,.144,10.6,1,.125,.67)
+		for side in [-1.,1.]:
+			box(black,x+side*4.7,.121,4,.105,.012,13.8)
+			box(gold,x+side*.76,.54,7.95,.123,.84,.123)
+		for i in 2: box(strip,x,5.21,1+i*7,4.4,.04,.19)
+		box(black,x,4.4,4.4,1.23,.88,.075)
+		w.text(str(j+1),.58,t,Vector3(x,4.4,4.46),Color.WHITE,108,1.)
+	box(pane,0,1.85,-8.77,26.8,3.4,.17)
+	for i in 15: box(bronze,-13.3+i*1.9,1.9,-8.61,.1,3.55,.14)
+	box(black,0,4.1,-8.56,28,1.24,.51)
+	box(strip,0,3.47,-8.24,28,.065,.07)
+	w.text("ON THE RUN",.88,t,Vector3(-6,4.1,-8.26),Color.WHITE,220,1.)
+	w.text("قهوة  •  ماركت",.72,t,Vector3(7,4.13,-8.26),Color.WHITE,185,1.)
+	for x in [-14.,14.]:
+		for z in [-7.,-4.]: plant(x,z,1.)
+	var pumps=preload("res://visual/forecourt.gd").new()
+	pumps.transform=t
+	pumps.setup()
+	w.add_child(pumps)
+	for i in 33: box(gold if i%2 else black,-16+i,.144,11.7,1,.125,.67)
 	var hump=StaticBody3D.new()
 	hump.collision_layer=1
 	var sh=CollisionShape3D.new()
 	sh.shape=BoxShape3D.new()
 	sh.shape.size=Vector3(33,.125,.67)
 	hump.add_child(sh)
-	hump.transform=t.translated_local(Vector3(0,.144,10.6))
+	hump.transform=t.translated_local(Vector3(0,.144,11.7))
 	w.add_child(hump)

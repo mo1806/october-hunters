@@ -7,6 +7,7 @@ var ui := CanvasLayer.new()
 var page: Control
 var font: FontVariation
 var race: Race
+var fuel
 var cam := Camera3D.new()
 var show_car: Node3D
 const Bay := preload("res://visual/bay.gd")
@@ -48,6 +49,7 @@ var music := AudioStreamPlayer.new()
 var city := AudioStreamPlayer.new()
 var last := {}                  # what the running race was started with
 var bar: ProgressBar
+
 var lobby := false
 var acc := Account.new()
 var pads: Control
@@ -120,6 +122,7 @@ func _pads() -> void:   # make sure a pad can walk the menus: A, B, the cross an
 func _input(e: InputEvent) -> void:   # before the page takes Tab as "next item"
 	if page_name == "set" and page and not race and (e.is_action_pressed("ui_focus_next") or (e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER])): _click(); _settings(posmod(tab_now + (-1 if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_LEFT_SHOULDER else 1), 4)); get_viewport().set_input_as_handled()
 func _back() -> void:   # Esc, Start, the phone's own back key, the pause button on the glass
+	if is_instance_valid(fuel) and fuel.active: fuel.leave(); return
 	if club.shooting: club.leave_photo(); return
 	if race and race.film and race.film.is_processing(): race.film.leave(); return
 	if page and page_name=="loading_map": return
@@ -278,6 +281,7 @@ func _preview(id := "", force := false) -> void:
 	seen = now
 	if show_car: show_car.queue_free()
 	var mo := Car.model(id, Garage.PAINTS[paint], 0.03); show_car = mo.node; world.add_child(show_car); var trm := Prefs.trim(id); Car.fit(show_car, mo.mats, trm); Car.people(show_car, id, Prefs.d.look, Prefs.d.mate_look if Prefs.d.mate else "")
+	if id in ["cerato","carens"]: preload("res://visual/kia.gd").showroom(show_car,id)
 	if not Prefs.phone_like(): var cab := Cabin.new(); show_car.add_child(cab); cab.build(show_car, id)   # seats and dashboard behind the glass
 	for m in mo.mats:
 		if m.get_meta("kind", "") in ["paint", "glass"]: m.set_shader_parameter("studio", inside)
@@ -612,6 +616,10 @@ func _launch(cfg: Dictionary, list: Array) -> void:
 		list[0].tuning = club.parts(cfg.get("career", false), list[0].car)
 		if cfg.get("career", false): list[0].condition = club.profile.cars[list[0].car]
 	Weather.apply(world, cfg.get("sky", 0)); race = Race.new(); race.process_mode = PROCESS_MODE_PAUSABLE; add_child(race); cfg.fps = Prefs.d.fps or cfg.auto; race.setup(world, cfg, list, net if cfg.mode == "net" else null); race.over.connect(_results); music.volume_db = -16
+	if cfg.get("roam",false):
+		fuel=preload("res://visual/fuel.gd").new()
+		race.add_child(fuel)
+		fuel.setup(self)
 	if Radio.now.at >= 0: Radio.now.play()
 	if Prefs.phone_like(): pads = Touch.new(); pads.crew = cfg.mode in ["crew", "net"]; pads.stop.connect(_back); ui.add_child(pads)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
@@ -622,13 +630,16 @@ func _launch(cfg: Dictionary, list: Array) -> void:
 func _travel(n: int, on := 0.0) -> void:   # the road of another stretch has to be built first
 	_loading(); await get_tree().process_frame; await get_tree().process_frame; await world.show_stage(n, on); _clear()
 func _end_race() -> void:
+	fuel=null
 	if pads: pads.queue_free(); pads = null
 	get_tree().paused = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; music.volume_db = 0; Radio.now.stop(); net.race = null
 	if race and race.drive: race.drive.stop()
 	if race: var old := race; race = null; remove_child(old); old.queue_free(); Npc.eyes.clear()   # out at once: on its way out it puts the picture settings back
 func _pause() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; get_tree().paused = not net.on; _page(0.45); page_name = ""; var v := _mid(560); _text(v, "وقفة", 48, PALE, true, true); _sign(v, "كمل", _resume, true, 78)
-	if race.cfg.get("roam",false): _sign(v,"انتقال على المحور",club.map_page,false,78)
+	if race.cfg.get("roam",false):
+		_sign(v,"انتقال على المحور",club.map_page,false,78)
+		if is_instance_valid(fuel): _sign(v,"محطة البنزين  •  تفويل",fuel.open,false,78)
 	if race.cfg.mode=="solo": _sign(v,"تصوير   •   P",club.photo,false,78)
 	if not net.on: _sign(v, "من الأول", func(): _launch(last.cfg, last.list), false, 78)
 	if pads: _sign(v, "طريقة التحكم", _pause_touch, false, 78)
