@@ -53,7 +53,7 @@ static func report() -> Dictionary:
 func send() -> bool:
 	var o := report()
 	if int(o.ended.get("reason", 0)) in FINE: forget(); return false
-	var h := HTTPRequest.new(); h.timeout = 15.0; h.use_threads = true; add_child(h)
+	var h := HTTPRequest.new(); h.timeout = 15.0; add_child(h)
 	if h.request(preload("res://net/link.gd").server().replace("wss://", "https://").replace("ws://", "http://") + "/report", ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify(o)) != OK: h.queue_free(); return false
 	var r: Array = await h.request_completed; h.queue_free()
 	if r[0] != OK or r[1] != 200: return false   # no internet: it waits for the next start
