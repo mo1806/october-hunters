@@ -39,9 +39,10 @@ func _kinds() -> Array:
 	var o := a.filter(func(k): return Garage.TRAFFIC[k].w >= 4); o.sort_custom(func(p, q): return Garage.TRAFFIC[p].w > Garage.TRAFFIC[q].w); return o.slice(0, 11) + ["dump"]
 func amount(count: int) -> void:   # also in the middle of a race, when the player asks for more or fewer
 	while cars.size() > count: var n: Npc = cars.pop_back(); n.rest(); wrecks.erase(n); n.queue_free()
-	by.clear()
+	by.clear(); var step := 7
+	while bag.size() % step == 0: step += 4 if step == 7 else 2   # a step that divides the bag would only ever reach a few kinds
 	for i in range(cars.size(), count):
-		var k: String = bag[(i * 7) % bag.size()]; var ps: Array = Garage.TRAFFIC[k].paints; var n := Npc.new(); add_child(n); n.setup(k, ps[i % ps.size()], i); cars.append(n)
+		var k: String = bag[(i * step) % bag.size()]; var ps: Array = Garage.TRAFFIC[k].paints; var n := Npc.new(); add_child(n); n.setup(k, ps[i % ps.size()], i); cars.append(n)
 		if begun: n.rest()
 	Npc.opened.clear()
 var begun := false
