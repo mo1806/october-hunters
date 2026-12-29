@@ -5,9 +5,11 @@
 # in a few packs named after their content, so only a pack that changed is sent again.
 set -e; R=${0:A:h:h:h}; cd $R; H=~/Games/tools/gh/gh; repo=$1; T=$(mktemp -d); L=dev/cloud/packs.txt; export COPYFILE_DISABLE=1
 if [[ $2 == build || $2 == update ]]; then   # which version this is, for the game itself
+	git diff --quiet HEAD || { echo "some changes are not committed, and only commits are sent:"; git diff --stat HEAD | tail -5; exit 1; }
 	python3 - $2 <<'P'
 import json,sys
 v=open("VERSION").read().strip(); d=json.load(open("data/build.json"))
+if sys.argv[1]=="build" and d["base"]==v: sys.exit("VERSION is still "+v+", which players already have: raise it first")
 if sys.argv[1]=="update" and d["base"]!=v: sys.exit("VERSION and data/build.json do not agree: build the whole game first")
 json.dump({"base":v,"n":d["n"]+1 if sys.argv[1]=="update" else 0},open("data/build.json","w"),separators=(",",":"))
 P
