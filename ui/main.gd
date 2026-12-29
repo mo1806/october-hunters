@@ -91,13 +91,13 @@ func _ready() -> void:
 	elif Prefs.d.told_v != Updates.label() and not net.testing() and OS.get_cmdline_user_args().is_empty(): _fresh()
 	_args()
 const FRESH := [["منيو جديدة", "صور متحركة من اللعبة، وبتختار أركيد ولا واقعية أول ما تختار الجيم"],
-	["مول العرب وأركان وهايبر", "اتبنوا من جديد على شكلهم الحقيقي"],
-	["عربية جديدة: جاك S3", "بداخليتها الحقيقية: الشاشة والعدادات والفتيس"],
+	["كل عربية ليها سواقتها", "السرعة والعزم والثبات زي الحقيقة. والـ ID.6 كهربا: من غير صوت، غيار واحد، وآخرها 160"],
+	["التعديل والأسعار", "التعديل بفلوس وبيفرق بجد، والأسعار زي السوق. اللي عندك دلوقتي بتاعك ببلاش"],
+	["مول العرب وأركان وهايبر", "اتبنوا من جديد على شكلهم الحقيقي. وعربية جديدة: جاك S3 بداخليتها"],
 	["صورة أحلى، واللعبة أخف", "ألوان أوضح وتفاصيل ليد وانعكاسات، والعربيات البعيدة كاملة، وبتاخد رامات أقل"],
-	["تحديثات صغيرة وتقارير", "بينزل الجديد بس. ولو اللعبة قفلت لوحدها هتسألك تبعت تقرير، علشان نصلّحها"],
 	["اركب جنب صاحبك", "بص حواليك ٣٦٠، واطلع من الشباك وارمي. وبقيت تشيل لحد ٤ أدوات"],
 	["الأونلاين", "اللي يوصل الأول بيفضل الأول، والزحمة واحدة لو بعدتوا، والخبط بيبان عند الكل"],
-	["اتصلّح", "أخطاء في المشوار والكوينز والإعادة والدراع، وفي التحديث لما النت يفصل"]]
+	["اتصلّح", "أخطاء كتير، والتحديثات بقت أصغر. ولو اللعبة قفلت لوحدها هتسألك تبعت تقرير"]]
 func _died() -> void:   # the game closed by itself the last time. Before the road is built: a phone that dies while building it never gets any further
 	if not Reports.died(): return
 	if Prefs.d.reports == 0:
@@ -226,6 +226,7 @@ func _theme() -> Theme:
 	t.set_stylebox("background", "ProgressBar", _flat(Color(1, 1, 1, 0.13), 3)); t.set_stylebox("fill", "ProgressBar", _flat(YELLOW, 3)); t.set_stylebox("panel", "PanelContainer", _flat(Color(0.055, 0.067, 0.094, 0.90), 14, 0, PALE, 32, 22))
 	t.set_constant("separation", "VBoxContainer", int(8 * _k())); t.set_constant("separation", "HBoxContainer", int(14 * _k())); return t
 func _page(dim := 0.0, name_ := "") -> Control:
+	Prefs.trim_trying = null; Prefs.coat_trying = -1   # nothing unpaid goes along to another page
 	_studio(name_ in ["garage","mods","plate","service","workshop"]); if name_ != "workshop": Prefs.kit_trying = null
 	if world: world.showcase=name_ in ["visits","meet"]
 	if name_ != risen: risen = ""
@@ -372,7 +373,7 @@ func _loading() -> void:   # the key art, which already carries the name, and ho
 var seen := ["", -1, "", "", false]
 func _preview(id := "", force := false) -> void:
 	if id == "": id = Prefs.d["car" if who == 0 else "car2"]
-	var paint: int = Prefs.d["paint" if who == 0 else "paint2"]; var now := [id, paint, Prefs.d.look, Prefs.d.mate_look, Prefs.d.mate, inside, hash(Prefs.trim(id).kit)]
+	var paint: int = Prefs.coat(who); var now := [id, paint, Prefs.d.look, Prefs.d.mate_look, Prefs.d.mate, inside, hash(Prefs.trim(id))]
 	if show_car and now == seen and not force: return
 	seen = now
 	if show_car: show_car.queue_free()
@@ -583,27 +584,46 @@ class Bar extends Control:
 	func _process(d: float) -> void: shown = lerpf(shown, a, 1.0 - exp(-d * 10)); queue_redraw()
 	func _draw() -> void:   # fills from the right; the difference to the car you have is green or red
 		var W := size.x; var y := size.y * 0.36; var h := size.y * 0.28; draw_rect(Rect2(0, y, W, h), Color(1, 1, 1, 0.13)); var lo := minf(shown, b); var hi := maxf(shown, b); draw_rect(Rect2(W * (1 - lo), y, W * lo, h), PALE); draw_rect(Rect2(W * (1 - hi), y, W * (hi - lo), h), Color("35c46a") if shown > b else Color("d3202a"))
-func _paints(v: Node, pk: String, view: Array) -> void:   # the row of colours
-	var cr := PanelContainer.new(); v.add_child(cr); cr.focus_mode = Control.FOCUS_ALL; var ch := HBoxContainer.new(); ch.add_theme_constant_override("separation", int(6 * _k())); cr.add_child(ch); var cl := _text(ch, "اللون", 27); var sw := []
+func _paints(v: Node, at: int, pick: Callable) -> void:   # the row of colours
+	var cr := PanelContainer.new(); v.add_child(cr); cr.focus_mode = Control.FOCUS_ALL; var ch := HBoxContainer.new(); ch.add_theme_constant_override("separation", int(6 * _k())); cr.add_child(ch); var cl := _text(ch, "اللون", 27); var sw := []; var now := [at]
 	var tint := func() -> void:
 		cr.add_theme_stylebox_override("panel", _flat(YELLOW if cr.has_focus() else Color(1, 1, 1, 0), 8, 0, PALE, 16, 5)); cl.add_theme_color_override("font_color", INK if cr.has_focus() else PALE)
-		for i in sw.size(): sw[i].add_theme_stylebox_override("normal", _flat(Garage.PAINTS[i].linear_to_srgb(), 7, 4, (INK if cr.has_focus() else YELLOW) if i == Prefs.d[pk] else Color(1, 1, 1, 0.22), 4, 4))
-	var dye := func(i: int) -> void: Prefs.d[pk] = posmod(i, Garage.PAINTS.size()); _click(); Prefs.d.trims.get(view[0], {}).get("kit", {}).erase("paint"); _preview(view[0]); tint.call(); net.update(); Prefs.save()
+		for i in sw.size(): sw[i].add_theme_stylebox_override("normal", _flat(Garage.PAINTS[i].linear_to_srgb(), 7, 4, (INK if cr.has_focus() else YELLOW) if i == now[0] else Color(1, 1, 1, 0.22), 4, 4))
+	var dye := func(i: int) -> void: now[0] = posmod(i, Garage.PAINTS.size()); _click(); pick.call(now[0]); tint.call()
 	for i in Garage.PAINTS.size(): var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(34, 34) * _k(); b.pressed.connect(func(): cr.grab_focus(); dye.call(i)); ch.add_child(b); sw.append(b)
 	cr.gui_input.connect(func(e: InputEvent):
-		if e.is_action_pressed("ui_left", true): dye.call(Prefs.d[pk] + 1); cr.accept_event()
-		elif e.is_action_pressed("ui_right", true): dye.call(Prefs.d[pk] - 1); cr.accept_event())
+		if e.is_action_pressed("ui_left", true): dye.call(now[0] + 1); cr.accept_event()
+		elif e.is_action_pressed("ui_right", true): dye.call(now[0] - 1); cr.accept_event())
 	cr.focus_entered.connect(tint); cr.focus_exited.connect(tint); tint.call()
-func _mods(id: String, back: Callable) -> void:   # shine, rims, height, drawing, horn, own number plate
-	_page(0.0, "mods"); var home := func() -> void: Prefs.save(); net.update(); _garage(back)
-	_head("تعديل العربية", home); _preview(id, true); var v := _box(64, 134, 890); _text(v, Garage.SPECS[id].title, 32, PALE, false, true); var pk := "paint" if who == 0 else "paint2"; var t: Dictionary = Garage.trim(Prefs.d.trims.get(id, {})); var first := true
-	_go_btn(v, "ورشة أكتوبر  •  بودي كيت وأداء وصوت", func(): club.open_workshop(id, false, func(): _mods(id, back)), true); first = false
+func _mods(id: String, back: Callable) -> void:   # shine, rims, height, drawing, horn, own number plate: tried on for free, kept only when paid
+	_page(0.0, "mods"); var home := func() -> void: Prefs.trim_trying = null; Prefs.coat_trying = -1; Prefs.save(); net.update(); _garage(back)
+	_head("تعديل العربية", home); _preview(id, true); var v := _box(64, 134, 890); _text(v, Garage.SPECS[id].title, 32, PALE, false, true); var pk := "paint" if who == 0 else "paint2"; var t: Dictionary = Garage.trim(Prefs.d.trims.get(id, {})); t.plate = ""; var C: GDScript = club.Custom; var coat := [int(Prefs.d[pk])]; var sure := [false]; var pay := [null]
+	var bill := func() -> Array:   # [[whose, part]...] still to pay
+		var o := []; var mine := Wallet.parts(id)
+		for k in ["matt", "rim", "low", "art", "horn"]: var q := "s_%s%d" % [k, t[k]]; if t[k] and not mine.has(q): o.append([id, q])
+		var c := "s_paint%d" % coat[0]
+		if not Wallet.parts("*").has(c): o.append(["*", c])
+		return o
+	var sum := func() -> int:
+		var n := 0
+		for q in bill.call(): n += maxi(C.cost(q[1].rstrip("0123456789"), 1, id, false), 0)
+		return n
+	var tell := func() -> void:
+		sure[0] = false; var n: int = sum.call(); pay[0].text = "حفظ" if n == 0 else "اشتري وركّب  •  %s كوينز" % _n(n) if n <= Wallet.coins else "ناقصك %s كوينز" % _n(n - Wallet.coins); pay[0].disabled = n > Wallet.coins
+	_btn(v, "ورشة أكتوبر  •  بودي كيت وأداء وصوت", func(): club.open_workshop(id, false, func(): _mods(id, back)), true)
 	for q in [["اللمعة", "matt", ["لامع", "مط"]], ["الجنوط", "rim", Garage.RIM_NAMES], ["الارتفاع", "low", ["الأصلي", "واطي", "عالي"]], ["الرسمة", "art", Garage.ART_NAMES], ["الكلاكس", "horn", Garage.HORN_NAMES]]:
 		_row(v, q[0], q[2], t[q[1]], func(i):
-			t[q[1]] = i; t.kit.erase({"matt": "finish", "art": "wrap"}.get(q[1], q[1])); Prefs.d.trims[id] = t.duplicate(true); _preview(id, true)   # the newest choice counts, here or in the workshop
-			if q[1] == "horn": _once(Garage.HORNS[i]), first); first = false
-	_paints(v, pk, [id]); _btn(v, "النمرة: " + (Prefs.d.plate if Prefs.d.plate != "" else "عادية"), func(): _plate(id, back))
-	_hints([["← →", "غيّر"], ["↑ ↓", "اختار"], ["Esc", "رجوع"]])
+			t[q[1]] = i; t.kit.erase({"matt": "finish", "art": "wrap"}.get(q[1], q[1])); Prefs.trim_trying = t.duplicate(true); _preview(id, true); tell.call()   # the newest choice counts, here or in the workshop
+			if q[1] == "horn": _once(Garage.HORNS[i]))
+	_paints(v, coat[0], func(i): coat[0] = i; t.kit.erase("paint"); Prefs.trim_trying = t.duplicate(true); Prefs.coat_trying = i; _preview(id, true); tell.call())
+	pay[0] = _go_btn(v, "", func():
+		var list: Array = bill.call(); var n: int = sum.call()
+		if n > Wallet.coins: return
+		if n > 0 and not sure[0]: sure[0] = true; pay[0].text = "متأكد؟ دوس تاني  •  %s كوينز" % _n(n); return
+		for who_ in [id, "*"]: var part := list.filter(func(q): return q[0] == who_).map(func(q): return q[1]); if part.size(): Wallet.buy_parts(who_, part, id)
+		Prefs.d.trims[id] = t.duplicate(true); Prefs.d[pk] = coat[0]; Prefs.trim_trying = null; Prefs.coat_trying = -1; Prefs.save(); net.update(); _mods(id, back))
+	_btn(v, "النمرة: " + (Prefs.d.plate if Prefs.d.plate != "" else "عادية"), func(): _plate(id, back))
+	tell.call(); _coins(); _hints([["← →", "غيّر"], ["↑ ↓", "اختار"], ["Esc", "رجوع"]])
 func _plate(id: String, back: Callable) -> void:   # the player's own number: up to three letters and four digits; rare ones cost more
 	_page(0.0, "plate"); var home := func() -> void: Prefs.trying = ""; Prefs.save(); net.update(); _mods(id, back)
 	_head("النمرة", home); _preview(id, true); var v := _box(64, 150, 760); v.add_theme_constant_override("separation", int(12 * _k())); _text(v, "اكتب لحد ٣ حروف و٤ أرقام. كل ما النمرة تقصر أو تتكرر أرقامها تغلى", 24, SOFT)
@@ -644,13 +664,12 @@ func _once(n: String) -> void:
 func _garage(back: Callable) -> void:
 	_page(0.0, "garage"); var ids := Wallet.ranked(); var key := "car" if who == 0 else "car2"; var pk := "paint" if who == 0 else "paint2"; var mine: String = Prefs.d[key]; var view := [mine]; var ask := [""]
 	var leave := func() -> void: _preview(); back.call()
-	_head("الجراج" if who == 0 else "جراج لاعب 2", leave); _preview(); var v := _box(64, 130, 660); var title := _text(v, "", 34, PALE, false, true); var sub := _text(v, "", 22, SOFT); var bars := []; var nums := []
+	_head("الجراج" if who == 0 else "جراج لاعب 2", leave); _preview(); var v := _box(64, 143, 660); var title := _text(v, "", 34, PALE, false, true); var sub := _text(v, "", 22, SOFT); var fact := _text(v, "", 22, YELLOW, false, true); var bars := []; var nums := []
 	for t in ["السرعة", "التسارع", "الثبات", "الفرامل"]:
 		var h := HBoxContainer.new(); h.custom_minimum_size.y = 42 * _k(); v.add_child(h); _text(h, t, 24); var b := Bar.new(); b.custom_minimum_size = Vector2(290, 42) * _k(); h.add_child(b); bars.append(b); var n := _text(h, "", 24, PALE, true); n.custom_minimum_size.x = 60 * _k(); n.size_flags_horizontal = Control.SIZE_SHRINK_END; n.text_direction = Control.TEXT_DIRECTION_LTR; nums.append(n)
 	var tell := func() -> void:
-		var id: String = view[0]; title.text = Garage.SPECS[id].title; sub.text = "دي عربيتك" if id == Prefs.d[key] else "بتاعتك" if Wallet.has(id) else "سعرها %s كوينز%s" % [_n(Wallet.price(id)), "" if Wallet.coins >= Wallet.price(id) else "، ناقصك %s" % _n(Wallet.price(id) - Wallet.coins)]; var a := Garage.powers(id); var b := Garage.powers(Prefs.d[key])
+		var id: String = view[0]; title.text = Garage.SPECS[id].title; sub.text = "دي عربيتك" if id == Prefs.d[key] else "بتاعتك" if Wallet.has(id) else "سعرها %s كوينز%s" % [_n(Wallet.price(id)), "" if Wallet.coins >= Wallet.price(id) else "، ناقصك %s" % _n(Wallet.price(id) - Wallet.coins)]; var a := Garage.powers(id); var b := Garage.powers(Prefs.d[key]); var s: Dictionary = Garage.SPECS[id]; var f := Bench.stock(id); fact.text = "%d حصان   •   عزم %d   •   آخرها %d   •   ٠ لـ ١٠٠ في %.1f ث" % [s.hp, s.torque, roundi(f.top), f.zero]
 		for i in 4: bars[i].a = a[i]; bars[i].b = b[i]; var g := roundi((a[i] - b[i]) * 100); nums[i].text = "" if g == 0 else "%+d" % g; nums[i].add_theme_color_override("font_color", Color("5fe08c") if g > 0 else Color("ff7a7a"))
-	_paints(v, pk, view)
 	var jobs := HBoxContainer.new(); jobs.layout_direction = Control.LAYOUT_DIRECTION_RTL; jobs.add_theme_constant_override("separation", int(10 * _k())); v.add_child(jobs); var no := "اشتريها الأول وبعدين عدّل فيها"
 	_btn(jobs, "الورشة", func(): club.open_workshop(view[0], false, func(): _garage(back)) if Wallet.has(view[0]) else sub.set_text(no)); _btn(jobs, "الشكل والنمرة", func(): _mods(view[0], back) if Wallet.has(view[0]) else sub.set_text(no))
 	if who == 0: _btn(jobs, "افتح الأبواب", func(): club.open_car(view[0], _garage.bind(back)) if club.opens().has(view[0]) else sub.set_text("دي أبوابها مش بتفتح. على الموبايل بتفتح في الـ Evo IX بس" if Prefs.phone_like() else "العربية دي أبوابها لسه مش بتفتح"))
@@ -703,7 +722,7 @@ func _garage(back: Callable) -> void:
 	get_.add_theme_font_override("font", heavy); get_.add_theme_font_size_override("font_size", int(34 * _k())); for q in ["normal", "hover", "pressed"]: get_.add_theme_stylebox_override(q, _flat(YELLOW if q == "normal" else YELLOW.lightened(0.25), 10, 0, INK, 20, 6))
 	for q in ["font_color", "font_hover_color", "font_pressed_color"]: get_.add_theme_color_override(q, INK)
 	get_.pressed.connect(take); _put(get_, -64, 694, 460, 88)
-	_coins(); tell.call(); word.call(); _hints([["← →", "عربية تانية"], ["Enter", "خدها"], ["↑", "اللون واللبس"], ["Esc", "رجوع"]])
+	_coins(); tell.call(); word.call(); _hints([["← →", "عربية تانية"], ["Enter", "خدها"], ["↑", "التعديل واللبس"], ["Esc", "رجوع"]])
 	await get_tree().process_frame; await get_tree().process_frame   # the row knows its width now
 	if not is_instance_valid(sc) or not sc.is_inside_tree(): return
 	show_it.call(view[0], false)
@@ -835,8 +854,8 @@ func _lost(w: String) -> void:
 	lobby = true; _lobby(); var l := _text(page, w, 32, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW)); _put(l, -260, 46, _wide() - 260 - 64 - 480, 68)
 # ---------- race ----------
 func _go(mode: String, auto := false) -> void:
-	var da := OS.get_cmdline_user_args(); var cfg := {"mode": mode, "few": Prefs.tiny(), "seed": randi() % 100000, "traffic": Prefs.CROWD[Prefs.d.traffic], "level": Prefs.d.level, "damage": Prefs.breaks(), "radar": Prefs.d.radar, "throws": Prefs.d.throws, "bump": Prefs.d.bump, "stage": int(da[da.find("--stage") + 1]) if da.has("--stage") else Prefs.d.stage, "sky": Prefs.d.sky, "auto": auto, "from": float(da[da.find("--from") + 1]) if da.has("--from") else 135.0, "fps": Prefs.d.fps or auto}; var bots := []; var ids := Garage.SPECS.keys(); ids.shuffle(); var names := ["حودة", "كيمو", "الأسطى عبده", "بوجي", "زيزو", "شيكا", "تامر", "ميدو"]; names.shuffle(); var top: int = Garage.SPECS[Prefs.d.car].price
-	ids.sort_custom(func(a, b): return absi(Garage.SPECS[a].price - top) < absi(Garage.SPECS[b].price - top))
+	var da := OS.get_cmdline_user_args(); var cfg := {"mode": mode, "few": Prefs.tiny(), "seed": randi() % 100000, "traffic": Prefs.CROWD[Prefs.d.traffic], "level": Prefs.d.level, "damage": Prefs.breaks(), "radar": Prefs.d.radar, "throws": Prefs.d.throws, "bump": Prefs.d.bump, "stage": int(da[da.find("--stage") + 1]) if da.has("--stage") else Prefs.d.stage, "sky": Prefs.d.sky, "auto": auto, "from": float(da[da.find("--from") + 1]) if da.has("--from") else 135.0, "fps": Prefs.d.fps or auto}; var bots := []; var ids := Garage.SPECS.keys(); ids.shuffle(); var names := ["حودة", "كيمو", "الأسطى عبده", "بوجي", "زيزو", "شيكا", "تامر", "ميدو"]; names.shuffle(); var top: float = Wallet.lap(Prefs.d.car)
+	ids.sort_custom(func(a, b): return absf(Wallet.lap(a) - top) < absf(Wallet.lap(b) - top))   # opponents as strong as the player's car
 	for i in Prefs.d.rivals: bots.append({"name": names[i], "car": ids[i % 5], "paint": randi() % Garage.PAINTS.size(), "trim": {"rim": randi() % 7 if i % 2 else 0, "art": randi() % 6 if i % 3 == 0 else 0, "low": i % 2, "horn": i % 5}, "human": false, "mate": true})
 	if Prefs.d.kind in [1, 2]: cfg["cup"] = {"of": [3, 5][Prefs.d.kind - 1], "at": 1, "pts": {}}
 	if Prefs.d.kind == 3:

@@ -7,7 +7,7 @@ signal lost(why: String)
 static var PORT := (int(OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--port") + 1]) if OS.get_cmdline_user_args().has("--port") else 27026) if testing() else 26026    # checks use their own ports, so they can never walk into a real room on this computer
 static var SHOUT := PORT + 1
 static func testing() -> bool: return OS.get_cmdline_user_args().has("--dev") or "res://dev/" in " ".join(OS.get_cmdline_args())
-const VERSION := 10            # 9 is taken by the branch physics
+const VERSION := 11            # 9 was the branch physics alone, 10 was 0.6 before it came in
 var on := false
 var host := false
 var id := 1

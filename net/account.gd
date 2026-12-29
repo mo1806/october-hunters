@@ -3,7 +3,7 @@ class_name Account extends Node
 # (guest) and without the internet: what was earned meanwhile is added when the server can be reached again.
 signal changed                   # something to show is different
 signal swapped                   # the coins or cars themselves came from the server
-const LOOK := ["trims", "plates", "plate", "car", "car2", "paint", "paint2", "look", "mate_look"]
+const LOOK := ["trims", "parts", "plates", "plate", "car", "car2", "paint", "paint2", "look", "mate_look"]
 static var me: Account
 static var dir := "user://"      # tests use their own folder
 static var title := ""           # name of the account, empty for a guest
@@ -67,6 +67,9 @@ static func whole(v: Variant) -> Variant:   # JSON turns every number into a fra
 static func wear(l: Variant) -> void:   # only what this version knows, and only cars that are ours
 	if l is Dictionary:
 		for k in LOOK: if l.has(k) and typeof(l[k]) == typeof(Prefs.d[k]): Prefs.d[k] = l[k].duplicate(true) if l[k] is Dictionary or l[k] is Array else l[k]
+	Prefs.moved()
+	if l is Dictionary and l.has("trims") and not l.get("parts") is Dictionary: Wallet.adopt()   # saved by a version in which changes were free
+	for k in Prefs.d.parts.keys(): if not Prefs.d.parts[k] is String: Prefs.d.parts.erase(k)
 	for k in Prefs.d.trims.keys(): if not Garage.SPECS.has(k) or not Prefs.d.trims[k] is Dictionary: Prefs.d.trims.erase(k)
 	for k in ["paint", "paint2"]: Prefs.d[k] = clampi(Prefs.d[k], 0, Garage.PAINTS.size() - 1)
 	Prefs.sane()
@@ -124,13 +127,21 @@ func _meet(s: Dictionary, r: int) -> void:
 	if not sent.is_empty() and ids.has(sent.id): base = sent; Wallet.settled(sent.get("bought"))
 	if base.is_empty() or text() == synced: Wallet.coins = theirs.coins; Wallet.races = theirs.races; Wallet.wins = theirs.wins; Wallet.own(own, true); Wallet.bought = []; wear(l); synced = text()
 	else:   # both sides moved on: add what happened here to what happened there
-		var kept := []; var refused := PackedStringArray(); var spent := 0; var new_ := Wallet.bought.map(func(q): return q.what)
+		var kept := []; var gone := []; var refused := PackedStringArray(); var spent := 0; var new_ := Wallet.bought.map(func(q): return q.what)
 		for q in Wallet.bought: spent += q.cost
 		var cars := Wallet.owned.filter(func(x): return not new_.has("car:" + x)); var plates: Array = Prefs.d.plates.filter(func(x): return not new_.has("plate:" + x)); Wallet.own(own, true); Wallet.own(cars, false)
 		if l is Dictionary and l.get("plates") is Array: plates = l.plates + plates
+		if l is Dictionary and l.get("parts") is Dictionary: for k in l.parts: Wallet.add_parts(str(k), Array(str(l.parts[k]).split(" ", false)))
+		var there: Dictionary = l.parts if l is Dictionary and l.get("parts") is Dictionary else {}
 		Wallet.coins = maxi(0, theirs.coins + Wallet.coins + spent - num(base, "coins"))
 		for q in Wallet.bought:   # each purchase again, on what is really there: bought on both sides = paid once, no money left = not bought
-			var n: String = q.what.get_slice(":", 1); var car: bool = q.what.begins_with("car:")
+			var n: String = q.what.get_slice(":", 1)
+			if q.what.begins_with("part:"):
+				var w: String = q.what.get_slice(":", 2)
+				if str(there.get(n, "")).split(" ").has(w): continue
+				if Wallet.coins < q.cost: refused.append("تعديل " + (Garage.SPECS[n].title if Garage.SPECS.has(n) else "اللون")); gone.append([n, w]); continue
+				Wallet.coins -= q.cost; kept.append(q); continue
+			var car: bool = q.what.begins_with("car:")
 			if (Wallet.owned if car else plates).has(n): continue
 			if Wallet.coins < q.cost: refused.append(Garage.SPECS[n].title if car and Garage.SPECS.has(n) else "نمرة " + n); continue
 			Wallet.coins -= q.cost; kept.append(q)
@@ -140,6 +151,7 @@ func _meet(s: Dictionary, r: int) -> void:
 		if refused.size(): news = "رجع تمن %s: الكوينز اتصرفت من جهازك التاني" % " و".join(refused)
 		Wallet.races = maxi(0, theirs.races + Wallet.races - num(base, "races")); Wallet.wins = maxi(0, theirs.wins + Wallet.wins - num(base, "wins")); synced = ""
 		if l is Dictionary and l.get("trims") is Dictionary: var t: Dictionary = l.trims.duplicate(true); t.merge(Prefs.d.trims, true); Prefs.d.trims = t
+		for q in gone: Wallet.drop_part(q[0], q[1])
 		wear({})
 		var twice := mask & tm & ~num(base, "mask")   # both computers took the same present: it counts once
 		for i in GIFTS.size(): if twice >> i & 1: Wallet.coins = maxi(0, Wallet.coins - GIFTS[i])

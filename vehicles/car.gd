@@ -42,6 +42,11 @@ var nitro := 0.35            # 0..1
 var engine_on := true
 var remote := false          # driven by another computer: only follows received states
 var assist := 1.0            # 1 = helps a keyboard player keep the car straight
+var pro := false             # a computer driver: knows the car, so it floats less and does not lose it
+var calm := 1.0              # how planted this car is at speed, 0 floats .. 1 on rails (Garage, changed by the workshop)
+var gust := 0.0              # its own clock for the wind and the road that push it about
+var swim := 0.0              # turning rate the body has really taken up, and how fast that changes: a loose car comes late and swings past
+var swim_v := 0.0
 
 var gear := 1                # -1 reverse, 0 neutral
 var rpm := 900.0
@@ -267,7 +272,7 @@ func _build(colour: Color, dirt: float) -> void:
 	grime=dirt
 	var m := model(id, colour, dirt); body = m.node; mats = m.mats; lamps = m.brake; add_child(body); shiny.assign(mats.filter(func(q): return q.get_meta("kind", "") in ["paint", "glass"]))
 	size = body.get_meta("size"); var W: Array = body.get_meta("wheels")
-	mass = spec.mass; center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	mass = spec.mass + 75.0; center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0, spec.get("cg", 0.48), lerpf(W[0][0].z, W[2][0].z, 1.0 - spec.get("front", 0.56)))
 	var I := Vector3(size.z * size.z + 1.3, size.z * size.z + size.x * size.x, size.x * size.x + 1.6) * mass / 12.0
 	inertia = Vector3(I.x * 1.0, I.y * 1.08, I.z * 1.1)
@@ -281,13 +286,14 @@ func _build(colour: Color, dirt: float) -> void:
 	for s: PackedVector3Array in [low, top]:
 		if s.size() < 8: continue
 		var sh := ConvexPolygonShape3D.new(); sh.points = s; sh.margin = 0.02; var cs := CollisionShape3D.new(); cs.shape = sh; add_child(cs)
-	mu_ = spec.mu; peak_ = deg_to_rad(spec.get("peak", 7.5)); tc_ = spec.get("tc", 0.6); roll_ = spec.get("roll", 0.16)
+	calm = spec.get("calm", 0.7); gust = float(absi(id.hash()) % 97); mu_ = spec.mu; peak_ = deg_to_rad(spec.get("peak", lerpf(10.0, 6.4, calm))); tc_ = spec.get("tc", 0.6) * maxf(0.2, spec.get("esc", 1.0)); roll_ = spec.get("roll", 0.16)
 	var g := 9.81 * mass; var fr: float = spec.get("front", 0.56)
 	for i in 4:
 		var w: Array = W[i]; var front := i < 2; var load_ := g * (fr if front else 1.0 - fr) * 0.5
 		var hz: float = spec.get("hz", 1.65) * (1.0 if front else 1.08); var k := pow(TAU * hz, 2) * load_ / 9.81
 		var n: Node3D = body.get_node_or_null(["FL", "FR", "RL", "RR"][i])
 		var x := Wheel.new(); x.at = Vector3(signf(w[0].x) * (absf(W[i][0].x) + absf(W[i ^ 1][0].x)) * 0.5, w[0].y, (W[i][0].z + W[i ^ 1][0].z) * 0.5); x.r = w[1]; x.front = front; x.k = k; x.c = 2.0 * sqrt(k * load_ / 9.81); x.rest = load_ / k; x.node = n; x.load = load_; wheels.append(x)
+	spec = spec.duplicate(); spec.final = Bench.final(spec, wheels[2].r)
 	Loss.fit(self); body_entered.connect(_touched); ray.exclude = [get_rid()]; ray.collision_mask = 1
 
 func _physics_process(d: float) -> void:
@@ -321,40 +327,49 @@ func _physics_process(d: float) -> void:
 		apply_force(w.nrm * w.load, off); _tyre(w, off, b, d)
 	# air
 	var sp := v.length()
-	apply_central_force(-v * sp * (0.5 * 1.2 * spec.get("cda", 0.68) + drag_extra)); apply_central_force(-up * sp * sp * spec.get("down", 0.25))
-	if easy: _arcade(b, up, v, d)
-	elif assist > 0.0 and touching >= 3 and speed > 7.0 and not (trip and trip.on()):   # stability control: brakes the spin, not the driver's turn
+	apply_central_force(-v * sp * (0.5 * 1.2 * spec.get("cda", 0.68) + drag_extra)); apply_central_force(-up * sp * sp * spec.get("down", 0.0)); apply_force(up * sp * sp * (1.0 - calm) * 0.34, b.z * wheels[2].at.z * 0.45)   # ordinary cars get lighter with speed, the tail first
+	var sway := _sway(d)
+	if easy: _arcade(b, up, v, d, sway)
+	elif touching >= 3: apply_torque(up * sway * inertia.y * 3.2)
+	if not easy and assist > 0.0 and touching >= 3 and speed > 7.0 and not (trip and trip.on()):   # stability control: brakes the spin, not the driver's turn
 		var lv := b.inverse() * v; var slide := atan2(lv.x, -lv.z); var yaw := angular_velocity.dot(up); var top_yaw: float = spec.mu * grip * 9.81 / speed
 		var want := clampf(-tan(steer_now) * speed / 2.6, -top_yaw, top_yaw); var free := deg_to_rad(18.0 if handbrake else 5.0)
-		var over := maxf(0.0, absf(slide) - free); var gain := assist * clampf(over * 9.0, 0.0, 1.0) * (0.35 if handbrake else 1.0)
+		var over := maxf(0.0, absf(slide) - free); var gain := assist * (1.0 if pro else maxf(0.22, spec.get("esc", 1.0))) * clampf(over * 9.0, 0.0, 1.0) * (0.35 if handbrake else 1.0)
 		apply_torque(up * (want * 0.6 - yaw - signf(slide) * minf(over, 0.6) * 2.2) * inertia.y * 7.0 * gain)
 	if touching == 0 and sp > 2.0: apply_torque(-angular_velocity * mass * 0.35)
 	if throttle < 0.02 and touching >= 3 and sp < 0.6: linear_velocity *= 0.86; angular_velocity *= 0.86   # parked cars do not creep
 	_show(d); last_v = v
 
+func _sway(d: float) -> float:   # wind, seams of the road and light steering: rad/s this car turns by itself at speed
+	gust += d; var k := (1.0 - calm) * smoothstep(20.0, 50.0, speed) * (0.35 if pro else 1.0); var t := gust
+	return k * 0.034 * (0.5 * sin(t * 1.13) + 0.32 * sin(t * 2.37 + 1.7) + 0.5 * sin(t * 0.47 + 0.6))
 # Arcade handling on top of the same tyres and springs. The car turns at the rate the driver asks for, its path follows its nose,
 # a push or a spin dies out by itself and it never rolls. The handbrake lets the tail out to a steady angle. Heavy cars still turn and pull slower.
-func _arcade(b: Basis, up: Vector3, v: Vector3, d: float) -> void:
-	var I := inertia; var w := b.inverse() * angular_velocity
+func _arcade(b: Basis, up: Vector3, v: Vector3, d: float, sway: float) -> void:
+	var I := inertia; var stiff := lerpf(0.13, 1.1, calm); var w := b.inverse() * angular_velocity
 	if up.y > 0.2:   # stays upright, also in the air
-		var tilt := b.inverse() * up.cross(Vector3.UP); apply_torque(b * Vector3((tilt.x * (0.0 if touching >= 2 else 9.0) - w.x * 2.5) * I.x, 0, (tilt.z * 14.0 - w.z * 5.0) * I.z))
+		var tilt := b.inverse() * up.cross(Vector3.UP); apply_torque(b * Vector3((tilt.x * (0.0 if touching >= 2 else 9.0) - w.x * 2.5 * stiff) * I.x, 0, (tilt.z * 14.0 - w.z * 5.0) * stiff * I.z))
 	if touching < 2: drift = 0.0; return
 	if trip and trip.on() and trip.kind != "smoke": drift = 0.0; return   # oil, nails and water still work
 	var side := v.dot(b.x); var fast := absf(speed); var hold: float = spec.mu * grip * 9.81 * 1.35; var slide := atan2(side, maxf(absf(speed), 0.1)); var hand := handbrake and speed > 7.0
 	var want := -tan(steer_now) * speed / 2.6; var top := hold / maxf(fast, 5.0)
+	var push := clampf(spec.torque * spec.gears[0] / mass / 1.0, 0.0, 1.6) * throttle   # how much the engine asks of its wheels
+	if spec.drive == "fwd" and speed > 9.0: top *= 1.0 - 0.17 * throttle   # pulls its nose wide on the gas
 	if hand: want = -steer * minf(1.9, top * 1.5 + 0.35)
 	else:
 		want = clampf(want, -top, top)
 		if not is_nan(road_yaw) and absf(steer) < 0.05 and speed > 8.0:
 			var off_ := angle_difference(global_rotation.y, road_yaw)
 			if absf(off_) < 0.30: want += clampf(off_ * 2.2, -top * 0.5, top * 0.5)
+	if hand or fast < 6.0: swim = w.y; swim_v = 0.0
+	else:
+		want += sway; var loose := smoothstep(12.0, 42.0, fast); var wn := lerpf(15.0, lerpf(2.7, 13.0, calm), loose); var z := lerpf(1.0, lerpf(0.36, 1.0, calm), loose)
+		swim_v += ((want - swim) * wn * wn - 2.0 * z * wn * swim_v) * d; swim += swim_v * d; want = swim
 	if hand and absf(slide) > 0.62: want = lerpf(want, 0.0, clampf((absf(slide) - 0.62) * 4.0, 0, 1)) if signf(want) == signf(slide) else want   # a drift, not a spin
 	apply_torque(up * clampf((want - w.y) * 11.0, -16.0, 16.0) * I.y * clampf(fast / 4.0, 0.0, 1.0))
 	# sideways sliding turns into driving forwards
-	var k := (1.1 if hand else 5.0) * clampf(fast / 6.0, 0.0, 1.0); var f := clampf(-side * k, -hold * 0.8, hold * 0.8); apply_central_force(b.x * f * mass)
+	var k := (1.1 if hand else 5.0 * lerpf(0.55, 1.1, calm) * (1.0 - 0.45 * minf(push, 1.0) * absf(steer) if spec.drive == "rwd" else 1.0)) * clampf(fast / 6.0, 0.0, 1.0); var f := clampf(-side * k, -hold * 0.8, hold * 0.8); apply_central_force(b.x * f * mass)
 	if throttle > 0.1 and speed > 4.0: apply_central_force(-b.z * mass * absf(f) * minf(0.9, absf(tan(slide)) + (0.25 if hand else 0.0)))
-	if throttle > 0.1 and gear > 0 and not hand: apply_central_force(-b.z * mass * throttle * power_cut * lerpf(2.2, 0.0, clampf(speed / 34.0, 0, 1)))   # stronger pull away
-	if brake > 0.1 and speed > 2.0: apply_central_force(b.z * mass * brake * 3.0)
 	drift = drift + d if hand and absf(slide) > 0.2 else 0.0
 	if drift > 0.35: nitro = minf(1.0, nitro + d * 0.10)   # a held slide fills the nitro
 func max_steer() -> float:   # radians the driver may ask for at this speed: no more than the tyres can use
@@ -362,13 +377,15 @@ func max_steer() -> float:   # radians the driver may ask for at this speed: no 
 func _steering(d: float) -> void:
 	var v := absf(speed); var want := steer * max_steer()
 	if easy:   # quick to turn in, quicker to come back, no hidden corrections
-		want += pull * 0.35 * clampf(v / 18.0, 0.0, 1.0); var back := absf(want) < absf(steer_now) or signf(want) != signf(steer_now); steer_now = move_toward(steer_now, clampf(want, -0.62, 0.62), d * maxf(max_steer(), 0.05) * (11.0 if back else 6.5)); return
+		want += pull * 0.35 * clampf(v / 18.0, 0.0, 1.0); var back := absf(want) < absf(steer_now) or signf(want) != signf(steer_now); steer_now = move_toward(steer_now, clampf(want, -0.62, 0.62), d * maxf(max_steer(), 0.05) * (11.0 if back else 6.5) * spec.get("turn", 1.0)); return
 	if v > 6.0 and assist > 0.0 and speed > 0:   # front wheels lean towards where the car really travels: catches slides
 		var lv := global_basis.inverse() * linear_velocity; var slide := atan2(lv.x, -lv.z)
 		want += clampf(slide * 0.75, -0.5, 0.5) * assist * clampf(absf(slide) * 7.0, 0.0, 1.0)
 	want += pull * clampf(v / 18.0, 0.0, 1.0)
-	steer_now = move_toward(steer_now, clampf(want, -0.62, 0.62), d * lerpf(2.7, 1.25, clampf(v / 45.0, 0, 1)))
+	steer_now = move_toward(steer_now, clampf(want, -0.62, 0.62), d * lerpf(2.7, 1.25, clampf(v / 45.0, 0, 1)) * spec.get("turn", 1.0))
 
+func electric() -> bool: return spec.get("kind", "") == "e"
+func gear_name() -> String: return "R" if gear < 0 else "D" if electric() else str(gear)
 func ratio(g: int) -> float: return (-spec.gears[0] if g < 0 else 0.0 if g == 0 else spec.gears[g - 1]) * spec.final
 func _engine(d: float) -> void:
 	var red: float = spec.redline; var front: bool = spec.drive != "rwd"; var rear: bool = spec.drive != "fwd"; var drive := []
@@ -386,11 +403,13 @@ func _engine(d: float) -> void:
 	var r := ratio(gear); var road := absf(spin * r) * 60.0 / TAU
 	if gear > 0 and shift_wait == 0:
 		var est: float = maxf(speed, 0.0) / wheels[2].r
-		if est * ratio(gear) * 60 / TAU > red * (0.84 if road > red * 0.985 else 0.955) and gear < spec.gears.size() and road > red * 0.9: gear += 1; shift_wait = spec.get("shift", 0.22); shifted.emit()
+		if est * ratio(gear) * 60 / TAU > red * (0.84 if road > red * 0.985 else 0.955) and gear < spec.gears.size() and road > red * 0.9 and Bench.torque(spec, est * ratio(gear + 1) * 60 / TAU) * ratio(gear + 1) * 0.88 * maxf(gas, 0.3) / wheels[2].r > Bench.hold(spec, speed) * (0.0 if gas < 0.3 else 1.0): gear += 1; shift_wait = spec.get("shift", 0.22); shifted.emit()
 		elif gear > 1 and est * ratio(gear - 1) * 60 / TAU < red * lerpf(0.50, 0.80, gas): gear -= 1; shift_wait = 0.14; shifted.emit()
 	var clutch := clampf(road / 1600.0, 0.0, 1.0); var target := maxf(lerpf(900.0 + gas * 2300.0, road, clutch), 900.0)
-	rpm = lerpf(rpm, clampf(target, 850.0, red * 1.03), 1.0 - exp(-d * 16.0))
-	var x := rpm / red; var tq: float = spec.torque * (0.62 + 1.42 * x * 1.05 - 1.12 * x * x) * (1.0 if x < 1.0 else 0.0)
+	var ev := electric()
+	rpm = lerpf(rpm, road if ev else clampf(target, 850.0, red * 1.03), 1.0 - exp(-d * (40.0 if ev else 16.0)))   # a motor stands still when the car does
+	var x := rpm / red; var tq: float = Bench.torque(spec, rpm) * Bench.leash(spec, speed) * Bench.kick(spec, speed)
+	if ev and back: tq *= clampf((14.0 + speed) / 0.7, 0.0, 1.0)   # the one gear would reverse as fast as it drives: 50 km/h
 	var n := 1.0
 	if nitro_on and nitro > 0.0 and gas > 0.3 and not back: n = 1.55; nitro = maxf(0.0, nitro - d * 0.17)
 	else: nitro_on = false
@@ -422,7 +441,7 @@ func _tyre(w: Wheel, off: Vector3, b: Basis, d: float) -> void:
 	var a: float = -steer_now if w.front else 0.0; var fw: Vector3 = (-b.z).rotated(b.y, a) if w.front else -b.z; fw = (fw - w.nrm * fw.dot(w.nrm)).normalized(); var side: Vector3 = fw.cross(w.nrm).normalized()
 	var arm: Vector3 = off - b * center_of_mass; var vel: Vector3 = linear_velocity + angular_velocity.cross(arm); var vl: float = vel.dot(fw); var vs: float = vel.dot(side); var av: float = absf(vl)
 	var r: float = w.r; var tq: float = w.torque; var I: float = 10.35 * r * r + (0.9 if tq != 0.0 else 0.0); var N: float = w.load
-	var mu: float = mu_ * grip * w.surf * (1.0 - 0.10 * clampf(N / (mass * 2.45) - 1.0, -0.6, 1.4)) * N
+	var mu: float = mu_ * grip * w.surf * (spec.get("stop", 1.0) if w.braking > 0.0 else 1.0) * (1.0 - 0.10 * clampf(N / (mass * 2.45) - 1.0, -0.6, 1.4)) * N
 	# wheel turns by engine and brakes, then slips against the road; solved in small steps to stay stable
 	var h: float = d / 5.0; var FL: float = 0.0; var FS: float = 0.0; var s: float = w.spin; var base: float = maxf(av, 2.2); var an: float = atan2(vs, maxf(av, 1.6)) / peak_; var t: float = 0.0; var kap: float = 0.0
 	var abs_: bool = w.braking > 0.0 and not handbrake and av > 3.0; var tc: bool = tc_ > 0.0 and assist > 0.0 and tq > 0.0 and not nitro_on; var bk: float = (w.braking / I + 0.10) * h; var dq: float = tq / I * h; var cap0: float = I / (r * r) / h
@@ -538,7 +557,7 @@ func put(t: Transform3D, v := 0.0) -> void:
 	shift_wait = 0.0
 	speed = v
 	while gear < spec.gears.size() and absf(v)*ratio(gear)*60.0/TAU/wheels[0].r > spec.redline*.93: gear += 1
-	rpm = clampf(absf(v)*ratio(gear)*60.0/TAU/wheels[0].r,900,spec.redline)
+	rpm = clampf(absf(v)*ratio(gear)*60.0/TAU/wheels[0].r,0.0 if spec.get("kind","")=="e" else 900.0,spec.redline); swim = 0.0; swim_v = 0.0
 	for w in wheels: w.spin = v / w.r; w.press = 0.0; w.slip = 0.0; w.ratio = 0.0
 	if trip: trip.stop()
 	flat = -1; reset_physics_interpolation()

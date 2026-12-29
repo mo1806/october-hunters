@@ -3,7 +3,7 @@ class_name Prefs
 static var save_off := false
 const FILE := "user://settings3.cfg"   # apart from 0.2, which would drop what it does not know
 const OLD := "user://settings.cfg"
-static var d := {"reports": 0, "told_v": "", "quality": 2, "edge": 0, "drawing": 0, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "stage": 0, "cinema": true, "kind": 0, "sky": 5, "trims": {}, "plate": "", "plates": [], "touch_way": 0, "touch_gas": false, "touch_size": 1, "touch_feel": 1, "touch_flip": false, "radio": "", "traffic": 1, "level": 1, "police": 0, "roam_at": 4, "roam_with": 0, "job_far": 0, "job_with": 0, "job_level": 0, "damage": true, "names": true, "radar": true, "throws": true, "bump": 0, "steady": true, "mirror": true,  "handling": 0, "picked": false, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "dmode": 0, "dmodel": 0, "sharp": 0, "res": 0, "frames": false, "gi": false, "intro": false, "film": false, "told": 0, "v": 2}
+static var d := {"reports": 0, "told_v": "", "quality": 2, "edge": 0, "drawing": 0, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "stage": 0, "cinema": true, "kind": 0, "sky": 5, "trims": {}, "parts": {}, "plate": "", "plates": [], "touch_way": 0, "touch_gas": false, "touch_size": 1, "touch_feel": 1, "touch_flip": false, "radio": "", "traffic": 1, "level": 1, "police": 0, "roam_at": 4, "roam_with": 0, "job_far": 0, "job_with": 0, "job_level": 0, "damage": true, "names": true, "radar": true, "throws": true, "bump": 0, "steady": true, "mirror": true,  "handling": 0, "picked": false, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "dmode": 0, "dmodel": 0, "sharp": 0, "res": 0, "frames": false, "gi": false, "intro": false, "film": false, "told": 0, "v": 2}
 const LEVELS := ["ضعيف جدًا", "ضعيف", "متوسط", "قوي", "قوي جدًا"]
 # Five levels for the player, kept as the three old ones (quality) and a step past either end (edge -1 under weak, 1 over strong): saves and all the tables of three stay as they are
 static func grade() -> int: return int(d.quality) + 1 + int(d.edge)
@@ -55,11 +55,20 @@ static func read() -> void:
 		for k in d: d[k] = c.get_value("s", k, d[k])
 		d.picked = true   # chosen before: keep it
 		if old: d.gi = d.quality == 3; d.v = 2
+	moved()
+	if d.parts.is_empty(): Wallet.adopt()
 	if Account.title != "" and not Wallet.look.is_empty(): Account.wear(Wallet.look)   # cars and plates of an account are kept with its coins, in one place
 	if not d.picked and not phone_like():   # first start of this version: choose for the card
 		set_grade(guess_grade()); d.picked = true
 		if d.quality == 0: d.traffic = 0; d.rivals = 3   # a slow card comes with a slow processor
 	d.quality = clampi(d.quality, 0, 2); d.edge = -1 if least() else 1 if most() else 0; d.view = clampi(d.view, 0, 3); sane()
+static func moved() -> void:   # a car that left the game: its look, its parts and the choice go to the one that took its place
+	for k: String in Garage.GONE:
+		var to: String = Garage.GONE[k]
+		for t in [d.trims, d.parts]:
+			if t.has(k) and not t.has(to): t[to] = t[k]
+			t.erase(k)
+		for q in ["car", "car2"]: if d[q] == k: d[q] = to
 static func sane() -> void:
 	if not Wallet.has(d.car): d.car = Wallet.FIRST[0]
 	if not Wallet.has(d.car2): d.car2 = Wallet.FIRST[1]
@@ -71,8 +80,11 @@ static func sane() -> void:
 	if not Person.LOOKS.has(d.look): d.look = "sport"
 	if not Person.LOOKS.has(d.mate_look): d.mate_look = "hoodie"
 static var trying := ""           # a number plate on show that is not bought yet
+static var coat_trying := -1       # a colour and simple changes on show that are not paid yet
+static var trim_trying: Variant = null
+static func coat(who: int) -> int: return coat_trying if coat_trying >= 0 else d["paint" if who == 0 else "paint2"]
 static var kit_trying: Variant = null   # workshop parts on show: not kept yet, or those of the career
-static func trim(id: String) -> Dictionary: var t := Garage.trim(d.trims.get(id, {})); t.kit = t.kit if kit_trying == null else kit_trying; t.plate = trying if trying != "" else d.plate; return Garage.trim(t)
+static func trim(id: String) -> Dictionary: var t := Garage.trim(d.trims.get(id, {}) if trim_trying == null else trim_trying); t.kit = t.kit if kit_trying == null else kit_trying; t.plate = trying if trying != "" else d.plate; return Garage.trim(t)
 static func save() -> void:
 	if save_off: return
 	var c := ConfigFile.new()

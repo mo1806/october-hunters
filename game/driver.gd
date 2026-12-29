@@ -27,7 +27,7 @@ func _physics_process(_d: float) -> void:
 	if race.state != "go" or r.time > 0:
 		c.throttle = 0.0; c.brake = 0.0; c.steer = 0.0; c.handbrake = race.state != "go"
 		if r.time > 0: c.brake = 0.35 if c.speed > 6 else 0.0; c.handbrake = c.speed < 6
-		elif on("up"): c.rpm = lerpf(c.rpm, c.spec.redline * 0.7, 0.05)
+		elif on("up") and c.spec.get("kind", "") != "e": c.rpm = lerpf(c.rpm, c.spec.redline * 0.7, 0.05)
 		return
 	var x := float(on("right")) - float(on("left")); var ax := Input.get_joy_axis(pad, JOY_AXIS_LEFT_X)
 	if absf(ax) > 0.09: x = signf(ax) * pow((absf(ax) - 0.09) / 0.91, 1.6)

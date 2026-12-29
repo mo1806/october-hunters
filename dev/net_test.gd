@@ -11,7 +11,7 @@ func _ready() -> void:
 	if a.has("--tough"): Prefs.d.damage = false
 	if a.has("--real"): Prefs.d.handling = 1; Prefs.d.damage = true
 	if a.has("--fit"): Prefs.d.car = "aveo" if me == "HOST" else "swift"; Prefs.d.trims = {"aveo": {"rim": 3, "low": 1, "art": 2, "horn": 1, "matt": 1}, "swift": {"rim": 2, "low": 2, "art": 1, "horn": 3, "matt": 0}}; Prefs.d.plate = "OCT " + me[0]; m.net.update()
-	if a.has("--car"): Prefs.d.car = a[a.find("--car") + 1]; Prefs.d.trims = {"f30": {"kit": {"m_front": 1, "m_wing": 3, "m_hood": 1, "wing": 2}}}; m.net.update()
+	if a.has("--car"): Prefs.d.car = a[a.find("--car") + 1]; Prefs.d.trims = {"f30": {"kit": {"m_front": 1, "m_wing": 3, "m_hood": 1, "wing": 2, "turbo": 2}}, "id6": {"kit": {"ecu": 3, "spring": 2}}}; m.net.update()
 	if a.has("--by"): Link.only = a[a.find("--by") + 1]
 	if a.has("--code"):   # over the room server: the host writes its code to a file, the other one reads it
 		var fl := OS.get_cache_dir().path_join("oh_code_%d.txt" % Net.PORT)
@@ -26,6 +26,7 @@ func _ready() -> void:
 	while not m.race: await get_tree().process_frame
 	var r: Race = m.race; print(me, " in race, waiting"); print("%s STATE sky %d grip %.2f chase %s damage off %s cops %d | " % [me, Weather.kind, Weather.grip(), r.cfg.get("chase", false), r.tough, r.racers.filter(func(q): return q.cop).size()], r.racers.map(func(q): return "%s:%s:%s" % [q.name, q.info.get("car", "?"), JSON.stringify(q.info.get("trim", {}))]))
 	if a.has("--late") and me == "JOIN": m.net.hello.rpc_id(1, m.net._me(), Net.VERSION); get_tree().create_timer(3.0).timeout.connect(func(): print("JOIN LATE still in ", m.net.on, " people ", m.net.people.size()))   # a last choice that crossed the start on its way
+	for q in r.racers: print("%s PARTS %s %s %d Nm calm %.2f" % [me, q.name, q.info.get("car", "?"), q.car.spec.torque, q.car.calm])
 	if a.has("--cup"): await cup(m, me); return
 	if a.has("--bump"):   # the guest drives into the traffic: what does each side see of it
 		print(me, " BUMP rule ", Npc.mild); var seen := {"loose": 0, "slow": 0, "hits": 0}; r.traffic.knocked.connect(func(_n): seen.hits += 1)

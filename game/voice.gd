@@ -24,7 +24,7 @@ func _ready() -> void:
 	for p in eng + [skid, wind, gas]:
 		if p.stream: p.play(randf() * 0.5)
 	car.shifted.connect(func(): load_ *= 0.2)
-	if mine and car.has_meta("custom"):
+	if mine and car.has_meta("custom") and not car.electric():   # an electric car is silent: tyres, wind and nitro only
 		mixer = preload("res://visual/motor.gd").new(); mixer.connect_to(self, eng, car.get_meta("custom"), car.spec); car.shifted.connect(func(): mixer.release(car.rpm / car.spec.redline))
 		for p in eng: p.play()
 func hush() -> void:   # its driver left the room

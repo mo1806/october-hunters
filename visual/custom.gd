@@ -36,14 +36,35 @@ static func small(raw):   # as kept and sent: the changed parts alone
 		for k in full:
 			if full[k]:a[k]=full[k]
 	return a
-static func price(a,owned):
+# ---- money: nothing that changes a car is free. Coins for the first step of a part on a small car; dearer cars take dearer parts
+const COST={"turbo":6000,"ecu":2600,"intake":1300,"pipe":1900,"gear":3600,"nitro":1600,"spring":3000,"rubber":2400,"brakes":2800,"assist":900,"low":900,"damper":1600,
+	"wing":1900,"lip":1300,"sill":1100,"diff":1200,"tips":800,"edge":600,"paint":1800,"finish":2000,"wrap":1500,"ink":600,"roof":1000,"glass":700,
+	"rim":900,"spokes":2400,"ring":500,"caliper":600,"neon":1600,"power":200,"engine":1700,"tone":700,"whistle":800,"valve":900,"burble":1000,
+	"m_front":3200,"m_rear":2800,"m_wing":3600,"m_hood":4200,"m_top":2600,"m_eyes":1300,"m_col":900,
+	"s_paint":1800,"s_matt":2000,"s_rim":900,"s_low":900,"s_art":1500,"s_horn":500}
+const STEPS=["turbo","ecu","intake","pipe","gear","rubber","brakes","nitro","wing","lip"]   # a higher step is a better part; elsewhere the choices are equals
+static func cost(key,level,id,career):
+	if level<=0 or not COST.has(key):return 0
+	var worth=maxf(4000.,Wallet.value(id))
+	var k=clampf(sqrt(worth/9000.),.8,3.)*(1.+.8*(level-1) if key in STEPS else 1.)
+	return int(snappedf(COST[key]*.65*k/(Wallet.RISE if career else 1.),50.))
+static func missing(a,owned):   # the parts that are not paid yet
+	var list=[]
+	for k in a:
+		if a[k] and COST.has(k) and not owned.has(k+str(a[k])):list.append(k+str(a[k]))
+	return list
+static func price(a,owned,id,career):
 	var total=0
-	for tab in SETS:
-		for q in tab:
-			var level=a[q[0]]
-			if level and q[3] and not owned.has(q[0]+str(level)):
-				total+=roundi(q[3]*(1.+.55*(level-1)))
+	for q in missing(a,owned):total+=cost(q.rstrip("0123456789"),int(q.lstrip("abcdefghijklmnopqrstuvwxyz_")),id,career)
 	return total
+# ---- an electric car has no exhaust, no turbo and no gearbox: those parts do not exist for it
+const PETROL=["turbo","intake","pipe","gear","tips","tone","whistle","valve","burble","engine"]
+static func suits(id,key):return not (key in PETROL and Garage.spec(id).get("kind","")=="e")
+static func fitting(id,a):
+	var b=a.duplicate()
+	for k in PETROL:
+		if b.has(k) and not suits(id,k):b[k]=0
+	return b
 static func rgb(i):return Color(HEX[i])
 static func torque(a):return (1.+[0.,.20,.30,.40][a.turbo])*(1.+.043*a.ecu)*(1.+.022*a.intake)*(1.+.03*a.pipe)
 static func grip(a):return [1.,1.055,1.11,.87][a.rubber]
@@ -52,16 +73,40 @@ static func trim(t,a):
 	var tr=t.duplicate()
 	if a.low:tr.low=a.low%3
 	return tr
-static func apply(c,a,condition):
-	c.spec=c.spec.duplicate(true)
-	c.spec.torque*=torque(a)*(.76+.0024*condition)
-	c.spec.final*=[1.,1.085,1.18,.91][a.gear]
-	if a.gear:c.spec.shift=[.22,.115,.102,.135][a.gear]
-	c.spec.mu*=grip(a)
+static func planted(a,low):   # how much steadier (or looser) the car gets at speed
+	return [0.,.13,.21,-.10][a.spring]+[0.,-.09,.10][a.damper]+[0.,.05,-.08][low]+[0.,.04,.07,-.06][a.rubber]+[0.,.02,.05,.10,.12][a.wing]+(.05+.01*a.m_wing if a.m_wing else 0.)+.012*(a.lip+a.diff)
+static func tune(s,a,low,condition=100):   # the car's own numbers with the parts on; also what the workshop shows before anything is bought
+	var k=torque(a)*(.76+.0024*condition)
+	s.torque*=k
+	if s.has("hp"):s.hp*=k
+	s.final*=[1.,1.085,1.18,.91][a.gear]
+	if a.gear:s.shift=minf(s.get("shift",.22),1.)*[1.,.55,.45,.65][a.gear]
+	s.mu*=grip(a)
+	s.brake*=brake(a)
+	s.stop=[1.,1.05,1.10][a.brakes]
+	s.calm=clampf(s.get("calm",.7)+planted(a,low),.02,1.)
+	s.down=s.get("down",0.)+[0.,.10,.20,.38,.48][a.wing]+.07*a.m_wing+.03*a.lip+.02*a.diff
+	s.cda=s.get("cda",.68)+[0.,.006,.016,.04,.05][a.wing]+(.03 if a.m_wing>3 else 0.)
+	s.bar=s.get("bar",.9)*[1.,1.25,1.5,.8][a.spring]
+	s.damp=s.get("damp",1.)*[1.,.82,1.19][a.damper]
+	if s.has("lim") and a.ecu>1 and s.kind!="e":s.erase("lim")   # the electronic limiter: a petrol car loses it from step 2 on, the electric one stays locked
+	return s
+static func result(id,a,low):   # what the parts really do
+	a=fitting(id,a)
+	var s=Garage.spec(id).duplicate(true)
+	s.final=Bench.final(s,Bench.R)
+	tune(s,a,low)
+	var b=Bench.run(s,s.final)
+	b.hp=s.get("hp",0.);b.nm=s.torque;b.calm=s.calm;b.mu=s.mu;b.brake=s.brake*s.stop
+	return b
+static func apply(c,a,condition,low=0):
+	a=fitting(c.id,a)
+	if a.low:low=a.low%3
+	c.spec=tune(c.spec.duplicate(true),a,low,condition)
 	c.mu_=c.spec.mu
-	c.spec.brake*=brake(a)
+	c.calm=c.spec.calm
+	c.peak_=deg_to_rad(lerpf(10.,6.4,c.calm))
 	c.tc_=[c.tc_,.25,.92,0.][a.assist]
-	c.spec.damp=c.spec.get("damp",1.)*[1.,.82,1.19][a.damper]
 	if a.nitro:c.nitro=[.35,.5,1.][a.nitro]
 	for wheel in c.wheels:
 		var k=[1.,1.24,1.46,.87][a.spring]
@@ -78,6 +123,7 @@ static func _plain(ms,a):	# phones: the short paint program knows six drawings, 
 		if a.finish==6:mat.set_shader_parameter("paint",Color(.13,.13,.135))
 static func dress(n,ms,id,a):
 	if a.is_empty():return
+	a=fitting(id,a)
 	var old=n.get_node_or_null("Custom")
 	if old:old.free()
 	for mat in ms:

@@ -600,7 +600,7 @@ class Gauge extends Control:   # the dials, drawn the way each car has them
 		say(o + Vector2(-R * 0.52, R * 0.22), a, int(R * 0.30)); say(o + Vector2(R * 0.52, R * 0.22), b, int(R * 0.30)); say(o + Vector2(0, R * 0.52), mark, int(R * 0.26), Color(0.7, 0.72, 0.75)); needle(o, R, deg_to_rad(lerpf(200, 340, x)))
 	func bar(p: Vector2, w: float) -> void:   # nitro
 		draw_rect(Rect2(p.x - w * 0.5, p.y, w, 12), Color(0.12, 0.12, 0.13)); draw_rect(Rect2(p.x - w * 0.5, p.y, w * clampf(car.nitro, 0, 1), 12), Color(0.2, 0.65, 1.0))
-	func gear() -> String: return "R" if car.gear < 0 else (str(car.gear) if v.gear == "man" else "D%d" % car.gear)
+	func gear() -> String: return car.gear_name() if car.electric() or car.gear < 0 else (str(car.gear) if v.gear == "man" else "D%d" % car.gear)
 	func lamps(p: Vector2, n: float) -> void:   # the signs that are on
 		if car.health < 0.55: draw_circle(p, n, Color(1, 0.45, 0.05)); say(p, "!", int(n * 1.7), Color.BLACK)
 		if car.handbrake: draw_arc(p + Vector2(n * 2.6, 0), n, 0, TAU, 20, Color(0.9, 0.08, 0.04), 3, true); say(p + Vector2(n * 2.6, 0), "P", int(n * 1.3), Color(0.9, 0.08, 0.04))
@@ -609,7 +609,7 @@ class Gauge extends Control:   # the dials, drawn the way each car has them
 		var l := car.lit(); var e := -1.0 if l == 1 else 1.0
 		if l: draw_colored_polygon(PackedVector2Array([o + Vector2(e * n * 1.2, 0), o + Vector2(-e * n * 0.8, -n), o + Vector2(-e * n * 0.8, n)]), Color(0.10, 0.95, 0.22))
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.004, 0.004, 0.005)); var c := car; var rp := c.rpm / 9000.0; var red: float = c.spec.redline / 9000.0; var kmh := absf(c.speed) * 3.6; var k := kmh / 260.0; var warm := 0.52
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.004, 0.004, 0.005)); var c := car; var full := 18000.0 if c.electric() else 9000.0; var rp := c.rpm / full; var red: float = c.spec.redline / full; var kmh := absf(c.speed) * 3.6; var k := kmh / 260.0; var warm := 0.52
 		match v.dial:
 			"three":   # a big one in front of two smaller ones
 				small(Vector2(178, 236), 122, 0.62, "E", "F", "F"); dial(Vector2(844, 214), 152, k if v.brand != "mitsubishi" else k, 13, 20, 2.0, "km/h"); draw_circle(Vector2(512, 199), 200, Color(0.004, 0.004, 0.005)); dial(Vector2(512, 199), 190, rp, 9, 1, red, "x1000 r/min"); draw_rect(Rect2(452, 292, 120, 58), Color(lit.r, lit.g, lit.b, 0.16)); say(Vector2(512, 321), gear(), 50, lit); bar(Vector2(178, 372), 120); lamps(Vector2(330, 60), 15)
@@ -634,10 +634,10 @@ class Gauge extends Control:   # the dials, drawn the way each car has them
 			if bent:   # two open brackets that fill up
 				var P := func(t: float) -> Vector2: return Vector2(512 + e * (150 + 290 * minf(1.0, t * 1.45)), 356 - 300 * maxf(0.0, (t - 0.42) / 0.58) - 20 * minf(1.0, t * 2.4))
 				for i in 40: draw_line(P.call(i / 40.0), P.call((i + 1) / 40.0), (lit if e < 0 or i / 40.0 < red else Color(0.9, 0.08, 0.05)) if i / 40.0 < x else Color(0.09, 0.10, 0.12), 15, true)
-				for i in n + 1: say(P.call(i / float(n)) + Vector2(-e * 36, -18), str(i * (20 if e < 0 else 1)), 20, Color(0.75, 0.78, 0.82))
+				for i in n + 1: say(P.call(i / float(n)) + Vector2(-e * 36, -18), str(i * (20 if e < 0 else 2 if c.electric() else 1)), 20, Color(0.75, 0.78, 0.82))
 			else:
 				draw_arc(o, 142, deg_to_rad(130), deg_to_rad(410), 72, Color(0.09, 0.10, 0.12), 17, true); draw_arc(o, 142, deg_to_rad(130), deg_to_rad(130 + 280 * x), 72, lit if e < 0 or x < red else Color(0.9, 0.08, 0.05), 17, true)
-				for i in n + 1: say(o + Vector2.from_angle(deg_to_rad(130 + 280.0 * i / n)) * 108, str(i * (20 if e < 0 else 1)), 19, Color(0.75, 0.78, 0.82))
+				for i in n + 1: say(o + Vector2.from_angle(deg_to_rad(130 + 280.0 * i / n)) * 108, str(i * (20 if e < 0 else 2 if c.electric() else 1)), 19, Color(0.75, 0.78, 0.82))
 				say(o, str(int(kmh)) if e < 0 else "%.1f" % (c.rpm / 1000.0), 66); say(o + Vector2(0, 48), "km/h" if e < 0 else "x1000", 19, Color(0.6, 0.62, 0.66))
 		if bent: say(Vector2(512, 150), str(int(kmh)), 104); say(Vector2(512, 216), "km/h", 22, Color(0.6, 0.62, 0.66)); say(Vector2(512, 282), gear(), 62, lit)
 		else: say(Vector2(512, 170), gear(), 92, lit)

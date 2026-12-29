@@ -23,7 +23,7 @@ static func read_file() -> void:
 static func own(list: Array, only: bool) -> void:
 	if only: owned = FIRST.duplicate()
 	for id_ in list:
-		var id: Variant = "sunny16" if id_ is String and id_ == "nexia" else id_   # the Daewoo is out of the game: who bought it gets the Sunny N16
+		var id: Variant = Garage.GONE.get(id_, id_)
 		if id is String and Garage.SPECS.has(id) and not owned.has(id): owned.append(id)
 static func save() -> void:
 	if Account.quiet(): return
@@ -42,16 +42,14 @@ static func lap(id: String) -> float:
 	for k in laps: if Garage.SPECS.has(k) and (near == "" or absf(guess(k) - guess(id)) < absf(guess(near) - guess(id))): near = k
 	return laps[near]
 static var order: Array = []
-static func ranked() -> Array:   # weakest first; the two free cars stand where their strength puts them
-	if order.is_empty(): order = Garage.SPECS.keys(); order.sort_custom(func(a, b): return lap(a) > lap(b) if lap(a) != lap(b) else guess(a) < guess(b))
+static func ranked() -> Array:   # cheapest first, by what each one costs in Egypt; the two free cars stand where they belong
+	if order.is_empty(): order = Garage.SPECS.keys(); order.sort_custom(func(a, b): return egp(a) < egp(b))
 	return order
-const RISE := 2.8                # how much dearer the cars are than in 0.5
-static var tags := {}
-static func price(id: String) -> int:   # a ladder of prices, handed out from the weakest to the strongest
-	if tags.is_empty():
-		var paid := ranked().filter(func(c): return not FIRST.has(c)); var g := paid.map(guess); g.sort()
-		for i in paid.size(): tags[paid[i]] = int(snappedf(1500.0 * RISE * pow(18.0, (g[i] - g[0]) / maxf(0.001, g[-1] - g[0])), 100.0))
-	return tags.get(id, 0)
+static func egp(id: String) -> float: return Garage.SPECS[id].egp
+const RISE := 3.36               # how much dearer the cars are than in 0.5 (2.8, and 20% more since the real prices)
+static func value(id: String) -> int:   # coins for the real price. The market runs from 1 to 95, the coins from 1 to 18: same order, all within reach
+	var a := egp(ranked()[0]); return int(snappedf(1500.0 * RISE * pow(18.0, log(egp(id) / a) / log(egp(ranked()[-1]) / a)), 100.0))
+static func price(id: String) -> int: return 0 if FIRST.has(id) else value(id)
 static func buy(id: String) -> bool:
 	if has(id) or coins < price(id): return false
 	owned.append(id); spend("car:" + id, price(id)); return true
@@ -59,6 +57,35 @@ static func spend(what: String, cost: int) -> void:
 	coins -= cost
 	if Account.title != "": bought.append({"id": "%08x" % (randi() ^ Time.get_ticks_usec() & 0xFFFFFFFF), "what": what, "cost": cost})
 	save()
+# parts and paint: bought once for a car, then changed for free. Kept as "turbo1 wing2 s_rim4" for each car, "*" = colours, which every car shares
+static func parts(id: String) -> Array: return Array(str(Prefs.d.parts.get(id, "")).split(" ", false))
+static func add_parts(id: String, list: Array) -> void:
+	var a := parts(id)
+	for q in list: if not a.has(q): a.append(q)
+	if a.size(): Prefs.d.parts[id] = " ".join(PackedStringArray(a))
+static func adopt() -> void:   # from the time when changes were free: what is on the cars now stays the player's
+	add_parts("*", ["s_paint0", "s_paint1", "s_paint%d" % int(Prefs.d.paint), "s_paint%d" % int(Prefs.d.paint2)])
+	for id in Prefs.d.trims:
+		var t := Garage.trim(Prefs.d.trims[id]); var a := []
+		for k in t.kit: a.append(k + str(t.kit[k]))
+		for k in ["matt", "rim", "low", "art", "horn"]: if t[k]: a.append("s_%s%d" % [k, t[k]])
+		add_parts(id, a)
+static func buy_parts(id: String, list: Array, car: String) -> bool:   # `id` = whose they are, `car` = whose price counts
+	var C := preload("res://visual/custom.gd"); var bill := []; var sum := 0
+	for q: String in list:
+		var n: int = C.cost(q.rstrip("0123456789"), int(q.lstrip("abcdefghijklmnopqrstuvwxyz_")), car, false); bill.append(n); sum += n
+	if sum > coins: return false
+	coins -= sum; add_parts(id, list)
+	if Account.title != "": for i in list.size(): bought.append({"id": "%08x" % (randi() ^ Time.get_ticks_usec() & 0xFFFFFFFF), "what": "part:%s:%s" % [id, list[i]], "cost": bill[i]})
+	save(); return true
+static func drop_part(id: String, q: String) -> void:   # it could not be paid after all: off the car
+	var a := parts(id); a.erase(q); Prefs.d.parts[id] = " ".join(PackedStringArray(a)); var k := q.rstrip("0123456789"); var n := int(q.lstrip("abcdefghijklmnopqrstuvwxyz_"))
+	if id == "*": for p in ["paint", "paint2"]: if Prefs.d[p] == n: Prefs.d[p] = 0
+	var t: Variant = Prefs.d.trims.get(id)
+	if not t is Dictionary: return
+	if k.begins_with("s_"):   # (written out: an `elif` after two `if`s on one line belongs to the inner one)
+		if int(t.get(k.substr(2), 0)) == n: t[k.substr(2)] = 0
+	elif t.get("kit") is Dictionary and int(t.kit.get(k, 0)) == n: t.kit.erase(k)
 static func settled(list: Variant) -> void:   # the server has these now
 	if list is Array: bought = bought.filter(func(q): return not list.has(q.id))
 static func gift(n: int) -> void: coins += n; save()
