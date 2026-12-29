@@ -29,6 +29,7 @@ func audit(n: String) -> void:
 		var q: Rect2 = tops[i].get_global_rect().intersection(tops[j].get_global_rect())
 		if q.size.x > 3 and q.size.y > 10: say(n, "over each other: %s %s and %s %s" % [words(tops[i]), tops[i].get_global_rect(), words(tops[j]), tops[j].get_global_rect()])
 	if not Prefs.phone_like() and get_viewport().gui_get_focus_owner() == null and not n in ["set3", "photo"]: say(n, "nothing is selected")
+func here(w: int) -> void: Account.title = "صقر 42"; Account.token = "x"; Account.week = w; Account.run = w; Account.clock = Time.get_unix_time_from_system(); m.acc.first = false; m.acc.say = "كل حاجة محفوظة"
 func want(n: String) -> bool: return a.is_empty() or a.has(n)
 func _ready() -> void:
 	get_tree().create_timer(75.0).timeout.connect(func(): print("ALL MENUS out of time bad=", bad); get_tree().quit()); process_mode = PROCESS_MODE_ALWAYS; OS.set_environment("OH_CHECK", "1"); a = OS.get_cmdline_user_args(); var z := Vector2i(1920, 1080)
@@ -40,7 +41,7 @@ func _ready() -> void:
 	Account.title = ""; Account.token = ""; Wallet.owned = ["corolla22", "aveo", "carens", "evo9"]; Wallet.coins = 12500; Wallet.loaded = true; Prefs.d.car = "carens"; Prefs.d.plates = ["نبص ٤٦٢٩", "ك ٧"]; DisplayServer.window_set_size(z); get_window().size = z
 	for i in 20: await get_tree().process_frame
 	m._menu(); var pages := {"main": m._menu, "friends": m._friends, "solo": m._ready_to.bind("solo"), "split": m._ready_to.bind("split"), "crew": m._ready_to.bind("crew"), "garage": func(): m.who = 0; m._garage(m._menu), "garage2": func(): m.who = 1; m._garage(m._menu), "mods": func(): m.who = 0; m._mods("carens", m._menu), "plate": func(): m._plate("carens", m._menu),
-		"account": m._account, "account2": func(): Account.title = "صقر 42"; Account.token = "x"; m.acc.say = "كل حاجة محفوظة"; m._account(), "set0": m._settings.bind(0), "set0_nv": func(): Prefs.seem = [0, 2, 7, 6]; Prefs.d.up = 6; m._settings(0), "set0_amd": func(): Prefs.seem = [0, 2, 7]; Prefs.d.up = 7; m._settings(0), "set1": func(): Prefs.seem = []; Prefs.d.up = 0; m._settings(1), "set2": m._settings.bind(2), "set3": m._settings.bind(3),
+		"account": m._account, "gift": func(): here(0); m._menu(), "gift_main": func(): here(0); m._menu(); m._gift(), "gift_page": func(): here(0); m._account(), "gift_taken": func(): here(0); m._account(); m._gift(), "account2": func(): Account.title = "صقر 42"; Account.token = "x"; m.acc.say = "كل حاجة محفوظة"; m._account(), "set0": m._settings.bind(0), "set0_nv": func(): Prefs.seem = [0, 2, 7, 6]; Prefs.d.up = 6; m._settings(0), "set0_amd": func(): Prefs.seem = [0, 2, 7]; Prefs.d.up = 7; m._settings(0), "set1": func(): Prefs.seem = []; Prefs.d.up = 0; m._settings(1), "set2": m._settings.bind(2), "set3": m._settings.bind(3),
 		"join": func(): m.lobby = true; m._lobby(), "room": people.bind(3), "room8": people.bind(8), "turns": func(): Prefs.d.sky = 6; m._ready_to("solo"), "turns_room": func(): Prefs.d.sky = 6; people(4), "room12": func(): Prefs.d.sky = 5; people(12), "room1": people.bind(1), "guest": func(): people(4); m.net.host = false; m.net.id = 3; m._lobby(), "lost": func(): m.net.stop(); m._lost("صاحب الأوضة قفل اللعبة")}
 	for k in pages:
 		if not want(k): continue

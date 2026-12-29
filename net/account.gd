@@ -13,6 +13,9 @@ static var base := {}
 static var sent := {}            # the last one we sent; it may have arrived without us hearing back
 static var synced := ""
 static var ids: Array = []
+static var week := 0             # the last week whose present was taken, and how many weeks in a row
+static var run := 0
+static var clock := 0.0          # the server's time less our own running time: the clock of the computer does not count
 static var news := ""            # something the player has to be told once
 var busy := false
 var first := true
@@ -26,7 +29,24 @@ static func read() -> void:
 	if c.load(dir + "account.cfg") == OK: title = c.get_value("a", "name", ""); token = c.get_value("a", "token", "")
 static func write() -> void: var c := ConfigFile.new(); c.set_value("a", "name", title); c.set_value("a", "token", token); c.save(dir + "account.cfg")
 static func quiet() -> bool: return Prefs.save_off and dir == "user://"
-static func nums() -> Dictionary: return {"coins": Wallet.coins, "races": Wallet.races, "wins": Wallet.wins}
+static func nums() -> Dictionary:
+	var o := {"coins": Wallet.coins, "races": Wallet.races, "wins": Wallet.wins}
+	if week > 0: o.week = week; o.run = run
+	return o
+# ---- the weekly present, for players with an account. A new week begins on Saturday, Cairo time ----
+const GIFTS := [1500, 2000, 2500, 3000]          # more for every week in a row
+static func this_week() -> int: return 0 if clock <= 0.0 else int(floorf(((clock + Time.get_ticks_msec() / 1000.0 + 7200.0) / 86400.0 + 5.0) / 7.0))
+static func heard(head: PackedStringArray) -> void:   # "Date: Tue, 29 Dec 2026 10:00:00 GMT"
+	for h in head:
+		if not h.to_lower().begins_with("date:"): continue
+		var d := h.substr(5).strip_edges().split(" ", false); var m := "JanFebMarAprMayJunJulAugSepOctNovDec".find(d[2]) / 3 + 1 if d.size() > 4 else 0
+		if m > 0: clock = Time.get_unix_time_from_datetime_string("%s-%02d-%02dT%s" % [d[3], m, int(d[1]), d[4]]) - Time.get_ticks_msec() / 1000.0
+static func gift_ready() -> bool: return title != "" and token != "" and not (me and me.first) and this_week() > week
+static func gift_size() -> int: return GIFTS[clampi((run if this_week() == week + 1 else 0), 0, GIFTS.size() - 1)]
+static func take_gift() -> int:
+	if not gift_ready(): return 0
+	var n := gift_size(); run = run + 1 if this_week() == week + 1 else 1; week = this_week(); Wallet.gift(n); return n
+static func days_left() -> int: return maxi(1, ceili((week + 1) * 7.0 - 5.0 - (clock + Time.get_ticks_msec() / 1000.0 + 7200.0) / 86400.0))
 static func look() -> Dictionary:
 	var l := {}
 	for k in LOOK: l[k] = Prefs.d[k]
@@ -56,7 +76,7 @@ func _ask(how: int, path: String, body := {}) -> Array:   # [answer code or 0, c
 	var h := HTTPRequest.new(); h.timeout = 12.0; h.use_threads = true; h.body_size_limit = 1 << 18; add_child(h); var head := PackedStringArray(["Content-Type: application/json"])
 	if token != "": head.append("Authorization: Bearer " + token)
 	if h.request(Link.server().replace("wss://", "https://").replace("ws://", "http://") + path, head, how, JSON.stringify(body) if how != HTTPClient.METHOD_GET else "") != OK: h.queue_free(); return [0, {}]
-	var r: Array = await h.request_completed; h.queue_free(); var j = whole(JSON.parse_string(r[3].get_string_from_utf8())) if r[0] == OK and r[3].size() > 0 else null
+	var r: Array = await h.request_completed; h.queue_free(); heard(r[2]); var j = whole(JSON.parse_string(r[3].get_string_from_utf8())) if r[0] == OK and r[3].size() > 0 else null
 	return [r[1] if r[0] == OK else 0, j if j is Dictionary else {}]
 static func stretch(name_: String, secret: String) -> String:   # the secret itself never leaves this computer
 	var c := Crypto.new(); var k := secret.to_utf8_buffer(); var u := c.hmac_digest(HashingContext.HASH_SHA256, k, ("october-hunters:" + key(name_)).to_utf8_buffer()); var a := u.decode_u64(0); var b := u.decode_u64(8); var d := u.decode_u64(16); var e := u.decode_u64(24)
@@ -91,7 +111,8 @@ func leave() -> void:
 	title = ""; token = ""; write(); Wallet.read_file(); wear(Wallet.look); Prefs.save(); say = ""; changed.emit(); swapped.emit()
 # the server holds something newer than what we agreed on
 func _meet(s: Dictionary, r: int) -> void:
-	ids = s.ids if s.get("ids") is Array else []; var theirs := {"coins": num(s, "coins"), "races": num(s, "races"), "wins": num(s, "wins")}; var l = s.get("look"); var own: Array = s.owned if s.get("owned") is Array else []
+	ids = s.ids if s.get("ids") is Array else []; var theirs := {"coins": num(s, "coins"), "races": num(s, "races"), "wins": num(s, "wins")}; var tw := num(s, "week"); var tr := num(s, "run"); if tw > 0: theirs.week = tw; theirs.run = tr
+	var l = s.get("look"); var own: Array = s.owned if s.get("owned") is Array else []
 	if not sent.is_empty() and ids.has(sent.id): base = sent; Wallet.settled(sent.get("bought"))
 	if base.is_empty() or text() == synced: Wallet.coins = theirs.coins; Wallet.races = theirs.races; Wallet.wins = theirs.wins; Wallet.own(own, true); Wallet.bought = []; wear(l); synced = text()
 	else:   # both sides moved on: add what happened here to what happened there
@@ -112,6 +133,8 @@ func _meet(s: Dictionary, r: int) -> void:
 		Wallet.races = maxi(0, theirs.races + Wallet.races - num(base, "races")); Wallet.wins = maxi(0, theirs.wins + Wallet.wins - num(base, "wins")); synced = ""
 		if l is Dictionary and l.get("trims") is Dictionary: var t: Dictionary = l.trims.duplicate(true); t.merge(Prefs.d.trims, true); Prefs.d.trims = t
 		wear({})
+		if tw > 0 and tw == week and num(base, "week") < tw: Wallet.coins = maxi(0, Wallet.coins - GIFTS[clampi(run - 1, 0, GIFTS.size() - 1)])   # both computers took the same present
+	if tw >= week: week = tw; run = tr
 	base = theirs; sent = {}; rev = r; Wallet.save(); Prefs.save(); swapped.emit()
 func sync() -> void:
 	if token == "" or quiet(): return
@@ -127,7 +150,7 @@ func sync() -> void:
 		if r[0] != 200 or text() == synced: break
 		var now := text(); var s := state(); sent = nums(); sent.id = "%08x" % (randi() ^ Time.get_ticks_usec() & 0xFFFFFFFF); sent.bought = Wallet.bought.map(func(q): return q.id); s.ids = (ids + [sent.id]).slice(-8); var mine := sent; Wallet.save()
 		r = await _ask(HTTPClient.METHOD_PUT, "/save", {"save": s, "rev": rev})
-		if r[0] == 200: rev = r[1].rev; ids = s.ids; Wallet.settled(mine.bought); base = {"coins": mine.coins, "races": mine.races, "wins": mine.wins}; sent = {}; synced = now; Wallet.save()
+		if r[0] == 200: rev = r[1].rev; ids = s.ids; Wallet.settled(mine.bought); base = {"coins": mine.coins, "races": mine.races, "wins": mine.wins, "week": num(mine, "week")}; sent = {}; synced = now; Wallet.save()
 		elif r[0] == 409: _meet(r[1].save, r[1].rev); r[0] = 200
 	busy = false
 	if r[0] == 401: token = ""; write(); _tell("اكتب الرقم السري تاني عشان نكمل حفظ"); return

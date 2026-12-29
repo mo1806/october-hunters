@@ -143,20 +143,5 @@ func _process(d: float) -> void:
 	pour.visible = true; var p := c.global_position; var v := (p - was) / maxf(d, 0.001) if was != Vector3.INF and was.distance_to(p) < 6.0 else Vector3.ZERO; was = p; drift = drift.lerp(v, 1.0 - exp(-d * 6.0))
 	var fall := Vector3(0.8, -9.5, 0.3) - drift * 0.55; fell = fmod(fell + fall.length() * d, 1000.0); var up := -fall.normalized(); var x := up.cross(Vector3(0.0, 0.0, 1.0) if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
 	pour.global_transform = Transform3D(Basis(x, up, x.cross(up)), p); veil.set_shader_parameter("fell", fell); veil.set_shader_parameter("fast", clampf(drift.length() / 50.0, 0, 1))
-# the lamps of a car that are only seen, not cast: two white in front, two red behind, a patch of light on the road. One piece per car.
-static var beams := {}
-static func beam(z: Vector3) -> MeshInstance3D:
-	if not beams.has(z):
-		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var hy := minf(z.y * 0.46, 1.05)
-		var put := func(a: Vector3, u: Vector3, v: Vector3, col: Color) -> void:
-			for q: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1)]: st.set_color(col); st.set_uv(q * 0.5 + Vector2(0.5, 0.5)); st.add_vertex(a + u * q.x + v * q.y)
-		for s in [-1.0, 1.0]:
-			put.call(Vector3(s * z.x * 0.36, hy, -z.z * 0.5 - 0.06), Vector3(-0.42, 0, 0), Vector3(0, 0.42, 0), Color(1.0, 0.93, 0.80, 1.0)); put.call(Vector3(s * z.x * 0.37, minf(z.y * 0.52, 1.05), z.z * 0.5 + 0.05), Vector3(0.24, 0, 0), Vector3(0, 0.17, 0), Color(1.0, 0.03, 0.015, 0.55))
-		put.call(Vector3(0, 0.07, -z.z * 0.5 - 8.0), Vector3(2.7, 0, 0), Vector3(0, 0, -8.5), Color(1.0, 0.90, 0.74, 0.085)); beams[z] = st.commit()
-	var m := MeshInstance3D.new(); m.mesh = beams[z]; m.material_override = _beam_mat(); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; m.visibility_range_end = 700.0; return m
-static var bm: ShaderMaterial
-static func _beam_mat() -> ShaderMaterial:
-	if not bm: bm = Build.shader("res://shaders/beam.gdshader", {})
-	return bm
 static func headlights(z: Vector3, own: bool) -> SpotLight3D:   # real light, for the racers only
 	var l := SpotLight3D.new(); l.light_cull_mask = OUT; l.light_color = Color(1.0, 0.94, 0.84); l.light_energy = 130.0 if own else 50.0; l.spot_range = 62.0 if own else 34.0; l.spot_angle = 30.0; l.spot_attenuation = 1.0; l.spot_angle_attenuation = 0.9; l.position = Vector3(0, 1.5, -z.z * 0.5 + 0.2); l.rotation.x = -0.10; l.distance_fade_enabled = not own; l.distance_fade_begin = 60.0; l.distance_fade_length = 25.0; l.shadow_enabled = own and Prefs.d.quality == 2; return l

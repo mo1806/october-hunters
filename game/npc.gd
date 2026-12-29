@@ -1,7 +1,7 @@
 class_name Npc extends RigidBody3D
 # One ordinary car in the traffic. "On rails" it follows its lane; a real blow knocks it loose and physics takes over.
 static var looks := {}          # shared coloured materials: kind + paint -> {surface material: coloured copy}
-static var glow_mat: StandardMaterial3D
+const LAMPS := preload("res://visual/lamps.gd")
 var kind := ""
 var info: Dictionary
 var size := Vector3(1.8, 1.4, 4.4)
@@ -16,21 +16,6 @@ static var tough := false       # race rule: nothing gets dented
 var blink := 0                  # -1 right, 1 left: the way it is about to go
 var blink_t := 0.0              # until it starts to move over
 var amber: Array[MeshInstance3D] = []
-static var amber_mat: StandardMaterial3D
-static var amber_mesh := {}
-static func side_lamps(z: Vector3) -> Array[MeshInstance3D]:   # [right, left], front and back corner
-	if not amber_mat: amber_mat = glow_mat.duplicate(); var g: GradientTexture2D = glow_mat.albedo_texture.duplicate(true); g.gradient = Gradient.new(); g.gradient.set_color(0, Color(1, 0.62, 0.12)); g.gradient.set_color(1, Color(0, 0, 0)); g.gradient.add_point(0.3, Color(0.8, 0.28, 0.01)); amber_mat.albedo_texture = g; amber_mat.albedo_color = Color(2.6, 2.6, 2.6); amber_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var out: Array[MeshInstance3D] = []
-	for x in [1.0, -1.0]:
-		var k := [z, x]
-		if not amber_mesh.has(k):
-			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			for f in [1.0, -1.0]:
-				var c := Vector3(x * z.x * 0.44, minf(z.y * 0.50, 0.95), f * (z.z * 0.5 + 0.04))
-				for q: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1)]: st.set_uv(q * 0.5 + Vector2(0.5, 0.5)); st.set_normal(Vector3.BACK * f); st.add_vertex(c + Vector3(q.x * 0.24, q.y * 0.17, 0))
-			amber_mesh[k] = st.commit()
-		var m := MeshInstance3D.new(); m.mesh = amber_mesh[k]; m.material_override = amber_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; m.visibility_range_end = 260.0; m.visible = false; out.append(m)
-	return out
 func signal_to(way: int, wait := 2.0) -> void: blink = way; blink_t = wait
 var move_t := 1.0               # 0..1 progress of a lane change
 var v := 0.0
@@ -100,25 +85,14 @@ func setup(kind_: String, paint: Color, i: int) -> void:
 		if m is MeshInstance3D and m.name == "Body":
 			for k in m.mesh.get_surface_count():
 				if m.get_surface_override_material(k) is ShaderMaterial: know(m.get_surface_override_material(k))
-	red = tail_lamps(size); add_child(red); red.visible = false; amber = side_lamps(size)
+	red = LAMPS.brake(kind, size); add_child(red); red.visible = false; amber = LAMPS.sides(kind, size)
 	for m in amber: add_child(m)
 	body_entered.connect(func(o):
 		if loose and o is Npc and not o.loose and linear_velocity.length() > 3.0: o.knock(linear_velocity.normalized() * minf(6.0, linear_velocity.distance_to(o.linear_velocity) * 0.5) * minf(1.5, mass / o.mass), (global_position + o.global_position) * 0.5))
-	if Weather.night > 0: glow = Weather.beam(size); add_child(glow)
+	if Weather.night > 0: glow = LAMPS.beam(kind, size); add_child(glow)
 	rest()
 
 var glow: MeshInstance3D
-static var lamp_mesh := {}
-static func tail_lamps(z: Vector3) -> MeshInstance3D:
-	if not glow_mat:
-		glow_mat = StandardMaterial3D.new(); glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; glow_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; glow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		var g := GradientTexture2D.new(); g.fill = GradientTexture2D.FILL_RADIAL; g.fill_from = Vector2(0.5, 0.5); g.fill_to = Vector2(0.5, 0.0); g.gradient = Gradient.new(); g.gradient.set_color(0, Color(1, 0.22, 0.12)); g.gradient.set_color(1, Color(0, 0, 0)); g.gradient.add_point(0.25, Color(0.7, 0.03, 0.015)); glow_mat.albedo_texture = g; glow_mat.albedo_color = Color(2, 2, 2)
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for x in ([] if lamp_mesh.has(z) else [-1.0, 1.0]):
-		var c := Vector3(x * z.x * 0.30, minf(z.y * 0.52, 1.0), z.z * 0.5 + 0.03); var h := 0.15
-		for q: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1)]: st.set_uv(q * 0.5 + Vector2(0.5, 0.5)); st.set_normal(Vector3.BACK); st.add_vertex(c + Vector3(q.x * h * 1.3, q.y * h, 0))
-	if not lamp_mesh.has(z): lamp_mesh[z] = st.commit()
-	var m := MeshInstance3D.new(); m.mesh = lamp_mesh[z]; m.material_override = glow_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; m.visibility_range_end = 350.0; return m
 
 func rest() -> void:   # waiting to be used again
 	live = false; loose = false; visible = false; freeze = true; process_mode = PROCESS_MODE_DISABLED; position = Vector3(0, -40 - index * 4, 0)
