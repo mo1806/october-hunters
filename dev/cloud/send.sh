@@ -22,7 +22,7 @@ have=$($H release view files -R $repo --json assets -q '.assets[].name'); : > $T
 pack() {   # name, folder the paths start from; paths come on stdin
 	local n=$1 from=$2 f=$T/$1.lst; sort > $f; [[ -s $f ]] || return 0
 	local h=$( (cd $from; tr '\n' '\0' < $f | xargs -0 shasum -a 256) | shasum -a 256 | cut -c1-12 ) p; p=$n-$h.tar.gz; echo $p >> $T/list
-	if ! grep -qx $p <<< $have; then (cd $from; tar --no-xattrs -cf - -T $f | gzip -1 > $T/$p); echo "sending $p $(du -h $T/$p | cut -f1)"; $H release upload files $T/$p -R $repo --clobber; rm $T/$p; else echo "already there: $p"; fi
+	if ! grep -qx $p <<< $have; then (cd $from; tar --no-xattrs -cf - -T $f | gzip -1 > $T/$p); echo "sending $p $(du -h $T/$p | cut -f1)"; local k; for k in 1 2 3 4; do $H release upload files $T/$p -R $repo --clobber && break; echo "the line broke, try $((k + 1))"; sleep 5; done; rm $T/$p; else echo "already there: $p"; fi
 }
 own() { git ls-files -o -i --exclude-standard assets | grep -vE '^assets/(cars/src/|models/|cars/CarConcept)|_disp|\.DS_Store|"' }
 OLD=cars-cc7f717ded14.tar.gz   # the big pack of 2026-12-28 stays as it is; every car made or changed after it goes into the smaller second pack, which is unpacked over it
@@ -36,6 +36,7 @@ K=$T/kit; mkdir -p $K/win/plain; cp -c ~/Games/tools/src/eng/bin/godot.windows.t
 cp ~/Games/tools/dl/templates/templates/windows_release_x86_64.exe $K/win/plain/OctoberHunters.exe; cp ~/Games/tools/dl/streamline/* $K/win/; cp ~/Games/tools/dl/templates/templates/android_release.apk $K/
 KIT=engines-78aa0f49e8bd.tar.gz   # the DLSS files and the ready-made engines, sent once; our own engine changes more often and is unpacked over it
 if $H release view files -R $repo --json assets -q '.assets[].name' | grep -qx $KIT; then echo $KIT >> $T/list; echo engine.exe | pack engine $K; else (cd $K; find . -type f) | pack engines $K; fi
+have=$($H release view files -R $repo --json assets -q '.assets[] | select(.state == "uploaded") | .name'); while read -r p; do grep -qx "$p" <<< $have || { echo "$p did not arrive: nothing is built, run this again"; exit 1; }; done < $T/list   # on 2026-12-30 a build started without a pack
 if ! cmp -s $T/list $L; then cp $T/list $L; git add $L; git -c user.name="October Hunters" -c user.email="dev@localhost" commit -qm "Packs for the cloud builds" -- $L; fi
 rm -rf $T; git -c http.postBuffer=209715200 -c credential.helper= -c credential.helper="!$H auth git-credential" push -q https://github.com/$repo.git HEAD:main; echo "code sent"
 [[ $2 != build && $2 != update ]] || { $H workflow run build.yml -R $repo --ref main -f kind=${2/build/full}; echo "$2 started"; }
