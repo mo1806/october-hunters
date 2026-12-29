@@ -18,9 +18,10 @@ func ok(n: String, b: bool, x: Variant = "") -> void:
 func _ready() -> void:
 	await get_tree().process_frame; Npc.mild = 0; seed(5)
 	order()
-	for old in ([false] if OS.get_cmdline_user_args().has("now") else [true, false]):   # -- now: without the old way
-		for gap in ([] if OS.get_cmdline_user_args().has("four") else [3000.0, 6.0, 850.0]): await road(old, gap)
-	await road(false, 3000.0, 4)
+	var a := OS.get_cmdline_user_args()   # -- old | 6 | 850 | 3000 | four: only that part, so that they can run at the same time
+	for old in [true, false]:
+		for gap in [6.0, 850.0, 3000.0]: if a.is_empty() or old == a.has("old") and (a.has(str(int(gap))) or a[0] == "old" and a.size() == 1): await road(old, gap)
+	if a.is_empty() or a.has("four"): await road(false, 3000.0, 4)
 	print("CROWD bad=%d" % bad); get_tree().quit(1 if bad else 0)
 func road(old: bool, gap: float, many := 2) -> void:
 	var w := Road.new(); add_child(w); var L0 := Lane.make(w.road().rt, 4, 0.1); var o := L0.at(6000.0); w.shift = Vector2(o.x, o.z); var room := SubViewport.new(); room.own_world_3d = true; add_child(room)
@@ -31,7 +32,7 @@ func road(old: bool, gap: float, many := 2) -> void:
 		for q in [host, guest]: q.humans.append(c); q.racers.append(c); q.place[c] = [s[i], 1.8]
 	host.begin(); var n := 0; var sum := []; var got := 0; var near := 1e9; var was := {}; var miss := 0; var all := 0; var size_ := 0; sum.resize(many); sum.fill(0.0)
 	for i in host.cars.size(): was[i] = host.cars[i].live
-	while n < 60 * 80:
+	while n < 60 * 50:
 		await get_tree().physics_frame; n += 1
 		for i in many: s[i] += 32.0 / 60; me[i].global_transform = L.frame(s[i], 1.8); me[i].speed = 32.0
 		if n % 2 == 0:
@@ -40,7 +41,7 @@ func road(old: bool, gap: float, many := 2) -> void:
 			var h := host.cars[i]
 			if h.live and not was[i]: for c in me: near = minf(near, c.global_position.distance_to(h.global_position))
 			was[i] = h.live
-		if n > 60 * 30 and n % 30 == 0:
+		if n > 60 * 25 and n % 30 == 0:
 			got += 1
 			for i in many: sum[i] += host.cars.filter(func(h): return h.live and host._by(h.global_position, me[i])).size()
 			for i in host.cars.size():

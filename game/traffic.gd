@@ -242,7 +242,7 @@ func hit(car: Car, n: Npc, dv: Vector3, at: Vector3) -> void:   # `dv` = what th
 	n.knock((-dv * car.mass / n.info.mass).limit_length(22.0), at); knocked.emit(n)
 
 # ---------- network: the host sends, the others follow ----------
-func parts(eye: Car = null) -> int: return maxi(2, ceili(cars.size() / 43.0)) if eye == null else maxi(2, ceili((round_.get(eye, cars.size()) * 1.3 * 29.0 + cars.size() * 2.0) / 1350.0))   # 29 bytes for a car that is there, 2 for one that is not
+func parts(eye: Car = null) -> int: return maxi(2, ceili(cars.size() / 43.0)) if eye == null else maxi(2, ceili((round_.get(eye, cars.size()) * 1.3 * 27.0 + cars.size() * 2.0) / 1255.0))   # 2 bytes for every car, 27 more for one that is there
 func pack(part: int, eye: Car = null) -> PackedByteArray:   # a share of the cars each time, so that a message stays about 1 KB. `eye`: only what is around this player, the rest counts as not there
 	var of := parts(eye)
 	var b := StreamPeerBuffer.new()
