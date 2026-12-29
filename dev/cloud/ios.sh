@@ -1,8 +1,8 @@
 #!/bin/bash
 # On a Mac build machine: the light phone copy as an iPhone app WITHOUT a signature. Whoever installs it signs it with their own Apple ID (Sideloadly, AltStore).
 set -euo pipefail; W=$RUNNER_TEMP; V=$(cat VERSION); B=https://github.com/godotengine/godot/releases/download/4.8-stable
-curl -fsSL --retry 4 -o $W/g.zip $B/Godot_v4.8-stable_macos.universal.zip & curl -fsSL --retry 4 -o $W/t.tpz $B/Godot_v4.8-stable_export_templates.tpz & wait
-curl -fsSL -o $W/sums $B/SHA512-SUMS.txt; for p in "g.zip macos.universal.zip" "t.tpz export_templates.tpz"; do set -- $p; test "$(shasum -a 512 $W/$1 | cut -d' ' -f1)" = "$(grep "Godot_v4.8-stable_$2" $W/sums | cut -d' ' -f1)"; done
+curl -fsSL --retry 4 -o $W/g.zip $B/Godot_v4.8-stable_macos.arm64.zip & curl -fsSL --retry 4 -o $W/t.tpz $B/Godot_v4.8-stable_export_templates.tpz & wait
+curl -fsSL -o $W/sums $B/SHA512-SUMS.txt; for p in "g.zip macos.arm64.zip" "t.tpz export_templates.tpz"; do set -- $p; test "$(shasum -a 512 $W/$1 | cut -d' ' -f1)" = "$(grep "Godot_v4.8-stable_$2" $W/sums | cut -d' ' -f1)"; done
 unzip -q $W/g.zip -d $W/godot; G=$W/godot/Godot.app/Contents/MacOS/Godot; T="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"; mkdir -p "$T"; unzip -q -j $W/t.tpz templates/ios.zip templates/version.txt -d "$T"; rm $W/t.tpz $W/g.zip
 while read -r p; do case $p in engine*) continue;; esac; gh release download files -R $GITHUB_REPOSITORY -p "$p" -D $W --clobber; tar -xzf $W/$p; rm $W/$p; done < dev/cloud/packs.txt
 rm -f assets/cars/nexia.* assets/cars/elantrahd.*; rm -rf assets/cars/CarConcept* world/stretch.tscn tools
