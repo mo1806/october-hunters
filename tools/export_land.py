@@ -1,4 +1,5 @@
 """The whole corridor, step 2 of 2: landmarks, houses, fields, canals, plants. Needs tools/export_full.py first. Writes data/w/p*.json, and data/names.json.
+The houses and fields made here are only filler: data/w has been changed since (city work of 2026-12-28, real land in tools/sat/2_land.py), so running this again loses that.
   python tools/export_land.py [folder for check pictures]"""
 import warnings; warnings.filterwarnings('ignore')
 import sys, os, math, json, collections, multiprocessing as mp; sys.path.insert(0, os.path.dirname(__file__))

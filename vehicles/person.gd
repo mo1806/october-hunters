@@ -16,6 +16,9 @@ var t_throw := 9.0
 var aim := Vector3(0, 0, 1)     # throw direction, own space
 var out := 0.0                  # 0 inside, 1 leaning out of the window
 var look := 0.0
+var window := false             # sits on the edge of the window, half the body outside
+var lift := 0.0                 # extra height out there, to see over the roof of this car
+var ledge := 0.0                # how far of the way there
 var cheer := 0.0
 var want_look := 0.0
 var clock := 0.0
@@ -156,13 +159,14 @@ func pose(d: float) -> void:
 	if stands: _stand(); return
 	_st = lerpf(_st, steer, 1 - exp(-d * 9)); _sw = _sw.lerp(sway, 1 - exp(-d * 5)); look = lerpf(look, want_look, 1 - exp(-d * 6))
 	var sd := -1.0 if rides else 1.0                                   # which side the window is
-	var act := t_throw < 0.95; var reach := 1.0 if act else (0.45 if holding != "" and rides else 0.0); out = move_toward(out, reach, d * (9.0 if act else 2.2))
+	var act := t_throw < 0.95; var reach := 1.0 if act or window else (0.45 if holding != "" and rides else 0.0); out = move_toward(out, reach, d * (9.0 if act else 2.2))
+	ledge = move_toward(ledge, float(window and rides), d * 2.4); var g_ := smoothstep(0.0, 1.0, ledge)
 	var o := smoothstep(0.0, 1.0, out); var lean_k := 0.62 if rides else 0.34; var back := aim.z < -0.2 and act; var br := sin(clock * 1.7) * 0.006
 	# hips
-	var hip := Vector3(sd * (0.13 if rides else 0.04) * o, (0.07 if rides else 0.0) * o, 0.02 * o); var r0: int = ix[""]
+	var hip := Vector3(sd * ((0.13 if rides else 0.04) * o + 0.17 * g_), (0.07 if rides else 0.0) * o + (0.17 + lift) * g_, 0.02 * o); var r0: int = ix[""]
 	var g0: Transform3D = L[r0]; g0.origin = hip; G[r0] = g0; _put("Pelvis"); _spin("Pelvis", Vector3.RIGHT, -0.25)
 	# trunk: reclined, swings with the car, leans out and turns towards the throw
-	var turn := clampf(atan2(aim.x, aim.z), -2.6, 2.6) * 0.42 if act else 0.0
+	var turn := clampf(atan2(aim.x, aim.z), -2.6, 2.6) * 0.42 if act else clampf(look, -1.9, 1.9) * 0.45 * g_
 	if back: turn = sd * 1.05
 	var wind := 0.0
 	if act: wind = -smoothstep(0.0, 0.11, t_throw) + 2.0 * smoothstep(0.11, 0.24, t_throw) - smoothstep(0.4, 0.95, t_throw)   # -1 wound up, +1 thrown

@@ -49,7 +49,8 @@ func _ready() -> void:
 				if not n.live or n.loose: continue
 				var y := n.path.rise(n.path.find(n.global_position, n.s).x); var e := absf(n.global_position.y - n.path.y - y); h.seen += 1; h.off += int(e > 0.25); h.worst = maxf(h.worst, e); h.highest = maxf(h.highest, y))
 		get_tree().create_timer(34.0).timeout.connect(func(): print(me, " HEIGHTS ", h))
-	if a.has("--ride"): ride(m, r)
+	if a.has("--ride") and not a.has("--pax"): ride(m, r)
+	if a.has("--pax"): pax(me, m, r)
 	if a.has("--mend"):   # the host's car, broken, goes through a petrol station: the other computer must see it whole again
 		print(me, " MEND stations open ", r.pit.open.size() if r.pit else -1)
 		if me == "HOST": get_tree().create_timer(9.0).timeout.connect(func(): var c: Car = r.racers[0].car; c.health = 0.3; c.put(r.lane.frame(6845.0, -27.2), 14.0))
@@ -75,6 +76,21 @@ func ride(m: Node, r: Race) -> void:   # a passenger who throws whatever the dri
 		await get_tree().create_timer(1.0).timeout
 		if is_instance_valid(r) and r.mate_seat and r.mate_seat.item != "": print("RIDER throws ", r.mate_seat.item, " left ", r.mate_seat.left); m.net.ask_throw(r.racers.find(r.mate_seat), 1.0, Vector3(0.3, 0.1, -1).normalized())
 
+func pax(me: String, m: Node, r: Race) -> void:   # JOIN sits beside HOST: looks round, leans out, changes the tool, throws. What does each side see
+	var q: Racer = r.racers.filter(func(x): return x.human)[0]; var tell := func(w: String): print("PAX %s %s: lean %s window %s ledge %.2f gaze %.2f look %.2f bag %s shots %d" % [me, w, q.lean, q.car.mate.window, q.car.mate.ledge, q.gaze.x, q.car.mate.look, q.pack_bag(), r.items.shots.size()])
+	if me == "HOST": q.load_bag(["egg", 4, "melon", 1, "egg", 4])
+	while r.clock < 4.0: await get_tree().process_frame
+	tell.call("before")
+	if me == "JOIN": var c: Chase = r.cams[q]; c.window = true; c.turn(Vector2(1.2, 0)); r.huds[q]._other_tool(1)
+	while r.clock < 6.0: await get_tree().process_frame
+	tell.call("out, next tool")
+	if me == "JOIN": m.net.ask_throw(r.racers.find(q), 1.0, r.huds[q].throw_way(r.cams[q]))
+	while r.clock < 6.6: await get_tree().process_frame
+	tell.call("thrown")
+	while r.clock < 8.0: await get_tree().process_frame
+	if me == "JOIN": r.cams[q].window = false
+	while r.clock < 10.0: await get_tree().process_frame
+	tell.call("in again")
 func watch_hits(me: String, r: Race) -> void:
 	var was := false; var goo := false
 	while is_instance_valid(r):

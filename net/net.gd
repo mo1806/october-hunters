@@ -7,7 +7,7 @@ signal lost(why: String)
 static var PORT := (int(OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--port") + 1]) if OS.get_cmdline_user_args().has("--port") else 27026) if testing() else 26026    # checks use their own ports, so they can never walk into a real room on this computer
 static var SHOUT := PORT + 1
 static func testing() -> bool: return OS.get_cmdline_user_args().has("--dev") or "res://dev/" in " ".join(OS.get_cmdline_args())
-const VERSION := 8
+const VERSION := 10            # 9 is taken by the branch physics
 var on := false
 var host := false
 var id := 1
@@ -206,7 +206,7 @@ func send(r: Race, n: int) -> void:
 	var a := []
 	for i in r.racers.size():
 		var q := r.racers[i]
-		if q.local: a.append([i, q.car.pack(), q.score, q.item, q.left])
+		if q.local: a.append([i, q.car.pack(), q.score, q.pack_bag()])
 	if a.size(): cars.rpc(a)
 	if host:
 		var of := r.traffic.parts()
@@ -220,7 +220,7 @@ func _owns(r: Racer) -> bool: var p := multiplayer.get_remote_sender_id(); retur
 	if lag > 0: await get_tree().create_timer(lag).timeout
 	for q in a:
 		var r := _who(q[0])
-		if r and not r.local and (r.peer == from if r.human else from == 1): r.car.unpack(q[1], late(from)); r.score = q[2]; r.item = q[3] if Items.ALL.has(q[3]) else ""; r.left = q[4]
+		if r and not r.local and (r.peer == from if r.human else from == 1): r.car.unpack(q[1], late(from)); r.score = q[2]; r.load_bag(q[3])
 @rpc("authority", "unreliable_ordered", "call_remote", 2) func crowd(b: PackedByteArray) -> void:
 	if randf() < loss: return
 	if lag > 0: await get_tree().create_timer(lag).timeout
@@ -232,16 +232,27 @@ func throw(i: int, k: String, from: Vector3, v: Vector3) -> void: thrown.rpc(i, 
 @rpc("any_peer", "reliable") func thrown(i: int, k: String, from: Vector3, v: Vector3) -> void:
 	var r := _who(i)
 	if _owns(r) and Items.ALL.has(k): race.items.launch(r, k, from, v)
-func item(i: int, k: String, n: int) -> void: got.rpc(i, k, n)
-@rpc("any_peer", "reliable") func got(i: int, k: String, n: int) -> void:
+func item(i: int, a: Array) -> void: got.rpc(i, a)
+@rpc("any_peer", "reliable") func got(i: int, a: Array) -> void:
 	var r := _who(i)
-	if _owns(r): r.item = k; r.left = n
+	if _owns(r): r.load_bag(a)
 func ask_throw(i: int, dir: float, aim: Vector3) -> void:   # a passenger throws from somebody else's car
 	var r := _who(i)
 	if r and r.item != "" and r.wait <= 0: r.wait = 0.4; asked.rpc_id(r.peer, i, dir, aim)
 @rpc("any_peer", "reliable") func asked(i: int, dir: float, aim: Vector3) -> void:
 	var r := _who(i); var p := multiplayer.get_remote_sender_id()
 	if r and r.local and people.get(p, {"ride": 0}).ride == r.peer: race.items.throw(r, dir, aim.limit_length(1.0)); race.net_item(r)
+func _beside(r: Racer, p: int) -> bool: return r != null and r.human and people.has(p) and people[p].ride == r.peer
+func ask_next(i: int, way: int) -> void:   # a passenger wants another tool in the hand
+	var r := _who(i)
+	if r: asked_next.rpc_id(r.peer, i, way)
+@rpc("any_peer", "reliable") func asked_next(i: int, way: int) -> void:
+	var r := _who(i)
+	if r and r.local and _beside(r, multiplayer.get_remote_sender_id()): race.next_tool(r, way)
+func pose(i: int, out: bool, look: Vector2) -> void: posed.rpc(i, out, look)   # what a passenger does, ten times a second
+@rpc("any_peer", "unreliable_ordered", "call_remote", 3) func posed(i: int, out: bool, look: Vector2) -> void:
+	var r := _who(i)
+	if _beside(r, multiplayer.get_remote_sender_id()) and look.is_finite(): r.lean = out; r.gaze = look; r.gaze_t = 1.0
 func swap_ask(i: int) -> bool:   # the driver asks the first passenger, a passenger asks the driver
 	var r := _who(i); var to := 0
 	if r.peer != id: to = r.peer
