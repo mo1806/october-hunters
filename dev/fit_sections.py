@@ -21,7 +21,7 @@ def top(p,z):
 # Distances from rearmost point to the mounting pad. Keep pads ahead of the backlight seam.
 roofs=dict(jact5=.55,xlv=.55,astra=.67,carens=.66,duster=.55,fortuner=.395,gclass=.545,golf4=.535,lc200=.40,
            p3008=.62,punto=.565,sportage=.55,swift=.545,trackhawk=.58,tucson=.54,vaz2104=.745,x5m=.545)
-oem=dict(evo9=.155,lancermid=.267,p930=.11)
+oem=dict(jacs3=.44,evo9=.155,lancermid=.267,p930=.11)
 def smooth(p):
     p=np.array(p)
     return np.round((np.vstack([p[:1],p[:-1]])+p*2+np.vstack([p[1:],p[-1:]]))/4,3).tolist()

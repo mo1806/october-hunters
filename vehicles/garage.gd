@@ -53,6 +53,7 @@ const SPECS := {
 	"f80": {"title": "بي إم دبليو M3 F80", "mass": 1595.0, "torque": 550.0, "redline": 7600.0, "gears": [4.71, 3.14, 2.10, 1.67, 1.29, 1.0, 0.84, 0.67], "final": 3.0, "drive": "rwd", "lsd": 0.09, "down": 0.2, "bar": 1.1, "mu": 1.29, "brake": 12.2, "front": 0.51, "cg": 0.47, "cda": 0.58, "hz": 1.8, "sound": "six", "price": 5},
 	"elantra": {"title": "هيونداي النترا MD 2016", "mass": 1225.0, "torque": 200.0, "redline": 6800.0, "gears": [3.77, 2.05, 1.37, 1.04, 0.84, 0.69], "final": 4.2, "drive": "fwd", "mu": 1.13, "brake": 10.7, "front": 0.61, "cg": 0.49, "cda": 0.60, "hz": 1.7, "sound": "four", "price": 2},
 	"jact5": {"roof": 1.05, "title": "جاك T5", "mass": 1325.0, "torque": 225.0, "redline": 6000.0, "gears": [3.92, 2.30, 1.52, 1.13, 0.86, 0.69], "final": 4.4, "drive": "fwd", "mu": 1.10, "brake": 10.5, "front": 0.59, "cg": 0.56, "cda": 0.78, "hz": 1.6, "sound": "four", "price": 2},
+	"jacs3": {"roof": 1.02, "title": "جاك S3", "mass": 1270.0, "torque": 200.0, "redline": 6300.0, "gears": [3.80, 2.18, 1.44, 1.06, 0.83, 0.68], "final": 4.4, "drive": "fwd", "mu": 1.10, "brake": 10.5, "front": 0.60, "cg": 0.55, "cda": 0.76, "hz": 1.6, "sound": "four", "price": 2},
 	"xlv": {"roof": 1.12, "title": "تيفولي XLV 2018", "mass": 1405.0, "torque": 212.0, "redline": 6300.0, "gears": [4.04, 2.37, 1.56, 1.16, 0.85, 0.67], "final": 4.2, "drive": "fwd", "mu": 1.10, "brake": 10.5, "front": 0.59, "cg": 0.56, "cda": 0.80, "hz": 1.6, "sound": "four", "price": 2},
 }
 # work vehicles: driven only in their own kind of race, never bought. closed = nobody is seen through the glass, no cabin
@@ -120,6 +121,7 @@ const TRAFFIC := {
 	"hilux": {"roof": 1.0, "driver": true, "mass": 1900.0, "w": 3, "v": 22.0, "paints": [Color(0.75, 0.75, 0.74), Color(0.04, 0.04, 0.045), Color(0.38, 0.39, 0.40)]},
 	"aveo": {"driver": true, "mass": 1100.0, "w": 5, "v": 21.0, "paints": [Color(0.75, 0.75, 0.74), Color(0.45, 0.46, 0.48), Color(0.03, 0.03, 0.035), Color(0.33, 0.015, 0.02)]},
 	"sentra": {"driver": true, "mass": 1290.0, "w": 5, "v": 24.0, "paints": [Color(0.45, 0.46, 0.48), Color(0.75, 0.75, 0.74), Color(0.16, 0.165, 0.175), Color(0.03, 0.03, 0.035)]},
+	"jacs3": {"roof": 1.02, "driver": true, "mass": 1300.0, "w": 2, "v": 24.0, "paints": [Color(0.75, 0.75, 0.74), Color(0.36, 0.13, 0.03), Color(0.45, 0.46, 0.48)]},
 	"duster": {"roof": 1.05, "driver": true, "mass": 1330.0, "w": 4, "v": 23.0, "paints": [Color(0.75, 0.75, 0.74), Color(0.42, 0.14, 0.03), Color(0.16, 0.165, 0.175)]},
 	"tucson": {"roof": 1.03, "driver": true, "mass": 1580.0, "w": 3, "v": 25.0, "paints": [Color(0.75, 0.75, 0.74), Color(0.03, 0.03, 0.035), Color(0.03, 0.08, 0.24), Color(0.45, 0.46, 0.48)]},
 	"sportage": {"roof": 1.13, "driver": true, "mass": 1540.0, "w": 3, "v": 25.0, "paints": [Color(0.75, 0.75, 0.74), Color(0.16, 0.165, 0.175), Color(0.03, 0.03, 0.035)]},
