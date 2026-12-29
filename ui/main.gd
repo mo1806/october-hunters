@@ -671,7 +671,7 @@ func _launch(cfg: Dictionary, list: Array) -> void:
 	if not world.at_start(cfg.get("stage", 0), on): await _travel(cfg.get("stage", 0), on)
 	if not is_same(last.get("cfg"), cfg): return   # something else was started or stopped meanwhile
 	if cfg.mode == "solo" and not cfg.get("fare", false) and not cfg.get("chase", false):
-		cfg.cinema = Prefs.d.cinema and Prefs.d.quality == 2 and not Prefs.phone_like()
+		cfg.cinema = Prefs.d.cinema and Prefs.d.quality > 0 and RenderingServer.get_current_rendering_method() == "forward_plus" and not Prefs.phone_like()
 		list[0].tuning = club.parts(cfg.get("career", false), list[0].car)
 		if cfg.get("career", false): list[0].condition = club.profile.cars[list[0].car]
 	Weather.apply(world, Weather.first(cfg.get("seed", 1)) if cfg.get("sky", 0) == Weather.TURNS else cfg.get("sky", 0)); race = Race.new(); race.process_mode = PROCESS_MODE_PAUSABLE; add_child(race); cfg.fps = Prefs.d.fps or cfg.auto; race.setup(world, cfg, list, net if cfg.mode == "net" else null); race.over.connect(_results); music.volume_db = -16
