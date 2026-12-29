@@ -30,8 +30,58 @@ def heat(p,x,y,r,c,front=1):
 def face(p,x,y,r,c,feet=0):
     p.c(x-r*.2,y-r*.6,r*.24,c); p.l([(x-r*.2,y-r*.2),(x-r*.1,y+r*.4),(x+r*.5,y+r*.4),(x+r*.5,y+r*.9)],c,2); p.l([(x-r,y-r*.5),(x-r*.55,y-r*.5)],c,1.6)
     if feet: p.l([(x-r,y+r*.8),(x+r*.2,y+r*.8)],c,1.6)
+def home():   # JAC S3: the start page with its eight coloured keys over a star field
+    import random; random.seed(3); p=P(640,360,(5,8,18))
+    for k in range(26): t=k/25; p.l([(0,300-t*70+k*2),(200,330-t*110),(420,150-t*120),(640,120-t*150)],(6+int(20*(1-t)),30+int(70*t*(1-t)*4),70+int(150*t*(1-t)*4)),6)
+    p.i=p.i.filter(ImageFilter.GaussianBlur(16)); p.d=ImageDraw.Draw(p.i)
+    for _ in range(170): x,y,c=random.random()*640,random.random()*360,random.randint(70,220); p.c(x,y,random.choice((.6,.8,1.3)),(c,c,min(255,c+25)))
+    p.r(0,0,640,44,(8,10,18),0); p.c(34,22,9,None,WH,2); p.c(34,22,3,WH); p.t(320,22,'12:47',25,WH,1); p.t(585,22,'31°C',23,WH,1); p.l([(508,13),(520,29),(514,34),(514,9),(520,15),(508,30)],(120,180,255),2)
+    N=(('TPMS',(226,74,40)),('BT Phone',(70,176,74)),('iPod',(120,86,200)),('USB',(222,60,44)),('Settings',(126,136,150)),('Radio',(236,158,34)),('BT Music',(44,150,214)),('Carbit',(52,86,168)))
+    for i,(t,c) in enumerate(N):
+        x=92+(i%4)*152; y=118+(i//4)*150; p.r(x-43,y-43,86,86,c,19); p.r(x-41,y-41,82,38,tuple(min(255,int(q*1.16)) for q in c),17); p.t(x,y+61,t,19,WH)
+        if i==0: p.c(x,y,24,None,WH,6); p.c(x,y,7,WH); [p.l([(x+math.cos(a*1.257)*7,y+math.sin(a*1.257)*7),(x+math.cos(a*1.257)*22,y+math.sin(a*1.257)*22)],WH,4) for a in range(5)]
+        elif i==1: p.a(x+8,y-8,26,90,180,WH,13); p.c(x-18,y-14,8,WH); p.c(x+14,y+18,8,WH)
+        elif i==2: p.r(x-16,y-26,26,52,WH,5); p.r(x-11,y-20,16,16,c,2); p.c(x-3,y+12,7,c); p.t(x+22,y+8,'♪',30,WH,ft=f(30))
+        elif i==3: p.r(x-13,y-8,26,34,WH,5); p.r(x-9,y-25,18,16,WH,2); p.t(x,y+9,'↕',22,c,ft=f(22))
+        elif i==4: [p.l([(x,y),(x+math.cos(a*.785)*27,y+math.sin(a*.785)*27)],WH,10) for a in range(8)]; p.c(x,y,19,WH); p.c(x,y,9,c)
+        elif i==5: p.l([(x-30,y),(x+30,y)],WH,3); [p.l([(x-28+q*7,y-(13 if q%2==0 else 8)),(x-28+q*7,y+(13 if q%2==0 else 8))],WH,3) for q in range(9)]; p.c(x,y,6,(220,40,30))
+        elif i==6: p.t(x,y,'♫',56,WH,ft=f(56))
+        else: p.a(x,y,24,180,360,WH,6); p.r(x-29,y-2,13,24,WH,5); p.r(x+16,y-2,13,24,WH,5)
+    return p.done()
+def clim_s3(L):
+    p=P(640,240,(12,12,14)); G=(24,24,27); E=(58,58,62); S_=(176,178,184)
+    for i in range(7): p.r(22+i*86,8,80,38,G,6,E,1.5); p.r(22+i*86,184,80,38,G,6,E,1.5)
+    ic=[lambda x,y:heat(p,x,y,12,WH),lambda x,y:face(p,x,y,12,WH),lambda x,y:p.t(x,y,'AUTO',17,WH,1),lambda x,y:p.t(x,y,'OFF',17,WH,1),lambda x,y:p.t(x,y,'A/C',17,WH,1),lambda x,y:snow(p,x,y,11,WH),lambda x,y:heat(p,x,y,12,WH)]; lo=[lambda x,y:fan(p,x,y,11,WH),lambda x,y:face(p,x,y,11,WH),lambda x,y:face(p,x,y,11,WH,1),lambda x,y:face(p,x,y,11,WH,1),lambda x,y:heat(p,x,y,10,WH),lambda x,y:p.t(x,y,'REAR',14,WH,1),lambda x,y:fan(p,x,y,11,WH)]
+    for i in range(7): ic[i](62+i*86,28); lo[i](62+i*86,203)
+    p.r(28+4*86,42,20,3,(40,190,210),1); p.r(52+86,218,20,3,(40,190,210),1); p.l([(24,72),(616,72)],E,2); p.l([(24,160),(616,160)],E,2)
+    p.r(150,80,340,70,(150,153,160),6,S_,3); p.r(158,87,324,56,dim(L,.10),4); p.t(214,115,'22°',40,L,1); p.t(426,115,'AUTO',25,L,1); fan(p,296,115,14,L)
+    for i in range(6): p.r(322+i*10,128-i*4,6,8+i*4,L if i<3 else dim(L,.28),1)
+    for x in(86,554): p.c(x,112,58,(28,28,31),S_,4); p.c(x,112,46,(14,14,16))
+    return p.done()
+def row_s3():   # the two rows of keys under the vents and the round switch between them
+    p=P(640,120,(12,12,14)); G=(26,26,29); E=(60,60,64)
+    for r,t in enumerate((('FM/AM','◀◀','▶▶','BACK'),('PHONE','HOME','MEDIA','SET UP'))):
+        for i in range(4): x=(10,144,352,486)[i]; p.r(x,8+r*56,130+(14 if i in(0,3) else 0)*0,48,G,6,E,1.5); d_={'◀◀':-1,'▶▶':1}.get(t[i]); [p.p([(x+65+d_*(q+9),32),(x+65+d_*(q-7),23),(x+65+d_*(q-7),41)],WH) for q in (-8,9)] if d_ else p.t(x+65,32+r*56,t[i],19,WH,1)
+    p.l([(4,60),(270,60)],(176,178,184),3); p.l([(370,60),(636,60)],(176,178,184),3); p.c(320,60,50,(32,32,35),(186,188,192),5); p.c(320,60,33,(14,14,16),(90,90,94),2); p.a(320,61,12,-55,235,WH,3); p.l([(320,44),(320,59)],WH,3)
+    return p.done()
+def gate_s3():
+    p=P(256,384,(6,6,7)); p.r(5,5,246,374,(9,9,11),18,(176,178,184),5); p.r(16,40,60,300,(20,20,23),8,(80,80,84),2)
+    for i,t in enumerate(('P','R','N','D/S')): p.t(46,80+i*73,t,36 if i<3 else 26,(255,255,255) if t=='D/S' else (150,152,156),1)
+    p.r(92,60,150,264,(14,14,16),40,(70,70,74),3); return p.done()
+def pod_s3(left):   # lies on its side in the picture: Cabin turns it back
+    p=P(256,128,(14,14,16)); p.r(3,3,250,122,(20,20,23),30,(176,178,184),4); p.r(72,22,112,84,(8,8,9),12,(70,70,74),2)
+    if left: p.t(128,40,'RES +',22,WH,1); p.t(128,88,'SET –',22,WH,1); p.t(36,64,'OFF',19,WH,1); p.t(220,64,'CRS',19,WH,1)
+    else: p.t(128,40,'VOL +',22,WH,1); p.t(128,88,'VOL –',22,WH,1); p.t(36,64,'TEL',19,WH,1); p.t(220,64,'SRC',19,WH,1)
+    return p.done().rotate(-90,expand=True)
+def air_s3():
+    p=P(256,128,(2,3,5)); p.r(2,2,252,124,(3,4,7),34,(120,122,128),4); C_=(120,225,245); p.t(74,46,'Air Speed',21,C_); p.t(72,88,'PM2.5:',21,C_); p.t(168,88,'11 µg/m³',21,C_)
+    for i in range(9): p.r(130+i*11,54-i*2.6,7,8+i*2.6,C_,1)
+    return p.done()
+def sign_s3():   # the sewn S on the seats
+    p=P(128,128,(0,0,0)); p.t(64,66,'S',118,(150,16,20),1); a=p.done(); return a
 def radio(k,v):
-    L=v['lit']; k=v['radio']
+    L=v['lit']; own=v.get('s3'); k=v['radio']
+    if own: return home()
     if k=='din1':
         p=P(640,360,(12,12,13)); p.r(6,60,628,240,(20,20,22),8,(46,46,48),2); p.r(150,84,330,96,dim(L,.16),4,(5,5,5),2); p.t(232,130,'98.8',52,L,1); p.t(392,112,'FM1 ST',22,L); p.t(392,146,'NOGOUM',22,L)
         for x in(74,560): p.c(x,150,46,(34,34,36),(70,70,72)); p.c(x,150,36,(24,24,26)); p.l([(x,150),(x+20,122)],WH,3)
@@ -57,6 +107,7 @@ def radio(k,v):
         p.r(452,224,176,68,(18,28,44),10); p.t(540,244,'Nogoum FM',18,WH,1); p.r(466,266,148,6,(60,72,92),3); p.r(466,266,84,6,L,3)
     return p.done()
 def clim(v):
+    if v.get('s3'): return clim_s3(v['lit'])
     k=v['clim']; L=v['lit']; p=P(640,240,(22,22,24)); p.r(4,4,632,232,(30,30,33),12,(58,58,61),2)
     if k=='knob3':
         for i,x in enumerate((112,320,528)):
@@ -116,12 +167,14 @@ def badge(b):
     elif b=='vw': p.a(x,y,112,0,360,m,12); p.l([(88,34),(128,116),(168,34)],m,14); p.l([(36,84),(88,212),(128,130),(168,212),(220,84)],m,14)
     elif b=='opel': p.a(x,y,104,0,360,m,14); p.p([(4,150),(150,112),(118,142),(252,106),(106,146),(138,116)],m)
     elif b=='porsche': p.p([(44,26),(212,26),(216,120),(188,190),(128,244),(68,190),(40,120)],(176,140,60)); p.p([(56,62),(200,62),(200,120),(178,180),(128,226),(78,180),(56,120)],(110,18,20)); p.p([(96,92),(160,92),(158,140),(128,172),(98,140)],(196,164,80)); p.t(x,46,'PORSCHE',30,(20,18,14),1)
+    elif b=='jacword': p.d.ellipse(p._([4,66,252,190]),fill=(10,10,12),outline=m,width=13*SS); p.t(x,y,'JAC',78,(238,240,244),1)
     elif b=='jac':
         q=[(128+(92 if k%2==0 else 37)*math.sin(k*math.pi/5),128-(92 if k%2==0 else 37)*math.cos(k*math.pi/5)) for k in range(10)]; p.p(q,m)
     elif b=='ssangyong': p.a(x,y,112,100,440-20,m,13); p.a(88,128,42,60,300,m,13); p.a(168,128,42,240,480,m,13); p.l([(108,92),(148,164)],m,13); p.l([(148,92),(108,164)],m,13)
     elif b=='jeep': p.t(x,y,'Jeep',104,m,1)
     return p.done()
 def gate(v):
+    if v.get('s3'): return gate_s3()
     p=P(256,384,(14,14,15)); g=v['gear']; p.r(6,6,244,372,(26,26,28),16,(110,112,116),4); L=v['lit']
     if g=='man': 
         for x in(64,128,192): p.l([(x,130),(x,254)],WH,9)
@@ -133,6 +186,7 @@ def gate(v):
         if g=='sport': p.t(218,150,'+',44,WH,1); p.t(218,232,'–',44,WH,1)
     return p.done()
 def row(v):   # hazard switch and its neighbours
+    if v.get('s3'): return row_s3()
     p=P(640,120,(20,20,22)); L=v['lit']
     for i in range(5):
         x=10+i*126; p.r(x,10,116,100,(38,38,41) if i!=2 else (54,22,22),8,(74,74,78),2)
@@ -147,11 +201,14 @@ def door(v):
     for i in range(4): x=20+(i%2)*176; y=16+(i//2)*128; p.r(x,y,164,112,(40,40,43),12,(84,84,88),3); p.r(x+52,y+26,60,42,(40,40,43),4,WH,3); p.l([(x+52,y+47),(x+112,y+47)],WH,2); p.p([(x+72,y+84),(x+92,y+84),(x+82,y+98)],WH); p.r(x+66,y+8,32,4,v['lit'],2)
     return p.done()
 def keys(v,left):
+    if v.get('s3'): return pod_s3(left)
     p=P(128,256,(24,24,26)); p.r(4,4,120,248,(34,34,37),26,(96,98,102),3); t=('+','–','SRC','MODE') if left else ('RES','SET','CNL','TEL')
     for i,s in enumerate(t): p.r(18,20+i*56,92,46,(46,46,50),12,(82,82,86),2); p.t(64,43+i*56,s,24 if len(s)<3 else 19,WH,1)
     return p.done()
 for k,v in C.items():
     if len(sys.argv)>2 and k not in sys.argv[2:]: continue
     a=Image.new('RGB',(1024,1024)); a.paste(radio(k,v),(0,0)); a.paste(clim(v),(0,360)); a.paste(row(v),(0,600)); a.paste(door(v),(0,720)); a.paste(gate(v),(640,0)); a.paste(badge(v['brand']),(640,384)); a.paste(keys(v,1),(640,640)); a.paste(keys(v,0),(768,640))
-    p=P(256,64,(20,20,22)); p.t(128,32,'AIRBAG' if v['btn'] or v['metal'] else v['brand'].upper(),30,(90,90,94),1); a.paste(p.done(),(384,720)); a.save(f'assets/cabin/{k}.webp',quality=90,method=4)
+    p=P(256,64,(20,20,22)); p.t(128,32,'AIRBAG' if v['btn'] or v['metal'] else v['brand'].upper(),30,(90,90,94),1); a.paste(p.done(),(384,720))
+    if v.get('s3'): a.paste(air_s3(),(384,800)); a.paste(sign_s3(),(896,0))
+    a.save(f'assets/cabin/{k}.webp',quality=90,method=4)
 s=Image.new('RGB',(2048,2048)); [s.paste(Image.open(f'assets/cabin/{k}.webp').resize((512,512)),((i%4)*512,(i//4)*512)) for i,k in enumerate(['e36','x5m','cerato','p3008','w124','mazda3','lada2107b','corolla22','evo9','carens','sentra','logan','aveo','sunny16','swift','tucson'])]; s.save(sys.argv[1])
