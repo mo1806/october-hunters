@@ -26,16 +26,27 @@ static func save() -> void:
 	if Account.title != "": c.set_value("a", "rev", Account.rev); c.set_value("a", "base", Account.base); c.set_value("a", "sent", Account.sent); c.set_value("a", "synced", Account.synced); c.set_value("a", "ids", Account.ids); c.set_value("a", "start", Account.start); c.set_value("a", "mask", Account.mask)
 	c.save(Account.file()); Account.touch()
 static func has(id: String) -> bool: return owned.has(id)
-# strength out of the car's own numbers: top speed, pull, grip, brakes
-static func strength(id: String) -> float: var p := Garage.powers(id); return p[0] * 0.30 + p[1] * 0.38 + p[2] * 0.22 + p[3] * 0.10
+# a guess at the strength out of the car's own numbers: top speed, pull, grip, brakes
+static func guess(id: String) -> float: var p := Garage.powers(id); return p[0] * 0.30 + p[1] * 0.38 + p[2] * 0.22 + p[3] * 0.10
+# the real strength: seconds over one course, measured by dev/strength; a car that was not measured yet counts as the one whose numbers are nearest
+static var laps := {}
+static func lap(id: String) -> float:
+	if laps.is_empty(): laps = JSON.parse_string(FileAccess.get_file_as_string("res://data/strength.json"))
+	if laps.has(id): return laps[id]
+	var near := ""
+	for k in laps: if Garage.SPECS.has(k) and (near == "" or absf(guess(k) - guess(id)) < absf(guess(near) - guess(id))): near = k
+	return laps[near]
 static var order: Array = []
-static func ranked() -> Array:   # weakest first
-	if order.is_empty(): order = Garage.SPECS.keys(); order.sort_custom(func(a, b): return strength(a) < strength(b)); FIRST.map(func(f): order.erase(f)); order = FIRST + order
+static func ranked() -> Array:   # weakest first; the two free cars stand where their strength puts them
+	if order.is_empty(): order = Garage.SPECS.keys(); order.sort_custom(func(a, b): return lap(a) > lap(b) if lap(a) != lap(b) else guess(a) < guess(b))
 	return order
 const RISE := 2.8                # how much dearer the cars are than in 0.5
-static func price(id: String) -> int:
-	if FIRST.has(id): return 0
-	var a := strength(ranked()[2]); var b := strength(ranked()[-1]); return int(snappedf(1500.0 * RISE * pow(18.0, (strength(id) - a) / maxf(0.001, b - a)), 100.0))
+static var tags := {}
+static func price(id: String) -> int:   # a ladder of prices, handed out from the weakest to the strongest
+	if tags.is_empty():
+		var paid := ranked().filter(func(c): return not FIRST.has(c)); var g := paid.map(guess); g.sort()
+		for i in paid.size(): tags[paid[i]] = int(snappedf(1500.0 * RISE * pow(18.0, (g[i] - g[0]) / maxf(0.001, g[-1] - g[0])), 100.0))
+	return tags.get(id, 0)
 static func buy(id: String) -> bool:
 	if has(id) or coins < price(id): return false
 	owned.append(id); spend("car:" + id, price(id)); return true
