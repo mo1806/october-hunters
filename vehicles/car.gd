@@ -112,7 +112,7 @@ func suit(t: Dictionary) -> void:
 	body.get_node("Under").position.y=.028+d
 const NEAR := 46.0              # beyond this a car is one light piece
 static var light := {}           # car -> its lighter pieces for the distance (tools/far_fix.gd), for the models whose own were as heavy as the car
-static func lighten(n: Node3D, near: float = [30.0, 38.0, NEAR][Prefs.d.quality]) -> void:
+static func lighten(n: Node3D, near: float = [30.0, 38.0, NEAR][Prefs.d.quality] * Prefs.reach()) -> void:
 	if not n.has_node("Far"): return
 	var id_ := n.scene_file_path.get_file().get_basename(); var low: bool = Prefs.d.quality == 0; var lk := id_ + str(low)
 	if not light.has(lk):
@@ -127,7 +127,7 @@ static func lighten(n: Node3D, near: float = [30.0, 38.0, NEAR][Prefs.d.quality]
 		if m.name == "Far": m.visibility_range_begin = near; m.visibility_range_begin_margin = 2.0
 		elif m.name == "Shade": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.visibility_range_end = near; m.visibility_range_end_margin = 2.0
 		else: m.visibility_range_end = near; m.visibility_range_end_margin = 2.0; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.lod_bias = [0.35, 0.8, 1.0][Prefs.d.quality]
+		m.lod_bias = [0.35, 0.8, 1.0][Prefs.d.quality] * (1.5 if Prefs.most() else 1.0)
 # Some imported wheels are off-centre. Correct the geometry once for both the
 # garage and the spinning wheel, without changing the suspension hard points.
 static var aligned := {}

@@ -636,8 +636,8 @@ func _settings(tab := 0) -> void:
 	var v := _box(64, 226, minf(1120, _wide() - 128))
 	tight = tab == 0 and Prefs.maker() != 0
 	if tab == 0:
-		var note := [null]; var tell := func() -> void: note[0].text = Prefs.advice(Prefs.d.quality)
-		_row(v, "مستوى الجرافيك", Prefs.LEVELS, Prefs.d.quality, func(i): Prefs.d.quality = i; ap.call(); tell.call(), true); note[0] = _text(v, "", 19, SOFT); note[0].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; note[0].custom_minimum_size.y = 62 * _k(); tell.call(); var ups := Prefs.ups()
+		var note := [null]; var tell := func() -> void: note[0].text = Prefs.advice(Prefs.grade())
+		_row(v, "مستوى الجرافيك", Prefs.LEVELS, Prefs.grade(), func(i): Prefs.set_grade(i); ap.call(); tell.call(), true); note[0] = _text(v, "", 19, SOFT); note[0].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; note[0].custom_minimum_size.y = 62 * _k(); tell.call(); var ups := Prefs.ups()
 		if ups.size() > 1:   # first whose way, then only what belongs to it
 			var who := Prefs.makers(); var now := Prefs.maker()
 			_row(v, "تكبير الصورة", who.map(func(x): return {0: "تلقائي", 6: "DLSS (NVIDIA)", 2: "FSR (AMD)"}[x]), who.find(now), func(i): Prefs.d.up = 7 if who[i] == 2 and ups.has(7) else who[i]; ap.call(); _again_set("تكبير", 0.15))

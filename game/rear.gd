@@ -34,6 +34,6 @@ func _process(d: float) -> void:   # about 15, 20 or 30 pictures a second by the
 			eye.environment.fog_density=env.fog_density
 			eye.environment.sky_rotation=env.sky_rotation
 	beat += 1; since += d
-	if not wanted or beat < 2 or since < [0.062, 0.046, 0.030][Prefs.d.quality]: return
+	if not wanted or beat < 2 or since < ([0.062, 0.046, 0.030][Prefs.d.quality] if not Prefs.least() else 0.09): return
 	beat = 0; since = 0.0
 	var x := car.get_global_transform_interpolated(); eye.global_transform = Transform3D(x.basis.orthonormalized() * Basis(Vector3.UP, PI), x * Vector3(0, car.size.y * 0.86, car.size.z * 0.5 + 0.05)); render_target_update_mode = SubViewport.UPDATE_ONCE

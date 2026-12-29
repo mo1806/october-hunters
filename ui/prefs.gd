@@ -3,11 +3,17 @@ class_name Prefs
 static var save_off := false
 const FILE := "user://settings3.cfg"   # apart from 0.2, which would drop what it does not know
 const OLD := "user://settings.cfg"
-static var d := {"quality": 2, "drawing": 0, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "stage": 0, "cinema": true, "kind": 0, "sky": 5, "trims": {}, "plate": "", "plates": [], "touch_way": 0, "touch_gas": false, "touch_size": 1, "touch_feel": 1, "touch_flip": false, "radio": "", "traffic": 1, "level": 1, "police": 0, "roam_at": 4, "roam_with": 0, "job_far": 0, "job_with": 0, "job_level": 0, "damage": true, "names": true, "radar": true, "throws": true, "bump": 0, "steady": true, "mirror": true,  "handling": 0, "picked": false, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "dmode": 0, "dmodel": 0, "sharp": 0, "res": 0, "frames": false, "gi": false, "intro": false, "film": false, "v": 2}
-const LEVELS := ["ضعيف", "متوسط", "قوي"]
+static var d := {"quality": 2, "edge": 0, "drawing": 0, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "stage": 0, "cinema": true, "kind": 0, "sky": 5, "trims": {}, "plate": "", "plates": [], "touch_way": 0, "touch_gas": false, "touch_size": 1, "touch_feel": 1, "touch_flip": false, "radio": "", "traffic": 1, "level": 1, "police": 0, "roam_at": 4, "roam_with": 0, "job_far": 0, "job_with": 0, "job_level": 0, "damage": true, "names": true, "radar": true, "throws": true, "bump": 0, "steady": true, "mirror": true,  "handling": 0, "picked": false, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "dmode": 0, "dmodel": 0, "sharp": 0, "res": 0, "frames": false, "gi": false, "intro": false, "film": false, "v": 2}
+const LEVELS := ["ضعيف جدًا", "ضعيف", "متوسط", "قوي", "قوي جدًا"]
+# Five levels for the player, kept as the three old ones (quality) and a step past either end (edge -1 under weak, 1 over strong): saves and all the tables of three stay as they are
+static func grade() -> int: return int(d.quality) + 1 + int(d.edge)
+static func set_grade(g: int) -> void: d.quality = clampi(g - 1, 0, 2); d.edge = -1 if g <= 0 else 1 if g >= 4 else 0
+static func least() -> bool: return d.quality == 0 and d.edge < 0
+static func most() -> bool: return d.quality == 2 and d.edge > 0
+static func reach() -> float: return 0.75 if least() else 1.5 if most() else 1.0   # how far things keep their full shape
 # what each level needs. Measured here on an RTX 3050 at 1080p; the other cards are placed by their known strength next to it
-const NEEDS := ["لاب من غير كارت شاشة (Intel UHD أو Radeon Vega)، أو كارت GTX 1050 أو RX 560، ورامات 8 جيجا. أخف صورة، والشجر والعربيات البعيدة أبسط.", "كارت GTX 1660 أو RTX 3050 أو RX 5600، ورامات 16 جيجا. الصورة كاملة من غير الانعكاسات التقيلة.", "كارت RTX 3060 Ti أو RTX 4060 أو RX 6700 وأعلى، ورامات 16 جيجا. كل حاجة شغالة: انعكاسات وضل بعيد وتفاصيل أكتر."]
-const NEEDS_PHONE := ["موبايل اقتصادي، ورامات 4 جيجا. أخف صورة، حوافها ناعمة، ومن غير ضل الشمس.", "موبايل متوسط (Snapdragon 700 أو Dimensity 7000)، ورامات 6 جيجا. فيه ضل ولمعة.", "موبايل قوي (Snapdragon 8 أو Dimensity 8000 وأعلى)، ورامات 8 جيجا. أوضح صورة، وبتسخّن أكتر."]
+const NEEDS := ["لاب قديم أو كارت داخلي ضعيف (Intel HD)، ورامات 8 جيجا. أسرع مستوى: الصورة أنعم شوية، والحاجات البعيدة أبسط.", "لاب من غير كارت شاشة (Intel UHD أو Radeon Vega)، أو كارت GTX 1050 أو RX 560، ورامات 8 جيجا. أخف صورة، والشجر والعربيات البعيدة أبسط.", "كارت GTX 1660 أو RTX 3050 أو RX 5600، ورامات 16 جيجا. الصورة كاملة من غير الانعكاسات التقيلة.", "كارت RTX 3060 Ti أو RTX 4060 أو RX 6700 وأعلى، ورامات 16 جيجا. كل حاجة شغالة: انعكاسات وضل بعيد وتفاصيل أكتر.", "كارت RTX 4070 Ti أو RTX 5070 أو RX 7900 وأعلى، ورامات 16 جيجا. الصورة بدقة الشاشة كاملة، وأنعم ضل، والتفاصيل لأبعد مسافة. تقيل."]
+const NEEDS_PHONE := ["موبايل قديم أو ضعيف، ورامات 4 جيجا. أسرع مستوى: الصورة أنعم شوية، والحاجات البعيدة أبسط.", "موبايل اقتصادي، ورامات 4 جيجا. أخف صورة، حوافها ناعمة، ومن غير ضل الشمس.", "موبايل متوسط (Snapdragon 700 أو Dimensity 7000)، ورامات 6 جيجا. فيه ضل ولمعة.", "موبايل قوي (Snapdragon 8 أو Dimensity 8000 وأعلى)، ورامات 8 جيجا. أوضح صورة، وبتسخّن أكتر.", "أقوى موبايلات (Snapdragon 8 Gen 3 أو Dimensity 9300 وأعلى)، ورامات 12 جيجا. حواف أنعم وضل وتفاصيل لأبعد، وبيسخّن ويصرف بطارية أكتر."]
 static func breaks() -> bool: return d.handling == 1 and d.damage   # arcade cars never break
 static func phone_guess(n: String) -> int:   # from the name of the picture chip
 	n = n.to_lower(); var m := RegEx.create_from_string("(adreno|mali-g|immortalis-g|xclipse|powervr).*?(\\d+)").search(n)
@@ -18,9 +24,14 @@ static func phone_guess(n: String) -> int:   # from the name of the picture chip
 		"mali-g": return 2 if v in [78, 710, 715, 720, 725] else 1 if v in [68, 76, 77, 610, 615, 620] else 0
 		"immortalis-g", "xclipse": return 2
 	return 0
+static func guess_grade() -> int:   # the same with the lowest level for the slowest chips. The highest is never chosen by itself
+	var g := guess(); var n := RenderingServer.get_video_adapter_name().to_lower()
+	if g > 0: return g + 1
+	if phone_like(): var m := RegEx.create_from_string("(adreno|mali-g|powervr).*?(\\d+)").search(n); return 1 if m and (m.get_string(1) == "adreno" and int(m.get_string(2)) >= 616 or m.get_string(1) == "mali-g" and int(m.get_string(2)) in [57, 72]) else 0
+	return 0 if RegEx.create_from_string("intel.* hd graphics|\\bgt\\s?\\d|mx\\s?1\\d\\d|radeon.* r[2-7] ").search(n) else 1
 static func advice(q: int) -> String:
-	if phone_like(): return NEEDS_PHONE[q] + "\nموبايلك: " + RenderingServer.get_video_adapter_name() + ". المرجّح ليه: " + LEVELS[guess()] + "."
-	return NEEDS[q] + "\nكارتك: " + RenderingServer.get_video_adapter_name() + ". المرجّح ليه: " + LEVELS[guess()] + "."
+	if phone_like(): return NEEDS_PHONE[q] + "\nموبايلك: " + RenderingServer.get_video_adapter_name() + ". المرجّح ليه: " + LEVELS[guess_grade()] + "."
+	return NEEDS[q] + "\nكارتك: " + RenderingServer.get_video_adapter_name() + ". المرجّح ليه: " + LEVELS[guess_grade()] + "."
 static func guess() -> int:   # the level that suits this card
 	if phone_like(): return phone_guess(RenderingServer.get_video_adapter_name())
 	var n := RenderingServer.get_video_adapter_name().to_upper(); var t := RenderingServer.get_video_adapter_type(); var has := func(p: String) -> bool: return RegEx.create_from_string(p).search(n) != null
@@ -31,7 +42,7 @@ const VIEWS := ["كاميرا بعيدة", "كاميرا قريبة", "الكب�
 const CROWD := [70, 120, 170, 0]     # the last one: an empty road
 static func read() -> void:
 	var c := ConfigFile.new()
-	if phone_like(): d.quality = guess(); d.traffic = 0; d.rivals = 3
+	if phone_like(): set_grade(guess_grade()); d.traffic = 0; d.rivals = 3
 	Wallet.read()
 	if c.load(FILE) == OK or c.load(OLD) == OK:
 		var old: bool = c.get_value("s", "v", 1) < 2
@@ -40,9 +51,9 @@ static func read() -> void:
 		if old: d.gi = d.quality == 3; d.v = 2
 	if Account.title != "" and not Wallet.look.is_empty(): Account.wear(Wallet.look)   # cars and plates of an account are kept with its coins, in one place
 	if not d.picked and not phone_like():   # first start of this version: choose for the card
-		d.quality = guess(); d.picked = true
+		set_grade(guess_grade()); d.picked = true
 		if d.quality == 0: d.traffic = 0; d.rivals = 3   # a slow card comes with a slow processor
-	d.quality = clampi(d.quality, 0, 2); d.view = clampi(d.view, 0, 3); sane()
+	d.quality = clampi(d.quality, 0, 2); d.edge = -1 if least() else 1 if most() else 0; d.view = clampi(d.view, 0, 3); sane()
 static func sane() -> void:
 	if not Wallet.has(d.car): d.car = Wallet.FIRST[0]
 	if not Wallet.has(d.car2): d.car2 = Wallet.FIRST[1]
@@ -122,7 +133,7 @@ static func lean(on: bool) -> void:   # the lightest level draws road, soil and 
 		s.code = c
 static var kept := {}            # so that the changed programs are not read again from the disk
 static func apply(w: Node3D, vp: Viewport, stage := false) -> void:   # stage: the menu, where one car stands still, gets the best this machine has
-	var phone := phone_like(); var q: int = d.quality if not stage else (mini(d.quality + 1, 2) if phone else 2); var desk := RenderingServer.get_current_rendering_method() == "forward_plus"; var gen: bool = d.frames and can_make_frames(vp)
+	var phone := phone_like(); var q: int = d.quality if not stage else (mini(d.quality + 1, 2) if phone else 2); var desk := RenderingServer.get_current_rendering_method() == "forward_plus"; var gen: bool = d.frames and can_make_frames(vp); var lo := least() and not stage; var hi := most()
 	if not phone and DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if d.vsync or gen else DisplayServer.VSYNC_DISABLED); var want := DisplayServer.WINDOW_MODE_FULLSCREEN if d.full else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want: DisplayServer.window_set_mode(want)
@@ -134,29 +145,30 @@ static func apply(w: Node3D, vp: Viewport, stage := false) -> void:   # stage: t
 		var way := mode()
 		if way and up == 1: up = 2
 		if up == 6: model(way)
-		vp.use_taa = false; vp.scaling_3d_mode = up as Viewport.Scaling3DMode; vp.scaling_3d_scale = ([0.60, 0.74, 0.85] if up == 1 else [0.50, 0.59, 0.67])[q] if way == 0 else SHARE[way]
+		vp.use_taa = false; vp.scaling_3d_mode = up as Viewport.Scaling3DMode; vp.scaling_3d_scale = ([0.60, 0.74, 0.85] if up == 1 else [0.50, 0.59, 0.67])[q] if way == 0 and not hi else 1.0 if way == 0 else SHARE[way]
+		if lo and up == 1: vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; vp.scaling_3d_scale = 0.57   # FSR 1 alone is a quarter of the card time here: more points and a plain stretch are cheaper and calmer
 		vp.fsr_sharpness = 0.35; vp.screen_space_aa = (Viewport.SCREEN_SPACE_AA_FXAA if q == 0 else Viewport.SCREEN_SPACE_AA_SMAA) if up == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 		if stage: vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2; vp.scaling_3d_scale = stage_scale; vp.fsr_sharpness = 0.2; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED   # whatever the race uses: DLSS and FSR 3 refuse some sizes, and with the soft background that showed a second small picture
 		if "frame_generation" in vp: vp.set("frame_generation", gen and not stage)
-	else: vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; vp.scaling_3d_scale = SHARPS[clampi(d.sharp, 0, 5)] if phone and d.sharp > 0 and not stage else [0.78, 0.84, 1.0][q]; vp.use_taa = false; vp.msaa_3d = Viewport.MSAA_2X   # soft edges cost these chips little; without them everything looks made of blocks
-	scale = vp.scaling_3d_scale; lean(d.quality == 0); vp.anisotropic_filtering_level = Viewport.ANISOTROPY_2X if q == 0 else Viewport.ANISOTROPY_4X
-	vp.mesh_lod_threshold = ([3.5, 2.0, 1.2] if desk else [4.0, 3.0, 2.0])[q]
-	RenderingServer.directional_shadow_atlas_set_size(([2048, 4096, 4096] if desk else [1024, 2048, 2048])[q], true); RenderingServer.directional_soft_shadow_filter_set_quality(([1, 2, 3] if desk else [0, 1, 2])[q])
-	RenderingServer.environment_set_ssao_quality([0, 1, 2][q], true, 0.5, 2, 50, 300)
+	else: vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; vp.scaling_3d_scale = SHARPS[clampi(d.sharp, 0, 5)] if phone and d.sharp > 0 and not stage else [0.78, 0.84, 1.0][q] * (0.87 if lo else 1.0); vp.use_taa = false; vp.msaa_3d = Viewport.MSAA_4X if hi else Viewport.MSAA_2X   # soft edges cost these chips little; without them everything looks made of blocks
+	scale = vp.scaling_3d_scale; lean(d.quality == 0); vp.anisotropic_filtering_level = Viewport.ANISOTROPY_2X if q == 0 else Viewport.ANISOTROPY_16X if hi else Viewport.ANISOTROPY_4X
+	vp.mesh_lod_threshold = ([3.5, 2.0, 1.2] if desk else [4.0, 3.0, 2.0])[q] * (0.6 if hi else 1.0)
+	RenderingServer.directional_shadow_atlas_set_size(([2048, 4096, 4096] if desk else [1024, 2048, 2048])[q] * (2 if hi else 1), true); RenderingServer.directional_soft_shadow_filter_set_quality(([1, 2, 3] if desk else [0, 1, 2])[q] + (1 if hi else 0))
+	RenderingServer.environment_set_ssao_quality([0, 1, 2][q] + (1 if hi else 0), true, 0.5, 2, 50, 300)
 	if phone: Engine.max_fps = 60
 	if not w: return
 	dress(w.parts() if w.has_method("parts") else w.get_children())
 	for n in w.get_children():
 		if n is WorldEnvironment:
-			var e: Environment = n.environment; e.sdfgi_enabled = desk and q == 2 and d.gi; e.sdfgi_cascades = 4; e.ssr_enabled = desk and q == 2; e.ssr_max_steps = 40; e.ssao_enabled = desk and q == 2; e.ssil_enabled = desk and q == 2 and (d.gi or stage); e.glow_enabled = desk or q > 0
+			var e: Environment = n.environment; e.sdfgi_enabled = desk and q == 2 and d.gi; e.sdfgi_cascades = 4; e.ssr_enabled = desk and q == 2; e.ssr_max_steps = 72 if hi else 40; e.ssao_enabled = desk and q == 2; e.ssil_enabled = desk and q == 2 and (d.gi or stage or hi); e.glow_enabled = desk or q > 0
 			e.ambient_light_energy = 1.0 if e.sdfgi_enabled else 0.85
-		if n is DirectionalLight3D and Weather.is_sun(n): n.directional_shadow_max_distance = ([55, 80, 180] if desk else [45, 70, 110])[q]; n.directional_shadow_mode = ([0, 0, 2] if desk else [0, 0, 1])[q]; n.shadow_enabled = desk or q > 0
+		if n is DirectionalLight3D and Weather.is_sun(n): n.directional_shadow_max_distance = ([55, 80, 180] if desk else [45, 70, 110])[q] * (0.7 if lo else 1.5 if hi else 1.0); n.directional_shadow_mode = ([0, 0, 2] if desk else [0, 0, 1])[q]; n.shadow_enabled = desk or q > 0
 	Weather.apply(w, Weather.kind)
 static func dress(nodes: Array, _of: Node3D = null) -> void:   # what the graphics level says about the things of the world, also for a piece that has just been built
 	var q: int = d.quality
 	for n in nodes:
-		if n.has_meta("swap"): n.visibility_range_begin = n.get_meta("swap") * [0.13, 0.50, 1.0][q]
-		if n.has_meta("big"): n.visibility_range_begin = n.get_meta("big") * [0.5, 0.8, 1.0][q]   # nine cells in one, sooner
-		if n.has_meta("folk"): n.visibility_range_end = [150.0, 226.0, 226.0][q]
+		if n.has_meta("swap"): n.visibility_range_begin = minf(n.get_meta("swap") * [0.13, 0.50, 1.0][q] * reach(), n.get_meta("swap") + 130.0)
+		if n.has_meta("big"): n.visibility_range_begin = n.get_meta("big") * [0.5, 0.8, 1.0][q] * reach()   # nine cells in one, sooner
+		if n.has_meta("folk"): n.visibility_range_end = [150.0, 226.0, 226.0][q] * minf(reach(), 1.0)
 		# what never ends (all but the skyline, which throws no shadow) stops in the haze on the lighter levels
 		if n is GeometryInstance3D and (n.has_meta("endless") or n.visibility_range_end == 0.0 and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON): n.set_meta("endless", true); n.visibility_range_end = [1000.0, 1900.0, 0.0][q]

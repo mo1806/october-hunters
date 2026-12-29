@@ -57,7 +57,7 @@ func setup(kind_: String, paint: Color, i: int) -> void:
 	if not looks.has(key): looks[key] = {}
 	var kia := kind in ["cerato", "carens"]
 	if kia: preload("res://visual/kia.gd").body(body, kind); kia_shell = body.get_node("Body")
-	var lvl: int = Prefs.d.quality; Car.lighten(body, [26.0, 34.0, 46.0][lvl] if info.has("driver") else [22.0, 26.0, 32.0][lvl])
+	var lvl: int = Prefs.d.quality; Car.lighten(body, ([26.0, 34.0, 46.0][lvl] if info.has("driver") else [22.0, 26.0, 32.0][lvl]) * Prefs.reach())
 	if body.has_node("Far"): body.get_node("Far").visibility_range_end = [260.0, 380.0, 640.0][lvl] * (1.0 if body.get_meta("size").y < 2.3 else 1.5)   # smaller than a few pixels
 	for m: MeshInstance3D in body.get_children():
 		m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
