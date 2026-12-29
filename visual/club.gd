@@ -26,6 +26,7 @@ func panel(title,back,id="",width=690):
 	m._preview(id)
 	m.show_car.show()
 	m._head(title,back)
+	m._hints([["↑ ↓","اختار"],["Enter","تمام"],["Esc","رجوع"]])
 	return m._box(64,174,width)
 func home():
 	if m.world.ready_for!=0 or not m.world.pieces.has(2):
@@ -43,9 +44,9 @@ func home():
 	m._btn(v,"افتح العربية  •  Evo IX",service)
 	m._btn(v,"معالم المدينة",visit)
 	m._row(v,"التصوير السينمائي",["شغال","مقفول"],0 if Prefs.d.cinema else 1,func(i): Prefs.d.cinema=i==0; Prefs.save())
-	m._text(v,"اضغط P أثناء السواقة للتصوير",24,m.SOFT,true)
+	m._text(v,"التصوير من قايمة الوقفة" if Prefs.phone_like() else "اضغط P أثناء السواقة للتصوير",24,m.SOFT,true)
 func funds(v):
-	m._text(v,"%s كوينز    •    %d سمعة    •    %d فوز"%[m._n(profile.cash),profile.xp,profile.wins],29,m.YELLOW,true,true)
+	m._text(v,"فلوس المشوار %s    •    %d سمعة    •    %d فوز"%[m._n(profile.cash),profile.xp,profile.wins],29,m.YELLOW,true,true)
 	if status: m._text(v,status,24,m.YELLOW,true)
 func rank_id(): return mini(4,int(profile.xp/100.0))
 func career():
@@ -59,8 +60,8 @@ func career():
 	m._sign(v,"سباق رقم %d   •   %d متر"%[p.events+1,length_m()],start_event,true,92)
 	m._btn(v,"ورشة التعديل",tune.bind(true))
 	m._btn(v,"سوق المستعمل",market)
-	m._btn(v,"صيانة كاملة  •  %d"%repair_cost(),repair).disabled=p.cars[p.id]>=100 or p.cash<repair_cost()
-	m._btn(v,"بيع  •  %d"%sell_price(),confirm_sale).disabled=cars.size()<2
+	m._btn(v,"صيانة كاملة  •  %s"%m._n(repair_cost()),repair).disabled=p.cars[p.id]>=100 or p.cash<repair_cost()
+	m._btn(v,"بيع  •  %s"%m._n(sell_price()),confirm_sale).disabled=cars.size()<2
 func choose(i):
 	profile.id=profile.cars.keys()[i]
 	save()
@@ -77,7 +78,7 @@ func sell_price(): return int(.72*quote(profile.id,profile.cars[profile.id]))
 func confirm_sale():
 	var v=panel("بيع العربية",career,profile.id)
 	m._text(v,Garage.spec(profile.id).title,32,m.YELLOW,true)
-	m._text(v,"هتبيع العربية بكل تعديلاتها مقابل %d كوينز"%sell_price(),26)
+	m._text(v,"هتبيع العربية بكل تعديلاتها مقابل %s"%m._n(sell_price()),26)
 	m._btn(v,"إلغاء",career,true)
 	m._btn(v,"تأكيد البيع",sell)
 func sell():
@@ -99,7 +100,7 @@ func market(index:=-1):
 	m._text(v,"%d نيوتن متر    •    %d كجم    •    %s"%[s.torque,s.mass,s.drive.to_upper()],26,m.PALE,true)
 	m._text(v,"الحالة %d%%    •    %s كم"%[condition(),m._n((104-condition())*2950)],34,m.YELLOW,true,true)
 	var price=quote(market_id,condition())
-	m._btn(v,"شراء وركوب  •  %d كوينز"%price,buy).disabled=price>profile.cash
+	m._btn(v,"شراء وركوب  •  %s"%m._n(price),buy).disabled=price>profile.cash
 	m._text(v,"العروض بتتغيّر بعد كل سباق",24,m.SOFT,true)
 func buy():
 	var price=quote(market_id,condition())
@@ -117,7 +118,7 @@ func tune(paid:=false):
 	m._text(v,Garage.spec(id).title,34,m.PALE,true,true)
 	for i in 4:
 		var fitted=parts(paid,id)[i]
-		var label="مركّب" if fitted else str(COST[i]) if paid else "ركّب"
+		var label="مركّب" if fitted else m._n(COST[i]) if paid else "ركّب"
 		m._btn(v,PARTS[i]+"   /   "+label,upgrade.bind(paid,id,i),i==0).disabled=paid and (fitted or profile.cash<COST[i])
 	if not paid: m._text(v,"تعديلات التجربة مجانية لحد ما تقفل اللعبة",24,m.SOFT,true)
 func upgrade(paid,id,i):
@@ -155,7 +156,7 @@ func award(r):
 	if win: profile.wins+=1
 	profile.cars[profile.id]=maxi(25,profile.cars[profile.id]-2-mini(20,r.crashes*3))
 	save()
-	return "+%d كوينز    •    +%d سمعة    •    الحالة %d%%  %s"%[prize,points,profile.cars[profile.id],status]
+	return "فلوس المشوار +%d    •    +%d سمعة    •    الحالة %d%%  %s"%[prize,points,profile.cars[profile.id],status]
 func frame(i):
 	var s=SPOTS[i]
 	var t:Transform3D=m.world.face(s[1]+m.world.base(),s[2],0,s[3])
@@ -204,12 +205,12 @@ func photo():
 	m.cam.attributes=lens
 	orbit()
 	var v=m._box(60,839,1000)
-	notice=m._text(v,"اسحب للتدوير  •  البكرة للتقريب  •  Q و E للعدسة  •  ↑ ↓ للإضاءة",25,m.PALE,true)
+	notice=m._text(v,"اسحب للتدوير. بعد الإخفاء دوس على الشاشة عشان الزراير ترجع" if Prefs.phone_like() else "اسحب للتدوير  •  البكرة للتقريب  •  Q و E للعدسة  •  ↑ ↓ للإضاءة",25,m.PALE,true)
 	var row=HBoxContainer.new()
 	v.add_child(row)
-	m._btn(row,"احفظ الصورة  •  F8",capture)
+	m._btn(row,"احفظ الصورة"+("" if Prefs.phone_like() else "  •  F8"),capture)
 	m._btn(row,"عزل الخلفية",func(): lens.dof_blur_far_enabled=not lens.dof_blur_far_enabled)
-	m._btn(row,"إخفاء  •  H",func(): m.ui.hide())
+	m._btn(row,"إخفاء"+("" if Prefs.phone_like() else "  •  H"),func(): m.ui.hide())
 func leave_photo():
 	shooting=false
 	m.ui.show()
@@ -249,6 +250,10 @@ func _input(e):
 			KEY_H: if shooting: m.ui.visible=not m.ui.visible
 			KEY_F8: if shooting: capture()
 	if not shooting: return
+	if not m.ui.visible and Prefs.phone_like() and (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed:   # a phone has no H to bring them back
+		m.ui.show()
+		get_viewport().set_input_as_handled()
+		return
 	if e is InputEventMouseMotion and e.button_mask&MOUSE_BUTTON_MASK_LEFT:
 		angle-=e.relative.x*.006
 		pitch=clampf(pitch+e.relative.y*.005,-.12,1.45)
@@ -291,8 +296,10 @@ func meet():
 	ip.custom_minimum_size.x=249*m._k()
 	ip.max_length=15
 	row.add_child(ip)
-	m._btn(row,"استضافة",func(): room.open(""))
-	m._btn(row,"انضمام",func(): room.open(ip.text.strip_edges()) if ip.text.strip_edges()!="" else null)
+	m._btn(row,"استضافة",func(): room.open(""),true)
+	m._btn(row,"انضمام",func():
+		if ip.text.strip_edges()!="": room.open(ip.text.strip_edges())
+		else: room.status="اكتب عنوان صاحبك الأول")
 	m._text(v,"على نفس الواي فاي  •  عنوانك "+m._ip()+"   •   لحد ٥ عربيات",23,m.SOFT,true)
 	refresh(0)
 func refresh(d):

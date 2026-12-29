@@ -57,7 +57,7 @@ var pads: Control
 const Light := preload("res://ui/light.gd")   # by its path: a small update cannot teach the game new class names
 func _ready() -> void:
 	if get_parent() == get_tree().root and Light.again(get_tree()): set_process(false); return
-	get_tree().quit_on_go_back = false
+	get_tree().quit_on_go_back = false; get_viewport().size_changed.connect(_resized)
 	_pads()
 	club.m=self
 	add_child(club)
@@ -165,8 +165,23 @@ var rules_for := ""             # solo, split, crew, or nothing for the online r
 func _clear() -> void:
 	Prefs.trying = ""
 	if page: page.queue_free(); page = null
-func _k() -> float: return get_viewport().get_visible_rect().size.y / 1080.0
-func _wide() -> float: return get_viewport().get_visible_rect().size.x / _k()   # width in design pixels, height is always 1080
+var kk := 1.0                   # the measure the open page was laid out with
+func _now_k() -> float: var z := get_viewport().get_visible_rect().size; return minf(z.y / 1080.0, z.x / 1728.0)   # squarer than 16:10: the width decides
+func _k() -> float: return kk if page else _now_k()
+func _wide() -> float: return get_viewport().get_visible_rect().size.x / _k()   # width in design pixels, height is 1080 or more
+var turn := 0
+func _resized() -> void:   # F11, or the window was pulled: the open page grows or shrinks with it at once, and is laid out again when the size rests
+	if not page or not is_instance_valid(page): return
+	var f := _now_k() / kk; page.set_anchors_preset(Control.PRESET_TOP_LEFT); page.position = Vector2.ZERO; page.scale = Vector2.ONE * f; page.size = get_viewport().get_visible_rect().size / f
+	turn += 1; var mine := turn; await get_tree().create_timer(0.35).timeout
+	if mine != turn or not page or race or film or not show_car: return
+	var again: Callable = {"main": _menu, "friends": _friends, "solo": func(): _ready_to(rules_for), "set": func(): _settings(tab_now)}.get(page_name, _lobby if page_name == "lobby" and net.on else Callable())
+	if not again.is_valid(): return
+	var at := _stops().find(get_viewport().gui_get_focus_owner()); again.call(); await get_tree().process_frame
+	if page and at >= 0 and at < _stops().size(): _stops()[at].grab_focus()
+func _stops() -> Array: return page.find_children("*", "Control", true, false).filter(func(c): return c.focus_mode == Control.FOCUS_ALL and c.is_visible_in_tree())
+func _chain(list: Array) -> void:   # up and down walk these one after the other, also where they stand in two columns
+	for i in list.size() - 1: list[i].focus_neighbor_bottom = list[i].get_path_to(list[i + 1]); list[i + 1].focus_neighbor_top = list[i + 1].get_path_to(list[i])
 func _flat(c: Color, r := 12.0, rim := 0.0, rc := Color.WHITE, side := 26.0, top := 8.0) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(int(r * _k())); s.set_border_width_all(int(rim * _k())); s.border_color = rc; s.content_margin_left = side * _k(); s.content_margin_right = side * _k(); s.content_margin_top = top * _k(); s.content_margin_bottom = top * _k(); return s
 func _theme() -> Theme:
@@ -181,7 +196,7 @@ func _theme() -> Theme:
 func _page(dim := 0.0, name_ := "") -> Control:
 	_studio(name_ in ["garage","mods","plate","service"])
 	if world: world.showcase=name_ in ["visits","meet"]
-	page_name = name_; _clear(); page = Control.new(); page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.theme = _theme(); page.layout_direction = Control.LAYOUT_DIRECTION_LTR; ui.add_child(page)
+	page_name = name_; _clear(); kk = _now_k(); page = Control.new(); page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.theme = _theme(); page.layout_direction = Control.LAYOUT_DIRECTION_LTR; ui.add_child(page)
 	if POSES.has(name_): pose = name_
 	var g := TextureRect.new(); var gt := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0, Color(0.043, 0.055, 0.082, dim if name_ != "main" and name_ != "solo" and name_ != "garage" and name_ != "friends" else 0.0)); gr.set_color(1, Color(0.043, 0.055, 0.082, maxf(dim, 0.80))); gr.set_offset(0, 0.42)
 	if name_ in ["", "lobby", "set"]: gr.set_color(1, gr.get_color(0))
@@ -194,6 +209,8 @@ func _box(x: float, y: float, w: float, plain := false) -> VBoxContainer:
 	var v := VBoxContainer.new(); v.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	if plain: _put(v, x, y, w); return v
 	var p := PanelContainer.new(); p.layout_direction = Control.LAYOUT_DIRECTION_RTL; _put(p, x, y, w); p.add_child(v); return v
+func _panel(v: Node) -> VBoxContainer:   # a dark plate inside a column of plates
+	var p := PanelContainer.new(); p.layout_direction = Control.LAYOUT_DIRECTION_RTL; v.add_child(p); var o := VBoxContainer.new(); p.add_child(o); return o
 func _mid(w: float) -> VBoxContainer:   # one panel in the middle of the screen
 	var o := CenterContainer.new(); o.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); o.mouse_filter = Control.MOUSE_FILTER_IGNORE; page.add_child(o); var p := PanelContainer.new(); o.add_child(p); p.layout_direction = Control.LAYOUT_DIRECTION_RTL; p.custom_minimum_size.x = w * _k(); var v := VBoxContainer.new(); p.add_child(v); return v
 func _text(v: Node, s: String, size := 27, c := Color.WHITE, mid := false, fat := false) -> Label:
@@ -218,11 +235,11 @@ func _go_btn(v: Node, s: String, f: Callable, first := false) -> Button:   # the
 	b.add_theme_stylebox_override("normal", _flat(YELLOW.darkened(0.12))); b.add_theme_stylebox_override("hover", _flat(YELLOW)); b.add_theme_stylebox_override("focus", _flat(YELLOW, 12, 6, PALE)); b.add_theme_color_override("font_color", INK); b.add_theme_color_override("font_hover_color", INK); return b
 # one setting: its name and every choice in view. Left and right change it, a click picks. More than eight choices show as ‹ value ›
 class Row extends PanelContainer:
-	var opts: Array; var at := 0; var pick: Callable; var tags: Array = []; var arrows: Array = []; var say: Label; var name_l: Label; var m: Node
+	var opts: Array; var at := 0; var pick: Callable; var tags: Array = []; var arrows: Array = []; var say: Label; var name_l: Label; var m: Node; var tight := false
 	func paint() -> void:
-		var f := has_focus(); add_theme_stylebox_override("panel", m._flat(YELLOW if f else Color(1, 1, 1, 0.0), 8, 0, PALE, 16, 5)); name_l.add_theme_color_override("font_color", INK if f else PALE)
+		var f := has_focus(); add_theme_stylebox_override("panel", m._flat(YELLOW if f else Color(1, 1, 1, 0.0), 8, 0, PALE, 16, 1 if tight else 5)); name_l.add_theme_color_override("font_color", INK if f else PALE)
 		for i in tags.size():
-			var on: bool = i == at; tags[i].add_theme_stylebox_override("normal", m._flat((INK if f else PALE) if on else (Color(0, 0, 0, 0.12) if f else Color(1, 1, 1, 0.09)), 5, 0, PALE, 17, 3)); tags[i].add_theme_color_override("font_color", (YELLOW if f else INK) if on else (INK if f else SOFT))
+			var on: bool = i == at; tags[i].add_theme_stylebox_override("normal", m._flat((INK if f else PALE) if on else (Color(0, 0, 0, 0.12) if f else Color(1, 1, 1, 0.09)), 5, 0, PALE, 17, 0 if tight else 3)); tags[i].add_theme_color_override("font_color", (YELLOW if f else INK) if on else (INK if f else SOFT))
 		if say:
 			for b: Button in arrows: b.add_theme_stylebox_override("normal", m._flat(Color(0, 0, 0, 0.14) if f else Color(1, 1, 1, 0.09), 5, 0, PALE, 17, 1)); b.add_theme_color_override("font_color", INK if f else PALE)
 			say.text = str(opts[at]); say.add_theme_color_override("font_color", INK if f else YELLOW)
@@ -235,18 +252,19 @@ class Row extends PanelContainer:
 		elif e.is_action_pressed("ui_right", true): to(at - 1); accept_event()
 		elif e.is_action_pressed("ui_accept"): to(at + 1 if at < opts.size() - 1 else 0); accept_event()
 		elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: grab_focus()
+var tight := false             # the rows made now stand closer: many of them on one page
 func _row(v: Node, title: String, opts: Array, at: int, pick: Callable, first := false, step := false) -> Row:
-	var r := Row.new(); r.m = self; r.opts = opts; r.at = clampi(at, 0, opts.size() - 1); r.pick = pick; r.focus_mode = Control.FOCUS_ALL; r.layout_direction = Control.LAYOUT_DIRECTION_RTL; r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_child(r)
-	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", int(4 * _k())); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(h); r.name_l = _text(h, title, 27)
+	var r := Row.new(); r.m = self; r.tight = tight; r.opts = opts; r.at = clampi(at, 0, opts.size() - 1); r.pick = pick; r.focus_mode = Control.FOCUS_ALL; r.layout_direction = Control.LAYOUT_DIRECTION_RTL; r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_child(r)
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", int(4 * _k())); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(h); r.name_l = _text(h, title, 25 if tight else 27)
 	if opts.size() <= 8 and not step:
 		for i in opts.size():
-			var b := Button.new(); b.text = str(opts[i]); b.focus_mode = Control.FOCUS_NONE; b.add_theme_font_size_override("font_size", int(24 * _k())); b.pressed.connect(func(): r.grab_focus(); r.to(i)); h.add_child(b); r.tags.append(b)
-			for q in ["hover", "pressed"]: b.add_theme_stylebox_override(q, _flat(PALE.darkened(0.25), 5, 0, PALE, 17, 3))
+			var b := Button.new(); b.text = str(opts[i]); b.focus_mode = Control.FOCUS_NONE; b.add_theme_font_size_override("font_size", int((23 if tight else 24) * _k())); b.pressed.connect(func(): r.grab_focus(); r.to(i)); h.add_child(b); r.tags.append(b)
+			for q in ["hover", "pressed"]: b.add_theme_stylebox_override(q, _flat(PALE.darkened(0.25), 5, 0, PALE, 17, 0 if tight else 3))
 			b.add_theme_color_override("font_hover_color", INK)
 	else:
 		for q in [["›", -1], ["", 0], ["‹", 1]]:
-			if q[1] == 0: r.say = _text(h, "", 26, YELLOW, true); r.say.custom_minimum_size.x = 150 * _k(); r.say.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; continue
-			var b := Button.new(); b.text = q[0]; b.focus_mode = Control.FOCUS_NONE; b.pressed.connect(func(): r.grab_focus(); r.to(r.at + q[1])); h.add_child(b); r.arrows.append(b)
+			if q[1] == 0: r.say = _text(h, "", 24 if tight else 26, YELLOW, true); r.say.custom_minimum_size.x = 150 * _k(); r.say.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; continue
+			var b := Button.new(); b.text = q[0]; b.focus_mode = Control.FOCUS_NONE; b.add_theme_font_size_override("font_size", int((23 if tight else 27) * _k())); b.pressed.connect(func(): r.grab_focus(); r.to(r.at + q[1])); h.add_child(b); r.arrows.append(b)
 	r.focus_entered.connect(func(): _tick(); r.paint()); r.focus_exited.connect(r.paint); r.paint()
 	if first: r.grab_focus.call_deferred()
 	return r
@@ -324,7 +342,7 @@ func _walk(mode:=5) -> void:
 	var a:Transform3D=world.face(6009.2+1269.0,47.5)
 	cam.global_position=a*Vector3(-11,2.15,23.5)
 	cam.look_at(a*Vector3(1.6,3.52,0))
-	_head("ممشى زايد", _menu)
+	_head("ممشى زايد", club.visit)
 	var row:=HBoxContainer.new()
 	_put(row,(_wide()-642)*.5,942,642,70)
 	for sky in [0,5,1]:
@@ -337,7 +355,7 @@ func _menu() -> void:
 	if world and Weather.kind != 5: Weather.apply(world, 5); _shine()
 	Items.on = true; lobby = false; who = 0; on_back = Callable(); get_tree().paused = false; _page(0.0, "main"); _preview(); var t := _box(64, 60, 640, true); t.add_theme_constant_override("separation", 0); _logo(t, 96); _text(t, "صيادين أكتوبر", 30, PALE)
 	var v := _box(64, 330, 600, true); v.add_theme_constant_override("separation", int(14 * _k()))
-	_sign(v, "العب لوحدك", func(): _ready_to("solo"), true, 92, "سباق سريع من مول العرب لهايبر وان")
+	_sign(v, "العب لوحدك", func(): _ready_to("solo"), true, 92, "%d طرق على المحور، وبطولات ومطاردة" % world.STAGES.size())
 	_sign(v, "العب مع صحابك", _friends, false, 92, "أونلاين، أو على نفس الجهاز"); _sign(v, "نادي أكتوبر", club.home, false, 92, "المشوار، والجولة الحرة، والورشة")
 	_sign(v, "الجراج", func(): _garage(_menu), false, 92, "%d عربية، واللون واللبس" % Garage.SPECS.size()); _sign(v, "الإعدادات", func(): _settings(), false, 92, "الجرافيك والصوت واللعب")
 	var h := HBoxContainer.new(); h.layout_direction = Control.LAYOUT_DIRECTION_RTL; v.add_child(h); _btn(h, "حسابي", _account); _btn(h, "المفاتيح", func(): _settings(3))
@@ -395,21 +413,29 @@ func _friends() -> void:
 	_sign(v, "شاشة مقسومة", func(): _ready_to("split"), false, 104, "لاعبين على نفس الجهاز، كل واحد بعربيته"); _sign(v, "سواق وراكب", func(): _ready_to("crew"), false, 104, "نفس العربية: واحد يسوق والتاني يرمي")
 	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _ready_to(mode: String) -> void:   # the rules, then go
-	who = 0; rules_for = mode; _page(0.0, "solo"); _preview(); _head({"solo": "العب لوحدك", "split": "شاشة مقسومة", "crew": "سواق وراكب"}[mode], _menu if mode == "solo" else _friends); var v := _box(64, 134, 820); _rules(v, true, mode != "crew")
-	var w := _box(64, 878 if mode != "crew" else 808, 820, true); w.add_theme_constant_override("separation", int(12 * _k()))
+	who = 0; rules_for = mode; _page(0.0, "solo"); _preview(); _head({"solo": "العب لوحدك", "split": "شاشة مقسومة", "crew": "سواق وراكب"}[mode], _menu if mode == "solo" else _friends); var w := _box(64, 134, 820, true); w.add_theme_constant_override("separation", int(12 * _k())); _rules(_panel(w), true, mode != "crew")
 	if mode == "split":
 		var two := HBoxContainer.new(); two.layout_direction = Control.LAYOUT_DIRECTION_RTL; two.add_theme_constant_override("separation", int(12 * _k())); w.add_child(two)
 		for i in 2: _btn(two, "لاعب %d: %s" % [i + 1, Garage.SPECS[Prefs.d["car" if i == 0 else "car2"]].title], func(): who = i; _garage(func(): _ready_to(mode)))
 	_go_btn(w, "ابدأ السباق", func(): _go(mode)); _hints([["← →", "غيّر"], ["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _rules(v: Node, first := false, mate := true) -> void:
-	if Weather.kind != Prefs.d.sky: Weather.apply(world, Prefs.d.sky); _shine()
-	_row(v, "الطريق", world.STAGES.map(func(q): return "%s   %.1f كم" % [q.name, (q.b - q.a) / 1000.0]), clampi(Prefs.d.stage, 0, world.STAGES.size() - 1), func(i): Prefs.d.stage = i, first, true)
-	_row(v, "النوع", ["سباق", "بطولة 3", "بطولة 5", "مطاردة"] + (["ميكروباص"] if rules_for == "solo" else []), Prefs.d.kind if Prefs.d.kind < 4 or rules_for == "solo" else 0, func(i): Prefs.d.kind = i); _row(v, "المنافسين", range(8), Prefs.d.rivals, func(i): Prefs.d.rivals = i, false, v is GridContainer); _row(v, "مستواهم", ["سهل", "متوسط", "صعب"], Prefs.d.level, func(i): Prefs.d.level = i); _row(v, "الزحمة", ["خفيفة", "عادية", "ساعة ذروة"], Prefs.d.traffic, func(i): Prefs.d.traffic = i)
-	if not v is GridContainer: _row(v, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i)
-	_row(v, "الجو", Weather.NAMES + ["متغير"], Prefs.d.sky, func(i): Prefs.d.sky = i; Weather.apply(world, i); _shine())
-	_yes(v, "تكسير العربيات (في الواقعية بس)", "damage", ["شغال", "مقفول"]); _yes(v, "رادارات السرعة", "radar", ["شغالة", "مقفولة"])
-	_yes(v, "رمي الحاجات", "throws", ["شغال", "مقفول"])
-	if mate: _yes(v, "راكب كمبيوتر بيرمي معاك", "mate", ["أيوه", "لأ"], func(): _preview())
+	if Weather.kind != mini(Prefs.d.sky, Weather.NAMES.size() - 1): Weather.apply(world, Prefs.d.sky); _shine()
+	var room := rules_for == ""; tight = true; v.add_theme_constant_override("separation", int((2 if room else 7) * _k())); var g := v   # the room shows them in two columns
+	var way := _row(v, "الطريق", world.STAGES.map(func(q): return "%s   %.1f كم" % [q.name, (q.b - q.a) / 1000.0]), clampi(Prefs.d.stage, 0, world.STAGES.size() - 1), func(i): Prefs.d.stage = i, first, true); way.say.custom_minimum_size.x = 430 * _k()
+	if room: g = GridContainer.new(); g.columns = 2; g.layout_direction = Control.LAYOUT_DIRECTION_RTL; g.add_theme_constant_override("h_separation", int(20 * _k())); g.add_theme_constant_override("v_separation", int(2 * _k())); v.add_child(g)
+	_row(g, "النوع", KINDS.slice(0, 5 if rules_for == "solo" else 4), Prefs.d.kind if Prefs.d.kind < 4 or rules_for == "solo" else 0, func(i): Prefs.d.kind = i, false, room); _row(g, "المنافسين", range(8), Prefs.d.rivals, func(i): Prefs.d.rivals = i, false, room); _row(g, "مستواهم", LEVELS, Prefs.d.level, func(i): Prefs.d.level = i, false, room); _row(g, "الزحمة", CROWDS, Prefs.d.traffic, func(i): Prefs.d.traffic = i, false, room)
+	if not room: _row(g, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i)
+	_row(g, "الجو", SKIES, Prefs.d.sky, func(i): Prefs.d.sky = i; Weather.apply(world, i); _shine(), false, room)
+	_yes(g, "التكسير (واقعية بس)" if room else "تكسير العربيات (في الواقعية بس)", "damage", ["شغال", "مقفول"]); _yes(g, "رادارات السرعة", "radar", ["شغالة", "مقفولة"])
+	_yes(g, "رمي الحاجات", "throws", ["شغال", "مقفول"])
+	if mate: _yes(g, "راكب كمبيوتر بيرمي معاك", "mate", ["أيوه", "لأ"], func(): _preview())
+	tight = false
+const KINDS := ["سباق", "بطولة 3", "بطولة 5", "مطاردة", "ميكروباص"]
+const SKIES: Array = Weather.NAMES + ["متغير"]
+const LEVELS := ["سهل", "متوسط", "صعب"]
+const CROWDS := ["خفيفة", "عادية", "ساعة ذروة"]
+func _rules_said() -> Array:   # the host's rules in words, for the guests
+	var d := Prefs.d; return [["الطريق", world.STAGES[clampi(d.stage, 0, world.STAGES.size() - 1)].name], ["النوع", KINDS[d.kind] if d.kind < 4 else KINDS[0]], ["المنافسين", str(d.rivals)], ["مستواهم", LEVELS[d.level]], ["الزحمة", CROWDS[d.traffic]], ["الجو", SKIES[clampi(d.sky, 0, SKIES.size() - 1)]], ["التكسير", "شغال" if Prefs.breaks() else "مقفول"], ["الرادارات", "شغالة" if d.radar else "مقفولة"], ["رمي الحاجات", "شغال" if d.throws else "مقفول"]]
 # ---------- garage ----------
 class Bar extends Control:
 	var a := 0.0; var b := 0.0; var shown := 0.0
@@ -429,7 +455,7 @@ func _paints(v: Node, pk: String, view: Array) -> void:   # the row of colours
 	cr.focus_entered.connect(tint); cr.focus_exited.connect(tint); tint.call()
 func _mods(id: String, back: Callable) -> void:   # shine, rims, height, drawing, horn, own number plate
 	_page(0.0, "mods"); var home := func() -> void: Prefs.save(); net.update(); _garage(back)
-	_head("تعديل العربية", home); _preview(id, true); var v := _box(64, 134, 820); _text(v, Garage.SPECS[id].title, 32, PALE, false, true); var pk := "paint" if who == 0 else "paint2"; var t: Dictionary = Garage.trim(Prefs.d.trims.get(id, {})); var first := true
+	_head("تعديل العربية", home); _preview(id, true); var v := _box(64, 134, 890); _text(v, Garage.SPECS[id].title, 32, PALE, false, true); var pk := "paint" if who == 0 else "paint2"; var t: Dictionary = Garage.trim(Prefs.d.trims.get(id, {})); var first := true
 	for q in [["اللمعة", "matt", ["لامع", "مط"]], ["الجنوط", "rim", Garage.RIM_NAMES], ["الارتفاع", "low", ["الأصلي", "واطي", "عالي"]], ["الرسمة", "art", Garage.ART_NAMES], ["الكلاكس", "horn", Garage.HORN_NAMES]]:
 		_row(v, q[0], q[2], t[q[1]], func(i):
 			t[q[1]] = i; Prefs.d.trims[id] = t.duplicate(); _preview(id, true)
@@ -478,7 +504,7 @@ func _garage(back: Callable) -> void:
 	var leave := func() -> void: _preview(); back.call()
 	_head("الجراج" if who == 0 else "جراج لاعب 2", leave); _preview(); var v := _box(64, 130, 660); var title := _text(v, "", 34, PALE, false, true); var sub := _text(v, "", 22, SOFT); var bars := []; var nums := []
 	for t in ["السرعة", "التسارع", "الثبات", "الفرامل"]:
-		var h := HBoxContainer.new(); h.custom_minimum_size.y = 46 * _k(); v.add_child(h); _text(h, t, 26); var b := Bar.new(); b.custom_minimum_size = Vector2(290, 46) * _k(); h.add_child(b); bars.append(b); var n := _text(h, "", 24, PALE, true); n.custom_minimum_size.x = 60 * _k(); n.size_flags_horizontal = Control.SIZE_SHRINK_END; n.text_direction = Control.TEXT_DIRECTION_LTR; nums.append(n)
+		var h := HBoxContainer.new(); h.custom_minimum_size.y = 42 * _k(); v.add_child(h); _text(h, t, 24); var b := Bar.new(); b.custom_minimum_size = Vector2(290, 42) * _k(); h.add_child(b); bars.append(b); var n := _text(h, "", 24, PALE, true); n.custom_minimum_size.x = 60 * _k(); n.size_flags_horizontal = Control.SIZE_SHRINK_END; n.text_direction = Control.TEXT_DIRECTION_LTR; nums.append(n)
 	var tell := func() -> void:
 		var id: String = view[0]; title.text = Garage.SPECS[id].title; sub.text = "دي عربيتك" if id == Prefs.d[key] else "بتاعتك" if Wallet.has(id) else "سعرها %s كوينز%s" % [_n(Wallet.price(id)), "" if Wallet.coins >= Wallet.price(id) else "، ناقصك %s" % _n(Wallet.price(id) - Wallet.coins)]; var a := Garage.powers(id); var b := Garage.powers(Prefs.d[key])
 		for i in 4: bars[i].a = a[i]; bars[i].b = b[i]; var g := roundi((a[i] - b[i]) * 100); nums[i].text = "" if g == 0 else "%+d" % g; nums[i].add_theme_color_override("font_color", Color("5fe08c") if g > 0 else Color("ff7a7a"))
@@ -516,10 +542,8 @@ func _garage(back: Callable) -> void:
 		var b := Button.new(); b.custom_minimum_size = Vector2(244, 178) * _k(); b.clip_contents = true; b.mouse_filter = Control.MOUSE_FILTER_PASS; b.focus_mode = Control.FOCUS_NONE if glass else Control.FOCUS_ALL; cards[id] = b; b.add_theme_stylebox_override("hover", _flat(Color(0.42, 0.47, 0.55, 0.95), 10, 4, PALE, 6, 4)); b.add_theme_stylebox_override("focus", _flat(YELLOW, 10, 4, INK, 6, 4)); row.add_child(b)
 		var im := TextureRect.new(); im.layout_direction = Control.LAYOUT_DIRECTION_LTR; im.texture = load("res://assets/ui/cars/%s.webp" % id); im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; im.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; im.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(im); im.position = Vector2(6, 4) * _k(); im.size = Vector2(232, 130) * _k()
 		var l := _text(b, (Garage.SPECS[id].title as String).replace("ميتسوبيشي ", "").replace("بي إم دبليو", "بي إم"), 21, PALE, true); l.position = Vector2(4, 134) * _k(); l.size = Vector2(236, 38) * _k(); l.clip_text = true; l.mouse_filter = Control.MOUSE_FILTER_IGNORE; names_[id] = l
-		b.focus_entered.connect(func(): show_it.call(id, true)); b.pressed.connect(func():
-			if not glass and not Input.is_action_pressed("ui_accept"): return   # the mouse only looks; Enter and A take
-			if glass: show_it.call(id, true)
-			else: take.call())
+		b.focus_entered.connect(func(): show_it.call(id, true)); b.pressed.connect(func(): if glass: show_it.call(id, true))   # the mouse only looks; Enter and A take
+		b.gui_input.connect(func(e: InputEvent): if not glass and e.is_action_pressed("ui_accept"): b.accept_event(); take.call())   # as it goes down: a button speaks when the key comes up, and then nothing is pressed any more
 		if not Wallet.has(id): im.modulate = Color(0.62, 0.65, 0.70); var pl := _text(b, _n(Wallet.price(id)), 22, INK, true, true); pl.add_theme_stylebox_override("normal", _flat(YELLOW if Wallet.coins >= Wallet.price(id) else PALE.darkened(0.2), 6, 0, PALE, 8, 0)); pl.position = Vector2(8, 8) * _k(); pl.size = Vector2(96, 34) * _k(); pl.mouse_filter = Control.MOUSE_FILTER_IGNORE; pl.text_direction = Control.TEXT_DIRECTION_LTR
 		paint_card.call(id)
 	# the car itself: a swipe over it goes to the next one, the arrows too
@@ -555,6 +579,7 @@ func _settings(tab := 0) -> void:
 		var b := Button.new(); b.text = tabs[i]; b.focus_mode = Control.FOCUS_NONE; b.add_theme_font_override("font", heavy); b.add_theme_font_size_override("font_size", int(28 * _k())); b.pressed.connect(func(): _click(); _settings(i)); h.add_child(b)
 		if i == tab: b.add_theme_stylebox_override("normal", _flat(PALE)); b.add_theme_stylebox_override("hover", _flat(PALE)); b.add_theme_color_override("font_color", INK); b.add_theme_color_override("font_hover_color", INK)
 	var v := _box(64, 226, minf(1120, _wide() - 128))
+	tight = tab == 0 and Prefs.maker() != 0
 	if tab == 0:
 		var note := [null]; var tell := func() -> void: note[0].text = Prefs.advice(Prefs.d.quality)
 		_row(v, "مستوى الجرافيك", Prefs.LEVELS, Prefs.d.quality, func(i): Prefs.d.quality = i; ap.call(); tell.call(), true); note[0] = _text(v, "", 19, SOFT); note[0].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; note[0].custom_minimum_size.y = 62 * _k(); tell.call(); var ups := Prefs.ups()
@@ -571,19 +596,19 @@ func _settings(tab := 0) -> void:
 		if not Prefs.phone_like(): _yes(v, "ملء الشاشة", "full", ["أيوه", "لأ"], func(): ap.call(); _again_set()); _row(v, "دقة اللعبة (Resolution)", Prefs.sizes().map(Prefs.size_name), maxi(0, Prefs.sizes().find(int(Prefs.d.res))), func(i): Prefs.d.res = Prefs.sizes()[i]; ap.call(); _again_set(), false, true); _yes(v, "تثبيت الإطارات (VSync)", "vsync", ["أيوه", "لأ"], ap)
 		_yes(v, "اعرض عدد الإطارات", "fps")
 		if not Prefs.phone_like() and (Light.weak_card() or Prefs.d.drawing or Light.on()): _row(v, "نظام الرسم، بيتغير لما تفتح اللعبة تاني", ["تلقائي", "خفيف", "كامل"], Prefs.d.drawing, func(i): Prefs.d.drawing = i; Prefs.save(); DirAccess.remove_absolute(Light.TRY))
-		if v.get_child_count() > 10: v.add_theme_constant_override("separation", 0)   # the longest list still fits the screen
 	elif tab == 1:
 		var ten := range(11).map(func(x): return "%d%%" % (x * 10))
 		_row(v, "الصوت", ten, roundi(Prefs.d.volume * 10), func(i): Prefs.d.volume = i / 10.0; Prefs.sound(), true); _row(v, "المزيكا", ten, roundi(Prefs.d.music * 10), func(i): Prefs.d.music = i / 10.0; Prefs.sound())
 	elif tab == 2:
-		var n := HBoxContainer.new(); v.add_child(n); _text(n, "   اسمك", 27); _name_field(n)
-		_row(v, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i, true); _text(v, "أركيد: العربية تروح مكان ما توجّهها وتظبط نفسها ومبتبوظش. واقعية: زي النسخة 0.2، والخبط بيبوّظ", 22, SOFT)
+		var n := HBoxContainer.new(); v.add_child(n); _text(n, "  اسمك", 27); _name_field(n)
+		_row(v, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i, true); _text(v, "أركيد: العربية تروح مكان ما توجّهها وتظبط نفسها ومبتبوظش. واقعية: وزن وانزلاق بجد، والخبط بيبوّظ", 22, SOFT)
 		_row(v, "الكاميرا", Prefs.VIEWS, Prefs.d.view, func(i): Prefs.d.view = i); _row(v, "التعليمات وإنت سايق", ["شغالة", "مقفولة"], Prefs.d.tips - 1 if Prefs.d.tips > 0 else 0, func(i): Prefs.d.tips = i + 1; Prefs.d.learned = []); _yes(v, "اسم المكان وإنت معدّي عليه", "names")
 	else:
 		if Prefs.phone_like(): _touch_rows(v, true)
-		for q in ([["قدام / ورا", "ترمي الأداة قدامك أو وراك"], ["رجوع / كلاكس", "يرجّعك للطريق، والزحمة توسّعلك"], ["بدّل", "تبديل السواق والراكب، مع صحابك"], ["دراع بلوتوث", "شغال برضو"]] if Prefs.phone_like() else [["بنزين / فرامل", "W / S أو ↑ / ↓"], ["دركسيون", "A / D أو ← / →"], ["فرامل يد", "المسافة"], ["نيترو", "Shift"], ["ارمي قدام / ورا", "E / Q"], ["رجّعني للطريق", "R"], ["الكاميرا / بص ورا", "C / X"], ["كلاكس / المراية", "H / V"], ["الراديو / تبديل السواق", "N / T"], ["الراكب", "الماوس: شمال قدام، يمين ورا"], ["دراع", "RT / LT، وA يد، وB نيترو، وRB / LB رمي"]]):
-			var g := HBoxContainer.new(); g.custom_minimum_size.y = 50 * _k(); v.add_child(g); _text(g, q[0], 26); _text(g, q[1], 26, YELLOW).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_hints([["Tab", "القسم اللي بعده"], ["← →", "غيّر"], ["Esc", "رجوع"]])
+		v.add_theme_constant_override("separation", int((8 if Prefs.phone_like() else 1) * _k()))
+		for q in ([["قدام / ورا", "ترمي الأداة قدامك أو وراك"], ["رجوع / كلاكس", "يرجّعك للطريق، والزحمة توسّعلك"], ["بدّل", "تبديل السواق والراكب، مع صحابك"], ["دراع بلوتوث", "شغال برضو"]] if Prefs.phone_like() else [["بنزين / فرامل", "W / S أو ↑ / ↓"], ["دركسيون", "A / D أو ← / →"], ["فرامل يد", "المسافة"], ["نيترو", "Shift"], ["ارمي قدام / ورا", "E / Q"], ["رجّعني للطريق", "R"], ["الكاميرا / بص ورا", "C / X"], ["كلاكس / المراية", "H / V"], ["الراديو / تبديل السواق", "N / T"], ["الراكب", "الماوس: شمال قدام، يمين ورا"], ["دراع: بنزين / فرامل", "RT / LT"], ["دراع: يد / نيترو", "A / B"], ["دراع: ارمي قدام / ورا", "RB / LB"], ["دراع: رجّعني / كاميرا", "Y / X"], ["وقفة / تصوير", "Esc / P"], ["ملء الشاشة", "F11"]]):
+			var g := HBoxContainer.new(); v.add_child(g); _text(g, q[0], 24); _text(g, q[1], 24, YELLOW).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	tight = false; _hints([["Tab", "القسم اللي بعده"]] + ([["← →", "غيّر"]] if tab < 3 else []) + [["Esc", "رجوع"]])
 var tab_now := 0
 func _touch_rows(v: Node, first := false) -> void:   # how a phone is steered
 	var about := ["حط صباعك على الشاشة وحرّكه يمين وشمال", "سهم يمين وسهم شمال", "لف الدركسيون بصباعك، وبيرجع لوحده", "ميّل الموبايل يمين وشمال كأنه دركسيون"]; var l := [null]
@@ -592,39 +617,56 @@ func _touch_rows(v: Node, first := false) -> void:   # how a phone is steered
 func _keys() -> void: _settings(3)
 func _name_field(h: Node) -> void:
 	var e := LineEdit.new(); e.text = Prefs.d.name; e.max_length = 16; e.custom_minimum_size.x = 320 * _k(); h.add_child(e); e.text_submitted.connect(func(_t): e.release_focus())
-	e.focus_exited.connect(func():
-		if e.text.strip_edges() != "" and e.text != Prefs.d.name: Prefs.d.name = e.text.strip_edges(); Prefs.save(); net.update())
+	var had := [Prefs.d.name]; e.text_changed.connect(func(x): if x.strip_edges() != "": Prefs.d.name = x.strip_edges())   # kept as it is written: a click on another page never gives the focus back
+	var keep := func() -> void: if had[0] != Prefs.d.name: had[0] = Prefs.d.name; Prefs.save(); net.update()
+	e.focus_exited.connect(keep); e.tree_exiting.connect(keep)
 # ---------- room ----------
 func _leave_room() -> void: net.stop(); lobby = false; _friends()
 func _lobby() -> void:
 	var had := get_viewport().gui_get_focus_owner(); var keep: String = had.get_meta("id", "") if had and page_name == "lobby" else ""; rules_for = ""; _page(0.45, "lobby"); _preview()
 	if not net.on: _join_page(); return
-	var W := _wide() - 128; var left := W - 600; _head("أوضة " + net.people.get(1, {"name": "..."}).name, _leave_room); var focus := {}
+	var left := _wide() - 128 - 600; _head("بنوصّل..." if net.people.is_empty() else "أوضة " + net.people.get(1, {"name": "..."}).name, _leave_room); var focus := {}
+	var mark := func(b: Control, id: String) -> void: b.set_meta("id", id); focus[id] = b
+	# right: the code to send, and our own car
 	var c := _box(64, 140, 560, true)
 	if net.host:
 		if net.code != "":
 			var p := PanelContainer.new(); var pb := _flat(Color("f3f3ee"), 14, 5, INK, 6, 6); p.add_theme_stylebox_override("panel", pb); c.add_child(p); var pv := VBoxContainer.new(); pv.add_theme_constant_override("separation", 0); p.add_child(pv); var top := PanelContainer.new(); top.add_theme_stylebox_override("panel", _flat(Color("2f6fc4"), 6, 0, PALE, 20, 0)); pv.add_child(top); var th := HBoxContainer.new(); top.add_child(th)
-			_text(th, "مصر", 25, PALE, false, true); _text(th, "EGYPT", 25, PALE, false, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; var cd := _text(pv, "  ".join(net.code.split("")), 74, INK, true, true); cd.text_direction = Control.TEXT_DIRECTION_LTR
-			var cp := _btn(c, "انسخ الكود", func(): pass); cp.set_meta("id", "copy"); focus["copy"] = cp; cp.pressed.connect(func(): DisplayServer.clipboard_set(net.code); cp.text = "اتنسخ. ابعته لصحابك")
-		var note := _text(c, net.code_note, 23, PALE); note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_text(c, "على الواي فاي هيلاقوا الأوضة لوحدهم. عنوانك " + _ip(), 22, SOFT).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var g := _sign(c, "غيّر العربية", func(): _garage(_lobby), false, 76); g.set_meta("id", "car"); focus["car"] = g
+			_text(th, "مصر", 25, PALE, false, true); _text(th, "EGYPT", 25, PALE, false, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; var cd := _text(pv, " ".join(net.code.split("")), 74 if net.code.length() < 6 else 60, INK, true, true); cd.text_direction = Control.TEXT_DIRECTION_LTR
+			var cp := _btn(c, "انسخ الكود", func(): pass); mark.call(cp, "copy"); cp.pressed.connect(func(): DisplayServer.clipboard_set(net.code); cp.text = "اتنسخ. ابعته لصحابك")
+		var say := _panel(c); _text(say, net.code_note, 23, PALE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_text(say, "على نفس الواي فاي هيلاقوا الأوضة لوحدهم. عنوانك \u2066%s\u2069" % _ip(), 22, SOFT).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var g := _sign(c, "غيّر العربية", func(): _garage(_lobby), false, 76); mark.call(g, "car")
+	# left: who is here, the rules, and the button that starts
+	var col := _box(-64, 140, left, true); col.add_theme_constant_override("separation", int(12 * _k())); var many: int = net.people.size(); var ok := 0; var driving := 0
+	for p in net.people: ok += int(net.people[p].get("ok", false)); driving += int(net.people[p].ride == 0)
+	var v := _panel(col); _text(v, "بيوصّل بالأوضة، ثانية واحدة" if many == 0 else "إنت لوحدك في الأوضة لسه" if many == 1 else "%d في الأوضة، %d جاهزين" % [many, ok], 30, PALE, false, true)
+	var high := 54.0 if many < 6 else 50.0; var sc := ScrollContainer.new(); sc.layout_direction = Control.LAYOUT_DIRECTION_RTL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.follow_focus = true; sc.custom_minimum_size.y = mini(many, 5 if many < 6 else 6) * (high + 4) * _k(); v.add_child(sc)
+	var rows := VBoxContainer.new(); rows.layout_direction = Control.LAYOUT_DIRECTION_RTL; rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rows.add_theme_constant_override("separation", int(4 * _k())); var edge := MarginContainer.new(); edge.size_flags_horizontal = Control.SIZE_EXPAND_FILL; edge.add_theme_constant_override("margin_left", int((26 if many > 6 else 0) * _k())); sc.add_child(edge); edge.add_child(rows); var seats := []   # the bar of a long list stands beside the words
 	for p in net.people:
-		if p != net.id and net.people[p].ride == 0: var b := _btn(c, "ارجع سواق" if net.ride == p else "كرسي %s محجوز" % net.people[p].name if net.taken(p, net.id) else "اركب مع " + net.people[p].name, func(): net.ride = p if net.ride != p else 0; net.update()); b.set_meta("id", "ride%d" % p); focus["ride%d" % p] = b; b.disabled = net.taken(p, net.id)
-	var ok := 0
-	for p in net.people: ok += int(net.people[p].get("ok", false))
-	var v := _box(-64, 140, left); _text(v, "بيوصّل..." if net.people.is_empty() else "%d في الأوضة، %d جاهزين" % [net.people.size(), ok], 30, PALE, false, true)
-	for p in net.people:
-		var q: Dictionary = net.people[p]; var h := HBoxContainer.new(); h.custom_minimum_size.y = (56 if net.people.size() < 6 else 38) * _k(); v.add_child(h); var cc := ColorRect.new(); cc.color = Garage.PAINTS[q.paint].linear_to_srgb(); cc.custom_minimum_size.x = 14 * _k(); h.add_child(cc)
-		_text(h, q.name + (" (إنت)" if p == net.id else ""), 27).size_flags_stretch_ratio = 1.1; _text(h, Garage.SPECS[q.car].title if q.ride == 0 else "راكب مع " + net.people.get(q.ride, {"name": "؟"}).name, 23, SOFT).size_flags_stretch_ratio = 1.4
-		var s := _text(h, "جاهز" if q.get("ok", false) else "لسه", 25, Color("5fe08c") if q.get("ok", false) else SOFT); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; s.size_flags_stretch_ratio = 0.4
-	var y := 252.0 + maxf(4, net.people.size()) * (66 if net.people.size() < 6 else 47)
+		var q: Dictionary = net.people[p]; var h := HBoxContainer.new(); h.custom_minimum_size.y = high * _k(); rows.add_child(h); var cc := ColorRect.new(); cc.color = Garage.PAINTS[q.paint].linear_to_srgb(); cc.custom_minimum_size.x = 14 * _k(); h.add_child(cc)
+		for z in [[q.name + (" (إنت)" if p == net.id else ""), 26 if many < 6 else 24, PALE, 1.1], [Garage.SPECS[q.car].title if q.ride == 0 else "راكب مع " + net.people.get(q.ride, {"name": "؟"}).name, 23, SOFT, 1.2]]: var l := _text(h, z[0], z[1], z[2]); l.size_flags_stretch_ratio = z[3]; l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		var seat := Control.new(); seat.custom_minimum_size.x = 190 * _k(); h.add_child(seat)   # sit beside this one, or back behind our own wheel
+		if p != net.id and q.ride == 0 and (net.ride == p or not net.taken(p, net.id)):
+			var b := _btn(seat, "ارجع سواق" if net.ride == p else "اركب معاه", func(): net.ride = p if net.ride != p else 0; net.update()); b.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); b.add_theme_font_size_override("font_size", int(22 * _k()))
+			for z in [["normal", Color(1, 1, 1, 0.12)], ["hover", Color(1, 1, 1, 0.24)], ["focus", YELLOW], ["pressed", YELLOW.darkened(0.15)]]: b.add_theme_stylebox_override(z[0], _flat(z[1], 8, 0, PALE, 10, 0))
+			mark.call(b, "ride%d" % p); seats.append(b)
+		var s := _text(h, "جاهز" if q.get("ok", false) else "لسه", 24, Color("5fe08c") if q.get("ok", false) else SOFT); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; s.size_flags_horizontal = Control.SIZE_SHRINK_END; s.custom_minimum_size.x = 90 * _k()
 	if net.host:
-		var rv: Container = _box(-64, y, left); var gr := GridContainer.new(); gr.columns = 2; gr.layout_direction = Control.LAYOUT_DIRECTION_RTL; gr.add_theme_constant_override("h_separation", int(26 * _k())); rv.add_child(gr); rv = gr; _rules(gr, false, false); y += 302; var b := _box(-64, y, left, true); var all: bool = ok >= net.people.size(); var s := _go_btn(b, "ابدأ السباق" if all else "ابدأ من غير ما تستنى الباقي", func(): _go("net")); s.set_meta("id", "go"); focus["go"] = s
-		for i in rv.get_child_count(): rv.get_child(i).set_meta("id", "r%d" % i); focus["r%d" % i] = rv.get_child(i)
-	elif not net.people.is_empty():
-		var b := _box(-64, y, left, true); var s := _go_btn(b, "أنا جاهز" if not net.ok else "استنى، لسه", func(): net.ok = not net.ok; net.update()); s.set_meta("id", "go"); focus["go"] = s; _text(b, "صاحب الأوضة هو اللي بيبدأ السباق ويختار القواعد", 23, PALE, true)
-	(focus.get(keep, focus.get("go", g)) as Control).grab_focus.call_deferred(); _hints([["Enter", "تمام"], ["Esc", "اخرج من الأوضة"]])
+		var rv := _panel(col); _rules(rv, false, false); var rr := rv.find_children("*", "PanelContainer", true, false).filter(func(x): return x is Row); var all: bool = ok >= many; net.tell_rules(_rules_said())
+		var s := _go_btn(col, "ابدأ السباق" if all else "ابدأ من غير ما تستنى الباقي", func(): _go("net")); mark.call(s, "go")
+		for i in rr.size():
+			mark.call(rr[i], "r%d" % i); var was: Callable = rr[i].pick; rr[i].pick = func(at: int) -> void: was.call(at); net.tell_rules(_rules_said())
+		_chain(seats + rr + [s])
+	elif many > 0:
+		var said: Variant = net.people.get(1, {}).get("rules")
+		if said is Array and said.size() > 0:
+			var rv := _panel(col); _text(rv, "قواعد صاحب الأوضة", 24, YELLOW, false, true); var gr := GridContainer.new(); gr.columns = 2; gr.layout_direction = Control.LAYOUT_DIRECTION_RTL; gr.add_theme_constant_override("h_separation", int(50 * _k())); gr.add_theme_constant_override("v_separation", int(2 * _k())); rv.add_child(gr)
+			for q in said.slice(0, 12):
+				if not q is Array or q.size() < 2: continue
+				var h := HBoxContainer.new(); h.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gr.add_child(h); _text(h, str(q[0]).left(30), 23, SOFT); var l := _text(h, str(q[1]).left(40), 23); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.size_flags_stretch_ratio = 1.6
+		var s := _go_btn(col, "أنا جاهز" if not net.ok else "استنى، لسه", func(): net.ok = not net.ok; net.update()); mark.call(s, "go"); _text(col, "صاحب الأوضة هو اللي بيبدأ السباق ويختار القواعد", 23, PALE, true); _chain(seats + [s])
+	(focus.get(keep, focus.get("go", g)) as Control).grab_focus.call_deferred(); _hints([["↑ ↓", "اختار"]] + ([["← →", "غيّر"]] if net.host else []) + [["Enter", "تمام"], ["Esc", "اخرج من الأوضة"]])
 func _join_page() -> void:
 	_head("أونلاين وواي فاي", _leave_room); var v := _box(64, 150, 760); var n := HBoxContainer.new(); v.add_child(n); _text(n, "اسمك", 28); _name_field(n); _sign(v, "افتح أوضة", func(): net.open(), true); _text(v, "معاك كود من صاحبك؟", 28, PALE, false, true); var j := HBoxContainer.new(); v.add_child(j)
 	var c := LineEdit.new(); c.placeholder_text = "اكتب الكود"; c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; c.size_flags_stretch_ratio = 2.0; c.alignment = HORIZONTAL_ALIGNMENT_CENTER; j.add_child(c); c.text_submitted.connect(func(t): net.join(t)); _btn(j, "ادخل", func(): net.join(c.text))
@@ -643,10 +685,10 @@ func _ip() -> String:
 	return "؟"
 func _news() -> void:   # what the account has to say, once
 	if Account.news == "" or not page: return
-	var l := _text(page, Account.news, 26, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW)); _put(l, -(_wide() - 1000) / 2, 30, 1000, 64); Account.news = ""
+	var l := _text(page, Account.news, 26, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW)); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _put(l, -410, 44, _wide() - 410 - 660, 64); Account.news = ""
 func _lost(w: String) -> void:
 	if race: _end_race()
-	lobby = true; _lobby(); var l := _text(page, w, 32, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW)); _put(l, -(_wide() - 900) / 2, 40, 900, 70)
+	lobby = true; _lobby(); var l := _text(page, w, 32, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW)); _put(l, -260, 46, _wide() - 260 - 64 - 480, 68)
 # ---------- race ----------
 func _go(mode: String, auto := false) -> void:
 	var da := OS.get_cmdline_user_args(); var cfg := {"mode": mode, "seed": randi() % 100000, "traffic": Prefs.CROWD[Prefs.d.traffic], "level": Prefs.d.level, "damage": Prefs.breaks(), "radar": Prefs.d.radar, "throws": Prefs.d.throws, "stage": int(da[da.find("--stage") + 1]) if da.has("--stage") else Prefs.d.stage, "sky": Prefs.d.sky, "auto": auto, "from": float(da[da.find("--from") + 1]) if da.has("--from") else 135.0, "fps": Prefs.d.fps or auto}; var bots := []; var ids := Garage.SPECS.keys(); ids.shuffle(); var names := ["حودة", "كيمو", "الأسطى عبده", "بوجي", "زيزو", "شيكا", "تامر", "ميدو"]; names.shuffle(); var top: int = Garage.SPECS[Prefs.d.car].price
@@ -735,19 +777,28 @@ func _fare_results() -> void:
 	if not last.cfg.get("auto", false): Wallet.gift(f.total())
 	_text(v, "كسبت %s كوينز. معاك %s" % [_n(f.total()), _n(Wallet.coins)], 34, YELLOW, true, true)
 	_go_btn(v, "دور تاني", func(): last.cfg.seed = randi() % 100000; _launch(last.cfg, last.list), true); _btn(v, "القايمة", _quit_race); print("FARE carried %d missed %d money %d tips %d lost %d" % [f.carried, f.missed, f.money, f.tips, f.lost])
+func _long(inside: Control, high: float) -> ScrollContainer:   # a list longer than its place: wheel, finger, or up and down
+	var sc := ScrollContainer.new(); sc.layout_direction = Control.LAYOUT_DIRECTION_RTL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.custom_minimum_size.y = high * _k(); sc.focus_mode = Control.FOCUS_ALL; sc.draw_focus_border = true; sc.add_child(inside)
+	sc.gui_input.connect(func(e: InputEvent):
+		var way := int(e.is_action_pressed("ui_down", true)) - int(e.is_action_pressed("ui_up", true)); var was := sc.scroll_vertical
+		if way: sc.scroll_vertical += int(way * 90 * _k())
+		if sc.scroll_vertical != was: sc.accept_event())
+	return sc
 const CUP := [10, 7, 5, 3, 2, 1, 0]
 func _results() -> void:
 	if race.fare: _fare_results(); return
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; _page(0.4); var v := _mid(980); var a := race.racers.filter(func(x): return not x.cop); a.sort_custom(func(x, y): return x.place < y.place); var me: Racer
 	for r: Racer in a:
 		if r.human and r.local and (me == null or r.place < me.place): me = r
-	_text(v, "اتمسكت!" if me and me.caught else "هربت من الشرطة!" if me and last.cfg.get("chase", false) and me.time < 9000 else "كسبت السباق!" if me and me.place == 1 else "المركز %d" % me.place if me else "السباق خلص", 58, YELLOW, true, true); var g := GridContainer.new(); var cup: Dictionary = last.cfg.get("cup", {}); g.columns = 7 if cup else 6; g.layout_direction = Control.LAYOUT_DIRECTION_RTL; g.add_theme_constant_override("h_separation", int(26 * _k())); v.add_child(g)
+	_text(v, "اتمسكت!" if me and me.caught else "هربت من الشرطة!" if me and last.cfg.get("chase", false) and me.time < 9000 else "كسبت السباق!" if me and me.place == 1 else "المركز %d" % me.place if me else "السباق خلص", 58, YELLOW, true, true); var g := GridContainer.new(); var cup: Dictionary = last.cfg.get("cup", {}); g.columns = 7 if cup else 6; g.layout_direction = Control.LAYOUT_DIRECTION_RTL; g.add_theme_constant_override("h_separation", int(26 * _k())); g.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var fs := 25 if a.size() < 7 else 22; var low := HBoxContainer.new()
+	if a.size() > 8: v.add_child(_long(g, 400))   # a full room and its rivals: the table moves
+	else: v.add_child(g)
 	for t in ["", "السواق", "العربية", "الوقت", "أحسن غرزة", "نقط"] + (["البطولة"] if cup else []): _text(g, t, 22, Color(1, 1, 1, 0.5))
 	var tot: Dictionary = cup.get("pts", {}).duplicate()
 	for r: Racer in a: tot[r.name] = int(tot.get(r.name, 0)) + (CUP[mini(r.place - 1, 6)] if r.time < 9000 else 0)
 	for r: Racer in a:
 		var c := GOLD if r.human and r.local else Color.WHITE
-		for t in [str(r.place), r.name, Garage.spec(r.info.car).title, "%d:%05.2f" % [int(r.time) / 60, fmod(r.time, 60)] if r.time < 9000 else "اتمسك" if r.time == 9998.0 else "خرج", "×%d" % r.best if r.best > 0 else "-", str(r.score) if r.human else "-"] + ([str(tot[r.name])] if cup else []): _text(g, t, 25, c)
+		for t in [str(r.place), r.name, Garage.spec(r.info.car).title, "%d:%05.2f" % [int(r.time) / 60, fmod(r.time, 60)] if r.time < 9000 else "اتمسك" if r.time == 9998.0 else "خرج", "×%d" % r.best if r.best > 0 else "-", str(r.score) if r.human else "-"] + ([str(tot[r.name])] if cup else []): _text(g, t, fs, c)
 	if me and last.cfg.get("career",false) and me.time<9000 and not last.cfg.auto:
 		if not race.has_meta("award"): race.set_meta("award",club.award(me))
 		_text(v,race.get_meta("award"),30,YELLOW,true,true)
@@ -757,18 +808,18 @@ func _results() -> void:
 		_text(v, "كسبت %s كوينز. معاك %s" % [_n(sum), _n(Wallet.coins)], 34, YELLOW, true, true); _text(v, "، ".join(why), 23, SOFT, true)
 	var more: bool = cup and cup.at < cup.of
 	if cup:
-		var top := tot.keys(); top.sort_custom(func(x, y): return tot[x] > tot[y]); var line := "، ".join(range(mini(3, top.size())).map(func(i): return "%d. %s %d" % [i + 1, top[i], tot[top[i]]]))
+		var top := tot.keys(); top.sort_custom(func(x, y): return tot[x] > tot[y]); var line := "، ".join(range(mini(3, top.size())).map(func(i): return "%s (%d)" % [top[i], tot[top[i]]]))
 		_text(v, "السباق %d من %d. الترتيب: %s" % [cup.at, cup.of, line] if more else "بطل البطولة: %s.   %s" % [top[0], line], 30 if more else 36, PALE if more else YELLOW, true, true)
 		if not more and me and top[0] == me.name and not last.cfg.get("auto", false): Wallet.gift(300 * cup.of); _text(v, "جايزة البطولة %s كوينز" % _n(300 * cup.of), 30, YELLOW, true, true)
 	var next := func() -> void:   # same people, same rivals, the points so far
 		last.cfg.seed = randi() % 100000; last.cfg.cup = {"of": cup.of, "at": cup.at + 1, "pts": tot}
 		if net.on: net.begin(last.cfg, last.list.filter(func(q): return not q.human))
 		else: _launch(last.cfg, last.list)
-	if more and (not net.on or net.host): _go_btn(v, "السباق الجاي", next, true); _btn(v, "سيب البطولة", _quit_race if not net.on else func(): net.back.rpc(); net.back())
-	elif cup and not net.on: _go_btn(v, "بطولة جديدة", func(): last.cfg.seed = randi() % 100000; last.cfg.cup = {"of": cup.of, "at": 1, "pts": {}}; _launch(last.cfg, last.list), true); _btn(v, "القايمة", _quit_race)
+	if more and (not net.on or net.host): _go_btn(v, "السباق الجاي", next, true); _btn(low, "سيب البطولة", _quit_race if not net.on else func(): net.back.rpc(); net.back())
+	elif cup and not net.on: _go_btn(v, "بطولة جديدة", func(): last.cfg.seed = randi() % 100000; last.cfg.cup = {"of": cup.of, "at": 1, "pts": {}}; _launch(last.cfg, last.list), true); _btn(low, "القايمة", _quit_race)
 	elif last.cfg.get("career",false): _go_btn(v,"كمل المشوار",_quit_race,true)
-	elif not net.on: _go_btn(v, "سباق تاني", func(): last.cfg.seed = randi() % 100000; _launch(last.cfg, last.list), true); _btn(v, "القايمة", _quit_race)
+	elif not net.on: _go_btn(v, "سباق تاني", func(): last.cfg.seed = randi() % 100000; _launch(last.cfg, last.list), true); _btn(low, "القايمة", _quit_race)
 	elif net.host: _go_btn(v, "رجوع للأوضة", func(): net.back.rpc(); net.back(), true)
-	else: _text(v, "مستنيين صاحب الأوضة", 25, Color(1, 1, 1, 0.6), true); _btn(v, "اخرج", _quit_race)
-	_film_btn(v)
+	else: _text(v, "مستنيين صاحب الأوضة", 25, Color(1, 1, 1, 0.6), true); _btn(low, "اخرج", _quit_race)
+	v.add_child(low); _film_btn(low)
 	print("RESULTS ", a.map(func(r): return "%s %s %d %.1fs best%d score%d crashes%d resets%d" % [r.name, r.info.car, r.place, r.time, r.best, r.score, r.crashes, r.resets]))

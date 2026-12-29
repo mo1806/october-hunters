@@ -32,7 +32,7 @@ var upnp: UPNP
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_came); multiplayer.peer_disconnected.connect(_left); multiplayer.connected_to_server.connect(func(): id = multiplayer.get_unique_id(); hello.rpc_id(1, _me(), VERSION))
 	multiplayer.connection_failed.connect(func(): stop(); lost.emit("مش عارف أوصل للأوضة")); multiplayer.server_disconnected.connect(func(): stop(); lost.emit("صاحب الأوضة قفل"))
-func _me() -> Dictionary: var tr := Prefs.trim(Prefs.d.car); tr.plate = Prefs.d.plate; return {"name": Prefs.d.name, "car": Prefs.d.car, "paint": Prefs.d.paint, "trim": tr, "ride": ride, "look": Prefs.d.look, "ok": ok or host}
+func _me() -> Dictionary: var tr := Prefs.trim(Prefs.d.car); tr.plate = Prefs.d.plate; return {"name": Prefs.d.name, "car": Prefs.d.car, "paint": Prefs.d.paint, "trim": tr, "ride": ride, "look": Prefs.d.look, "ok": ok or host}.merged({"rules": rules} if host else {})
 func listen() -> void:
 	if not ear.is_bound(): ear.bind(SHOUT)
 func open() -> bool:
@@ -141,6 +141,12 @@ func _drop(p: int) -> void:   # takes the car of someone who left out of the rac
 	if taken(want, p): want = 0
 	people[p] = {"name": str(me.get("name", "لاعب")).left(16), "car": me.car if Garage.SPECS.has(me.get("car")) else "evo9", "paint": clampi(int(me.get("paint", 0)), 0, Garage.PAINTS.size() - 1), "trim": Garage.trim(me.get("trim")), "ride": want, "look": me.look if Person.LOOKS.has(me.get("look")) else "sport", "ok": bool(me.get("ok", false))}; _tell()
 @rpc("authority", "reliable") func refused(why: String) -> void: stop(); lost.emit(why)
+var rules := []                 # of the host, in words: [[what, how]...]. Rides along with the names, so older versions simply do not see it
+func tell_rules(now: Array) -> void:
+	if not on or not host or now == rules: return
+	rules = now
+	if people.has(1): people[1]["rules"] = rules
+	if people.size() > 1: roster.rpc(people)
 func update() -> void:   # our own choice changed
 	if not on: return
 	if host:

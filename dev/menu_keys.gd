@@ -24,7 +24,7 @@ func _ready() -> void:
 	await key(KEY_F24); Prefs.d.rivals = 3; Wallet.owned = Garage.SPECS.keys(); Prefs.d.car = "e36"
 	ok("starts on play alone", m.page_name == "main" and f() == find("العب لوحدك"))
 	await key(KEY_DOWN); ok("down", f() == find("العب مع صحابك")); await key(KEY_UP); await key(KEY_ENTER); ok("enter opens rules", m.page_name == "solo")
-	await key(KEY_DOWN); await key(KEY_LEFT); ok("left raises rivals", Prefs.d.rivals == 4); await key(KEY_RIGHT); await key(KEY_RIGHT); ok("right lowers", Prefs.d.rivals == 2)
+	await key(KEY_DOWN); await key(KEY_DOWN); await key(KEY_LEFT); ok("left raises rivals", Prefs.d.rivals == 4); await key(KEY_RIGHT); await key(KEY_RIGHT); ok("right lowers", Prefs.d.rivals == 2)
 	for i in 12: if f() != find("ابدأ السباق"): await key(KEY_DOWN)
 	ok("reaches start", f() == find("ابدأ السباق")); await key(KEY_ESCAPE); ok("esc back", m.page_name == "main")
 	await click(find("الجراج")); ok("mouse opens garage", m.page_name == "garage"); await key(KEY_LEFT); await get_tree().process_frame; ok("next car shown, not taken", Prefs.d.car == "e36" and m.seen[0] != "e36"); var want: String = m.seen[0]; await key(KEY_UP); ok("up leaves the strip", f() is PanelContainer)
@@ -40,4 +40,15 @@ func _ready() -> void:
 	for i in 40: await get_tree().process_frame
 	ok("race starts", m.race != null); await key(KEY_ESCAPE); ok("pause", get_tree().paused and find("كمل") != null)
 	get_viewport().get_texture().get_image().save_png("user://mp_90_pause.png"); await key(KEY_ESCAPE); ok("resume", not get_tree().paused); await key(KEY_ESCAPE); await click(find("القايمة")); await get_tree().process_frame; ok("back to menu", m.race == null and m.page_name == "main")
+	# what the menu repair of 2026-12-29 is about
+	await click(find("الإعدادات")); m._settings(2); await get_tree().process_frame; var e: LineEdit = m.page.find_children("*", "LineEdit", true, false)[0]; e.grab_focus(); e.text = "اسم جديد"; e.text_changed.emit(e.text); await click(find("الصوت")); ok("a name typed is kept when another page is clicked", Prefs.d.name == "اسم جديد" and m.tab_now == 1); m._menu()
+	m.lobby = true; m.net.on = true; m.net.host = true; m.net.id = 1; m.net.people = {1: m.net._me(), 2: {"name": "ب", "car": "e36", "paint": 1, "ride": 0, "look": "sport", "ok": true}}; m._lobby(); await key(KEY_F24)
+	var seen_ := {}; for i in 20: seen_[f()] = true; await key(KEY_UP)
+	var all: Array = m.page.find_children("*", "PanelContainer", true, false).filter(func(x): return x.has_method("to")); ok("up from start reaches all %d rules" % all.size(), all.size() == 9 and all.all(func(x): return seen_.has(x)))
+	m.net.on = false; m.net.host = false; m.net.people = {}; m.lobby = false; m._ready_to("solo"); await key(KEY_DOWN); await key(KEY_DOWN); var was: String = f().name_l.text
+	for z in [Vector2i(1280, 720), Vector2i(1024, 768)]:
+		DisplayServer.window_set_size(z); for i in 4: await get_tree().process_frame
+		var full := get_viewport().get_visible_rect(); var fits := func() -> bool: return buttons(m.page).all(func(b): return full.grow(2).encloses(b.get_global_rect()))
+		ok("page follows the window at once %s" % z, fits.call()); await get_tree().create_timer(0.7).timeout; ok("and is laid out again", m.page.scale == Vector2.ONE and fits.call() and f() != null and f().name_l.text == was)
+	m._menu(); await m.club.home(); m.club.visit(0); await m._walk(5); await key(KEY_ESCAPE); ok("the walk goes back to the places", m.page_name == "visits"); await key(KEY_ESCAPE); ok("and then the club", m.page_name == "club")
 	print("DONE bad=", bad); get_tree().quit()
