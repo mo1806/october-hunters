@@ -25,6 +25,7 @@ class Wheel extends RefCounted:
 	var side := 0.0
 	var torque := 0.0
 	var braking := 0.0
+	var bent := 0.0           # leans after a deep blow beside it
 	var loud := 0.0
 signal crashed(strength: float, at: Vector3, other: Node, dv: Vector3)
 signal shifted
@@ -74,6 +75,7 @@ var last_v := Vector3.ZERO
 var touching := 0
 var net_pos: Transform3D
 var net_v := Vector3.ZERO
+var net_age := 0.0            # seconds since the last news
 var braking := false
 var trip: Trip                # hit by oil, nails, water or smoke
 var flat := -1                # the wheel without air
@@ -138,7 +140,7 @@ static func _align(n:Node3D, id_:String) -> void:
 	var axles:Array=n.get_meta("wheels")
 	for i in 4:
 		var node:=n.get_node(["FL","FR","RL","RR"][i]) as MeshInstance3D
-		var key:=id_+str(i)
+		var key:=id_+str(i)+str(Prefs.d.quality==0)
 		if not aligned.has(key):
 			var m:=ArrayMesh.new()
 			var bounds:=node.get_aabb()
@@ -158,9 +160,8 @@ static func _align(n:Node3D, id_:String) -> void:
 static func model(id_: String, colour: Color, dirt := 0.2, own := true) -> Dictionary:
 	# the picture part only, also used by traffic and the menu
 	var n: Node3D = (load("res://assets/cars/%s.scn" % id_) as PackedScene).instantiate(); var ms: Array[ShaderMaterial] = []; var br: Array[ShaderMaterial] = []; var seen := {}
-	_align(n,id_)
 	if own and id_ in ["cerato", "carens"]: preload("res://visual/kia.gd").body(n, id_)
-	lighten(n)
+	lighten(n); _align(n,id_)   # in this order: the lightest level brings wheels of its own
 	for m: MeshInstance3D in n.get_children():
 		m.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 		for i in m.mesh.get_surface_count():
@@ -466,7 +467,7 @@ func _show(d: float) -> void:
 			w.node.get_node("Rotor").set_instance_shader_parameter("heat",brake_heat*(1. if w.front else .78))
 			w.node.get_node("Carrier").rotation.x=-w.turn
 		w.node.position = w.at + Vector3(0, w.press, 0)
-		w.node.basis = Basis(Vector3.UP, -steer_now if w.front else 0.0) * Basis(Vector3.RIGHT, w.turn)
+		w.node.basis = Basis(Vector3.UP, -steer_now if w.front else 0.0) * Basis(Vector3.BACK, w.bent) * Basis(Vector3.RIGHT, w.turn)
 
 # ---------- crash ----------
 func _touched(_n: Node) -> void: pass
@@ -494,9 +495,9 @@ func hit(at: Vector3, dv: Vector3, who: Object = null) -> void:
 	if dv.dot(to_global(center_of_mass) - at) < 0: dv = -dv
 	var s := dv.length(); var into := global_basis.inverse() * dv
 	if tough: crashed.emit(s, at, who, dv); return
+	health = maxf(0.0, health - maxf(0.0, s - 1.5) * 0.020)   # before the dent: the glass cracks by it
 	add_dent(skin(to_local(at), into, size) if absf(into.y) < s * 0.7 else to_local(at), into)
 	Loss.judge(self)
-	health = maxf(0.0, health - maxf(0.0, s - 1.5) * 0.020)
 	var l := to_local(at)
 	if l.z < -size.z * 0.25 and s > 3.0: pull = clampf(pull + signf(l.x) * s * 0.0011, -0.035, 0.035)
 	crashed.emit(s, at, who, dv)
@@ -524,14 +525,14 @@ func _send_dents() -> void:
 	for mat in shiny:
 		if mat.get_meta("kind","")=="glass": mat.set_shader_parameter("crack",clampf((.8-health)*.63,0.,.46))
 	for i in 4:   # a wheel close to a deep dent bends too
-		var w := wheels[i]
+		var w := wheels[i]; w.bent = 0.0
 		for q in dents:
-			if w.node and (q[0] as Vector3).distance_to(w.at) < 0.75 and q[2].length() > 0.16: w.node.rotation.z = 0.14 * signf(w.at.x)
+			if (q[0] as Vector3).distance_to(w.at) < 0.75 and q[2].length() > 0.16: w.bent = 0.14 * signf(w.at.x)
 func repair() -> void:
 	lost = Vector4.ZERO; Loss.tell(self); dents.clear(); health = 1.0; pull = 0.0; grip = 1.0; drag_extra = 0.0; power_cut = 1.0; _send_dents()
 
 func put(t: Transform3D, v := 0.0) -> void:
-	global_transform = t; linear_velocity = -t.basis.z * v; angular_velocity = Vector3.ZERO; last_v = linear_velocity; hit_wait = 0.3; gear = 1; steer_now = 0.0
+	global_transform = t; linear_velocity = -t.basis.z * v; angular_velocity = Vector3.ZERO; last_v = linear_velocity; net_pos = t; net_v = linear_velocity; hit_wait = 0.3; gear = 1; steer_now = 0.0
 	shift_wait = 0.0
 	speed = v
 	while gear < spec.gears.size() and absf(v)*ratio(gear)*60.0/TAU/wheels[0].r > spec.redline*.93: gear += 1
@@ -552,13 +553,15 @@ func blinkers(d: float) -> void:
 	var l := lit()
 	for i in 2: if sides[i].visible != (l == 2 - i): sides[i].visible = l == 2 - i
 # ---------- network ----------
-func pack() -> Array: return [global_position, global_basis.get_rotation_quaternion(), linear_velocity, angular_velocity, steer_now, rpm, skid, brake, nitro_on, health, nitro, blink]
+func pack() -> Array: return [global_position, global_basis.get_rotation_quaternion(), linear_velocity, angular_velocity, steer_now, rpm, skid, float(braking), nitro_on, health, nitro, blink]   # the lamps, not the pedal: in reverse that one is the gas
 func unpack(a: Array, late := 0.05) -> void:   # late = age of the news in seconds
-	net_v = a[2]; net_pos = Transform3D(Basis(a[1]), a[0] + net_v * late); angular_velocity = a[3]; steer_now = a[4]; rpm = a[5]; skid = a[6]; brake = a[7]; nitro_on = a[8]
-	if a[9] > health + 0.15 and dents.size(): repair()   # mended in a petrol station
+	net_age = 0.0; net_v = a[2]; net_pos = Transform3D(Basis(a[1]), a[0] + net_v * late); angular_velocity = a[3]; steer_now = a[4]; rpm = a[5]; skid = a[6]; brake = a[7]; nitro_on = a[8]
+	if a[9] > health + 0.01 and dents.size(): repair()   # mended in a petrol station
 	health = a[9]; nitro = a[10]
 	if a.size() > 11: signal_to(clampi(int(a[11]), 0, 3))   # older versions do not send it
 func _follow(d: float) -> void:
+	net_age += d
+	if net_age > 0.5: net_v *= exp(-d * 3.0)   # the line went dead: it rolls to a stop instead of driving on through the walls
 	net_pos.origin += net_v * d; var gap := net_pos.origin - global_position
 	if gap.length() > 8.0: global_transform = net_pos; reset_physics_interpolation()
 	else:

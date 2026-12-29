@@ -67,6 +67,7 @@ func parts() -> Array:
 	return o
 # ---------- choosing a stretch ----------
 var ready_for := -1
+var calls := 0
 func show_stage(n: int, on := 0.0) -> void:   # `built` tells how far it is
 	n = clampi(n, 0, STAGES.size() - 1); var st: Dictionary = STAGES[n]
 	if ready_for != n:
@@ -78,11 +79,13 @@ func show_stage(n: int, on := 0.0) -> void:   # `built` tells how far it is
 			_move(((lo + hi) * 0.5).round())
 		else: _move(Vector2.ZERO)
 	wanted.clear(); for s: float in [st.a + on - 60.0, st.a + on + 1300.0]: if not wanted.has(piece_at(maxf(0.0, s))): wanted.append(piece_at(maxf(0.0, s)))
-	var want := wanted.duplicate(); var t0 := Time.get_ticks_msec(); hold = true; _start()
+	var want := wanted.duplicate(); calls += 1; var call_ := calls; var t0 := Time.get_ticks_msec(); hold = true; _start()
 	while want.any(func(k): return not pieces.has(k)):
 		var share := 0.0
 		for k in want: share += 1.0 if pieces.has(k) else (making.share_ if making and making.number == k else 0.0)
-		built.emit(0.02 + 0.92 * share / want.size()); await get_tree().process_frame; _step(true)
+		built.emit(0.02 + 0.92 * share / want.size()); await get_tree().process_frame
+		if call_ != calls: return   # another road was asked for meanwhile: that call goes on
+		_step(true)
 	hold = false; probe.position = at(st.a + 20.0, 0, 2.2)
 	print("stretch ", n, " ready in ", Time.get_ticks_msec() - t0, " ms")
 func at_start(n: int, on := 0.0) -> bool:   # is the beginning of this stretch in the picture
@@ -98,6 +101,7 @@ func _move(to: Vector2) -> void:   # the whole world slides so that this place i
 	shift = to; var R := road(); rt.clear(); up.clear(); rs.clear()
 	for i in R.rt.size(): var q := Vector2(R.rt[i][0], R.rt[i][1]) - to; rs.append(0.0 if i == 0 else rs[-1] + rt[-1].distance_to(q)); rt.append(q); up.append(R.up[i])
 	for k in pieces: pieces[k].position = _home(k)
+	if making and not thread: making.position = _home(making.number)   # ready, its things are still going in
 	if solid_: solid_.queue_free()
 	solid_ = Node3D.new(); solid_.name = "Solid"; add_child(solid_); _crash_shapes(); floor_.position = Vector3((R.rt[0][0] + R.rt[-1][0]) * 0.5 - to.x, 0, 700.0 - to.y)
 	if mono: mono.queue_free()

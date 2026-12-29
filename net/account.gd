@@ -76,7 +76,8 @@ func _ready() -> void: me = self; touch(1.0)
 static func touch(secs := 4.0) -> void:   # something was saved: tell the server in a moment
 	if me and token != "" and not quiet() and me.wait.is_stopped() and me.is_inside_tree(): me.wait.start(secs)
 func _ask(how: int, path: String, body := {}) -> Array:   # [answer code or 0, content]
-	var h := HTTPRequest.new(); h.timeout = 12.0; h.use_threads = true; h.body_size_limit = 1 << 18; add_child(h); var head := PackedStringArray(["Content-Type: application/json"])
+	var h := HTTPRequest.new(); h.timeout = 12.0; h.use_threads = false;   # with a thread, giving up on a line that has gone silent waits for that line, and the whole game with it
+	h.body_size_limit = 1 << 18; add_child(h); var head := PackedStringArray(["Content-Type: application/json"])
 	if token != "": head.append("Authorization: Bearer " + token)
 	if h.request(Link.server().replace("wss://", "https://").replace("ws://", "http://") + path, head, how, JSON.stringify(body) if how != HTTPClient.METHOD_GET else "") != OK: h.queue_free(); return [0, {}]
 	var r: Array = await h.request_completed; h.queue_free(); heard(r[2]); var j = whole(JSON.parse_string(r[3].get_string_from_utf8())) if r[0] == OK and r[3].size() > 0 else null
@@ -100,7 +101,7 @@ func enter(fresh: bool, name_: String, secret: String) -> String:
 	var j: Dictionary = r[1]; var again := title != "" and key(title) == key(name_)
 	if not again:
 		Wallet.save(); title = j.name
-		if fresh: sent = {}; ids = []
+		if fresh: sent = {}; ids = []; _moved()
 		else: Wallet.forget()
 	token = j.token; write(); Prefs.d.name = str(j.name).left(16)
 	if fresh: Wallet.bought = []; rev = j.rev; base = nums(); synced = text(); Wallet.save()
@@ -108,7 +109,11 @@ func enter(fresh: bool, name_: String, secret: String) -> String:
 		if not again: Wallet.read_file()   # this computer may still hold something the server has not heard of
 		_meet(j.save, j.rev)
 	begin(); Prefs.save(); first = false; say = "كل حاجة محفوظة"; changed.emit(); swapped.emit(); touch(0.1); return ""
+static func _moved() -> void:   # the guest's coins and cars now belong to the account: the guest begins again, else every new account would get them once more
+	var g := dir + "wallet.cfg"
+	if FileAccess.file_exists(g): DirAccess.rename_absolute(g, dir + "wallet_moved.cfg")
 func leave() -> void:
+	while busy: await get_tree().process_frame   # a save on its way must not come back into the guest's wallet
 	await sync(); Wallet.save()
 	if token != "": await _ask(HTTPClient.METHOD_POST, "/logout")
 	title = ""; token = ""; write(); Wallet.read_file(); wear(Wallet.look); Prefs.save(); say = ""; changed.emit(); swapped.emit()

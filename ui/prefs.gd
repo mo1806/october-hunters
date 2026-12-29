@@ -44,7 +44,7 @@ static func read() -> void:
 	var c := ConfigFile.new()
 	if phone_like(): set_grade(guess_grade()); d.traffic = 0; d.rivals = 3
 	Wallet.read()
-	if c.load(FILE) == OK or c.load(OLD) == OK:
+	if Wallet.fetch(c, FILE) == OK or c.load(OLD) == OK:
 		var old: bool = c.get_value("s", "v", 1) < 2
 		for k in d: d[k] = c.get_value("s", k, d[k])
 		d.picked = true   # chosen before: keep it
@@ -71,7 +71,7 @@ static func save() -> void:
 	if save_off: return
 	var c := ConfigFile.new()
 	for k in d: c.set_value("s", k, d[k])
-	c.save(FILE)
+	Wallet.keep(c, FILE)
 	if Wallet.loaded: Wallet.save()
 	else: Account.touch()
 static func sound() -> void:

@@ -57,6 +57,7 @@ func _routed(ip: String, u: UPNP, PORT_: int) -> void:
 	if up: up.wait_to_finish(); up = null
 	if not on or not host or PORT_ != (link.port() if link and code.length() == 5 else PORT):   # the room was closed meanwhile
 		if ip != "": u.delete_port_mapping(PORT_, "UDP")
+		if on and host and (code != "" or not link): _find_router()   # a new room was opened while this search ran
 		return
 	upnp = u if ip != "" else null
 	if code.length() == 5:
@@ -129,10 +130,14 @@ func _left(p: int) -> void:
 	if host: _tell()
 func _drop(p: int) -> void:   # takes the car of someone who left out of the race
 	for r in race.racers:
-		if r.human and r.peer == p and r.time == 0: r.human = false; r.time = 9999.0; r.car.set_physics_process(false); r.car.freeze = true; r.car.visible = false; r.car.collision_layer = 0; race.traffic.humans.erase(r.car); race._check_over()
+		if not r.human or r.peer != p or r.gone: continue
+		race.leave(r)
+		if r.time == 0: r.human = false; r.time = 9999.0; race._check_over()
 @rpc("any_peer", "reliable") func hello(me: Dictionary, v: int) -> void:
 	var p := multiplayer.get_remote_sender_id()
 	if not host: return
+	if v == VERSION and people.has(p) and (playing or (race != null and race.state != "done")):   # one of us, whose last choice crossed the start on its way: too late for this race, but no reason to be sent away
+		people[p].ok = bool(me.get("ok", false)); roster.rpc_id(p, people); return
 	if v != VERSION or playing or (race != null and race.state != "done"):
 		refused.rpc_id(p, "محتاجين كلكم نفس النسخة من اللعبة" if v != VERSION else "السباق بدأ. ادخل لما يخلص"); await get_tree().create_timer(0.6).timeout
 		if on and multiplayer.get_peers().has(p): multiplayer.multiplayer_peer.disconnect_peer(p)
@@ -272,6 +277,7 @@ func stain(i: int, k: String, way: float) -> void: stained.rpc(i, k, way)
 @rpc("any_peer", "reliable") func stained(i: int, k: String, way: float) -> void:
 	var r := _who(i)
 	if _owns(r) and k == "horn": race.honk(r); return
+	if _owns(r) and k.begins_with("dent "): race.dented(r, k.substr(5).split_floats(" ", false)); return   # travels as a stain: older versions just pass over it
 	if not _owns(r) or not Items.EFFECT.has(k): return
 	if k == "shield":
 		r.car.shell(way, way == 0.0); r.fx.erase("shield")

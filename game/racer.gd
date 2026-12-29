@@ -4,6 +4,7 @@ var name := ""
 var car: Car
 var brain: Node                 # Driver or Rival, only on the computer that drives this car
 var human := false
+var gone := false               # left the room: nothing of this car is on the road any more
 var cop := false               # police: chases, never placed
 var held := 0.0                # seconds the police has had this car boxed in
 var caught := false

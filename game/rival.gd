@@ -66,7 +66,7 @@ func _look(v: float) -> void:
 			var to := n.global_position - r.car.global_position; var a := to.dot(race.lane.dir(r.s))
 			if a > -9.0 and a < far: obs.append([a - n.size.z * 0.5 - 2.2, race.lane.find(n.global_position, r.s + a).y if n.loose else n.off, 0.0 if n.loose else n.v, n.size.x, race.lane.lane_off(n.lane) if not n.loose else 99.0])
 	for o: Racer in race.racers:
-		if o != r and not ignore(o) and o.s > r.s - 7 and o.s < r.s + far: obs.append([o.s - r.s - 4.6, o.off, maxf(0, o.car.speed), 1.9, 99.0])
+		if o != r and not o.gone and not ignore(o) and o.s > r.s - 7 and o.s < r.s + far: obs.append([o.s - r.s - 4.6, o.off, maxf(0, o.car.speed), 1.9, 99.0])
 	for h in race.items.slicks:
 		var a: float = h.s - r.s
 		if a > 0 and a < 60 and h.by != r and randf() < skill * 0.8: obs.append([a, h.off, v * 0.5, h.r * 1.4, 99.0])

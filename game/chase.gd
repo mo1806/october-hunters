@@ -9,6 +9,7 @@ var t := 0.0
 var spot := Vector3.ZERO
 var sway := 0.0
 func _ready() -> void: near = 0.05; far = 5000.0; fov = 62; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; target.crashed.connect(func(s, _a, _o, _d): kick = minf(1.4, kick + s * 0.10))
+func watch(c: Car) -> void: target = c; aboard = false; driver = null; c.crashed.connect(func(s, _a, _o, _d): kick = minf(1.4, kick + s * 0.10))
 func _process(d: float) -> void:
 	if not is_instance_valid(target): return
 	t += d; kick = maxf(0.0, kick - d * 2.6 * maxf(kick, 0.25)); var x := target.get_global_transform_interpolated(); var v := target.linear_velocity; var fast := clampf(v.length() / 70.0, 0, 1); var view: int = driver.view if driver else Prefs.d.view; var back: bool = driver.look_back if driver else false

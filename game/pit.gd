@@ -38,15 +38,18 @@ static func clear(s: float, before := 0.0) -> float:   # moves things that stand
 var race: Race
 var open: Array[Dictionary] = []
 var told := {}
+var cut := {}                  # service road -> its share of the traffic before we closed it
 var beat := 0
 func _ready() -> void:
 	for q: Dictionary in SITES:
 		if q.s - ends(q) > race.START + 150.0 and q.s + ends(q) < race.FINISH - 150.0: open.append(q)
 	for q in open:
 		_road(q); _walls(q); _shed(q); _signs(q)
-		if q.stream < race.traffic.share.size(): race.traffic.share[q.stream] = 0.0   # the service road is cut here
+		if q.stream < race.traffic.share.size(): cut[q.stream] = race.traffic.share[q.stream]; race.traffic.share[q.stream] = 0.0   # the service road is cut here
 	_doors(true)
-func _exit_tree() -> void: _doors(false)
+func _exit_tree() -> void:
+	_doors(false)
+	if is_instance_valid(race.traffic): for k in cut: race.traffic.share[k] = cut[k]
 func _doors(way: bool) -> void:   # pieces of the road come and go, so this is looked at again and again
 	for n in get_tree().get_nodes_in_group("pit_gate"):
 		var mine := false
