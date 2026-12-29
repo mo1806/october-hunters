@@ -3,11 +3,11 @@ extends RefCounted
 const RING := ["carens", "cerato", "evo9", "e36"]        # their lamps are drawn lit already: only a small bulb on top
 const LIT := ["carens", "cerato", "evo9"]                # and so are their red ones
 # what is inside the glass, by the year of the car: a halogen bulb in a fluted mirror when not named here
-const LENS := ["amggt", "astra", "e90", "elantra", "f30", "f80", "gclass", "jact5", "lancermid", "lc200", "mazda3", "p3008", "sentra", "sportage", "trackhawk", "tucson", "w204", "w212", "w222", "x5m", "xlv", "fortuner"]   # a round lens in a ring of light
+const LENS := ["amggt", "astra", "e90", "elantra", "f30", "f80", "gclass", "jact5", "jacs3", "lancermid", "lc200", "mazda3", "p3008", "sentra", "sportage", "trackhawk", "tucson", "w204", "w212", "w222", "x5m", "xlv", "fortuner"]   # a round lens in a ring of light
 const CELLS := ["formentor", "leon", "oct24", "octpro", "octrs", "id6", "tiggo8", "k4", "corolla22", "p508", "p508gt"]   # LED blocks side by side
 const BARS := ["p508", "p508gt", "p3008", "x5m", "f30", "f80", "e90", "w212", "w222", "amggt", "id6", "tiggo8", "trackhawk", "gclass", "tucson"]   # behind: glowing bars,
 const RIM := ["corolla22", "k4", "formentor", "leon", "oct24", "octpro", "octrs", "mazda3"]                                                    # a bright outline,
-const DOTS := ["w204", "elantra", "sportage", "lc200", "fortuner", "sentra", "jact5", "astra", "lancermid", "xlv"]                              # or rows of single LEDs; bulbs behind ribs for the rest
+const DOTS := ["w204", "elantra", "sportage", "lc200", "fortuner", "sentra", "jact5", "jacs3", "astra", "lancermid", "xlv"]                              # or rows of single LEDs; bulbs behind ribs for the rest
 static func inside(id: String) -> float: return 2.0 if id in CELLS else 1.0 if id in LENS else 0.0
 static func behind(id: String) -> float: return 3.0 if id in RIM else 2.0 if id in BARS else 1.0 if id in DOTS else 0.0
 static var table := {}
