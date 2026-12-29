@@ -56,6 +56,8 @@ var news := Updates.new()
 const Notice := preload("res://ui/notice.gd")
 var notice := Notice.new(self)
 var pads: Control
+const Reports := preload("res://ui/reports.gd")
+var reports := Reports.new()
 const Light := preload("res://ui/light.gd")   # by its path: a small update cannot teach the game new class names
 func _ready() -> void:
 	if get_parent() == get_tree().root and Light.again(get_tree()): set_process(false); return
@@ -63,13 +65,13 @@ func _ready() -> void:
 	_pads()
 	club.m=self
 	add_child(club)
-	add_child(news); add_child(notice)
+	add_child(reports); add_child(news); add_child(notice)
 	var da := OS.get_cmdline_user_args(); var di := da.find("--dev")
 	if di >= 0 and get_parent() == get_tree().root: get_tree().change_scene_to_file.call_deferred("res://dev/%s.tscn" % da[di + 1]); return   # checks inside the exported game
 	Prefs.read(); get_tree().auto_accept_quit = false; get_tree().paused = false; process_mode = PROCESS_MODE_ALWAYS
 	for b in ["Cars", "Music"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
 	font = FontVariation.new(); font.base_font = load("res://assets/fonts/Cairo.ttf"); font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}; heavy = FontVariation.new(); heavy.base_font = font.base_font; heavy.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 900}
-	net.name = "Net"; add_child(net); net.changed.connect(func(): if lobby and not race and page_name == "lobby": _lobby()); net.launch.connect(_launch); net.lost.connect(func(w): _lost(w)); add_child(acc); acc.swapped.connect(func(): if page_name == "main": _menu()); add_child(ui); ui.layer = 5; _loading(); Prefs.sound()
+	net.name = "Net"; add_child(net); net.changed.connect(func(): if lobby and not race and page_name == "lobby": _lobby()); net.launch.connect(_launch); net.lost.connect(func(w): _lost(w)); add_child(acc); acc.swapped.connect(func(): if page_name == "main": _menu()); add_child(ui); ui.layer = 5; Prefs.sound(); await _died(); _loading()
 	var opening: bool = get_parent() == get_tree().root and (OS.get_cmdline_user_args().has("--film") or (not net.testing() and not Prefs.d.film and OS.get_cmdline_user_args().is_empty()))
 	await get_tree().process_frame; await get_tree().process_frame
 	world = load("res://world/corridor.tscn").instantiate(); world.game = true; world.built.connect(func(x): if is_instance_valid(bar): bar.value = x); world.process_mode = PROCESS_MODE_PAUSABLE; add_child(world)
@@ -96,6 +98,18 @@ const FRESH := [["17 عربية جديدة", "الجديد فيهم لانوس �
 	["أخف وأحلى", "5 مستويات جرافيك، من أضعف جهاز لأقوى جهاز"],
 	["اتصلّح", "العربيات والعمارات اللي بتظهر فجأة قدامك، وجسم العربية على الموبايل، والفوانيس"],
 	["الأسعار اتغيرت", "العربية الأقوى أغلى. كل اللي اشتريته لسه بتاعك"]]
+func _died() -> void:   # the game closed by itself the last time. Before the road is built: a phone that dies while building it never gets any further
+	if not Reports.died(): return
+	if Prefs.d.reports == 0:
+		var said := [false]; var pick := func(i: int) -> void: Prefs.d.reports = i; Prefs.save(); said[0] = true
+		_page(0.0, "report"); var c := ColorRect.new(); c.color = Color(0.03, 0.036, 0.05); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.add_child(c); var v := _mid(980)
+		v.add_theme_constant_override("separation", int(18 * _k())); _text(v, "اللعبة قفلت لوحدها آخر مرة", 40, YELLOW, false, true)
+		for s in ["ابعتلنا تقرير صغير علشان نعرف السبب ونصلّحه.", "فيه نوع جهازك، وإعدادات اللعبة، وآخر خطواتها قبل ما تقفل. مفيهوش اسمك ولا حسابك.", "لو وافقت، التقرير هيتبعت لوحده لو ده حصل تاني. وتقدر توقفه من الإعدادات، من قسم اللعب."]: _text(v, s, 25, PALE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_go_btn(v, "ابعت التقرير", pick.bind(1), true); _btn(v, "لأ، كمّل من غيره", pick.bind(2)); on_back = pick.bind(2)
+		while not said[0]: await get_tree().process_frame
+		on_back = Callable()
+	if Prefs.d.reports == 1: reports.sent.connect(func(): notice.tell("تقرير المشكلة وصلنا، شكرًا • رقمه %s" % reports.code), CONNECT_ONE_SHOT); reports.send()
+	else: Reports.forget()
 func _fresh() -> void:   # what an update brought, shown once after it
 	Prefs.d.told = int(Updates.mine().get("n", 0)); Prefs.save(); _page(0.55, "fresh"); _head("إيه الجديد", _menu); var v := _box(64, 128, 1060); v.add_theme_constant_override("separation", int((0 if Prefs.phone_like() else 1) * _k()))
 	for q in FRESH:
@@ -166,6 +180,7 @@ func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_GO_BACK_REQUEST: _back()
 	elif w == NOTIFICATION_APPLICATION_PAUSED and OS.has_feature("mobile") and race and race.state != "done" and not page: _pause()   # a call came in
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_B and race and race.state != "done" and not page and not club.shooting and not (is_instance_valid(fuel) and fuel.active): return   # while driving B is the nitro; Start stops the game
 	if e.is_action_pressed("ui_cancel") or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START):
 		_back()
 	if e is InputEventKey and e.pressed and e.physical_keycode == KEY_F11: Prefs.d.full = not Prefs.d.full; Prefs.save(); Prefs.apply(null, get_viewport())
@@ -214,7 +229,7 @@ func _page(dim := 0.0, name_ := "") -> Control:
 	_studio(name_ in ["garage","mods","plate","service","workshop"]); if name_ != "workshop": Prefs.kit_trying = null
 	if world: world.showcase=name_ in ["visits","meet"]
 	if name_ != risen: risen = ""
-	page_name = name_; _clear(); kk = _now_k(); page = Control.new(); page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.theme = _theme(); page.layout_direction = Control.LAYOUT_DIRECTION_LTR; ui.add_child(page)
+	page_name = name_; reports.step("page " + name_); _clear(); kk = _now_k(); page = Control.new(); page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.theme = _theme(); page.layout_direction = Control.LAYOUT_DIRECTION_LTR; ui.add_child(page)
 	if POSES.has(name_): pose = name_
 	var g := TextureRect.new(); var gt := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0, Color(0.043, 0.055, 0.082, dim if name_ != "main" and name_ != "solo" and name_ != "garage" and name_ != "friends" else 0.0)); gr.set_color(1, Color(0.043, 0.055, 0.082, maxf(dim, 0.80))); gr.set_offset(0, 0.42)
 	if name_ in ["", "lobby", "set"]: gr.set_color(1, gr.get_color(0))
@@ -350,7 +365,7 @@ func _logo(v: Node, size: int, mid := false) -> void:
 	c.draw.connect(func():
 		for i in 2: c.draw_string(f, Vector2(-8 * _k(), size * (0.80 + 0.90 * i) * _k()), ["OCTOBER", "HUNTERS"][i], HORIZONTAL_ALIGNMENT_CENTER if mid else HORIZONTAL_ALIGNMENT_RIGHT, c.size.x, int(size * _k()), [PALE, YELLOW][i]))
 func _loading() -> void:   # the key art, which already carries the name, and how far the road is
-	_page(); var c := ColorRect.new(); c.color = Color(0.03, 0.036, 0.05); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.add_child(c)
+	_page(); page_name = "loading_map"; var c := ColorRect.new(); c.color = Color(0.03, 0.036, 0.05); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.add_child(c)
 	var p := TextureRect.new(); p.texture = load("res://assets/icon/loading.png"); p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; p.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.add_child(p)
 	var v := VBoxContainer.new(); page.add_child(v); v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); v.grow_horizontal = Control.GROW_DIRECTION_BOTH; v.grow_vertical = Control.GROW_DIRECTION_BEGIN; v.offset_left = -450 * _k(); v.offset_right = 450 * _k(); v.offset_top = -26 * _k(); v.offset_bottom = -26 * _k(); v.add_theme_constant_override("separation", int(6 * _k()))
 	_text(v, "محور ٢٦ يوليو. من أكتوبر لميدان لبنان.", 30, PALE, true); bar = ProgressBar.new(); bar.max_value = 1; bar.show_percentage = false; bar.custom_minimum_size.y = 12 * _k(); v.add_child(bar)
@@ -366,7 +381,7 @@ func _preview(id := "", force := false) -> void:
 	if not Prefs.phone_like(): var cab := Cabin.new(); show_car.add_child(cab); cab.build(show_car, id)   # seats and dashboard behind the glass
 	for m in mo.mats:
 		if m.get_meta("kind", "") in ["paint", "glass"]: m.set_shader_parameter("studio", inside)
-		if m.get_meta("kind", "") == "glass": m.set_shader_parameter("alpha", .51 if inside else .44)
+		if m.get_meta("kind", "") == "glass" and not int(trm.get("kit", {}).get("glass", 0)): m.set_shader_parameter("alpha", .51 if inside else .44)   # tinted glass shows its own darkness
 	show_car.global_transform = world.lane_frame(world.spot(), -1.8); show_car.position.y += 0.10 + (Bay.HEIGHT if inside else 0.0) - Garage.LOWS[trm.low]; for w in ["FL", "FR", "RL", "RR"]: if show_car.has_node(w): show_car.get_node(w).position.y += Garage.LOWS[trm.low]
 	show_car.get_node("Under").position.y = .028 + Garage.LOWS[trm.low]
 	cam.make_current(); _shine()
@@ -625,7 +640,7 @@ func _garage(back: Callable) -> void:
 	_paints(v, pk, view)
 	var jobs := HBoxContainer.new(); jobs.layout_direction = Control.LAYOUT_DIRECTION_RTL; jobs.add_theme_constant_override("separation", int(10 * _k())); v.add_child(jobs); var no := "اشتريها الأول وبعدين عدّل فيها"
 	_btn(jobs, "الورشة", func(): club.open_workshop(view[0], false, func(): _garage(back)) if Wallet.has(view[0]) else sub.set_text(no)); _btn(jobs, "الشكل والنمرة", func(): _mods(view[0], back) if Wallet.has(view[0]) else sub.set_text(no))
-	if who == 0: _btn(jobs, "افتح الأبواب", func(): club.open_car(view[0] if club.OPENS.has(view[0]) else "", _garage.bind(back)))
+	if who == 0: _btn(jobs, "افتح الأبواب", func(): club.open_car(view[0], _garage.bind(back)) if club.opens().has(view[0]) else sub.set_text("دي أبوابها مش بتفتح. على الموبايل بتفتح في الـ Evo IX بس" if Prefs.phone_like() else "العربية دي أبوابها لسه مش بتفتح"))
 	if who == 0:
 		var names := {"hoodie": "أبو كنيش", "sport": "كابتن", "tee": "روك", "white": "الحاج", "hijab": "الأبلة"}; var words := Person.LOOKS.map(func(x): return names[x])
 		for q in [["السواق", "look"], ["الراكب", "mate_look"]]: _row(v, q[0], words, Person.LOOKS.find(Prefs.d[q[1]]), func(i): Prefs.d[q[1]] = Person.LOOKS[i]; _preview(view[0]); net.update(), false, true)
@@ -718,7 +733,7 @@ func _settings(tab := 0) -> void:
 	elif tab == 2:
 		var n := HBoxContainer.new(); v.add_child(n); _text(n, "  اسمك", 27); _name_field(n)
 		_row(v, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i, true); _text(v, "أركيد: العربية تروح مكان ما توجّهها وتظبط نفسها ومبتبوظش. واقعية: وزن وانزلاق بجد، والخبط بيبوّظ", 22, SOFT)
-		_row(v, "الكاميرا", Prefs.VIEWS, Prefs.d.view, func(i): Prefs.d.view = i); _row(v, "التعليمات وإنت سايق", ["شغالة", "مقفولة"], Prefs.d.tips - 1 if Prefs.d.tips > 0 else 0, func(i): Prefs.d.tips = i + 1; Prefs.d.learned = []); _yes(v, "اسم المكان وإنت معدّي عليه", "names")
+		_row(v, "الكاميرا", Prefs.VIEWS, Prefs.d.view, func(i): Prefs.d.view = i); _row(v, "التعليمات وإنت سايق", ["شغالة", "مقفولة"], Prefs.d.tips - 1 if Prefs.d.tips > 0 else 0, func(i): Prefs.d.tips = i + 1; Prefs.d.learned = []); _yes(v, "اسم المكان وإنت معدّي عليه", "names"); _row(v, "ابعت تقرير لو اللعبة قفلت لوحدها", ["أيوه", "لأ"], 0 if Prefs.d.reports == 1 else 1, func(i): Prefs.d.reports = i + 1)
 	else:
 		if Prefs.phone_like(): _touch_rows(v, true)
 		v.add_theme_constant_override("separation", int((8 if Prefs.phone_like() else 1) * _k()))
@@ -803,6 +818,7 @@ func _news() -> void:   # what the account has to say, once
 	if Account.news != "": notice.tell(Account.news); Account.news = ""
 func _lost(w: String) -> void:
 	if race: _end_race()
+	last = {}   # a race whose road is still being built must not begin any more
 	lobby = true; _lobby(); var l := _text(page, w, 32, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW)); _put(l, -260, 46, _wide() - 260 - 64 - 480, 68)
 # ---------- race ----------
 func _go(mode: String, auto := false) -> void:
@@ -820,7 +836,7 @@ func _go(mode: String, auto := false) -> void:
 	if mode == "split": list[0].name = "لاعب 1"; list[0].mate = Prefs.d.mate; list.append({"name": "لاعب 2", "car": Prefs.d.car2, "paint": Prefs.d.paint2, "trim": Prefs.trim(Prefs.d.car2), "human": true, "mate": Prefs.d.mate})
 	list += bots; Net.unique(list); _launch(cfg, list)
 func _launch(cfg: Dictionary, list: Array) -> void:
-	if list.is_empty(): _end_race(); lobby = true; _lobby(); return
+	if list.is_empty(): _end_race(); last = {}; lobby = true; _lobby(); return
 	_studio(false)
 	_end_race(); last = {"cfg": cfg, "list": list}; _clear(); Tiles.kept.clear(); risen = ""
 	if show_car: show_car.queue_free(); show_car = null
@@ -831,7 +847,7 @@ func _launch(cfg: Dictionary, list: Array) -> void:
 		cfg.cinema = Prefs.d.cinema and Prefs.d.quality > 0 and RenderingServer.get_current_rendering_method() == "forward_plus" and not Prefs.phone_like()
 		list[0].custom = club.config_for(cfg.get("career", false), list[0].car)
 		if cfg.get("career", false): list[0].condition = club.profile.cars[list[0].car]; list[0].trim.kit = club.Custom.small(list[0].custom)
-	Weather.apply(world, Weather.first(cfg.get("seed", 1)) if cfg.get("sky", 0) == Weather.TURNS else cfg.get("sky", 0)); race = Race.new(); race.process_mode = PROCESS_MODE_PAUSABLE; add_child(race); cfg.fps = Prefs.d.fps or cfg.auto; race.setup(world, cfg, list, net if cfg.mode == "net" else null); race.over.connect(_results); music.volume_db = -16
+	Weather.apply(world, Weather.first(cfg.get("seed", 1)) if cfg.get("sky", 0) == Weather.TURNS else cfg.get("sky", 0)); race = Race.new(); race.process_mode = PROCESS_MODE_PAUSABLE; add_child(race); cfg.fps = Prefs.d.fps or cfg.auto; reports.step("load %s %d %s cars %d" % [cfg.mode, int(cfg.get("stage", 0)), list[0].car, list.size()]); race.setup(world, cfg, list, net if cfg.mode == "net" else null); race.over.connect(_results); music.volume_db = -16
 	if cfg.get("roam",false):
 		fuel=preload("res://visual/fuel.gd").new()
 		race.add_child(fuel)
@@ -841,18 +857,24 @@ func _launch(cfg: Dictionary, list: Array) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	for i in 6: await get_tree().process_frame
 	if not race: return
+	reports.step("race %s %d %s cars %d" % [cfg.mode, int(cfg.get("stage", 0)), list[0].car, list.size()])
 	if cfg.mode == "net": net.loaded(race)
 	else: race.start()
 func _travel(n: int, on := 0.0) -> void:   # the road of another stretch has to be built first
-	_loading(); await get_tree().process_frame; await get_tree().process_frame; await world.show_stage(n, on); _clear()
+	_loading(); var mine := page; await get_tree().process_frame; await get_tree().process_frame; await world.show_stage(n, on)
+	if page == mine: _clear()
+	elif show_car and page and not race: _preview("", true)   # another page came meanwhile (the room was closed): it stays, with the car where the road now is
 func _end_race() -> void:
 	fuel=null
 	if pads: pads.queue_free(); pads = null
 	get_tree().paused = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; music.volume_db = 0; Radio.now.stop(); net.race = null
 	if race and race.drive: race.drive.stop()
+	reports.step("race closed")
 	if race: var old := race; race = null; remove_child(old); old.queue_free(); Npc.eyes.clear()   # out at once: on its way out it puts the picture settings back
 func _pause() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; get_tree().paused = not net.on; _page(0.45); page_name = ""; var v := _mid(560); _text(v, "وقفة", 48, PALE, true, true); _sign(v, "كمل", _resume, true, 78)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; get_tree().paused = not net.on
+	if pads: pads.clear()   # a finger that is lifted now is not seen
+	_page(0.45); page_name = ""; var v := _mid(560); _text(v, "وقفة", 48, PALE, true, true); _sign(v, "كمل", _resume, true, 78)
 	if race.cfg.get("roam",false):
 		_sign(v,"انتقال على المحور",club.map_page,false,78)
 		if is_instance_valid(fuel): _sign(v,"محطة البنزين  •  تفويل",fuel.open,false,78)
@@ -876,7 +898,7 @@ func _again() -> void:   # the best moments once more, then back to the results
 	var had := page; had.visible = false; get_viewport().gui_release_focus(); race.film.set_process(true); race.film.at = -1; race.film.clips.clear(); Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	race.film.over.connect(func():
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		if race: race.film.set_process(false); for r in race.racers: r.car.visible = true
+		if race: race.film.set_process(false); for r in race.racers: r.car.visible = not r.gone
 		if race: race.film.layer.visible = false
 		if not is_instance_valid(had) or page != had: return
 		had.visible = true
@@ -926,7 +948,7 @@ func _results() -> void:
 	if cup:
 		var top := tot.keys(); top.sort_custom(func(x, y): return tot[x] > tot[y]); var line := "، ".join(range(mini(3, top.size())).map(func(i): return "%s (%d)" % [top[i], tot[top[i]]]))
 		_text(v, "السباق %d من %d. الترتيب: %s" % [cup.at, cup.of, line] if more else "بطل البطولة: %s.   %s" % [top[0], line], 30 if more else 36, PALE if more else YELLOW, true, true)
-		if not more and me and top[0] == me.name and not last.cfg.get("auto", false): Wallet.gift(300 * cup.of); _text(v, "جايزة البطولة %s كوينز" % _n(300 * cup.of), 30, YELLOW, true, true)
+		if not more and a.any(func(r): return r.human and r.local and r.name == top[0]) and not last.cfg.get("auto", false): Wallet.gift(300 * cup.of); _text(v, "جايزة البطولة %s كوينز" % _n(300 * cup.of), 30, YELLOW, true, true)
 	var next := func() -> void:   # same people, same rivals, the points so far
 		last.cfg.seed = randi() % 100000; last.cfg.cup = {"of": cup.of, "at": cup.at + 1, "pts": tot}
 		if net.on: net.begin(last.cfg, last.list.filter(func(q): return not q.human))

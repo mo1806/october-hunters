@@ -10,16 +10,38 @@ const SPOTS := [["مول العرب",300,122,0.0,Vector3(43,3,46),Vector3(64,8,5
 func _ready():
 	process_mode=PROCESS_MODE_ALWAYS
 	process_priority=25
-	var f:=ConfigFile.new()
 	if OS.get_environment("OH_CHECK")=="1": path="user://career_test.cfg"
-	if f.load(path)==OK:
-		var p=f.get_value("career","data")
-		if p is Dictionary and p.get("cars") is Dictionary and p.cars.has(p.get("id")) and Garage.SPECS.has(p.id):
-			profile.merge(p,true)
+	load_()
+func load_():
+	var f:=ConfigFile.new()
+	var p=f.get_value("career","data",null) if Wallet.fetch(f,path)==OK else null
+	# 0.5 without its updates forgets everything when it does not know the car of the career, and writes that down. It knows nothing of the
+	# second file: a career without our mark beside a second file that has one was wiped (or played on in 0.5 from nothing)
+	var g:=ConfigFile.new()
+	var k=g.get_value("career","data",null) if Wallet.fetch(g,spare())==OK else null
+	if k is Dictionary and k.get("cars") is Dictionary and not (p is Dictionary and p.get("mark",0)>=k.get("mark",0)): p=k
+	if p is Dictionary and p.get("cars") is Dictionary: take(p)
+func spare(): return path.get_basename()+"_keep.cfg"
+func take(p):   # cars this version does not know wait aside with their parts, until one that knows them comes
+	var away=p.get("away",{}).duplicate()
+	away.merge(p.cars)
+	var cars={}
+	for id in away.keys():
+		var now="sunny16" if id=="nexia" else id   # out of the game: its owners get the Sunny
+		if not Garage.SPECS.has(now): continue
+		if not cars.has(now): cars[now]=away[id]
+		away.erase(id)
+	if cars.is_empty(): cars["aveo"]=84
+	profile.merge(p,true)
+	profile.cars=cars
+	profile.away=away
+	if not cars.has(profile.id): profile.id=cars.keys()[0]
 func save():
+	profile.mark=int(profile.get("mark",0))+1
 	var f:=ConfigFile.new()
 	f.set_value("career","data",profile)
-	status="" if f.save(path)==OK else "تعذّر حفظ التقدم"
+	Wallet.keep(f,spare())
+	status="" if Wallet.keep(f,path)==OK else "تعذّر حفظ التقدم"
 func panel(title,back,id="",width=690):
 	m._page(0.05,"club")
 	if id!="" and title.begins_with("طريق البطل"): Prefs.kit_trying=Custom.small(config_for(true,id))
@@ -78,7 +100,7 @@ func repair():
 	save()
 	career()
 func quote(id,condition): return roundi(maxi(1800,Wallet.price(id)/Wallet.RISE)*(.24+.006*condition))
-func sell_price(): return int(.72*quote(profile.id,profile.cars[profile.id]))
+func sell_price(): return int(.62*quote(profile.id,profile.cars[profile.id]))
 func confirm_sale():
 	var v=panel("بيع العربية",career,profile.id)
 	m._text(v,Garage.spec(profile.id).title,32,m.YELLOW,true)
@@ -389,8 +411,11 @@ func close_meet():
 const OPENS := ["evo9","carens","corolla22","cerato","elantra","sunny17","sunny16","sentra","aveo","lancermid"]
 var on_lift:=""
 func open_car(id,back): way_back=back; service(id)
+func opens():   # the cut for the other cars makes the paint program longer, and phones have refused longer ones (shaders/car_common.gdshaderinc)
+	return ["evo9"] if RenderingServer.get_current_rendering_method()=="mobile" else OPENS
 func service(id:=""):
-	if id=="": id=Prefs.d.car if OPENS.has(Prefs.d.car) else on_lift if on_lift!="" else "carens"
+	if not opens().has(id): id=""
+	if id=="": id=Prefs.d.car if opens().has(Prefs.d.car) else on_lift if opens().has(on_lift) else opens()[0] if opens().size()==1 else "carens"
 	on_lift=id
 	m._page(.02,"service")
 	m._head(Garage.SPECS[id].title,way_back if way_back.is_valid() else home)
@@ -405,7 +430,7 @@ func service(id:=""):
 	kit.build(m.show_car,m.cam)
 	for i in 4: if i<3 or id!="lancermid": m._btn(v,["الكبوت والموتور","الأبواب الأمامية","الأبواب الخلفية","الشنطة"][i],kit.toggle.bind(i),i==0)
 	m._btn(v,"اقفل الكل",kit.reset)
-	m._btn(v,"عربية تانية",func(): service(OPENS[(OPENS.find(id)+1)%OPENS.size()]))
+	if opens().size()>1: m._btn(v,"عربية تانية",func(): service(OPENS[(OPENS.find(id)+1)%OPENS.size()]))
 const PLACES := [["مدخل أكتوبر",170.],["جامعة ماست",5050.],["مول العرب",6210.],["المحطة",6740.],["ممشى زايد",7065.],["أركان",9670.],["هايبر وان",11650.],["ميدان لبنان",29200.]]
 func map_page():
 	m._page(.37,"map")

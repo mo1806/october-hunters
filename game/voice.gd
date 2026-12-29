@@ -27,6 +27,9 @@ func _ready() -> void:
 	if mine and car.has_meta("custom"):
 		mixer = preload("res://visual/motor.gd").new(); mixer.connect_to(self, eng, car.get_meta("custom"), car.spec); car.shifted.connect(func(): mixer.release(car.rpm / car.spec.redline))
 		for p in eng: p.play()
+func hush() -> void:   # its driver left the room
+	set_process(false)
+	for p in find_children("*", "AudioStreamPlayer3D", true, false): p.stop()
 func db(x: float) -> float: return linear_to_db(clampf(x, 0.0008, 2.0))
 func _process(d: float) -> void:
 	var x: float = car.rpm / car.spec.redline; load_ = lerpf(load_, car.throttle if not car.remote else 0.8, 1.0 - exp(-d * 10.0)); var g := (0.50 + 0.50 * load_) * (0.45 + 0.55 * x) * (0.75 if mine else 0.7); var m := smoothstep(0.35, 0.68, x)

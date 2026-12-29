@@ -25,6 +25,7 @@ static var only := ""            # tests: "relay" or "direct"
 static var cut := false          # tests: the straight way dies
 var pack := PackedByteArray()    # packets waiting to go through the server together: it counts messages, not bytes
 var pack_at := 0
+const FULL := 7000               # the room server throws away a message over 8192 bytes, with everybody's packets in it
 var stats := {"direct": 0, "relay": 0, "ws": 0}
 static func start(owner_: Node, as_host: bool, port: int, code_ := "") -> Link:
 	var l := Link.new(); l.host = as_host; l.game = port; l.code = code_; owner_.add_child(l); l.th = Thread.new(); l.th.start(l._run); return l
@@ -142,6 +143,7 @@ func _from_game(i: int, p: Dictionary, now: int) -> bool:
 		if b.is_empty(): continue
 		if not p.at.is_empty(): _out(p, DATA, p.at, b)
 		elif only != "direct" and ws and ws.get_ready_state() == WebSocketPeer.STATE_OPEN and (not host or i / 32 == epoch):
+			if pack.size() + b.size() + 3 > FULL: _send_pack()
 			if pack.is_empty(): pack_at = now
 			var o := PackedByteArray([i % 32, 0, 0]); o.encode_u16(1, b.size()); pack.append_array(o if host else o.slice(1)); pack.append_array(b)
 	return any

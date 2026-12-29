@@ -10,9 +10,14 @@ static var bought: Array = []   # bought here and not yet known to the server: {
 static var look := {}            # paint, rims and so on as they were with this wallet
 static func forget() -> void: coins = 0; races = 0; wins = 0; owned = FIRST.duplicate(); look = {}; bought = []; Account.rev = 0; Account.base = {}; Account.sent = {}; Account.synced = ""; Account.ids = []; Account.start = 0; Account.mask = 0
 static func read() -> void: loaded = true; Account.read(); read_file()
+# written beside the old file first: a game that dies in the middle of writing leaves one whole file behind
+static func keep(c: ConfigFile, f: String) -> int:
+	var bad := c.save(f + ".new")
+	return bad if bad != OK else DirAccess.rename_absolute(f + ".new", f)
+static func fetch(c: ConfigFile, f: String) -> int: return OK if c.load(f) == OK and not c.get_sections().is_empty() else c.load(f + ".new")
 static func read_file() -> void:
 	forget(); var c := ConfigFile.new()
-	if c.load(Account.file()) != OK: return
+	if fetch(c, Account.file()) != OK: return
 	coins = maxi(0, int(c.get_value("w", "coins", 0))); races = c.get_value("w", "races", 0); wins = c.get_value("w", "wins", 0); look = c.get_value("w", "look", {}); own(c.get_value("w", "owned", []), true); bought = c.get_value("w", "bought", [])
 	Account.rev = c.get_value("a", "rev", 0); Account.base = c.get_value("a", "base", {}); Account.sent = c.get_value("a", "sent", {}); Account.synced = c.get_value("a", "synced", ""); Account.ids = c.get_value("a", "ids", []); Account.start = c.get_value("a", "start", 0); Account.mask = c.get_value("a", "mask", 0)
 static func own(list: Array, only: bool) -> void:
@@ -24,7 +29,7 @@ static func save() -> void:
 	if Account.quiet(): return
 	var c := ConfigFile.new(); c.set_value("w", "coins", coins); c.set_value("w", "owned", owned); c.set_value("w", "races", races); c.set_value("w", "wins", wins); c.set_value("w", "look", Account.look()); c.set_value("w", "bought", bought)
 	if Account.title != "": c.set_value("a", "rev", Account.rev); c.set_value("a", "base", Account.base); c.set_value("a", "sent", Account.sent); c.set_value("a", "synced", Account.synced); c.set_value("a", "ids", Account.ids); c.set_value("a", "start", Account.start); c.set_value("a", "mask", Account.mask)
-	c.save(Account.file()); Account.touch()
+	keep(c, Account.file()); Account.touch()
 static func has(id: String) -> bool: return owned.has(id)
 # a guess at the strength out of the car's own numbers: top speed, pull, grip, brakes
 static func guess(id: String) -> float: var p := Garage.powers(id); return p[0] * 0.30 + p[1] * 0.38 + p[2] * 0.22 + p[3] * 0.10

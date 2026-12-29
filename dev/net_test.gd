@@ -24,6 +24,7 @@ func _ready() -> void:
 		await get_tree().create_timer(5.0).timeout; print(me, " STATE on ", m.net.on, " people ", m.net.people.size()); get_tree().quit(); return
 	while not m.race: await get_tree().process_frame
 	var r: Race = m.race; print(me, " in race, waiting"); print("%s STATE sky %d grip %.2f chase %s damage off %s cops %d | " % [me, Weather.kind, Weather.grip(), r.cfg.get("chase", false), r.tough, r.racers.filter(func(q): return q.cop).size()], r.racers.map(func(q): return "%s:%s:%s" % [q.name, q.info.get("car", "?"), JSON.stringify(q.info.get("trim", {}))]))
+	if a.has("--late") and me == "JOIN": m.net.hello.rpc_id(1, m.net._me(), Net.VERSION); get_tree().create_timer(3.0).timeout.connect(func(): print("JOIN LATE still in ", m.net.on, " people ", m.net.people.size()))   # a last choice that crossed the start on its way
 	if a.has("--cup"): await cup(m, me); return
 	if a.has("--bump"):   # the guest drives into the traffic: what does each side see of it
 		print(me, " BUMP rule ", Npc.mild); var seen := {"loose": 0, "slow": 0, "hits": 0}; r.traffic.knocked.connect(func(_n): seen.hits += 1)

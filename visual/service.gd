@@ -36,7 +36,8 @@ func section(bounds:AABB,i:int):
 		return (3 if p.z<.254 else 5)+int(p.x>0)
 	return 0
 func parts(v:PackedVector3Array,idx:PackedInt32Array,i:int):
-	if panels.has(i): return panels[i]
+	var key=[i,v.size()]   # the lightest graphics level has a body of its own
+	if panels.has(key): return panels[key]
 	var parents=PackedInt32Array(range(v.size()))
 	for j in range(0,idx.size(),3):
 		var a=root_of(parents,idx[j])
@@ -56,7 +57,7 @@ func parts(v:PackedVector3Array,idx:PackedInt32Array,i:int):
 		groups[k].append(idx[j])
 		groups[k].append(idx[j+1])
 		groups[k].append(idx[j+2])
-	panels[i]=groups
+	panels[key]=groups
 	return groups
 func build(c,cam):
 	car=c

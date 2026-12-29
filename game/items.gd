@@ -77,7 +77,7 @@ func target(r: Racer, dir: float, far: float) -> Racer:
 	var best: Racer = null; var bd := far
 	for o: Racer in race.racers:
 		var d = (o.s - r.s) * dir
-		if o != r and d > 2.0 and d < bd: bd = d; best = o
+		if o != r and not o.gone and d > 2.0 and d < bd: bd = d; best = o
 	return best
 func launch(r: Racer, kind: String, from: Vector3, v: Vector3) -> void:
 	var m := MeshInstance3D.new(); m.mesh = mesh_of(kind); m.material_override = mat_of(kind)
