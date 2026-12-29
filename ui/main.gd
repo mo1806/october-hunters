@@ -90,7 +90,7 @@ func _ready() -> void:
 	if film: film.ready_ = true; Prefs.d.told_v = Updates.label()   # somebody new: everything is new to them
 	elif Prefs.d.told_v != Updates.label() and not net.testing() and OS.get_cmdline_user_args().is_empty(): _fresh()
 	_args()
-const FRESH := [["منيو جديدة", "صور متحركة من اللعبة نفسها، وكل حاجة قدامك على طول"],
+const FRESH := [["منيو جديدة", "صور متحركة من اللعبة، وبتختار أركيد ولا واقعية أول ما تختار الجيم"],
 	["مول العرب وأركان وهايبر", "اتبنوا من جديد على شكلهم الحقيقي"],
 	["فوانيس وانعكاسات", "تفاصيل الليد باينة جوه الفانوس، وعلى الكمبيوتر الشارع نفسه بيبان في لمعة عربيتك"],
 	["التحديثات بقت صغيرة", "بينزل الجديد بس، مش اللعبة كلها من الأول"],
