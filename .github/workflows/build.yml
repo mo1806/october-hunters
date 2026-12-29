@@ -14,9 +14,10 @@ jobs:
       - uses: actions/cache@v4
         with: { path: .godot/imported, key: "imported-${{ matrix.for }}-${{ github.run_id }}", restore-keys: "imported-${{ matrix.for }}-" }
       - if: matrix.for == 'android'
-        env: { KEY: "${{ secrets.ANDROID_KEY }}" }
-        run: echo "$KEY" | base64 -d > $RUNNER_TEMP/october.keystore
-      - run: |
+        env: { KEY: "${{ secrets.ANDROID_SIGN_KEY }}", PASS: "${{ secrets.ANDROID_SIGN_PASS }}" }
+        run: echo "$KEY" | base64 -d > $RUNNER_TEMP/october.keystore; $JAVA_HOME_17_X64/bin/keytool -list -alias october -keystore $RUNNER_TEMP/october.keystore -storepass:env PASS   # stops here when key and password do not fit
+      - env: { GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: "${{ matrix.for == 'android' && secrets.ANDROID_SIGN_PASS || '' }}" }
+        run: |
           V=$(cat VERSION); [ ${{ inputs.kind }} != whole ] || V=$V.$(python3 -c 'import json;print(json.load(open("data/build.json"))["n"])')
           V=$V KIND=${{ inputs.kind }} bash dev/cloud/${{ matrix.for }}.sh
       - run: bash dev/cloud/publish.sh ${{ matrix.for }} ${{ inputs.kind }}
