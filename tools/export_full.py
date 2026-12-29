@@ -4,7 +4,7 @@ Writes data/road.json (always loaded: race lane, other lanes, monorail, names) a
   python tools/export_full.py [folder for a check picture]"""
 import json, math, sys, time, glob, os, collections, numpy as np, shapely
 from shapely import LineString, Point, Polygon
-G = os.path.expanduser('~/Games/OctoberHunters/'); LA0, LO0 = 30.02, 31.00
+G = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'; LA0, LO0 = 30.02, 31.00
 T0 = time.time()
 def xz(p): return ((p['lon'] - LO0) * 111320 * math.cos(math.radians(LA0)), -(p['lat'] - LA0) * 110574)
 src = open(G + 'tools/export_world.py').read(); ns = {'np': np, 'math': math, 'xz': xz, 'shapely': shapely}

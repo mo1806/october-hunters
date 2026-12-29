@@ -1,5 +1,7 @@
 # Credits
 - Map data: © OpenStreetMap contributors, ODbL.
+- Houses beside the road: Google Open Buildings v3 and Open Buildings 2.5D Temporal (heights), CC BY 4.0; Microsoft Global ML Building Footprints, ODbL.
+- Fields, groves and desert: contains modified Copernicus Sentinel data 2026; ESA WorldCover 2021 (© ESA WorldCover project, contains modified Copernicus Sentinel data processed by the ESA WorldCover consortium), CC BY 4.0.
 - Materials, sky and road barrier: Poly Haven, CC0 (asphalt_pit_lane, aerial_asphalt_01, dense_sand, concrete_wall_008, concrete_wall_009, concrete_pavement, grass_ground, qwantani_late_afternoon_puresky, concrete_road_barrier).
 - Car Concept: © 2024 Darmstadt Graphics Group GmbH, model and textures by Eric Chadwick, CC BY 4.0, https://github.com/KhronosGroup/glTF-Sample-Assets (glass and paint changed). Khronos logos are trademarks of the Khronos Group. Temporary car.
 - Cairo font: The Cairo Project Authors, SIL OFL 1.1.

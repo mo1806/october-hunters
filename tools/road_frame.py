@@ -1,6 +1,6 @@
 """Shared by the land and place bakers: the finished race lane and how to measure along it."""
 import json, math, os, glob, numpy as np, shapely
-G = os.path.expanduser('~/Games/OctoberHunters/'); LA0, LO0 = 30.02, 31.00
+G = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'; LA0, LO0 = 30.02, 31.00
 def xz(p): return ((p['lon'] - LO0) * 111320 * math.cos(math.radians(LA0)), -(p['lat'] - LA0) * 110574)
 ROAD = json.load(open(G + 'data/road.json')); RT = np.array(ROAD['rt']); UP = np.array(ROAD['up']); RS = np.r_[0, np.cumsum(np.hypot(*np.diff(RT, axis=0).T))]; EDGE = ROAD['edge']; ORG = ROAD['org']; N = len(ORG); FIRST = ROAD['first']; TOTAL = RS[-1]
 T = np.gradient(RT, axis=0); T /= np.hypot(*T.T)[:, None]; RN = np.c_[T[:, 1], -T[:, 0]]; SEG = shapely.STRtree(shapely.linestrings(np.stack([RT[:-1], RT[1:]], 1)))
