@@ -7,9 +7,9 @@ var pad := 0
 var look_back := false
 var view: int = Prefs.d.view
 var auto_help := 1.0
-const K1 := {"up": [KEY_W], "down": [KEY_S], "left": [KEY_A], "right": [KEY_D], "hand": [KEY_SPACE], "nitro": [KEY_SHIFT], "fwd": [KEY_E], "back": [KEY_Q], "reset": [KEY_R], "cam": [KEY_C], "rear": [KEY_X], "horn": [KEY_H], "mirror": [KEY_V], "swap": [KEY_T], "radio": [KEY_N]}
-const K2 := {"up": [KEY_UP], "down": [KEY_DOWN], "left": [KEY_LEFT], "right": [KEY_RIGHT], "hand": [KEY_CTRL, KEY_ENTER], "nitro": [KEY_SLASH, KEY_KP_0], "fwd": [KEY_PERIOD, KEY_KP_1], "back": [KEY_COMMA, KEY_KP_2], "reset": [KEY_BACKSPACE], "cam": [KEY_L], "rear": [KEY_M], "horn": [KEY_K], "mirror": [KEY_J], "swap": [KEY_O], "radio": []}
-const PAD := {"hand": JOY_BUTTON_A, "nitro": JOY_BUTTON_B, "fwd": JOY_BUTTON_RIGHT_SHOULDER, "back": JOY_BUTTON_LEFT_SHOULDER, "reset": JOY_BUTTON_Y, "cam": JOY_BUTTON_X, "rear": JOY_BUTTON_LEFT_STICK, "horn": JOY_BUTTON_RIGHT_STICK, "mirror": JOY_BUTTON_DPAD_UP, "swap": JOY_BUTTON_DPAD_DOWN, "radio": JOY_BUTTON_DPAD_RIGHT}
+const K1 := {"up": [KEY_W], "down": [KEY_S], "left": [KEY_A], "right": [KEY_D], "hand": [KEY_SPACE], "nitro": [KEY_SHIFT], "fwd": [KEY_E], "back": [KEY_Q], "reset": [KEY_R], "cam": [KEY_C], "rear": [KEY_X], "horn": [KEY_H], "mirror": [KEY_V], "swap": [KEY_T], "radio": [KEY_N], "sigl": [KEY_1], "sigr": [KEY_3], "flip": [KEY_2]}
+const K2 := {"up": [KEY_UP], "down": [KEY_DOWN], "left": [KEY_LEFT], "right": [KEY_RIGHT], "hand": [KEY_CTRL, KEY_ENTER], "nitro": [KEY_SLASH, KEY_KP_0], "fwd": [KEY_PERIOD, KEY_KP_1], "back": [KEY_COMMA, KEY_KP_2], "reset": [KEY_BACKSPACE], "cam": [KEY_L], "rear": [KEY_M], "horn": [KEY_K], "mirror": [KEY_J], "swap": [KEY_O], "radio": [], "sigl": [KEY_BRACKETLEFT], "sigr": [KEY_BRACKETRIGHT], "flip": [KEY_APOSTROPHE]}
+const PAD := {"hand": JOY_BUTTON_A, "nitro": JOY_BUTTON_B, "fwd": JOY_BUTTON_RIGHT_SHOULDER, "back": JOY_BUTTON_LEFT_SHOULDER, "reset": JOY_BUTTON_Y, "cam": JOY_BUTTON_X, "rear": JOY_BUTTON_LEFT_STICK, "horn": JOY_BUTTON_RIGHT_STICK, "mirror": JOY_BUTTON_DPAD_UP, "swap": JOY_BUTTON_DPAD_DOWN, "radio": JOY_BUTTON_DPAD_RIGHT, "flip": JOY_BUTTON_DPAD_LEFT}
 var held := {}
 static var touch := {}          # filled by the on-screen buttons on phones
 func on(a: String) -> bool:
@@ -34,8 +34,20 @@ func _physics_process(_d: float) -> void:
 	if r.seat == 0 and absf(touch.get("steer", 0.0)) > 0.02: x = touch.steer
 	c.steer = x; c.throttle = maxf(float(on("up")), Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT)); c.brake = maxf(float(on("down")), Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_LEFT))
 	c.handbrake = on("hand"); c.nitro_on = on("nitro") and c.nitro > 0.02
+var tick: AudioStreamPlayer      # the relay
+var lit_was := 0
+func _signals() -> void:   # the same key again switches it off, the other one goes straight over
+	for q in [["sigl", 1], ["sigr", 2], ["flip", 3]]:
+		if once(q[0]):
+			r.car.signal_to(0 if r.car.blink == q[1] else q[1])
+			if race.huds.has(r): race.huds[r].did("flip")
+	var l: int = r.car.lit()
+	if l == lit_was: return
+	lit_was = l
+	if not tick: tick = AudioStreamPlayer.new(); tick.stream = Voice.sound("click"); tick.volume_db = -15.0; add_child(tick)
+	tick.pitch_scale = 0.62 if l else 0.50; tick.play()
 func _process(_d: float) -> void:
-	look_back = on("rear")
+	look_back = on("rear"); _signals()
 	if once("cam"):
 		view = (view + 1) % 4
 		if alone: Prefs.d.view = view; Prefs.save()

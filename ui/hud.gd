@@ -88,7 +88,7 @@ func _process(d: float) -> void:
 	_teach(d); _landmarks(d)
 	queue_redraw()
 # ---------- lessons: one short line at a time, gone once the player has done it ----------
-const LESSONS := [["gas", ["up"], "دوس بنزين"], ["steer", ["left", "right"], "لف وعدّي من بين العربيات"], ["pass", [], "عدّي لازق في العربيات وإنت أسرع: نقط ونيترو"], ["nitro", ["nitro"], "دوس نيترو"], ["box", [], "خد الصندوق اللي في الطريق، جواه أداة"], ["throw", ["fwd", "back"], "ارمي: قدام أو ورا"], ["hand", ["hand"], "فرامل يد للّفة الجامدة"], ["cam", ["cam"], "غيّر الكاميرا، وجرّب من جوه العربية"]]
+const LESSONS := [["gas", ["up"], "دوس بنزين"], ["steer", ["left", "right"], "لف وعدّي من بين العربيات"], ["pass", [], "عدّي لازق في العربيات وإنت أسرع: نقط ونيترو"], ["nitro", ["nitro"], "دوس نيترو"], ["box", [], "خد الصندوق اللي في الطريق، جواه أداة"], ["throw", ["fwd", "back"], "ارمي: قدام أو ورا"], ["hand", ["hand"], "فرامل يد للّفة الجامدة"], ["cam", ["cam"], "غيّر الكاميرا، وجرّب من جوه العربية"], ["flip", ["flip"], "قلّب إشاراتك يمين وشمال"]]
 var lesson := []                # the line on screen now
 var on_for := 0.0
 var rest := 1.5
@@ -120,13 +120,13 @@ func _teach(d: float) -> void:
 	if rest > 0: return
 	for q in LESSONS:
 		var k: String = q[0]
-		if Prefs.d.learned.has(k) or (k in ["box", "throw"] and not Items.on) or (k == "nitro" and c.nitro < 0.25) or (k == "throw" and r.item == "") or (k == "box" and race.clock < 12) or (k == "hand" and race.clock < 35) or (k == "cam" and race.clock < 25) or (k == "pass" and race.clock < 6): continue
+		if Prefs.d.learned.has(k) or (k in ["box", "throw"] and not Items.on) or (k == "nitro" and c.nitro < 0.25) or (k == "throw" and r.item == "") or (k == "box" and race.clock < 12) or (k == "hand" and race.clock < 35) or (k == "cam" and race.clock < 25) or (k == "flip" and race.clock < 45) or (k == "pass" and race.clock < 6): continue
 		lesson = q; on_for = 0.0; return
-const KEYS := {"up": "W", "down": "S", "left": "A", "right": "D", "hand": "المسافة", "nitro": "Shift", "fwd": "E", "back": "Q", "reset": "R", "cam": "C", "rear": "X", "horn": "H"}
-const KEYS2 := {"up": "↑", "down": "↓", "left": "←", "right": "→", "hand": "Enter", "nitro": "/", "fwd": ".", "back": ",", "reset": "Backspace", "cam": "L", "rear": "M", "horn": "K"}
-const KEYSP := {"up": "RT", "down": "LT", "left": "◄", "right": "►", "hand": "A", "nitro": "B", "fwd": "RB", "back": "LB", "reset": "Y", "cam": "X", "rear": "LS", "horn": "RS"}
+const KEYS := {"up": "W", "down": "S", "left": "A", "right": "D", "hand": "المسافة", "nitro": "Shift", "fwd": "E", "back": "Q", "reset": "R", "cam": "C", "rear": "X", "horn": "H", "flip": "2"}
+const KEYS2 := {"up": "↑", "down": "↓", "left": "←", "right": "→", "hand": "Enter", "nitro": "/", "fwd": ".", "back": ",", "reset": "Backspace", "cam": "L", "rear": "M", "horn": "K", "flip": "'"}
+const KEYSP := {"up": "RT", "down": "LT", "left": "◄", "right": "►", "hand": "A", "nitro": "B", "fwd": "RB", "back": "LB", "reset": "Y", "cam": "X", "rear": "LS", "horn": "RS", "flip": "✚◄"}
 func key(a: String) -> String:
-	if Prefs.phone_like(): return {"up": "بنزين", "left": "◄", "right": "►", "hand": "يد", "nitro": "نيترو", "fwd": "قدام", "back": "ورا", "reset": "رجوع", "cam": "كاميرا", "horn": "كلاكس"}.get(a, "")
+	if Prefs.phone_like(): return {"up": "بنزين", "left": "◄", "right": "►", "hand": "يد", "nitro": "نيترو", "fwd": "قدام", "back": "ورا", "reset": "رجوع", "cam": "كاميرا", "horn": "كلاكس", "flip": "إشارات"}.get(a, "")
 	if Input.get_connected_joypads().size() > (r.seat if race.huds.size() > 1 else 0) and Input.is_joy_known(0): return KEYSP[a]
 	return (KEYS if r.seat == 0 else KEYS2)[a]
 func cap(p: Vector2, s: String, k: float, lit := false) -> float:   # one key; gives its width
@@ -202,6 +202,9 @@ func _draw() -> void:
 	t(str(int((c.linear_velocity.length() if c.trip and c.trip.on() else absf(c.speed)) * 3.6)), o + Vector2(-100 * k, 26 * k), int(78 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 200 * k); t("كم/س", o + Vector2(-60 * k, 58 * k), int(22 * k), Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, 120 * k)
 	t("R" if c.gear < 0 else str(c.gear), o + Vector2(-30 * k, 104 * k), int(38 * k), Color(1, 0.8, 0.4), HORIZONTAL_ALIGNMENT_CENTER, 60 * k)
 	if c.health < 0.97: draw_rect(Rect2(o.x - 80 * k, o.y - R - 32 * k, 160 * k, 7 * k), Color(0, 0, 0, 0.5)); draw_rect(Rect2(o.x - 80 * k, o.y - R - 32 * k, 160 * k * c.health, 7 * k), Color(0.3, 0.9, 0.35) if c.health > 0.55 else Color(1, 0.35, 0.1))
+	if c.blink:   # the arrows at the shoulders of the dial
+		var l := c.lit()
+		for i in [1, 2]: var e := -1.0 if i == 1 else 1.0; var p := o + Vector2(e * 118, -124) * k; draw_circle(p, 25 * k, Color(0.02, 0.02, 0.025, 0.55)); draw_colored_polygon(PackedVector2Array([p + Vector2(e * 17, 0) * k, p + Vector2(-e * 11, -15) * k, p + Vector2(-e * 11, 15) * k]), Color(0.25, 1.0, 0.35) if l == i else Color(1, 1, 1, 0.18))
 	# mirror
 	var drop := 0.0
 	if Rear.now and Rear.now.car == c:

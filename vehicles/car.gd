@@ -49,6 +49,9 @@ var speed := 0.0             # m/s forwards
 var steer_now := 0.0
 var wheels: Array[Wheel] = []
 var ray := PhysicsRayQueryParameters3D.new()
+var blink := 0               # indicators: 0 off, 1 left, 2 right, 3 flipping from side to side
+var blink_t := 0.0           # since they were switched; lit at once on the press
+var sides: Array[MeshInstance3D] = []   # their lamps: [right, left]
 var skid := 0.0              # loudest tyre slip, for sound and smoke
 var health := 1.0
 var easy := false              # arcade handling: goes where it is pointed, catches itself, drifts on the handbrake
@@ -532,12 +535,24 @@ func put(t: Transform3D, v := 0.0) -> void:
 	if trip: trip.stop()
 	flat = -1; reset_physics_interpolation()
 
+func signal_to(k: int) -> void:
+	if k != blink: blink = k; blink_t = 0.0
+func lit() -> int:   # which side shines this moment: 0 none, 1 left, 2 right. Faster than the traffic's, but under three flashes a second
+	if blink == 0: return 0
+	if blink == 3: return 1 + int(blink_t / 0.17) % 2
+	return blink if fmod(blink_t, 0.40) < 0.22 else 0
+func blinkers(d: float) -> void:
+	if blink: blink_t += d
+	if sides.is_empty(): return
+	var l := lit()
+	for i in 2: if sides[i].visible != (l == 2 - i): sides[i].visible = l == 2 - i
 # ---------- network ----------
-func pack() -> Array: return [global_position, global_basis.get_rotation_quaternion(), linear_velocity, angular_velocity, steer_now, rpm, skid, brake, nitro_on, health, nitro]
+func pack() -> Array: return [global_position, global_basis.get_rotation_quaternion(), linear_velocity, angular_velocity, steer_now, rpm, skid, brake, nitro_on, health, nitro, blink]
 func unpack(a: Array, late := 0.05) -> void:   # late = age of the news in seconds
 	net_v = a[2]; net_pos = Transform3D(Basis(a[1]), a[0] + net_v * late); angular_velocity = a[3]; steer_now = a[4]; rpm = a[5]; skid = a[6]; brake = a[7]; nitro_on = a[8]
 	if a[9] > health + 0.15 and dents.size(): repair()   # mended in a petrol station
 	health = a[9]; nitro = a[10]
+	if a.size() > 11: signal_to(clampi(int(a[11]), 0, 3))   # older versions do not send it
 func _follow(d: float) -> void:
 	net_pos.origin += net_v * d; var gap := net_pos.origin - global_position
 	if gap.length() > 8.0: global_transform = net_pos; reset_physics_interpolation()

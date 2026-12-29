@@ -17,7 +17,7 @@ func tick() -> void:
 	if beat % RATE or times.size() > 14000: return
 	var a := PackedFloat32Array(); var me: Vector3 = race.racers[main].car.global_position
 	for r in race.racers:
-		var c := r.car; var q := c.global_basis.get_rotation_quaternion(); var p := c.global_position; a.append_array([p.x, p.y, p.z, q.x, q.y, q.z, q.w, c.speed, c.steer_now, float(c.braking) + 2.0 * float(c.nitro_on)])
+		var c := r.car; var q := c.global_basis.get_rotation_quaternion(); var p := c.global_position; a.append_array([p.x, p.y, p.z, q.x, q.y, q.z, q.w, c.speed, c.steer_now, float(c.braking) + 2.0 * float(c.nitro_on) + 4.0 * c.blink])
 	for i in race.traffic.cars.size():
 		var n: Npc = race.traffic.cars[i]
 		if not n.live or n.global_position.distance_squared_to(me) > NEAR * NEAR: continue
@@ -91,7 +91,7 @@ func _process(d: float) -> void:
 func _put(d: float) -> void:
 	var f := _frame(t); var a := frames[f[0]]; var b := frames[f[0] + 1]; var k: float = f[1]; var n := race.racers.size()
 	for i in n:
-		var c := race.racers[i].car; c.global_transform = _mix(a, i * 10, b, i * 10, k); c.speed = lerpf(a[i * 10 + 7], b[i * 10 + 7], k); c.steer_now = lerpf(a[i * 10 + 8], b[i * 10 + 8], k); var fl := int(a[i * 10 + 9]); c.braking = fl & 1; c.nitro_on = fl & 2
+		var c := race.racers[i].car; c.global_transform = _mix(a, i * 10, b, i * 10, k); c.speed = lerpf(a[i * 10 + 7], b[i * 10 + 7], k); c.steer_now = lerpf(a[i * 10 + 8], b[i * 10 + 8], k); var fl := int(a[i * 10 + 9]); c.braking = fl & 1; c.nitro_on = fl & 2; c.signal_to(fl >> 2); c.blinkers(d)
 		for w in c.wheels: w.spin = c.speed / w.r; w.press = 0.0
 		(c.get_meta("red") as Node3D).visible = c.braking; Fx.run(c.get_meta("fx").fire, c.nitro_on); c._show(d)
 	var there := {}

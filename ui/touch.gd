@@ -42,7 +42,7 @@ func spots() -> Dictionary:   # name -> middle, half size, words
 		if way == 1: var l: Vector2 = d.left[0]; d.left[0] = d.right[0]; d.right[0] = l   # left stays left of right
 	if not Items.on: d.erase("fwd"); d.erase("back")   # a race without throwing
 	for k in d: d[k][0].y += size.y - h   # from the bottom edge
-	var top := [["stop", "وقفة"], ["cam", "كاميرا"], ["reset", "رجوع"], ["radio", "راديو"]]; if crew: top.append(["swap", "بدّل"])
+	var top := [["stop", "وقفة"], ["cam", "كاميرا"], ["reset", "رجوع"], ["radio", "راديو"], ["sigl", "◄"], ["flip", "إشارات"], ["sigr", "►"]]; if crew: top.append(["swap", "بدّل"])
 	for i in top.size(): d[top[i][0]] = [Vector2(w * 0.5 + (i - (top.size() - 1) * 0.5) * h * 0.125, h * 0.155), h * 0.05, top[i][1]]
 	return d
 func _input(e: InputEvent) -> void:
@@ -96,7 +96,7 @@ func _draw() -> void:
 	var s := spots(); var way := way_() if not rider else -1; var h := unit(); var H := size.y; var x: float = Driver.touch.get("steer", 0.0)
 	for k in s:
 		var lit: bool = Driver.touch.has(k); draw_circle(s[k][0], s[k][1], Color(1, 0.78, 0.3, 0.55) if lit else Color(0.03, 0.03, 0.04, 0.40)); draw_arc(s[k][0], s[k][1], 0, TAU, 40, Color(1, 1, 1, 0.45), 2.5, true)
-		if k in ["left", "right"]: _arrow(s[k][0], s[k][1] * 0.45 * (-1.0 if k == "left" else 1.0)); continue
+		if k in ["left", "right", "sigl", "sigr"]: _arrow(s[k][0], s[k][1] * 0.45 * (-1.0 if k in ["left", "sigl"] else 1.0), Color(0.45, 1.0, 0.5, 0.95) if k.begins_with("sig") else Color(1, 1, 1, 0.85)); continue
 		draw_string(font, s[k][0] + Vector2(-s[k][1], s[k][1] * 0.2), s[k][2], HORIZONTAL_ALIGNMENT_CENTER, s[k][1] * 2, int(s[k][1] * 0.45), Color(1, 1, 1, 0.85))
 	if way == 0: var o := Vector2(side(h * 0.28), H - h * 0.22); draw_arc(o, h * 0.15, 0, TAU, 40, Color(1, 1, 1, 0.18), 5); draw_circle(o + Vector2(x * h * 0.15, 0), h * 0.055, Color(1, 1, 1, 0.35))
 	elif way == 2:
@@ -104,4 +104,4 @@ func _draw() -> void:
 		for a in [0.0, PI, PI * 0.5]: var q := Vector2.from_angle(a + angle); draw_line(o + q * r * 0.22, o + q * r * 0.94, c, r * 0.12, true)
 		draw_circle(o, r * 0.25, c); var m := Vector2.from_angle(angle - PI * 0.5); draw_line(o + m * r * 0.90, o + m * r * 1.10, Color(1, 0.76, 0.2), r * 0.09, true)
 	elif way == 3: var o := Vector2(size.x * 0.5, H - h * 0.07); draw_line(o - Vector2(h * 0.20, 0), o + Vector2(h * 0.20, 0), Color(0.03, 0.03, 0.04, 0.5), h * 0.018, true); draw_line(o, o + Vector2(x * h * 0.20, 0), Color(1, 0.78, 0.3, 0.9), h * 0.018, true); draw_circle(o + Vector2(x * h * 0.20, 0), h * 0.018, Color(1, 1, 1, 0.8))
-func _arrow(o: Vector2, r: float) -> void: draw_colored_polygon(PackedVector2Array([o + Vector2(r, 0), o + Vector2(-r * 0.7, -absf(r) * 0.9), o + Vector2(-r * 0.7, absf(r) * 0.9)]), Color(1, 1, 1, 0.85))
+func _arrow(o: Vector2, r: float, c: Color) -> void: draw_colored_polygon(PackedVector2Array([o + Vector2(r, 0), o + Vector2(-r * 0.7, -absf(r) * 0.9), o + Vector2(-r * 0.7, absf(r) * 0.9)]), c)

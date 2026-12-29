@@ -52,6 +52,8 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 		c.put(lane.frame(r.s, r.off)); c.position.y += 0.02; c.crashed.connect(_crash.bind(r)); traffic.racers.append(c); traffic.place[c] = [r.s, r.off]
 		if r.human: traffic.humans.append(c)
 		var lamp := LAMPS.brake(c.id, c.size); c.add_child(lamp); c.set_meta("red", lamp)
+		c.sides = LAMPS.sides(c.id, c.size)
+		for l in c.sides: c.add_child(l)
 		_shine(r)
 		if r.cop: Cop.dress(c)
 		if r.local:
@@ -276,7 +278,7 @@ func _process(_d: float) -> void:
 	Npc.eyes.clear()
 	for k in cams: Npc.eyes.append(cams[k].global_position)
 	for r in racers:
-		var c := r.car; var fx: Dictionary = c.get_meta("fx"); var red: Node3D = c.get_meta("red"); red.visible = c.braking
+		var c := r.car; var fx: Dictionary = c.get_meta("fx"); var red: Node3D = c.get_meta("red"); red.visible = c.braking; c.blinkers(_d)
 		for i in [2, 3]:
 			var w: Car.Wheel = c.wheels[i]; var soft: bool = w.surf < 0.8; Fx.run(fx["smoke%d" % i], w.ground and not soft and w.loud > 0.35); Fx.run(fx["dust%d" % i], w.ground and soft and absf(c.speed) > 5 and Weather.soak < 0.4); Fx.run(fx["mist%d" % i], w.ground and Weather.soak > 0.4 and absf(c.speed) > (5.0 if soft else 11.0))
 		_folk(r); Fx.run(fx.fire, c.nitro_on); Fx.run(fx.hot, c.health < 0.45)

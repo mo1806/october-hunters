@@ -541,6 +541,10 @@ class Gauge extends Control:   # the dials, drawn the way each car has them
 	func lamps(p: Vector2, n: float) -> void:   # the signs that are on
 		if car.health < 0.55: draw_circle(p, n, Color(1, 0.45, 0.05)); say(p, "!", int(n * 1.7), Color.BLACK)
 		if car.handbrake: draw_arc(p + Vector2(n * 2.6, 0), n, 0, TAU, 20, Color(0.9, 0.08, 0.04), 3, true); say(p + Vector2(n * 2.6, 0), "P", int(n * 1.3), Color(0.9, 0.08, 0.04))
+		if not v.dial in ["tft", "wide"]: arrow(p + Vector2(n * (-2.4 if car.lit() == 1 else 5.0), 0), n)
+	func arrow(o: Vector2, n: float) -> void:   # the indicator that shines now
+		var l := car.lit(); var e := -1.0 if l == 1 else 1.0
+		if l: draw_colored_polygon(PackedVector2Array([o + Vector2(e * n * 1.2, 0), o + Vector2(-e * n * 0.8, -n), o + Vector2(-e * n * 0.8, n)]), Color(0.10, 0.95, 0.22))
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.004, 0.004, 0.005)); var c := car; var rp := c.rpm / 9000.0; var red: float = c.spec.redline / 9000.0; var kmh := absf(c.speed) * 3.6; var k := kmh / 260.0; var warm := 0.52
 		match v.dial:
@@ -574,4 +578,4 @@ class Gauge extends Control:   # the dials, drawn the way each car has them
 				say(o, str(int(kmh)) if e < 0 else "%.1f" % (c.rpm / 1000.0), 66); say(o + Vector2(0, 48), "km/h" if e < 0 else "x1000", 19, Color(0.6, 0.62, 0.66))
 		if bent: say(Vector2(512, 150), str(int(kmh)), 104); say(Vector2(512, 216), "km/h", 22, Color(0.6, 0.62, 0.66)); say(Vector2(512, 282), gear(), 62, lit)
 		else: say(Vector2(512, 170), gear(), 92, lit)
-		bar(Vector2(512, 346), 150); lamps(Vector2(488, 74), 13)
+		bar(Vector2(512, 346), 150); lamps(Vector2(488, 74), 13); arrow(Vector2(512 + (-100 if car.lit() == 1 else 100), 282 if bent else 170), 24)
