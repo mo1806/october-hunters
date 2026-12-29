@@ -326,17 +326,25 @@ func close_meet():
 	displayed=[]
 	lineup.queue_free()
 	home()
-func service():
+const OPENS := ["evo9","carens","corolla22","cerato","elantra"]
+var on_lift:=""
+func service(id:=""):
+	if id=="": id=Prefs.d.car if OPENS.has(Prefs.d.car) else on_lift if on_lift!="" else "carens"
+	on_lift=id
 	m._page(.02,"service")
-	m._head("ورشة  /  Evo IX",home)
-	m._preview("evo9",true)
+	m._head("ورشة  /  "+Garage.SPECS[id].title,home)
+	m._preview(id,true)
 	var v=m._box(60,195,425)
-	var kit=preload("res://visual/service.gd").new()
+	var kit=(preload("res://visual/service.gd") if id=="evo9" else preload("res://visual/doors.gd")).new()
 	kit.name="Service"
+	if id!="evo9":
+		kit.id=id
+		kit.coat=Garage.PAINTS[Prefs.d["paint" if m.who==0 else "paint2"]]
 	m.show_car.add_child(kit)
 	kit.build(m.show_car,m.cam)
 	for i in 4: m._btn(v,["الكبوت والموتور","الأبواب الأمامية","الأبواب الخلفية","الشنطة"][i],kit.toggle.bind(i),i==0)
 	m._btn(v,"اقفل الكل",kit.reset)
+	m._btn(v,"عربية تانية",func(): service(OPENS[(OPENS.find(id)+1)%OPENS.size()]))
 func map_page():
 	m._page(.37,"map")
 	var v=m._mid(630)
