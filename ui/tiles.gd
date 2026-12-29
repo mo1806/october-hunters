@@ -12,6 +12,8 @@ func setup(n: String, small: bool) -> void:
 	if kept.has(path): sheet = kept[path]
 	elif ResourceLoader.exists(path): ResourceLoader.load_threaded_request(path)
 	else: path = ""
+static func warm(small: bool) -> void:   # the pictures of the next pages come in the background while the first one is read
+	for n in ["split", "crew", "career", "meet"]: if not kept.has(file(n, small)) and ResourceLoader.exists(file(n, small)): ResourceLoader.load_threaded_request(file(n, small))
 func light(on: bool) -> void: lit = on; queue_redraw()
 func _process(d: float) -> void:
 	if glyph != "":   # the small signs only move while they are chosen
@@ -52,6 +54,7 @@ func _sign_() -> void:   # settings, account, intro, way out
 		"me":
 			var up := sin(swing * 5.0) * u * 0.08; draw_circle(c + Vector2(0, -u * 0.45 + up), u * 0.46, k, true, -1.0, true); draw_colored_polygon(_round(Rect2(c + Vector2(-u * 0.85, u * 0.22), Vector2(u * 1.7, u * 0.8)), u * 0.6, u * 0.05), k)
 		"film":
-			draw_colored_polygon(_round(Rect2(c + Vector2(-u, -u * 0.25), Vector2(u * 2, u * 1.25)), 0.0, u * 0.18), k); var a := -absf(sin(swing * 4.0)) * 0.5; var o := c + Vector2(-u, -u * 0.38); draw_line(o, o + Vector2.from_angle(a) * u * 2, k, w * 1.5, true)
+			draw_colored_polygon(_round(Rect2(c + Vector2(-u, -u * 0.15), Vector2(u * 2, u * 1.15)), 0.0, u * 0.18), k); var o := c + Vector2(-u, -u * 0.42); var v := Vector2.from_angle(-0.12 - absf(sin(swing * 4.0 + 0.9)) * 0.42)
+			for i in 3: draw_line(o + v * u * (0.05 + i * 0.7), o + v * u * (0.52 + i * 0.7), k, w * 1.7, true)   # the striped arm of a clapper board
 		"out":
 			draw_polyline(PackedVector2Array([c + Vector2(u * 0.1, -u), c + Vector2(u * 0.95, -u), c + Vector2(u * 0.95, u), c + Vector2(u * 0.1, u)]), k, w, true); var x := -absf(sin(swing * 4.0)) * u * 0.25; var tip := c + Vector2(-u + x, 0); draw_line(tip, c + Vector2(u * 0.4 + x, 0), k, w, true); draw_polyline(PackedVector2Array([tip + Vector2(u * 0.42, -u * 0.42), tip, tip + Vector2(u * 0.42, u * 0.42)]), k, w, true)

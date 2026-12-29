@@ -4,6 +4,7 @@ var path := "user://career.cfg"
 var profile := {"cash":1600,"xp":0,"wins":0,"events":0,"id":"aveo","cars":{"aveo":84},"parts":{}}
 var market_id := "logan"
 var status := ""
+var way_back := Callable()     # where the open car was reached from
 const Custom=preload("res://visual/custom.gd")
 const SPOTS := [["مول العرب",300,122,0.0,Vector3(43,3,46),Vector3(64,8,5)],["أركان بلازا",3800,136,0.0,Vector3(-2,3,42),Vector3(28,10.7,0)],["هايبر وان",5796,184,0.0,Vector3(-14,4.9,68),Vector3(0,9,0)],["المحطة",866,-44,PI,Vector3(-8,2,20),Vector3(1,2,4)]]
 func _ready():
@@ -21,7 +22,7 @@ func save():
 	status="" if f.save(path)==OK else "تعذّر حفظ التقدم"
 func panel(title,back,id="",width=690):
 	m._page(0.05,"club")
-	if id!="" and title.begins_with("المشوار"): Prefs.kit_trying=Custom.small(config_for(true,id))
+	if id!="" and title.begins_with("طريق البطل"): Prefs.kit_trying=Custom.small(config_for(true,id))
 	m._preview(id)
 	m.show_car.show()
 	m._head(title,back)
@@ -37,21 +38,24 @@ func home():
 	m._page(0.0,"club")
 	m._preview()
 	m.show_car.show()
-	m._head("نادي أكتوبر",m._menu)
+	m._head("عالم أكتوبر",m._menu)
 	m._lens()
-	var all=[["club","جولة حرة","سوق على مزاجك في المحور كله",roam],["career","المشوار","ابدأ من الصفر واكسب فلوس وسمعة",career],["tune","ورشة أكتوبر","الأداء والشكل والصوت",tune],["service","افتح العربية","الأبواب والكبوت والمحرك",service],["meet","تجمّع صحابك","في ساحة مول العرب",meet],["visits","معالم المدينة","لفّ على الأماكن المشهورة",visit]]
-	for i in all.size(): m._tile(64 if i%2==0 else 501,140+i/2*262,423,250,all[i][0],all[i][1],all[i][2],all[i][3],i,all.size(),i==0)
-	var v=m._box(64,926,860)
+	m._tile(64,140,860,400,"career","طريق البطل","ابدأ من الصفر، واكسب فلوس وسمعة",career,0,3,true)
+	m._tile(64,554,423,330,"meet","تجمّع صحابك","في ساحة مول العرب",meet,1,3)
+	m._tile(501,554,423,330,"visits","معالم المدينة","لفّ على الأماكن المشهورة",visit,2,3)
+	var v=m._box(64,900,860)
 	v.get_parent().add_theme_stylebox_override("panel",m._flat(Color("101d2deb"),10,1.5,Color("c2dae750"),12,8))
-	m._row(v,"التصوير السينمائي"+("  (من قايمة الوقفة)" if Prefs.phone_like() else ""),["شغال","مقفول"],0 if Prefs.d.cinema else 1,func(i): Prefs.d.cinema=i==0; Prefs.save())
+	var cine=m._row(v,"التصوير السينمائي"+("  (من قايمة الوقفة)" if Prefs.phone_like() else ""),["شغال","مقفول"],0 if Prefs.d.cinema else 1,func(i): Prefs.d.cinema=i==0; Prefs.save())
+	var ti=m._tiles()
+	m._grid([[ti[0]],ti.slice(1),[cine]])
 	m._hints([["الأسهم","اختار"],["Enter","تمام"],["Esc","رجوع"],["P","صوّر وإنت سايق"]])
 func funds(v):
-	m._text(v,"فلوس المشوار %s    •    %d سمعة    •    %d فوز"%[m._n(profile.cash),profile.xp,profile.wins],29,m.YELLOW,true,true)
+	m._text(v,"فلوس طريق البطل %s    •    %d سمعة    •    %d فوز"%[m._n(profile.cash),profile.xp,profile.wins],29,m.YELLOW,true,true)
 	if status: m._text(v,status,24,m.YELLOW,true)
 func rank_id(): return mini(4,int(profile.xp/100.0))
 func career():
 	var p=profile
-	var v=panel("المشوار  /  "+["مبتدئ","هاوي","منافس","محترف","بطل أكتوبر"][rank_id()],home,p.id,735)
+	var v=panel("طريق البطل  /  "+["مبتدئ","هاوي","منافس","محترف","بطل أكتوبر"][rank_id()],home,p.id,735)
 	funds(v)
 	if rank_id()<4: m._text(v,"فاضل %d سمعة للمستوى اللي بعده"%(100-p.xp%100),23,m.SOFT,true)
 	var cars=p.cars.keys()
@@ -157,7 +161,7 @@ func launch(paid,auto:=false):
 	var list=[{"name":Prefs.d.name,"car":id,"paint":Prefs.d.paint,"trim":Prefs.trim(id),"human":true,"mate":Prefs.d.mate,"look":Prefs.d.look}]
 	if Prefs.d.mate: list[0]["mate_look"]=Prefs.d.mate_look
 	if paid:
-		cfg.route={"a":7065.2,"b":7065.2+how_far(),"from":"زايد","to":"تحدي النادي","name":"المشوار"}
+		cfg.route={"a":7065.2,"b":7065.2+how_far(),"from":"زايد","to":"تحدي أكتوبر","name":"طريق البطل"}
 		for i in (1+rank_id()/2 if Prefs.d.job_with==0 else Prefs.d.job_with):
 			list.append({"name":["شادي","حازم","نور","كيمو","بوجي","زيزو","ميدو"][i%7],"car":["aveo","logan","carens","corolla22","e36"][rank_id()],"human":false,"paint":(i+1)%Garage.PAINTS.size()})
 	else:
@@ -176,7 +180,7 @@ func award(r):
 	if win: profile.wins+=1
 	profile.cars[profile.id]=maxi(25,profile.cars[profile.id]-2-mini(20,r.crashes*3))
 	save()
-	return "فلوس المشوار +%d    •    +%d سمعة    •    الحالة %d%%  %s"%[prize,points,profile.cars[profile.id],status]
+	return "فلوس طريق البطل +%d    •    +%d سمعة    •    الحالة %d%%  %s"%[prize,points,profile.cars[profile.id],status]
 func frame(i):
 	var s=SPOTS[i]
 	var t:Transform3D=m.world.face(s[1]+m.world.base(),s[2],0,s[3])
@@ -384,11 +388,12 @@ func close_meet():
 	home()
 const OPENS := ["evo9","carens","corolla22","cerato","elantra","sunny17","sunny16","sentra","aveo","lancermid"]
 var on_lift:=""
+func open_car(id,back): way_back=back; service(id)
 func service(id:=""):
 	if id=="": id=Prefs.d.car if OPENS.has(Prefs.d.car) else on_lift if on_lift!="" else "carens"
 	on_lift=id
 	m._page(.02,"service")
-	m._head("ورشة  /  "+Garage.SPECS[id].title,home)
+	m._head(Garage.SPECS[id].title,way_back if way_back.is_valid() else home)
 	m._preview(id,true)
 	var v=m._box(60,195,425)
 	var kit=(preload("res://visual/service.gd") if id=="evo9" else preload("res://visual/doors.gd")).new()

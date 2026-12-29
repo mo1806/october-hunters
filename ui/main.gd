@@ -113,7 +113,7 @@ func _args() -> void:   # used by the automatic checks: --go solo|split|crew  --
 		_go("net", auto)
 	if a.has("--go"): _go(a[a.find("--go") + 1], auto)
 # where the camera stands for each page: [from the car: right, up, forward], [looks at], angle of view
-const POSES := {"plate": [Vector3(-1.9, 0.95, 4.9), Vector3(-0.72, 0.50, 1.7), 30.0], "mods": [Vector3(-5.6, 1.15, 5.6), Vector3(-1.75, 0.70, -1.9), 41.0], "main": [Vector3(-3.6, 0.75, 5.2), Vector3(-0.87, 0.72, -0.75), 40.0], "solo": [Vector3(-5.2, 0.7, 4.6), Vector3(-1.3, 0.70, -1.5), 42.0], "garage": [Vector3(-4.7, 1.15, 4.6), Vector3(-0.9, 0.22, -0.9), 41.0],
+const POSES := {"plate": [Vector3(-1.9, 0.95, 4.9), Vector3(-0.72, 0.50, 1.7), 30.0], "mods": [Vector3(-5.6, 1.15, 5.6), Vector3(-1.75, 0.70, -1.9), 41.0], "main": [Vector3(-3.7, 0.85, 6.3), Vector3(-1.45, 0.78, -0.75), 40.0], "solo": [Vector3(-5.2, 0.7, 4.6), Vector3(-1.3, 0.70, -1.5), 42.0], "garage": [Vector3(-4.7, 1.15, 4.6), Vector3(-0.9, 0.22, -0.9), 41.0],
 	"friends": [Vector3(-3.0, 1.5, 6.2), Vector3(-1.2, 0.8, -0.55), 42.0], "lobby": [Vector3(3.0, 1.1, 6.4), Vector3(-0.8, 0.8, 0), 44.0], "set": [Vector3(-5.0, 1.0, -3.6), Vector3(1.1, 0.7, -1.5), 42.0]}
 var pose := "main"
 var eye := [Vector3.ZERO, Vector3.ZERO, 0.0]
@@ -257,7 +257,7 @@ func _tile(x: float, y: float, w: float, h: float, pic: String, s: String, about
 	b.add_theme_color_override("font_pressed_color", PALE)
 	var l := Label.new(); l.text = about; l.text_direction = Control.TEXT_DIRECTION_RTL; l.layout_direction = Control.LAYOUT_DIRECTION_LTR; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; l.clip_text = true; l.mouse_filter = Control.MOUSE_FILTER_IGNORE; l.add_theme_font_size_override("font_size", int(22 * k)); b.add_child(l)
 	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); l.offset_left = 14 * k; l.offset_right = -22 * k; l.offset_top = -47 * k; l.offset_bottom = -7 * k
-	var t := Tiles.new(); t.plate = low * k; t.round_ = 10 * k; t.place = place; t.many = many; b.add_child(t); t.setup(pic, Prefs.phone_like()); _lit(b, t, l); _rise(b, place); return b
+	var t := Tiles.new(); t.plate = low * k; t.round_ = 10 * k; t.place = place; t.many = many; b.add_child(t); t.setup(pic, Prefs.phone_like()); _lit(b, t, l); _rise(b, place); b.set_meta("tile", true); return b
 func _small(h: Node, sign_: String, s: String, f: Callable) -> Button:   # the row under the tiles: a drawn sign over one word
 	var b := _btn(h, s, f); var k := _k(); b.custom_minimum_size.y = 104 * k; b.size_flags_stretch_ratio = 1.0; b.add_theme_font_size_override("font_size", int(25 * k))
 	for q in [["normal", Color("101d2deb"), Color("c2dae750")], ["hover", Color("24374d"), YELLOW], ["pressed", YELLOW, YELLOW], ["focus", YELLOW, YELLOW]]:
@@ -270,6 +270,17 @@ func _lit(b: Button, t: Control, l: Label) -> void:
 		t.light(on); b.add_theme_color_override("font_hover_color", INK if on else PALE)
 		if l: l.add_theme_color_override("font_color", INK if on else SOFT)
 	to.call(false); b.focus_entered.connect(to.bind(true)); b.focus_exited.connect(to.bind(false))
+func _grid(rows: Array) -> void:   # the arrows walk the tiles as they are seen: each row from the right, up and down to the nearest one
+	for i in rows.size():
+		for j in rows[i].size():
+			var c: Control = rows[i][j]
+			if j > 0: c.focus_neighbor_right = c.get_path_to(rows[i][j - 1]); rows[i][j - 1].focus_neighbor_left = rows[i][j - 1].get_path_to(c)
+			for q in [i - 1, i + 1]:
+				if q < 0 or q >= rows.size(): continue
+				var near: Control = rows[q][0]
+				for o: Control in rows[q]: if absf(o.get_global_rect().get_center().x - c.get_global_rect().get_center().x) < absf(near.get_global_rect().get_center().x - c.get_global_rect().get_center().x) - 1.0: near = o
+				c.set("focus_neighbor_top" if q < i else "focus_neighbor_bottom", c.get_path_to(near))
+func _tiles() -> Array: return page.find_children("*", "Button", false, false).filter(func(b): return b.has_meta("tile"))
 var risen := ""
 func _rise(b: Button, i: int) -> void:   # the tiles come in one after the other, once for each visit of a page
 	if i == 0: Tiles.turn_from = Time.get_ticks_msec()
@@ -401,13 +412,15 @@ func _menu() -> void:
 		eye[2]=0.0
 	if world and Weather.kind != 5: Weather.apply(world, 5); _shine()
 	Items.on = true; lobby = false; who = 0; on_back = Callable(); get_tree().paused = false; _page(0.0, "main"); _preview(); var t := _box(64, 34, 860, true); t.add_theme_constant_override("separation", 0); _logo(t, 82)
-	_tile(64, 212, 423, 312, "solo", "العب لوحدك", "سباق وبطولة ومطاردة، على %d طرق" % world.STAGES.size(), func(): _ready_to("solo"), 0, 4, true)
-	_tile(501, 212, 423, 312, "friends", "العب مع صحابك", "أونلاين، أو على نفس الجهاز", _friends, 1, 4)
-	_tile(64, 538, 423, 312, "club", "نادي أكتوبر", "جولة حرة، والمشوار، والورشة", club.home, 2, 4)
-	_tile(501, 538, 423, 312, "garage", "الجراج", "%d عربية: اختار واشتري ولوّن" % Garage.SPECS.size(), func(): _garage(_menu), 3, 4)
+	_tile(64, 212, 423, 340, "solo", "العب لوحدك", "سباق وبطولة ومطاردة، على %d طرق" % world.STAGES.size(), func(): _ready_to("solo"), 0, 5, true)
+	_tile(501, 212, 423, 340, "friends", "العب مع صحابك", "أونلاين، أو على نفس الجهاز", _friends, 1, 5)
+	_tile(64, 566, 277, 284, "roam", "جولة حرة", "سوق على مزاجك", func(): _ready_to("roam"), 2, 5)
+	_tile(355, 566, 278, 284, "garage", "الجراج", "%d عربية، والورشة" % Garage.SPECS.size(), func(): _garage(_menu), 3, 5)
+	_tile(647, 566, 277, 284, "visits", "عالم أكتوبر", "طريق البطل والمعالم", club.home, 4, 5)
 	var h := HBoxContainer.new(); h.layout_direction = Control.LAYOUT_DIRECTION_RTL; _put(h, 64, 864, 860, 104); h.offset_left = h.offset_right - 860 * _k()
 	_small(h, "set", "الإعدادات", func(): _settings()); _small(h, "me", "حسابي", _account); _small(h, "film", "الإنترو", _intro)
 	if not Prefs.phone_like(): _small(h, "out", "خروج", _close)
+	var ti := _tiles(); h.sort_children.connect(func(): if is_instance_valid(h) and h.is_inside_tree(): _grid([ti.slice(0, 2), ti.slice(2), h.get_children()])); Tiles.warm(Prefs.phone_like())
 	var w := VBoxContainer.new(); w.layout_direction = Control.LAYOUT_DIRECTION_LTR; _put(w, -64, 60, 560)
 	for q in [[Prefs.d.name, 32], [Garage.SPECS[Prefs.d.car].title, 25], [_n(Wallet.coins) + " كوينز", 28]]: var l := _text(w, q[0], q[1], PALE); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5)); l.add_theme_constant_override("outline_size", int(6 * _k()))
 	_hints([["الأسهم", "اختار"], ["Enter", "تمام"], ["F11", "ملء الشاشة"]]); _news()
@@ -476,11 +489,11 @@ func _account() -> void:   # name and secret, or what is kept in the account
 func _friends() -> void:
 	_page(0.0, "friends"); _preview(); _head("العب مع صحابك", _menu)
 	_tile(64, 160, 860, 420, "friends", "أونلاين أو واي فاي", "كل واحد على جهازه، بكود الأوضة", func(): lobby = true; _lobby(), 0, 3, true)
-	_tile(64, 594, 423, 330, "split", "شاشة مقسومة", "لاعبين على نفس الجهاز", func(): _ready_to("split"), 1, 3); _tile(501, 594, 423, 330, "crew", "سواق وراكب", "واحد يسوق والتاني يرمي", func(): _ready_to("crew"), 2, 3)
+	_tile(64, 594, 423, 330, "split", "شاشة مقسومة", "لاعبين على نفس الجهاز", func(): _ready_to("split"), 1, 3); _tile(501, 594, 423, 330, "crew", "إنتوا الاتنين في عربية", "واحد يسوق، والتاني يرمي عليهم", func(): _ready_to("crew"), 2, 3); var ti := _tiles(); _grid([[ti[0]], ti.slice(1)])
 	_hints([["الأسهم", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _ready_to(mode: String) -> void:   # the rules, then go
 	var job := mode == "career"; var free := mode == "roam"
-	who = 0; rules_for = mode; _page(0.0, "solo"); Prefs.kit_trying = club.Custom.small(club.config_for(true, club.profile.id)) if job else null; _preview(club.profile.id if job else ""); _head({"solo": "العب لوحدك", "split": "شاشة مقسومة", "crew": "سواق وراكب", "roam": "جولة حرة", "career": "المشوار  /  القواعد"}[mode], _menu if mode == "solo" else club.home if free else club.career if job else _friends); var w := _box(64, 134, 820, true); w.add_theme_constant_override("separation", int(12 * _k())); _rules(_panel(w), true, mode != "crew")
+	who = 0; rules_for = mode; _page(0.0, "solo"); Prefs.kit_trying = club.Custom.small(club.config_for(true, club.profile.id)) if job else null; _preview(club.profile.id if job else ""); _head({"solo": "العب لوحدك", "split": "شاشة مقسومة", "crew": "إنتوا الاتنين في عربية", "roam": "جولة حرة", "career": "طريق البطل  /  القواعد"}[mode], _menu if mode == "solo" or free else club.career if job else _friends); var w := _box(64, 134, 820, true); w.add_theme_constant_override("separation", int(12 * _k())); _rules(_panel(w), true, mode != "crew")
 	if mode == "split":
 		var two := HBoxContainer.new(); two.layout_direction = Control.LAYOUT_DIRECTION_RTL; two.add_theme_constant_override("separation", int(12 * _k())); w.add_child(two)
 		for i in 2: _btn(two, "لاعب %d: %s" % [i + 1, Garage.SPECS[Prefs.d["car" if i == 0 else "car2"]].title], func(): who = i; _garage(func(): _ready_to(mode)))
@@ -610,7 +623,9 @@ func _garage(back: Callable) -> void:
 		var id: String = view[0]; title.text = Garage.SPECS[id].title; sub.text = "دي عربيتك" if id == Prefs.d[key] else "بتاعتك" if Wallet.has(id) else "سعرها %s كوينز%s" % [_n(Wallet.price(id)), "" if Wallet.coins >= Wallet.price(id) else "، ناقصك %s" % _n(Wallet.price(id) - Wallet.coins)]; var a := Garage.powers(id); var b := Garage.powers(Prefs.d[key])
 		for i in 4: bars[i].a = a[i]; bars[i].b = b[i]; var g := roundi((a[i] - b[i]) * 100); nums[i].text = "" if g == 0 else "%+d" % g; nums[i].add_theme_color_override("font_color", Color("5fe08c") if g > 0 else Color("ff7a7a"))
 	_paints(v, pk, view)
-	_btn(v, "تعديل العربية", func(): _mods(view[0], back) if Wallet.has(view[0]) else sub.set_text("اشتريها الأول وبعدين عدّل فيها"))
+	var jobs := HBoxContainer.new(); jobs.layout_direction = Control.LAYOUT_DIRECTION_RTL; jobs.add_theme_constant_override("separation", int(10 * _k())); v.add_child(jobs); var no := "اشتريها الأول وبعدين عدّل فيها"
+	_btn(jobs, "الورشة", func(): club.open_workshop(view[0], false, func(): _garage(back)) if Wallet.has(view[0]) else sub.set_text(no)); _btn(jobs, "الشكل والنمرة", func(): _mods(view[0], back) if Wallet.has(view[0]) else sub.set_text(no))
+	if who == 0: _btn(jobs, "افتح الأبواب", func(): club.open_car(view[0] if club.OPENS.has(view[0]) else "", _garage.bind(back)))
 	if who == 0:
 		var names := {"hoodie": "أبو كنيش", "sport": "كابتن", "tee": "روك", "white": "الحاج", "hijab": "الأبلة"}; var words := Person.LOOKS.map(func(x): return names[x])
 		for q in [["السواق", "look"], ["الراكب", "mate_look"]]: _row(v, q[0], words, Person.LOOKS.find(Prefs.d[q[1]]), func(i): Prefs.d[q[1]] = Person.LOOKS[i]; _preview(view[0]); net.update(), false, true)
@@ -918,7 +933,7 @@ func _results() -> void:
 		else: _launch(last.cfg, last.list)
 	if more and (not net.on or net.host): _go_btn(v, "السباق الجاي", next, true); _btn(low, "سيب البطولة", _quit_race if not net.on else func(): net.back.rpc(); net.back())
 	elif cup and not net.on: _go_btn(v, "بطولة جديدة", func(): last.cfg.seed = randi() % 100000; last.cfg.cup = {"of": cup.of, "at": 1, "pts": {}}; _launch(last.cfg, last.list), true); _btn(low, "القايمة", _quit_race)
-	elif last.cfg.get("career",false): _go_btn(v,"كمل المشوار",_quit_race,true)
+	elif last.cfg.get("career",false): _go_btn(v,"كمّل طريق البطل",_quit_race,true)
 	elif not net.on: _go_btn(v, "سباق تاني", func(): last.cfg.seed = randi() % 100000; _launch(last.cfg, last.list), true); _btn(low, "القايمة", _quit_race)
 	elif net.host: _go_btn(v, "رجوع للأوضة", func(): net.back.rpc(); net.back(), true)
 	else: _text(v, "مستنيين صاحب الأوضة", 25, Color(1, 1, 1, 0.6), true); _btn(low, "اخرج", _quit_race)
