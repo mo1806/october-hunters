@@ -15,7 +15,7 @@ func _ready() -> void:
 	if not s.is_empty() and (not OS.has_feature("editor") or OS.get_cmdline_user_args().has("--update-test")):
 		var p: String = DIR + "/" + str(s.get("file", "")).get_file(); var f := FileAccess.open(p, FileAccess.READ); var size := f.get_length() if f else 0; f = null
 		# made for another full version, cut short, or the game died twice with it before the menu came: away with it
-		if str(s.get("base")) != str(mine.get("base")) or size == 0 or size != int(s.get("size", -1)) or int(s.get("tries", 0)) >= 2: clear()
+		if str(s.get("base")) != str(mine.get("base")) or size == 0 or size != int(s.get("size", -1)) or int(s.get("tries", 0)) >= 2 or int(s.get("n", 0)) <= int(mine.get("n", 0)): clear()   # the last: a download with this update already inside was put over the game
 		else:
 			s.tries = int(s.get("tries", 0)) + 1; write(DIR + "/state.json", s)
 			if not ProjectSettings.load_resource_pack(p, true): clear()
