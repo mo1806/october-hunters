@@ -15,5 +15,5 @@ func _ready() -> void:
 	if what == "died": print("UPD died ", Reports.died(), " ", Boot.read(Boot.DIED))
 	if what == "send":
 		var r := Reports.new(); add_child(r); print("UPD log clean ", not "omebody" in Reports.report().log and not "Some Body" in Reports.report().log and not "192.168" in Reports.report().log and "STEP race solo" in Reports.report().log); print("UPD sent ", await r.send(), " code ", r.code, " still there ", Reports.died())
-	if what == "names": for p in [["0.10", "0.9"], ["0.6", "0.6"], ["0.5", "0.6"], ["1.0", "0.9"]]: print("UPD newer ", p, " ", Updates_.whole_new(p[0], p[1]))
+	if what == "names": for p in [["0.10", "0.9"], ["0.6", "0.6"], ["0.5", "0.6"], ["1.0", "0.9"]]: print("UPD newer ", p, " ", Updates_.newer(p[0], p[1]))
 	get_tree().quit()

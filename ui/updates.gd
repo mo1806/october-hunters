@@ -25,7 +25,7 @@ func good() -> void:   # the menu is up: the update that is in works
 	if int(s.get("tries", 0)) > 0: s.tries = 0; Boot.write(Boot.DIR + "/state.json", s)
 static func family() -> String:   # the Mac app is made from the Windows files, the iPhone app from the Android ones
 	return {"macOS": "windows", "iOS": "android"}.get(OS.get_name(), OS.get_name().to_lower())
-static func whole_new(a: String, b: String) -> bool:   # is version a newer than b? 0.10 comes after 0.9
+static func newer(a: String, b: String) -> bool:   # is version a newer than b? 0.10 comes after 0.9
 	var x := a.split("."); var y := b.split(".")
 	for i in maxi(x.size(), y.size()):
 		var p := int(x[i]) if i < x.size() else 0; var q := int(y[i]) if i < y.size() else 0
@@ -41,7 +41,7 @@ func ask() -> void:   # once per start; without a connection nothing is said
 	var r: Array = await http.request_completed; var j: Variant = JSON.parse_string((r[3] as PackedByteArray).get_string_from_utf8()) if r[0] == HTTPRequest.RESULT_SUCCESS and r[1] == 200 else null
 	if not j is Dictionary: return
 	info = j; _missing(); var m := mine(); var got := Boot.read(Boot.DIR + "/state.json")
-	if str(info.get("base")) != str(m.get("base")): state = "full" if whole_new(str(info.get("base")), str(m.get("base"))) else ""
+	if str(info.get("base")) != str(m.get("base")): state = "full" if newer(str(info.get("base")), str(m.get("base"))) else ""
 	elif int(info.get("n", 0)) <= int(m.get("n", 0)): state = ""
 	else: state = "ready" if int(got.get("n", 0)) == int(info.n) and str(got.get("base")) == str(info.base) else "new"
 	changed.emit()

@@ -64,7 +64,7 @@ func career() -> void:
 	await get_tree().process_frame
 func read(a) -> void: a.load_()
 func updates() -> void:
-	DirAccess.make_dir_recursive_absolute(Boot.DIR); Boot.write(Boot.DIR + "/state.json", {"tries": 1, "n": 9}); var u := Updates.new(); u.from = "http://127.0.0.1:1/"; add_child(u); u.info = {"file": "x.pck", "size": 10, "n": 9, "base": "0.5"}; u.state = "new"; u.press()
+	DirAccess.make_dir_recursive_absolute(Boot.DIR); Boot.write(Boot.DIR + "/state.json", {"tries": 1, "n": 9}); var u := Updates.new(); u.from = "http://127.0.0.1:1/"; add_child(u); u.info = {"n": 9, "base": "0.5", "packs": [{"file": "x.pck", "size": 10, "n": 9, "sha256": "-"}]}; u.state = "new"; u.press()
 	var t := 0
 	while u.state == "load" and t < 1200: await get_tree().process_frame; t += 1
 	ok("16 dead address: can be tried again", u.state == "bad", u.state)
