@@ -13,6 +13,6 @@ func _ready() -> void:
 	await m.club.home(); var ids := OS.get_cmdline_user_args(); if ids.is_empty(): ids = PackedStringArray(m.club.OPENS)
 	for id: String in ids:
 		var t := Time.get_ticks_msec(); m.club.service(id); var k: Node3D = m.show_car.get_node("Service"); print("DOORS ", id, " built in ms ", Time.get_ticks_msec() - t); await shot(id + "_0", 30)
-		for i in [0, 3]: k.toggle(i); await get_tree().create_timer(0.7).timeout; await shot("%s_%d" % [id, i + 1], 12); k.reset(); await get_tree().create_timer(0.7).timeout
+		for i in [0, 3]: if i == 0 or id != "lancermid": k.toggle(i); await get_tree().create_timer(0.7).timeout; await shot("%s_%d" % [id, i + 1], 12); k.reset(); await get_tree().create_timer(0.7).timeout
 		k.move(1, true); k.move(2, true); k.view(Vector3(-4.6, 2.0, -0.9), Vector3(-0.2, 0.75, 0.15), 40); await get_tree().create_timer(0.7).timeout; await shot(id + "_2", 12)
 	print("DOORS end"); get_tree().quit()

@@ -79,8 +79,10 @@ func build(c, cam):
 	for n in ["Shade", "Far"]: if c.has_node(n): c.get_node(n).hide()
 	for h in range(3, 7): if q.has(PARTS[OF[h]]): rims(h)
 	var p := c.get_node_or_null("Plate1") as Node3D
-	if p and p.position.y > q.boot.side.map(func(e): return e[1]).min(): plate = p
-	bay(); luggage(); reset()
+	if p and q.has("boot") and p.position.y > q.boot.side.map(func(e): return e[1]).min(): plate = p
+	bay()
+	if q.has("boot"): luggage()
+	reset()
 func pivot(h: int) -> Vector3:
 	if not q.has(PARTS[OF[h]]): return Vector3.ZERO
 	var o: Array = q[PARTS[OF[h]]].side; var zs := o.map(func(p): return p[0]); var ys := o.map(func(p): return p[1]); var b: AABB = car.get_node("Body").mesh.get_aabb()
@@ -89,11 +91,7 @@ func pivot(h: int) -> Vector3:
 	var x := 0.0
 	for r in q[PARTS[OF[h]]].rim: if absf(r[0] - zs.min()) < 0.08: x = maxf(x, r[2])
 	return Vector3((x - 0.02) * SIDE[h], ys.min() + 0.3, zs.min() + 0.01)
-func top(z: float) -> float:   # how high the car stands there, on its middle line
-	var y := 0.0; var body: MeshInstance3D = car.get_node("Body")
-	for i in body.mesh.get_surface_count():
-		for v: Vector3 in body.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]: if absf(v.z - z) < 0.05 and absf(v.x) < 0.25: y = maxf(y, v.y)
-	return y
+func top(z: float) -> float: return q.tops[clampi(roundi((z + 2.7) / 0.05), 0, 109)]   # how high the car stands there, on its middle line
 func rims(h: int) -> void:   # the thickness of the door, and the frame it shuts into
 	var r: Array = q[PARTS[OF[h]]].rim; var s: float = SIDE[h]
 	var skin := Build.flat(coat * 0.55, 0.42); skin.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -118,7 +116,7 @@ func bay() -> void:   # the engine, as wide and as long as this car's bonnet
 	for s in [-1, 1]:
 		var a := Vector3(s * w, 0, z1 - 0.10); var b := Vector3(s * (g[1][1] - 0.10), 0, z0 + 0.20); var m := Build.box(room, Vector3(0.03, 0.30, a.distance_to(b)), (a + b) * 0.5 + Vector3.UP * (lo + 0.17), rubber); m.rotation.y = atan2(a.x - b.x, a.z - b.z)
 func luggage() -> void:
-	add_child(boot); boot.hide(); var b: Array = q.boot.side; var ys := b.map(func(p): return p[1]); var back: float = car.get_meta("size").z * 0.5 - 0.24; var fl: float = ys.min() - 0.05; var w: float = q.boot.wide[2][1] * 2.0 - 0.14; var high: float = 0.30
+	add_child(boot); boot.hide(); var b: Array = q.boot.side; var ys := b.map(func(p): return p[1]); var back: float = car.get_meta("size").z * 0.5 - 0.24; var fl: float = ys.min() - 0.05; var w: float = minf(q.boot.wide[2][1], 0.62) * 2.0 - 0.14; var high: float = 0.30
 	var z0: float = car.get_meta("wheels")[2][0].z - 0.05; var felt := Build.flat(Color(0.030, 0.031, 0.034), 0.98)
 	Build.box(boot, Vector3(w, 0.03, back - z0), Vector3(0, fl, (back + z0) * 0.5), felt)
 	for s in [-1, 1]: Build.box(boot, Vector3(0.03, high, back - z0 - 0.12), Vector3(s * w * 0.5, fl + high * 0.5, (back + z0) * 0.5 - 0.06), felt)

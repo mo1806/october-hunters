@@ -326,7 +326,7 @@ func close_meet():
 	displayed=[]
 	lineup.queue_free()
 	home()
-const OPENS := ["evo9","carens","corolla22","cerato","elantra"]
+const OPENS := ["evo9","carens","corolla22","cerato","elantra","sunny17","sunny16","sentra","aveo","lancermid"]
 var on_lift:=""
 func service(id:=""):
 	if id=="": id=Prefs.d.car if OPENS.has(Prefs.d.car) else on_lift if on_lift!="" else "carens"
@@ -342,7 +342,7 @@ func service(id:=""):
 		kit.coat=Garage.PAINTS[Prefs.d["paint" if m.who==0 else "paint2"]]
 	m.show_car.add_child(kit)
 	kit.build(m.show_car,m.cam)
-	for i in 4: m._btn(v,["الكبوت والموتور","الأبواب الأمامية","الأبواب الخلفية","الشنطة"][i],kit.toggle.bind(i),i==0)
+	for i in 4: if i<3 or id!="lancermid": m._btn(v,["الكبوت والموتور","الأبواب الأمامية","الأبواب الخلفية","الشنطة"][i],kit.toggle.bind(i),i==0)
 	m._btn(v,"اقفل الكل",kit.reset)
 	m._btn(v,"عربية تانية",func(): service(OPENS[(OPENS.find(id)+1)%OPENS.size()]))
 func map_page():
