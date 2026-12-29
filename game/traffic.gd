@@ -20,7 +20,31 @@ func _box(L: Lane) -> Rect2:
 	for q in L.p: b = b.expand(q)
 	return b.grow(100.0)
 
-func setup(world: Node3D, count: int, seed_: int) -> void:
+# Several players: everybody has a crowd of the same size around them. Cars near two players count for both, so side by side it
+# is one crowd, and far apart nobody takes the cars of the other.
+const GROUP := 0.8              # of the chosen crowd around each one: the players themselves need room too
+const MOST := 240               # the network counts cars in one byte
+var each := 0                   # cars around one player, 0 = one player only, who has them all
+var round_ := {}                # player -> cars around now
+func crowd(count: int, players: int) -> void:
+	each = roundi(count * GROUP) if players > 1 else 0
+	amount(mini(MOST, roundi(count * minf(players * GROUP, 3.0))) if players > 1 else count)
+func _by(p: Vector3, h: Car, back := 110.0, front := 780.0) -> bool:
+	var to := p - h.global_position
+	if to.length_squared() > (front + 200.0) * (front + 200.0): return false   # the road bends: far away to the side is not beside
+	var a := to.dot(streams[0].dir(clampf(place.get(h, [130.0])[0], 0, streams[0].length))); return a > -back and a < front
+func _count() -> void:
+	round_.clear()
+	for h in humans: round_[h] = 0
+	for n in cars:
+		if n.live: for h in humans: if _by(n.global_position, h): round_[h] += 1
+func _shows(p: Vector3) -> bool:   # would somebody see it appear? Behind a player it may be a little closer
+	for h in humans:
+		var d := h.global_position.distance_to(p)
+		if d < (CLEAR if _by(p, h, 0.0, 1e6) else BEHIND): return true
+	return false
+const BEHIND := 320.0
+func setup(world: Node3D, count: int, seed_: int, players := 1) -> void:
 	rng.seed = seed_; var o: Vector2 = world.shift; streams.append(world.lane())
 	for q: Dictionary in world.road().streams: streams.append(Lane.make(q.p.map(func(x): return Vector2(x[0], x[1]) - o), int(q.lanes), q.y, q.h if q.h.size() else null))
 	share = [0.62, 0.22]
@@ -29,7 +53,7 @@ func setup(world: Node3D, count: int, seed_: int) -> void:
 	bag.clear()
 	for k in Garage.TRAFFIC:
 		for i in Garage.TRAFFIC[k].w: bag.append(k)
-	amount(count)
+	crowd(count, players)
 var bag := []
 func amount(count: int) -> void:   # also in the middle of a race, when the player asks for more or fewer
 	while cars.size() > count: var n: Npc = cars.pop_back(); n.rest(); wrecks.erase(n); n.queue_free()
@@ -41,6 +65,7 @@ var begun := false
 func begin() -> void:
 	begun = true
 	for n in cars: n.rest()
+	_count()
 	for n in cars: _enter(n, true)
 func _sees(p: Vector3) -> float:
 	var d := 1e9
@@ -49,8 +74,14 @@ func _sees(p: Vector3) -> float:
 const CLEAR := 440.0             # a new car never appears closer to any player than this
 func _enter(n: Npc, first := false) -> void:
 	if humans.is_empty(): return
+	var short: Array[Car] = []
+	if each == 0: short = humans
+	else:   # whoever has the emptiest road comes first
+		short.assign(humans.filter(func(h): return round_.get(h, 0) < each))
+		if short.is_empty(): return
+		short.sort_custom(func(a, b): return round_.get(a, 0) < round_.get(b, 0))
 	for go in 6:
-		var h: Car = humans[rng.randi() % humans.size()]; var flat := Vector2(h.global_position.x, h.global_position.z); var pick: Array[int] = []; var sum := 0.0
+		var h: Car = short[go / 2 % short.size()] if each > 0 else short[rng.randi() % short.size()]; var flat := Vector2(h.global_position.x, h.global_position.z); var pick: Array[int] = []; var sum := 0.0
 		for k in streams.size(): if boxes[k].has_point(flat): pick.append(k); sum += share[k]
 		if pick.is_empty(): continue
 		var x := rng.randf() * sum; var i := 0
@@ -60,13 +91,16 @@ func _enter(n: Npc, first := false) -> void:
 		var far := rng.randf_range(65, 640) if first else rng.randf_range(500, 740); var s := here.x + (far if with else -far)
 		if first and not with and rng.randf() < 0.3: s = here.x - far * 0.4
 		if s < 6 or s > L.length - 30: continue
-		if not first and _sees(L.at(s)) < CLEAR: continue   # far ahead of one player may be right in front of another
+		if not first and (_shows(L.at(s)) if each > 0 else _sees(L.at(s)) < CLEAR): continue   # far ahead of one player may be right in front of another
 		var l := rng.randi() % L.lanes
 		if n.size.y > 2.3 or n.kind == "hiace" and rng.randf() < 0.6: l = rng.randi() % mini(2, L.lanes)
 		var ok := true
 		for o in cars:
 			if o.live and o.stream == k and absf(o.s - s) < 16.0 + o.size.z and o.lane == l: ok = false; break
-		if ok: n.enter(L, k, l, s); return
+		if ok:
+			n.enter(L, k, l, s)
+			if each > 0: for q in humans: if _by(n.global_position, q): round_[q] = round_.get(q, 0) + 1
+			return
 
 var by := []                    # per stream, sorted by place
 func _physics_process(_d: float) -> void:
@@ -78,6 +112,7 @@ func _physics_process(_d: float) -> void:
 	if remote:
 		_follow(d, tick % 2)
 		return
+	if each > 0 and tick % 12 == 0: _count()
 	var half := tick % 2   # one half of the cars at each step
 	if half == 0:
 		by.clear()
@@ -117,6 +152,9 @@ func _physics_process(_d: float) -> void:
 			if _gone(n): n.rest()
 
 func _gone(n: Npc) -> bool:
+	if each > 0:
+		for h in humans: if _by(n.global_position, h): return false
+		return true
 	for h in humans:
 		var to := n.global_position - h.global_position; var a := to.dot(streams[0].dir(clampf(place.get(h, [130.0])[0], 0, streams[0].length)))
 		if a > -110 and a < 780: return false
@@ -196,21 +234,23 @@ func hit(car: Car, n: Npc, dv: Vector3, at: Vector3) -> void:   # `dv` = what th
 	n.knock((-dv * car.mass / n.info.mass).limit_length(22.0), at); knocked.emit(n)
 
 # ---------- network: the host sends, the others follow ----------
-func parts() -> int: return maxi(2, ceili(cars.size() / 43.0))
-func pack(part: int) -> PackedByteArray:   # a share of the cars each time, so that a message stays about 1 KB
-	var of := parts()
+func parts(eye: Car = null) -> int: return maxi(2, ceili(cars.size() / 43.0)) if eye == null else maxi(2, ceili((round_.get(eye, cars.size()) * 1.3 * 29.0 + cars.size() * 2.0) / 1350.0))   # 29 bytes for a car that is there, 2 for one that is not
+func pack(part: int, eye: Car = null) -> PackedByteArray:   # a share of the cars each time, so that a message stays about 1 KB. `eye`: only what is around this player, the rest counts as not there
+	var of := parts(eye)
 	var b := StreamPeerBuffer.new()
 	for n in cars:
 		if n.index % of != part: continue
-		b.put_u8(n.index); b.put_u8((1 if n.live else 0) | (2 if n.loose else 0) | (4 if n.red.visible else 0) | (8 if n.blink < 0 else 16 if n.blink > 0 else 0))
-		if not n.live: continue
+		var here := n.live and (eye == null or _by(n.global_position, eye, 260.0, 930.0)); b.put_u8(n.index); b.put_u8((1 if here else 0) | (2 if n.loose else 0) | (4 if n.red.visible else 0) | (8 if n.blink < 0 else 16 if n.blink > 0 else 0))
+		if not here: continue
 		var p := n.global_position; b.put_u8(n.stream << 3 | n.lane); b.put_u16(clampi(int(n.s * 2.0), 0, 65535)); b.put_float(p.x); b.put_half(p.y); b.put_float(p.z); var q := n.global_basis.get_rotation_quaternion(); var v := n.linear_velocity
 		for x in [q.x, q.y, q.z, q.w, v.x, v.y, v.z]: b.put_half(x)
 	return b.data_array
 func unpack(a: PackedByteArray, late := 0.05) -> void:   # late = age of the news in seconds
 	var b := StreamPeerBuffer.new(); b.data_array = a
 	while b.get_available_bytes() >= 2:
-		var n := cars[b.get_u8()]; var f := b.get_u8()
+		var i := b.get_u8()
+		if i >= cars.size(): return
+		var n := cars[i]; var f := b.get_u8()
 		if f & 1 == 0:
 			if n.live: n.rest()
 			continue

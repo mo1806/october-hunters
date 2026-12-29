@@ -17,6 +17,7 @@ var s := 0.0
 var off := 0.0
 var place := 1
 var time := 0.0                 # finish time, 0 = still racing
+var sure := false               # the place is final: online only the host says so
 var combo := 0
 var combo_t := 0.0
 var best := 0

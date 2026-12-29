@@ -36,7 +36,7 @@ func from() -> float: return START - 135.0 + cfg.get("from", 135.0)   # the chec
 func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	world = w; cfg = cfg_; net = net_; rng.seed = cfg.get("seed", 1); Ads.pick(cfg.get("seed", 1)); stretch = world.STAGES[clampi(cfg.get("stage", 0), 0, world.STAGES.size() - 1)]
 	if cfg.has("route"): stretch=cfg.route
-	START = stretch.a; FINISH = stretch.b; lane = world.lane(); Npc.mild = clampi(int(cfg.get("bump", 0)), 0, 2); add_child(traffic); traffic.remote = net != null and not net.host; traffic.setup(world, cfg.get("traffic", 70), rng.randi())
+	START = stretch.a; FINISH = stretch.b; lane = world.lane(); Npc.mild = clampi(int(cfg.get("bump", 0)), 0, 2); add_child(traffic); traffic.remote = net != null and not net.host; traffic.setup(world, cfg.get("traffic", 70), rng.randi(), list.filter(func(q): return q.human).size())
 	tough = not cfg.get("damage", true); Npc.tough = tough; add_child(items); items.race = self; Items.on = cfg.get("throws", true); items.setup(rng.randi(), Items.on and not cfg.get("fare", false)); var me := 0; var cops := 0
 	for i in list.size():
 		var q: Dictionary = list[i]; var r := Racer.new(); racers.append(r); r.name = q.name; r.human = q.human; r.peer = q.get("peer", 1); r.local = net == null or (r.peer == net.id if r.human else net.host); r.bot_mate = q.get("mate", false); r.info = q; r.cop = q.get("cop", false); var looks := Person.LOOKS; var mine: String = q.get("look", looks[(i * 2 + cfg.get("seed", 1)) % 5]); var his: String = q.get("mate_look", looks[(i * 2 + 1 + cfg.get("seed", 1)) % 5]) if r.bot_mate or q.has("mate_look") else ""
@@ -106,7 +106,7 @@ func rule(k: String, to: Variant) -> void:
 			if to != Weather.TURNS and to != Weather.kind: Weather.shift(self, world, to, 3.0)
 			for r in racers: _shine(r)
 			for n in traffic.cars: n.shine()
-		"traffic": traffic.amount(to)
+		"traffic": traffic.crowd(to, racers.filter(func(r): return r.human).size())
 		"radar": _radars()
 		"damage":
 			tough = not to; Npc.tough = tough
@@ -215,6 +215,7 @@ func _physics_process(d: float) -> void:
 			if r.human and r.stuck > 5: reset(r)
 	if Engine.get_physics_frames() % 4 == 0: _order()
 	if film and state == "go": film.tick()
+	if due.size(): _settle()
 	if net:
 		send_t += 1
 		if send_t % 2 == 0: net.send(self, send_t / 2)
@@ -246,23 +247,38 @@ func _crowded(c: Car) -> bool:
 	for r in racers:
 		if r.car != c and r.car.global_position.distance_to(c.global_position) < 5: return true
 	return false
-func rank(r: Racer) -> float: return r.time - 1e6 if r.time > 0 and r.time < 9000 else r.time * 10.0 - r.s if r.time > 0 else -r.s   # arrived, still driving, caught or gone
+func rank(r: Racer) -> float: return r.time - (1e6 if r.sure else 5e5) if r.time > 0 and r.time < 9000 else r.time * 10.0 - r.s if r.time > 0 else -r.s   # arrived, still driving, caught or gone
 func _order() -> void:
 	var a := racers.duplicate(); a.sort_custom(func(x, y): return rank(x) < rank(y))
 	a = a.filter(func(x): return not x.cop)
 	for i in a.size(): a[i].place = i + 1
 func _finish(r: Racer, t: float) -> void:
-	r.time = t; _order()
+	r.time = t
 	if film and r.human and r.local or film and r == racers[film.main]: film.mark(r, "end", 1.0, "النهاية")
 	if fare: fare.arrive()
+	if r.human and r.local: snd("win", null)
+	if not net: _placed(r, maxf(t, last_in + 0.001))
+	elif net.host: arrived(r, t)
+	else: net.cross(racers.find(r))
+# Online every computer has a clock of its own, a slow one even runs behind. So the host's clock alone decides who came first, and
+# a place that has been given is never taken away again.
+const SETTLE := 0.35             # a little longer than the oldest news can be (Net.late)
+var due: Array = []              # host: [time, racer], over the line, place not given yet
+var last_in := 0.0               # time of the last one who got a place
+func arrived(r: Racer, t: float) -> void: r.time = t; due.append([t, r])
+func _settle() -> void:
+	due.sort_custom(func(a, b): return a[0] < b[0])
+	while due.size() and due[0][0] <= clock - SETTLE:
+		var q: Array = due.pop_front(); var t := maxf(q[0], last_in + 0.001); net.placed(racers.find(q[1]), t); _placed(q[1], t)
+func _placed(r: Racer, t: float) -> void:
+	r.time = t; r.sure = true; last_in = maxf(last_in, t); _order()
 	for p: Person in [r.car.pilot, r.car.mate]:
 		if p and (p.rides or r.place == 1): p.cheer = 3.5
-	if net: net.finished(racers.find(r), t)
-	if r.human and r.local: snd("win", null); say(r, "وصلت آخر الخط!" if fare else "وصلت! المركز %d" % r.place, Color(1, 0.85, 0.3), 4.0)
+	if r.human and r.local: say(r, "وصلت آخر الخط!" if fare else "وصلت! المركز %d" % r.place, Color(1, 0.85, 0.3), 4.0)
 	_check_over()
 func _check_over() -> void:
 	for r in racers:
-		if r.human and r.time == 0: return
+		if r.human and (r.time == 0 or r.time < 9000 and not r.sure): return
 	if state != "done": state = "go"; _end_soon()
 func _end_soon() -> void:
 	if ending: return
@@ -270,7 +286,7 @@ func _end_soon() -> void:
 func _guess() -> void:   # those still driving get the time they would need
 	for r in racers:
 		if r.time == 0 and r.cop: r.time = 9999.0
-		if r.time == 0: r.time = clock + (FINISH - r.s) / clampf((r.s - START) / maxf(clock, 1), 15, 60)
+		if r.time == 0: r.time = maxf(clock, last_in) + (FINISH - r.s) / clampf((r.s - START) / maxf(clock, 1), 15, 60)
 	_order()
 
 func _process(_d: float) -> void:

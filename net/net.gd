@@ -209,9 +209,16 @@ func send(r: Race, n: int) -> void:
 		if q.local: a.append([i, q.car.pack(), q.score, q.pack_bag()])
 	if a.size(): cars.rpc(a)
 	if host:
-		var of := r.traffic.parts()
-		if of > 2: crowd.rpc(r.traffic.pack(n % of))
-		elif n % 2 == 0: crowd.rpc(r.traffic.pack(n / 2 % 2))
+		for p in multiplayer.get_peers():   # to each one the cars around the car they sit in
+			if not people.has(p): continue
+			var eye := _eye(r, p); var of := r.traffic.parts(eye)
+			if of > 2: crowd.rpc_id(p, r.traffic.pack(n % of, eye))
+			elif n % 2 == 0: crowd.rpc_id(p, r.traffic.pack(n / 2 % 2, eye))
+func _eye(r: Race, p: int) -> Car:   # null = everything: one player only, or somebody whose driver left and who watches another
+	if r.traffic.each == 0: return null
+	var at: int = people[p].ride if people[p].ride else p
+	for q in r.racers: if q.human and not q.gone and q.peer == at: return q.car
+	return null
 func _who(i: int) -> Racer: return race.racers[i] if race and i >= 0 and i < race.racers.size() else null
 func _owns(r: Racer) -> bool: var p := multiplayer.get_remote_sender_id(); return r != null and (r.peer == p if r.human else p == 1)
 @rpc("any_peer", "unreliable_ordered", "call_remote", 1) func cars(a: Array) -> void:
@@ -301,7 +308,15 @@ func scored(by: int, who: int) -> void:
 @rpc("any_peer", "reliable") func hit(by: int, who: int) -> void:
 	var a := _who(by); var b := _who(who)
 	if a and b and a.local: a.score += 250; a.car.nitro = minf(1, a.car.nitro + 0.15); race.say(a, "إصابة! " + b.name, Color(0.5, 1, 0.5))
-func finished(i: int, time: float) -> void: done.rpc(i, time)
+func finished(i: int, time: float) -> void: done.rpc(i, time)   # caught by the police
 @rpc("any_peer", "reliable") func done(i: int, time: float) -> void:
 	var r := _who(i)
-	if _owns(r): r.time = time; race._order(); race._check_over()
+	if _owns(r) and time >= 9000.0: r.time = time; race._order(); race._check_over()
+func cross(i: int) -> void: crossed.rpc_id(1, i)
+@rpc("any_peer", "reliable") func crossed(i: int) -> void:   # to the host: this car is over the line
+	var r := _who(i)
+	if host and _owns(r) and r.human and r.time == 0 and race.state == "go": race.arrived(r, race.clock - late(multiplayer.get_remote_sender_id()))
+func placed(i: int, time: float) -> void: given.rpc(i, time)
+@rpc("authority", "reliable") func given(i: int, time: float) -> void:
+	var r := _who(i)
+	if r: race._placed(r, time)
