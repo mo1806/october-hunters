@@ -38,7 +38,6 @@ reflections/reflection_atlas/reflection_size=512
 reflections/reflection_atlas/reflection_size.mobile=128
 reflections/reflection_atlas/reflection_count=8
 reflections/screen_space_reflection/half_size=false
-reflections/reflection_atlas/reflection_count=4
 global_illumination/sdfgi/probe_ray_count=2
 global_illumination/sdfgi/frames_to_converge=5
 

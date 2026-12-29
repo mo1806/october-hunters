@@ -37,6 +37,11 @@ func _ready() -> void:
 			var on := []; var off := []
 			for i in 4: T[k].call(false); off.append((await look(20))[0]); T[k].call(true); on.append((await look(20))[0])
 			on.sort(); off.sort(); print("WEAK_AB %-16s with %.2f without %.2f" % [k, (on[1] + on[2]) / 2, (off[1] + off[2]) / 2])
+	if a.has("--spots"):   # the same places of the road whatever the cars did: to lay an old and a new version side by side
+		var fix := Camera3D.new(); fix.far = 4000; fix.fov = 70; m.race.add_child(fix); var was_ := v.get_camera_3d(); fix.current = true
+		for d in [20.0, 38.0, 56.0]:
+			fix.global_transform = m.race.lane.frame(6200.0 + d, 0.0).translated_local(Vector3(0, 3.0, 0)); await look(12); v.get_texture().get_image().save_jpg("user://spot_%d.jpg" % d, 0.9)
+		was_.current = true; fix.queue_free()
 	if a.has("--lamps"):   # every light that is on right now
 		var c3 := v.get_camera_3d(); var by := {}
 		for x in m.find_children("*", "Light3D", true, false):
