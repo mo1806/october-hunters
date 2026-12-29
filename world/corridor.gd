@@ -44,6 +44,7 @@ func build() -> void:
 	for x: float in W.up: up.append(x)
 	if first: Homes.room(self)
 	Places.room(self); var log_ := ""
+	if first: preload("res://visual/mall.gd").room(self)
 	for f in [["_ground", 0.06], ["_streets", 0.12], ["_line", 0.18], ["_furniture", 0.24], ["_rails", 0.28], ["_green", 0.33], ["_houses", 0.55], ["_town", 0.62], ["_landmarks", 0.68], ["_places", 0.72], ["_boards", 0.75]]:
 		var t := Time.get_ticks_msec(); call(f[0]); share_ = f[1]; log_ += "%s %d  " % [f[0], Time.get_ticks_msec() - t]
 	if first:
@@ -171,14 +172,12 @@ func _ground() -> void:
 	tri.call(W.paths, 0.04, Build.pbr("concrete_pavement", 1.6, Color(1.0, 0.90, 0.76)))
 func _parked() -> void:
 	if first:
-		var mall:=face(300,122).affine_inverse()
 		var hyper:=face(5796,184).affine_inverse()
 		var fuel:=face(866,-44,0,PI).affine_inverse()
 		W.slots=W.slots.filter(func(q):
-			var p=mall*v3(q)
 			var f=fuel*v3(q)
 			var h=hyper*v3(q)
-			return not ((p.z<44 and p.z>0 and (absf(p.x-60)<35 or absf(p.x+95)<31)) or (absf(f.x)<22 and absf(f.z)<18) or (absf(h.x-8)<21 and absf(h.z)<24)))
+			return not ((absf(f.x)<22 and absf(f.z)<18) or (h.x>-54 and h.x<62 and h.z>-100 and h.z<13)))
 	var paints := [Color(0.62, 0.63, 0.64), Color(0.30, 0.31, 0.33), Color(0.018, 0.018, 0.020), Color(0.70, 0.70, 0.68), Color(0.24, 0.015, 0.018), Color(0.03, 0.06, 0.15)]; var lines: Array[Transform3D] = []
 	for kind in 2:
 		var m := Build.filler_car(kind); var all: Array[Transform3D] = []; var g := StandardMaterial3D.new(); g.albedo_color = Color(0.015, 0.02, 0.024); g.roughness = 0.05; g.metallic_specular = 0.8; g.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -578,7 +577,7 @@ func _foot(n: String) -> Dictionary:
 func _landmarks() -> void:
 	for s: Dictionary in W.stations: _station(s)
 	if not first: return
-	_galleria(); _arkan(); _crowne(); _authority(); _hyper(); _mall(); _mobil()
+	_galleria(); _crowne(); _authority(); _mobil()   # Mall of Arabia, Arkan and Hyper One: visual/district.gd
 	for f: Array in [[1590.0, -30.0, 46.0], [5400.0, -27.0, 62.0]]: _footbridge(f[0], f[1], f[2])
 
 func _galleria() -> void:
@@ -608,23 +607,6 @@ func _galleria() -> void:
 	for i in 13: iv.append(s * Transform3D(Basis(Vector3.UP, rng.randf_range(-0.2, 0.2)), Vector3(-12 + i * 2.0, rng.randf_range(-0.5, 1.3) if i < 6 else -0.6, 0.55)))
 	Build.many(self, ivy[1], Build.shader("res://shaders/leaf.gdshader", {"young": Color(0.05, 0.11, 0.015), "tip": Color(0.14, 0.24, 0.03)}), iv, 400)
 
-func _arkan() -> void:
-	var deep := {"pier": 1.15, "band": 1.25, "depth": 0.85, "glass": Build.shader("res://shaders/glass.gdshader", {"pane": Vector2(1.7, 3.6), "blinds": 0.45, "body": Color(0.13, 0.15, 0.17)})}
-	var t := face(3800, 136); var tall := deep.duplicate(); tall.open = true; tall.fins = true
-	# older blocks in front: pairs along a walking street; tall slabs behind them
-	for q: Array in [[4.0, 40.0], [54.0, 90.0], [104.0, 140.0]]:
-		_shell(rect(t, q[0], q[1], -42, 0), 0, 4, 4.1, 5.2, deep)
-		var top := start(); bx(top, t, Vector3((q[0] + q[1]) / 2, 17.6, -21), Vector3(9, 2.4, 14)); done(top, stone, 0, false)
-	for q: Array in [[0.0, 18.0, -138.0, -58.0], [40.0, 58.0, -150.0, -58.0], [82.0, 100.0, -150.0, -58.0], [122.0, 140.0, -130.0, -58.0]]:
-		_shell(rect(t, q[0], q[1], q[2], q[3]), 0, 8, 3.75, 4.3, tall)
-		for x in [q[0] + 2.2, q[1] - 2.2]: solid(t, Vector3(x, 18.6, q[3] + 0.5), Vector3(4.4, 37.2, 1.4), stone)   # blank end fins with a dark recess between
-		solid(t, Vector3((q[0] + q[1]) / 2, 15.4, q[3] + 0.15), Vector3(q[1] - q[0] - 8.6, 30.8, 0.5), dark)
-		var g := start()
-		for f in 8: bx(g, t, Vector3((q[0] + q[1]) / 2, 2.2 + f * 3.75, q[3] + 0.42), Vector3(q[1] - q[0] - 10, 1.7, 0.1))
-		done(g, glassy)
-	var s := face(3868, 122); solid(s, Vector3(0, 1.7, 0), Vector3(34, 3.4, 0.9), Build.shader("res://shaders/panels.gdshader", {"a": Color(0.16, 0.16, 0.17), "b": Color(0.13, 0.13, 0.14), "tile": Vector2(1.6, 0.42), "noise": noise}))
-	solid(s, Vector3(0, 0.45, 0.9), Vector3(36, 0.9, 1.4), stone); text("arkan  اركان", 2.3, s, Vector3(0, 2.15, 0.52), Color(1.0, 0.90, 0.72), 900, 1.0)
-
 func _crowne() -> void:
 	# the slab stands along the Zayed entrance road, so it faces east along the corridor
 	var b := _foot("Crown Plaza Hotel - West Cairo"); var c := Vector3.ZERO
@@ -649,60 +631,6 @@ func _authority() -> void:
 	for i in 7: bx(st, t, Vector3(-15 + i * 5.0, 8.2, 1.5), Vector3(1.5, 16.4, 1.5))
 	bx(st, t, Vector3(0, 18, 0.6), Vector3(34, 3.4, 4.4)); done(st, tan_, 0, false)
 	text("هيئة المجتمعات العمرانية الجديدة", 1.5, t, Vector3(0, 18, 2.9), Color(0.16, 0.12, 0.08), 900)
-
-func _hyper() -> void:
-	var t := face(5796, 184); var D := -98.0
-	var skin := Build.shader("res://shaders/panels.gdshader", {"a": Color(0.76, 0.71, 0.60), "b": Color(0.34, 0.35, 0.36), "tile": Vector2(1.25, 0.8), "share": 0.20, "rise": 1.0, "top": 14.0, "noise": noise})
-	var red := Build.flat(Color(0.50, 0.012, 0.022), 0.33, 0.1); var blue := Build.flat(Color(0.035, 0.085, 0.42), 0.35); var one := Build.flat(Color(0.52, 0.035, 0.03), 0.38)
-	var body := start(); wall(body, ccw(rect(t, -52, 52, D, 0)), 14.0, Color.WHITE); done(body, skin); body = start(); cap(body, ccw(rect(t, -52, 52, D, 0)), 13.4); done(body, cast, 0, false)
-	var gl := start(); var aw := start(); var sh := start()
-	for i in 19:
-		var x := -49.0 + i * 5.4
-		if absf(x - 8) < 12: continue
-		bx(gl, t, Vector3(x, 6.1, 0.05), Vector3(4.9, 2.7, 0.2)); bx(sh, t, Vector3(x, 1.5, 0.06), Vector3(4.6, 2.7, 0.2))
-		Build.quad(aw, t * Vector3(x - 2.4, 3.2, 1.8), t * Vector3(x - 2.4, 4.4, 0.1), t * Vector3(x + 2.4, 4.4, 0.1), t * Vector3(x + 2.4, 3.2, 1.8), Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
-	done(gl, Build.flat(Color(0.05, 0.055, 0.06), 0.25, 0.4)); done(sh, glassy)
-	var am := Build.flat(Color(0.20, 0.012, 0.016), 0.8); am.cull_mode = BaseMaterial3D.CULL_DISABLED; done(aw, am, 0, false)
-	# sail shaped fins: one straight edge, one curved
-	var fin := func(x: float, h: float, w: float, dir: float) -> void:
-		var st := start(); var n := 18
-		for i in n:
-			var y0 := h * i / n; var y1 := h * (i + 1) / n; var e0 := w * sqrt(maxf(0.0, 1.0 - pow(y0 / h, 2.4))) + 0.3; var e1 := w * sqrt(maxf(0.0, 1.0 - pow(y1 / h, 2.4))) + 0.3
-			for z in [3.4, -1.4]:
-				var a := t * Vector3(x, y0, z); var b := t * Vector3(x, y1, z); var c := t * Vector3(x + dir * e1, y1, z); var d := t * Vector3(x + dir * e0, y0, z)
-				if (dir > 0) == (z > 0): Build.quad(st, a, b, c, d, Vector2(), Vector2(), Vector2(), Vector2())
-				else: Build.quad(st, d, c, b, a, Vector2(), Vector2(), Vector2(), Vector2())
-			var q := [t * Vector3(x + dir * e0, y0, 3.4), t * Vector3(x + dir * e1, y1, 3.4), t * Vector3(x + dir * e1, y1, -1.4), t * Vector3(x + dir * e0, y0, -1.4)]; var r := [t * Vector3(x, y0, -1.4), t * Vector3(x, y1, -1.4), t * Vector3(x, y1, 3.4), t * Vector3(x, y0, 3.4)]
-			if dir < 0: q.reverse(); r.reverse()
-			for k in [q, r]: Build.quad(st, k[0], k[1], k[2], k[3], Vector2(), Vector2(), Vector2(), Vector2())
-		done(st, red, 0, false)
-	fin.call(-0.5, 23.0, 5.5, -1.0); fin.call(16.5, 23.0, 5.5, 1.0); fin.call(-51.0, 18.0, 3.6, -1.0); fin.call(51.0, 18.0, 3.6, 1.0)
-	var drum := MeshInstance3D.new(); drum.mesh = cyl(8.6, 8.6, 14.5, 48); drum.transform = t * Transform3D(Basis.IDENTITY, Vector3(8, 7.25, -2)); drum.material_override = Build.shader("res://shaders/glass.gdshader", {"pane": Vector2(0.03, 0.12), "frame_w": 0.004, "body": Color(0.03, 0.04, 0.05), "blinds": 0.0}); add_child(drum)
-	# HYPER 1: slanted solid letters, the 1 inside a broken ring above the roof
-	var lean := Transform3D(Basis(Vector3(1, 0, 0), Vector3(0.16, 1, 0), Vector3(0, 0, 1)), Vector3.ZERO)
-	var word := func(s: String, size: float, p: Vector3, m: Material) -> void:
-		# solid letters: a stack of cut-out layers (the font's outlines cannot be extruded directly)
-		for k in 7: text(s, size, t, Vector3.ZERO, (m as StandardMaterial3D).albedo_color * (1.0 if k == 6 else 0.6), 2500).transform = t * Transform3D(Basis.IDENTITY, p + Vector3(0, 0, k * 0.1)) * lean
-	word.call("HYPER", 8.6, Vector3(-28.5, 11.2, 0.9), blue); word.call("1", 14.0, Vector3(-11.2, 13.6, 1.2), one)
-	var ring := start(); var N := 44
-	for i in N:
-		var a0 := deg_to_rad(-120 + 285.0 * i / N); var a1 := deg_to_rad(-120 + 285.0 * (i + 1) / N); var c := Vector3(-11.0, 14.6, 1.0)
-		var f := func(a: float, r: float, z: float) -> Vector3: return t * (c + Vector3(cos(a) * r, sin(a) * r * 1.12, z))
-		for q: Array in [[7.4, 0.35, 5.9, 0.35], [5.9, -0.35, 7.4, -0.35], [7.4, -0.35, 7.4, 0.35], [5.9, 0.35, 5.9, -0.35]]: Build.quad(ring, f.call(a0, q[0], q[1]), f.call(a0, q[2], q[3]), f.call(a1, q[2], q[3]), f.call(a1, q[0], q[1]), Vector2(), Vector2(), Vector2(), Vector2())
-	var om: StandardMaterial3D = one.duplicate(); om.cull_mode = BaseMaterial3D.CULL_DISABLED; done(ring, om, 0, false)
-	word.call("هايبر 1", 6.5, Vector3(36, 10.6, 0.9), blue)
-
-func _mall() -> void:
-	# Mall of Arabia: the map has its gates but no outline, so size and the choice of facade are assumptions
-	var t := face(300, 122); var slate := Build.shader("res://shaders/panels.gdshader", {"a": Color(0.17, 0.17, 0.18), "b": Color(0.24, 0.24, 0.25), "tile": Vector2(1.3, 0.55), "share": 0.4, "noise": noise})
-	var pale := Build.shader("res://shaders/panels.gdshader", {"a": Color(0.50, 0.50, 0.49), "b": Color(0.12, 0.12, 0.13), "tile": Vector2(4.2, 30.0), "share": 0.2, "noise": noise})
-	var p := ccw(rect(t, -190, 190, -200, 0)); var st := start(); wall(st, p, 6.0, Color.WHITE); done(st, pale); st = start(); wall(st, p, 12.6, Color.WHITE, 6.0); done(st, slate); st = start(); cap(st, p, 12.2); done(st, cast, 0, false)
-	var g := Build.shader("res://shaders/glass.gdshader", {"pane": Vector2(1.45, 1.5), "body": Color(0.22, 0.34, 0.42), "blinds": 0.0, "frame_w": 0.09})
-	for x in [-95.0, 60.0]:
-		var c := start(); var q := ccw(rect(t, x - 11, x + 11, -14, 5)); wall(c, q, 18.0, Color.WHITE); done(c, g); solid(t, Vector3(x, 18.15, -4.5), Vector3(22.6, 0.5, 19.6), dark)
-		text("MALL OF ARABIA", 2.04, t, Vector3(x, 14.83, 5.76), Color.WHITE, 1200, 0.65)
-		text("مول العرب", 2.15, t, Vector3(x, 11.85, 5.76), Color.WHITE, 1100, 0.6)
-	text("مول العرب", 3.4, t, Vector3(-20, 9.3, 0.15), Color.WHITE, 1200)
 
 func _mobil() -> void:
 	var t := face(866, -44, 0, PI); var red := Build.flat(Color(0.55, 0.015, 0.02), 0.35)

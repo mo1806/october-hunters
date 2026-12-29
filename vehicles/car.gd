@@ -238,7 +238,7 @@ static func people(n: Node3D, id_: String, driver_look: String, mate_look := "")
 	var seat := seat_of(n, id_); var o := [null, null]; seat.y -= {"swift": 0.11, "sportage": 0.09, "cerato": 0.06, "amggt": 0.09, "p930": 0.08, "punto": 0.07, "xlv": 0.13}.get(id_, 0.0)   # their roofs are lower than their aerials say: heads stay inside
 	for q in [[driver_look, -1.0, false], [mate_look, 1.0, true]]:
 		if q[0] == "": continue
-		var p := Person.make(q[0], q[2]); p.position = Vector3(seat.x * q[1], seat.y, seat.z); p.rotation.y = PI; p.ground = 0.19 - seat.y
+		var p := Person.make(q[0], q[2]); p.position = Vector3(seat.x * q[1], seat.y, seat.z); p.rotation.y = PI; p.ground = 0.19 - seat.y; p.lift = clampf((n.get_meta("size") as Vector3).y + 0.08 - seat.y - 0.99, 0.0, 0.32)
 		if n.has_node("Steer"): var sw: Vector3 = n.get_node("Steer").position; p.wheel_at = Vector3(0, sw.y - seat.y, seat.z - sw.z)
 		n.add_child(p); o[1 if q[2] else 0] = p
 	return o

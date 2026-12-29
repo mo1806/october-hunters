@@ -17,13 +17,14 @@ var slicks: Array = []          # things lying on the road
 var boxes: Array = []
 var soon: Array = []            # throws whose arm is still swinging: [racer, kind, dir, aim, seconds]
 var rng := RandomNumberGenerator.new()
+const EVERY := 215               # metres between two pairs of boxes (it was 260)
 func setup(seed_: int, with_boxes := true) -> void:
 	rng.seed = seed_
 	if not with_boxes: return
 	var far: bool = race.FINISH - race.START > 9000.0
 	var m := BoxMesh.new(); m.size = Vector3(0.85, 0.62, 0.6); var red := Build.flat(Color(0.62, 0.02, 0.02), 0.35); red.emission_enabled = true; red.emission = Color(0.8, 0.05, 0.02); red.emission_energy_multiplier = 0.8; m.material = red
 	var lid := BoxMesh.new(); lid.size = Vector3(0.90, 0.10, 0.65); lid.material = Build.flat(Color(0.75, 0.75, 0.74), 0.3, 0.6)
-	for s in range(int(race.START) + 285, int(race.FINISH) - 149, 260):   # from the start of this very road
+	for s in range(int(race.START) + 285, int(race.FINISH) - 149, EVERY):   # from the start of this very road
 		for k in 2:
 			var n := Node3D.new(); add_child(n); var off: float = race.lane.lane_off(rng.randi() % 4); var q: float = s + k * 6.0
 			for a in [[m, 0.0], [lid, 0.34]]:
@@ -37,16 +38,16 @@ func near_box(s: float, off: float) -> bool:
 		if b.wait <= 0 and b.s > s + 8 and b.s < s + 90 and absf(b.off - off) < 1.0: return true
 	return false
 func give(r: Racer, what := "") -> void:
-	if not on: return
+	if not on or not r.room(): return
 	if what == "": what = ALL.keys()[randi() % ALL.size()]
-	r.item = what; r.left = ALL[what].n; r.car.health = minf(1.0, r.car.health + 0.12)
+	r.add(what, ALL[what].n); r.car.health = minf(1.0, r.car.health + 0.12)
 	if r.human and r.local: race.say(r, "معاك " + ALL[what].title, Color(0.6, 1, 0.6)); race.snd("pick", r)
 	race.net_item(r)
 # dir 1 = forwards, -1 = backwards; `aim` = free direction of a passenger
 func throw(r: Racer, dir: float, aim := Vector3.ZERO) -> void:
 	if r.item == "" or r.wait > 0 or r.left <= 0: return
 	var kind = r.item; r.left -= 1; r.wait = 0.75
-	if r.left == 0: r.item = ""
+	if r.left == 0: r.spent()
 	if kind == "shield": raise_shield(r); race.net_item(r); return
 	var p: Person = r.car.mate if r.car.mate else r.car.pilot
 	if p:
@@ -58,7 +59,10 @@ func throw(r: Racer, dir: float, aim := Vector3.ZERO) -> void:
 	else: _let_go(r, kind, dir, aim)
 func _let_go(r: Racer, kind: String, dir: float, aim: Vector3) -> void:
 	var c = r.car; var p: Person = c.mate if c.mate else c.pilot; var fw = -c.global_basis.z; var from = c.to_global(Vector3(c.size.x * 0.5 + 0.15, c.size.y * 0.75, -0.1)); var v: Vector3
-	if aim != Vector3.ZERO: v = c.linear_velocity + aim * 30.0 + Vector3.UP * 1.5; from = c.to_global(Vector3(signf((c.global_basis.inverse() * aim).x + 0.001) * (c.size.x * 0.5 + 0.15), c.size.y * 0.75, -0.1))
+	if aim != Vector3.ZERO:
+		v = c.linear_velocity + aim * 30.0 + Vector3.UP * 1.5; var t := near_ray(r, aim)
+		if t: v = lead(p.hand() if p else from, t.car, c.linear_velocity)
+		from = c.to_global(Vector3(signf((c.global_basis.inverse() * aim).x + 0.001) * (c.size.x * 0.5 + 0.15), c.size.y * 0.75, -0.1))
 	elif dir > 0:
 		v = c.linear_velocity + fw * 26.0 + Vector3.UP * 3.0
 		var t = target(r, 1.0, 45.0)
@@ -78,6 +82,15 @@ func target(r: Racer, dir: float, far: float) -> Racer:
 	for o: Racer in race.racers:
 		var d = (o.s - r.s) * dir
 		if o != r and not o.gone and d > 2.0 and d < bd: bd = d; best = o
+	return best
+func near_ray(r: Racer, aim: Vector3) -> Racer:   # the car a passenger points at, or nearly
+	var best: Racer = null; var bc := cos(deg_to_rad(7.0)); var o := r.car.global_position + Vector3.UP * 0.9
+	for q: Racer in race.racers:
+		if q == r or q.gone: continue
+		var to := q.car.global_position + Vector3.UP * 0.7 - o; var l := to.length()
+		if l < 2.0 or l > 45.0: continue
+		var k := aim.dot(to / l) + minf(0.02, 0.05 / l)
+		if k > bc: bc = k; best = q
 	return best
 func launch(r: Racer, kind: String, from: Vector3, v: Vector3) -> void:
 	var m := MeshInstance3D.new(); m.mesh = mesh_of(kind); m.material_override = mat_of(kind)
@@ -147,7 +160,7 @@ func _process(d: float) -> void:
 		for r: Racer in race.racers:
 			if absf(r.s - b.s) < 14 and r.local and not r.cop and r.car.global_position.distance_to(b.n.position) < 2.1:
 				b.wait = 7.0; race.net_box(boxes.find(b))
-				if r.item == "": give(r)
+				if r.room(): give(r)
 				else: r.car.nitro = minf(1, r.car.nitro + 0.2)
 				break
 func _land(q: Dictionary, h: Dictionary) -> void:

@@ -1,12 +1,10 @@
 extends Node
 var race
 var hero:Car
-var probe:ReflectionProbe
 var blur:ColorRect
 var env:Environment
 var sun:DirectionalLight3D
 var previous:=[]
-var refresh:=0.0
 var lite:=false   # medium level: only the blur and the eye that gets used to the light
 func start(r):
 	race=r
@@ -27,16 +25,6 @@ func start(r):
 	lens.auto_exposure_max_sensitivity=165
 	lens.auto_exposure_speed=1.6
 	r.cams.values()[0].attributes=lens
-	if not lite:
-		probe=ReflectionProbe.new()
-		probe.size=Vector3(24,10,28)
-		probe.max_distance=85
-		probe.cull_mask=0xfffff & ~(1<<14) & ~Weather.IN & ~(1<<19)
-		probe.update_mode=ReflectionProbe.UPDATE_ONCE
-		for mesh in hero.body.find_children("*","GeometryInstance3D",true,false):
-			if mesh.layers==1: mesh.layers=1<<14
-		r.add_child(probe)
-		probe.global_position=hero.global_position+Vector3.UP*1.2
 	blur=ColorRect.new()
 	blur.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	blur.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -51,10 +39,6 @@ func _process(d):
 	var strength=smoothstep(22.,60.,absf(hero.speed))
 	blur.visible=strength>.01
 	if blur.visible: blur.material.set_shader_parameter("speed",strength)
-	refresh-=d
-	if refresh<=0 and probe:
-		refresh=.68
-		probe.global_position=hero.global_position+Vector3.UP*(1.2+randf()*.015)
 func stop():
 	if not previous: return
 	env.ssr_enabled=previous[0]

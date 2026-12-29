@@ -1,5 +1,6 @@
 class_name Race extends Node3D
 const LAMPS := preload("res://visual/lamps.gd")
+const MIRROR := preload("res://visual/mirror.gd")
 # One race on the corridor: grid, countdown, rules, scoring, results. `setup` gives the world and who takes part.
 signal over
 var drive
@@ -77,6 +78,7 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	_radars(); _pits()
 	if cfg.get("rough", true) and not cfg.get("fare", false): rough = preload("res://game/rough.gd").new(); add_child(rough); rough.setup(self)
 	traffic.passed.connect(_near); traffic.begin()
+	if shown.size() == 1 and not cfg.get("preview", false) and MIRROR.can(): var mi := MIRROR.new(); mi.hero = shown[0].car; add_child(mi)
 	if cfg.get("cinema",false) and shown.size()==1:
 		drive=preload("res://visual/drive.gd").new()
 		add_child(drive)
@@ -118,7 +120,7 @@ func rule(k: String, to: Variant) -> void:
 			Items.on = to
 			if to and items.boxes.is_empty() and not cfg.get("fare", false): items.setup(rng.randi())
 			for b in items.boxes: b.n.visible = to and b.wait <= 0.0
-			if not to: for r in racers: r.item = ""
+			if not to: for r in racers: r.empty()
 func _arch(s: float, big: String, small: String) -> void:   # inflatable-looking gate and a chequered line on the asphalt
 	var f := lane.frame(s); var g := Node3D.new(); add_child(g); g.global_transform = f; g.position.y -= 0.10; var red := Build.flat(Color(0.45, 0.01, 0.012), 0.45); var dark := Build.flat(Color(0.02, 0.02, 0.024), 0.5)
 	for q in [[Vector3(-9.1, 3.3, 0), Vector3(1.0, 6.6, 1.0), red], [Vector3(9.1, 3.3, 0), Vector3(1.0, 6.6, 1.0), red], [Vector3(0, 7.2, 0), Vector3(19.2, 1.9, 1.0), dark]]:
@@ -279,12 +281,16 @@ func _process(_d: float) -> void:
 		var c := r.car; var fx: Dictionary = c.get_meta("fx"); var red: Node3D = c.get_meta("red"); red.visible = c.braking; c.blinkers(_d)
 		for i in [2, 3]:
 			var w: Car.Wheel = c.wheels[i]; var soft: bool = w.surf < 0.8; Fx.run(fx["smoke%d" % i], w.ground and not soft and w.loud > 0.35); Fx.run(fx["dust%d" % i], w.ground and soft and absf(c.speed) > 5 and Weather.soak < 0.4); Fx.run(fx["mist%d" % i], w.ground and Weather.soak > 0.4 and absf(c.speed) > (5.0 if soft else 11.0))
-		_folk(r); Fx.run(fx.fire, c.nitro_on or c.get_meta("backfire", 0) > Time.get_ticks_msec()); Fx.run(fx.hot, c.health < 0.45)
+		_folk(r, _d); Fx.run(fx.fire, c.nitro_on or c.get_meta("backfire", 0) > Time.get_ticks_msec()); Fx.run(fx.hot, c.health < 0.45)
 		if r.local and r.human or r == mate_seat: _skids(r)
-func _folk(r: Racer) -> void:   # what the people in the car do
+func next_tool(r: Racer, way := 1) -> void:   # another of the tools we carry comes into the hand
+	if not r.next(way): return
+	net_item(r)
+	if huds.has(r): snd("pick", r, Vector3.INF, 0.4)
+func _folk(r: Racer, d: float) -> void:   # what the people in the car do
 	var c := r.car
 	for p: Person in [c.pilot, c.mate]:
-		if not p: continue
+		if not p or p.t_throw < 0.95: continue   # while the arm swings the hand keeps what it throws
 		var has := r.item != "" and (p == c.mate or not c.mate)
 		if has and p.holding != r.item: p.give(Items.mesh_of(r.item), Items.mat_of(r.item))
 		p.holding = r.item if has else ""
@@ -293,9 +299,12 @@ func _folk(r: Racer) -> void:   # what the people in the car do
 		for q in racers:
 			var g := absf(q.s - r.s)
 			if q != r and g < bd: bd = g; w = (-2.1 if q.s < r.s else clampf((q.off - r.off) * 0.25, -0.7, 0.7))
-		c.mate.want_look = w
+		c.mate.want_look = w; var out := false
+		if cams.has(r) and cams[r].aboard: out = cams[r].window; c.mate.want_look = clampf(cams[r].look.x, -2.4, 2.4)
+		elif r.gaze_t > 0.0: r.gaze_t -= d; out = r.lean; c.mate.want_look = clampf(r.gaze.x, -2.4, 2.4)
+		c.mate.window = out
 	if cams.has(r) and c.pilot:
-		var own: bool = (r.brain.view if r.brain is Driver else Prefs.d.view) == 3; var me: Person = c.pilot if r.brain or not c.mate else c.mate
+		var eye_: Chase = cams[r]; var own: bool = eye_.within(); var me: Person = c.mate if eye_.aboard and c.mate else c.pilot
 		me.headless(own); c.cabin.live(own, c)
 # ---------- driver and passenger change places ----------
 var offer := 0.0                 # seconds left to say yes to the other one
@@ -309,10 +318,10 @@ func swap(r: Racer) -> void:     # somebody in this car pressed the key
 	if offer > 0.0: offer = 0.0; net.swap_yes(racers.find(r))
 	elif net.swap_ask(racers.find(r)): say(r, "طلبت التبديل. مستني الموافقة", Color.WHITE)
 func offered(r: Racer) -> void: offer = 7.0; say(r, "صاحبك عايز يبدّل مكانك. دوس T للموافقة", Color(0.6, 1, 0.7), 6.0)
-func hand_over(r: Racer) -> Dictionary: return {"nitro": r.car.nitro, "score": r.score, "best": r.best, "combo": r.combo, "combo_t": r.combo_t, "fines": r.fines, "crashes": r.crashes, "resets": r.resets, "held": r.held, "item": r.item, "left": r.left, "fx": r.fx.duplicate(), "flat": r.car.flat}
+func hand_over(r: Racer) -> Dictionary: return {"nitro": r.car.nitro, "score": r.score, "best": r.best, "combo": r.combo, "combo_t": r.combo_t, "fines": r.fines, "crashes": r.crashes, "resets": r.resets, "held": r.held, "bag": r.pack_bag(), "fx": r.fx.duplicate(), "flat": r.car.flat}
 func _take(r: Racer, st: Dictionary) -> void:
-	r.car.nitro = clampf(float(st.get("nitro", 0.35)), 0, 1); r.combo_t = float(st.get("combo_t", 0.0)); r.held = float(st.get("held", 0.0)); r.car.flat = clampi(int(st.get("flat", -1)), -1, 3); r.item = st.item if Items.ALL.has(st.get("item")) else ""
-	for k in ["score", "best", "combo", "fines", "crashes", "resets", "left"]: r.set(k, maxi(0, int(st.get(k, 0))))
+	r.car.nitro = clampf(float(st.get("nitro", 0.35)), 0, 1); r.combo_t = float(st.get("combo_t", 0.0)); r.held = float(st.get("held", 0.0)); r.car.flat = clampi(int(st.get("flat", -1)), -1, 3); r.load_bag(st.get("bag"))
+	for k in ["score", "best", "combo", "fines", "crashes", "resets"]: r.set(k, maxi(0, int(st.get(k, 0))))
 	r.fx.clear(); var fx: Dictionary = st.get("fx", {})
 	for k in fx: r.fx[k] = clampf(float(fx[k]), 0.0, 60.0)
 func seats(r: Racer, now: int, st := {}) -> void:   # from this moment `now` drives, on every computer
@@ -324,12 +333,13 @@ func seats(r: Racer, now: int, st := {}) -> void:   # from this moment `now` dri
 	if r.brain: r.brain.queue_free(); r.brain = null
 	if mine: var b := Driver.new(); b.race = self; b.r = r; r.brain = b; add_child(b); mate_seat = null
 	else: mate_seat = r
-	if cams.has(r): cams[r].driver = r.brain; cams[r].aboard = r.brain == null
+	if cams.has(r): cams[r].driver = r.brain; cams[r].aboard = r.brain == null; cams[r].sit_down()
+	r.gaze_t = 0.0
 	for p: Person in [c.pilot, c.mate]:
 		if p: p.headless(false)
-	say(r, "إنت اللي سايق!" if mine else "بقيت الراكب. ارمي بالماوس", Color(0.6, 1, 0.7), 2.5)
+	say(r, "إنت اللي سايق!" if mine else "بقيت الراكب", Color(0.6, 1, 0.7), 2.5)
 func leave(r: Racer) -> void:   # whoever drove it left the room: the car goes, and nobody brakes for it, aims at it or hears it
-	var c := r.car; r.gone = true; r.item = ""; c.set_physics_process(false); c.freeze = true; c.linear_velocity = Vector3.ZERO; c.speed = 0.0; c.visible = false; c.collision_layer = 0; c.collision_mask = 0
+	var c := r.car; r.gone = true; r.empty(); c.set_physics_process(false); c.freeze = true; c.linear_velocity = Vector3.ZERO; c.speed = 0.0; c.visible = false; c.collision_layer = 0; c.collision_mask = 0
 	traffic.humans.erase(c); traffic.racers.erase(c); traffic.place.erase(c)
 	if voices.has(r): voices[r].hush()
 	if cams.has(r) and not r.local: _watch_other(r)
@@ -392,7 +402,7 @@ func _near(car: Car, _n: Npc, gap: float, fast: float) -> void:
 		snd("near", r, Vector3.INF, 0.5); snd("whoosh", null, _n.global_position)
 		say(r, ("غرزة" if gap > 0.55 else "غرزة على الشعرة") + ("  ×%d" % r.combo if r.combo > 1 else "") + "   +%d" % p, Color(1, 0.8, 0.25))
 		if randf() < 0.45: snd("horn_bus" if _n.size.y > 2.3 else "horn" if randf() < 0.6 else "horn_small", null, _n.global_position)
-		if r.combo % 5 == 0 and r.item == "" and not fare: items.give(r)
+		if r.combo % 5 == 0 and r.room() and not fare: items.give(r)
 func runners() -> int: return racers.filter(func(x): return not x.cop).size()
 func reset(r: Racer) -> void:
 	if r.shadowed and r.human and r.held > 0.0: say(r, "مش وإنت محاصر", Color(1, 0.5, 0.3), 1.0); return
@@ -440,7 +450,7 @@ func snd(n: String, r: Racer = null, at := Vector3.INF, loud := 1.0) -> void:
 	else:
 		var p: AudioStreamPlayer3D = deep[deep_i]; deep_i = (deep_i + 1) % deep.size(); p.stream = s; p.volume_db = linear_to_db(loud); p.pitch_scale = randf_range(0.92, 1.08); p.global_position = at; p.play()
 func net_item(r: Racer) -> void:
-	if net: net.item(racers.find(r), r.item, r.left)
+	if net: net.item(racers.find(r), r.pack_bag())
 func net_throw(r: Racer, k: String, from: Vector3, v: Vector3) -> void:
 	if net: net.throw(racers.find(r), k, from, v)
 func net_box(i: int) -> void:

@@ -5,7 +5,8 @@ const WAYS := ["عصاية", "زراير", "دركسيون", "ميل الموب�
 const SIZES := ["صغير", "عادي", "كبير"]
 const FEELS := ["هادي", "عادي", "سريع"]
 static var lean := Vector3.INF     # the checks put a leaning phone here
-static var rider := false          # we sit beside the driver on another phone: throw and change places, nothing else
+static var rider := false          # we sit beside the driver on another phone: look around, throw, lean out, change places
+static var swipe := Vector2.ZERO  # how far a passenger's finger moved on the glass since somebody asked
 var blind := 0.0                  # seconds without any word from the tilt sensors
 var fingers := {}
 var font: Font = load("res://assets/fonts/Cairo.ttf")
@@ -13,7 +14,7 @@ var crew := false                 # a second person shares the car: they may cha
 var angle := 0.0                  # of the steering wheel on the glass
 var gripped := -1                 # finger that holds it
 func _ready() -> void: process_mode = Node.PROCESS_MODE_ALWAYS; set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; layout_direction = LAYOUT_DIRECTION_LTR
-func _exit_tree() -> void: Driver.touch = {}; rider = false
+func _exit_tree() -> void: Driver.touch = {}; rider = false; swipe = Vector2.ZERO
 func clear() -> void: fingers.clear(); gripped = -1; angle = 0.0; Driver.touch = {}
 func feel() -> float: return [0.7, 1.0, 1.4][Prefs.d.touch_feel]
 func big() -> float: return [0.85, 1.0, 1.18][Prefs.d.touch_size]
@@ -25,10 +26,11 @@ func rim() -> float: return unit() * 0.195 * lerpf(1.0, big(), 0.6)
 func spots() -> Dictionary:   # name -> middle, half size, words
 	var h := unit(); var w := size.x; var b := big(); var way := way_(); var d := {}; var own: bool = Prefs.d.touch_gas
 	if rider:
-		d["fwd"] = [Vector2(w - h * 0.17, size.y - h * 0.24), h * 0.13 * b, "ارمي قدام"]; d["back"] = [Vector2(w - h * 0.45, size.y - h * 0.16), h * 0.10 * b, "ارمي ورا"]
+		d["fwd"] = [Vector2(w - h * 0.17, size.y - h * 0.24), h * 0.13 * b, "ارمي"]; d["win"] = [Vector2(w - h * 0.45, size.y - h * 0.16), h * 0.10 * b, "الشباك"]
 		if Prefs.d.touch_flip: for k in d: d[k][0].x = w - d[k][0].x
-		for q in [["stop", "وقفة", -0.07], ["swap", "بدّل", 0.07]]: d[q[0]] = [Vector2(w * 0.5 + q[2] * h, h * 0.155), h * 0.055, q[1]]
-		if not Items.on: d.erase("fwd"); d.erase("back")
+		for q in [["stop", "وقفة", -0.14], ["cam", "كاميرا", 0.0], ["swap", "بدّل", 0.14]]: d[q[0]] = [Vector2(w * 0.5 + q[2] * h, h * 0.155), h * 0.055, q[1]]
+		if Items.on: d["next"] = _next()
+		else: d.erase("fwd")
 		return d
 	if not own: d["up"] = [Vector2(w - h * 0.17, h * 0.76), h * 0.13 * b, "بنزين"]
 	d["down"] = [Vector2(w - h * 0.17, h * 0.76), h * 0.13 * b, "فرامل"] if own else [Vector2(w - h * 0.45, h * 0.84), h * 0.10 * b, "فرامل"]
@@ -44,7 +46,9 @@ func spots() -> Dictionary:   # name -> middle, half size, words
 	for k in d: d[k][0].y += size.y - h   # from the bottom edge
 	var top := [["stop", "وقفة"], ["cam", "كاميرا"], ["reset", "رجوع"], ["radio", "راديو"], ["sigl", "◄"], ["flip", "إشارات"], ["sigr", "►"]]; if crew: top.append(["swap", "بدّل"])
 	for i in top.size(): d[top[i][0]] = [Vector2(w * 0.5 + (i - (top.size() - 1) * 0.5) * h * 0.125, h * 0.155), h * 0.05, top[i][1]]
+	if Items.on: d["next"] = _next()
 	return d
+func _next() -> Array: return [Vector2(0.345, 0.262) * size.y, size.y * 0.05, "غيّر"]   # beside the plate with the tools
 func _input(e: InputEvent) -> void:
 	if get_tree().paused or not visible: return
 	if e is InputEventScreenTouch:
@@ -60,6 +64,7 @@ func _input(e: InputEvent) -> void:
 		if e.index == gripped:
 			var o := hub(); var a: Vector2 = fingers[e.index][1] - o; var b: Vector2 = e.position - o
 			if a.length() > rim() * 0.15 and b.length() > rim() * 0.15: angle = clampf(angle + a.angle_to(b), -1.9, 1.9)
+		if rider and _under(fingers[e.index][0]) == "": swipe += e.position - fingers[e.index][1]
 		fingers[e.index][1] = e.position
 	else: return
 	_tell()
@@ -73,9 +78,9 @@ func _tell() -> void:
 	var t := {}; var way := way_()
 	for i in fingers:
 		if i == gripped: continue
-		var f: Array = fingers[i]; var k := _under(f[1])
+		var f: Array = fingers[i]; var k := _under(f[0] if rider else f[1])   # a passenger's finger stays what it was, however far it wanders
 		if k != "": t[k] = 1.0
-		elif rider: t["aim"] = f[1]
+		elif rider: pass
 		elif way == 0 and side(f[0].x) < size.x * 0.45: t["steer"] = clampf((f[1].x - f[0].x) / (unit() * 0.16) * feel(), -1, 1)
 	if rider: Driver.touch = t; queue_redraw(); return
 	if way == 2 and absf(angle) > 0.02: t["steer"] = clampf(angle / 1.5 * feel(), -1, 1)
@@ -87,8 +92,10 @@ func tilt() -> float:   # like turning a wheel: how far the phone's side edge po
 	if g.length() < 1.0: g = Input.get_accelerometer()
 	if g.length() < 1.0: return 0.0
 	var a := asin(clampf(g.x / g.length(), -1, 1)); return signf(a) * clampf((absf(a) - 0.035) / (0.50 / feel()), 0, 1)
+var was_rider := false
 func _process(d: float) -> void:
 	if get_tree().paused: return
+	if rider != was_rider: was_rider = rider; clear(); queue_redraw()   # other buttons now, and a finger still down belongs to the old ones
 	if Prefs.d.touch_way == 3: blind = 0.0 if lean != Vector3.INF or Input.get_gravity().length() > 1.0 or Input.get_accelerometer().length() > 1.0 else blind + d
 	if way_() == 2 and gripped < 0 and angle != 0.0: angle = move_toward(angle, 0.0, d * (3.0 + absf(angle) * 6.0))
 	if Prefs.d.touch_way > 1 or Prefs.d.touch_gas: _tell()
