@@ -32,7 +32,7 @@ static var order: Array = []
 static func ranked() -> Array:   # weakest first
 	if order.is_empty(): order = Garage.SPECS.keys(); order.sort_custom(func(a, b): return strength(a) < strength(b)); FIRST.map(func(f): order.erase(f)); order = FIRST + order
 	return order
-const RISE := 2.2                # how much dearer the cars are than in 0.5
+const RISE := 2.8                # how much dearer the cars are than in 0.5
 static func price(id: String) -> int:
 	if FIRST.has(id): return 0
 	var a := strength(ranked()[2]); var b := strength(ranked()[-1]); return int(snappedf(1500.0 * RISE * pow(18.0, (strength(id) - a) / maxf(0.001, b - a)), 100.0))
