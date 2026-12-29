@@ -24,10 +24,11 @@ pack() {   # name, folder the paths start from; paths come on stdin
 }
 own() { git ls-files -o -i --exclude-standard assets | grep -vE '^assets/(cars/src/|models/|cars/CarConcept)|_disp|\.DS_Store|"' }
 OLD=cars-cc7f717ded14.tar.gz   # the big pack of 2026-12-28 stays as it is; every car made or changed after it goes into the smaller second pack, which is unpacked over it
-SINCE=202612281737; touch -t $SINCE $T/since
 grep -qx $OLD <<< $have || { echo "the big car pack is gone from GitHub"; exit 1; }; echo $OLD >> $T/list
-NEW='^assets/cars/(elantra|jact5|xlv|sunny16|sunny17)\.'
-own | grep '^assets/cars/' | grep -v elantrahd | while read -r f; do if [[ $f -nt $T/since ]] || grep -qE $NEW <<< $f; then echo $f; fi; done | pack cars2 $R   # elantrahd: its licence is not clear, it never leaves this computer
+OLD2=cars2-7d5a54f4f29e.tar.gz   # the same for the pack of update 0.5.1 (2026-12-29): only cars made or changed after it are sent, in a third pack
+touch -t 202612291345 $T/since2
+grep -qx $OLD2 <<< $have || { echo "the second car pack is gone from GitHub"; exit 1; }; echo $OLD2 >> $T/list
+own | grep '^assets/cars/' | grep -v elantrahd | while read -r f; do if [[ $f -nt $T/since2 ]]; then echo $f; fi; done | pack cars3 $R   # elantrahd: its licence is not clear, it never leaves this computer
 own | grep '^assets/tex/' | pack pictures $R; own | grep -vE '^assets/(cars|tex)/' | pack rest $R || true
 K=$T/kit; mkdir -p $K/win/plain; cp -c ~/Games/tools/src/eng/bin/godot.windows.template_release.x86_64.llvm.exe $K/engine.exe 2>/dev/null || cp ~/Games/tools/src/eng/bin/godot.windows.template_release.x86_64.llvm.exe $K/engine.exe
 cp ~/Games/tools/dl/templates/templates/windows_release_x86_64.exe $K/win/plain/OctoberHunters.exe; cp ~/Games/tools/dl/streamline/* $K/win/; cp ~/Games/tools/dl/templates/templates/android_release.apk $K/
