@@ -8,6 +8,7 @@ var bag := {}   # material -> SurfaceTool of the place being built
 var p: Dictionary
 static var D := {}
 var mats := {}
+var rng := RandomNumberGenerator.new()
 static func data() -> Dictionary:
 	if D.is_empty(): D = JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json"))
 	return D
@@ -30,7 +31,7 @@ static func room(world: Node3D) -> void:   # before anything is built: filler ho
 static func frame(world: Node3D, q: Dictionary) -> Transform3D: return world.face(q.s, q.off, 0.0, 0.0 if q.off > 0 else PI)
 static func build(world: Node3D) -> void:
 	var o := Places.new(); o.w = world
-	for q: Dictionary in world.P.places: o.p = q; o.t = frame(world, q); o.call("_" + q.kind); o._flush()
+	for q: Dictionary in world.P.places: o.p = q; o.t = frame(world, q); o.rng.seed = int(q.s) * 7 + 3; o.call("_" + q.kind); o._flush()
 	o._signs()
 func paint(c: Variant, rough := 0.45, metal := 0.0) -> Material:
 	var k := [c, rough, metal]
@@ -51,6 +52,7 @@ func _flush() -> void:
 	for m in bag: w.done(bag[m], m)
 	bag.clear()
 func glass() -> Material: return own("glass", func(): return Build.shader("res://shaders/glass.gdshader", {"pane": Vector2(2.2, 3.0), "body": Color(0.10, 0.14, 0.17), "blinds": 0.0, "frame_w": 0.06}))
+func shop_(kind := 0) -> Material: return own("window%d%s" % [kind, p.col], func(): return Build.shader("res://shaders/room.gdshader", {"kind": kind, "brand": Color(p.col)}))   # a lit room behind the pane
 func office() -> Material: return own("office", func(): return Build.shader("res://shaders/glass.gdshader", {"pane": Vector2(1.6, 1.9), "body": Color(0.07, 0.13, 0.19), "blinds": 0.12}))
 func plaster() -> Material: return own("plaster", func(): return Build.pbr("concrete_wall_009", 2.6, Color(0.95, 0.90, 0.80)))
 func floor_() -> Material: return own("floor", func(): return Build.pbr("concrete_pavement", 1.6, Color(0.90, 0.86, 0.80)))
@@ -71,7 +73,14 @@ func totem(x: float, h := 7.5, z := 9.0) -> void:   # the tall sign by the kerb,
 func umbrellas(n: int, x0: float, z: float) -> void:
 	for i in n:
 		var x := x0 + i * 3.3; rod(paint("#d9d4c8"), x, 0.1, z, 0.04, 2.4); rod(paint(p.col, 0.8), x, 2.25, z, 1.45, 0.5, 0.05, 8); rod(paint("#6b4a30"), x, 0.75, z, 0.45, 0.06)
-		for a in [0.4, 2.5, 4.6]: b(paint("#2b2b2d"), x + cos(a) * 0.95, 0.1, z + sin(a) * 0.95, 0.42, 0.5, 0.42, a)
+		if not w.W.has("visitors"): w.W.visitors = []
+		var full := rng.randf() < 0.8
+		for a: float in [0.4, 2.5, 4.6]:
+			var o := Vector2(cos(a), sin(a)); var cx := x + o.x * 0.95; var cz := z + o.y * 0.95; var turn := PI / 2 - a
+			b(paint("#2b2b2d"), cx, 0.52, cz, 0.42, 0.06, 0.42, turn); b(paint("#2b2b2d"), cx + o.x * 0.21, 0.55, cz + o.y * 0.21, 0.42, 0.42, 0.05, turn)
+			for q: Vector2 in [Vector2(-0.18, -0.18), Vector2(0.18, -0.18), Vector2(-0.18, 0.18), Vector2(0.18, 0.18)]: var g := q.rotated(-turn); rod(paint("#2b2b2d"), cx + g.x, 0.1, cz + g.y, 0.018, 0.44, -1.0, 6)
+			if full and rng.randf() < 0.75: var d: Vector3 = t.basis * Vector3(-o.x, 0, -o.y); w.W.visitors.append([t * Vector3(cx, 0.59, cz), Vector2(d.x, d.z), 0.0, 9])
+			if full and rng.randf() < 0.7: rod(paint("#e9e4da", 0.3), x + o.x * 0.26, 0.81, z + o.y * 0.26, 0.035, 0.09, -1.0, 8)
 
 func _show() -> void:   # car showroom: glass box, a dark or brand coloured band around the top
 	var W: float = p.w; var d: float = p.d; var h: float = p.h; base(9)
@@ -83,11 +92,11 @@ func _show() -> void:   # car showroom: glass box, a dark or brand coloured band
 	for x in [-0.3, -0.42, -0.54]: rod(paint("#d5d7d9", 0.3, 0.4), W * x, 0, 11, 0.05, 7.0); b(paint(p.col, 0.8), W * x + 0.62, 5.3, 11, 1.2, 1.6, 0.03)
 func _food() -> void:   # restaurant or cafe: low, glazed, awning and tables outside
 	var W: float = p.w; var d: float = p.d; var h: float = p.h; base(8)
-	b(plaster(), 0, 0, -d * 0.5, W, h, d); b(glass(), 0, 0.35, 0.02, W - 2.4, 2.7, 0.14)
+	b(plaster(), 0, 0, -d * 0.5, W, h, d); b(shop_(1), 0, 0.12, 0.02, W - 2.4, 3.3, 0.14)
 	b(paint(p.col), 0, h - 1.75, 0.35, W + 0.3, 1.9, 0.9); b(paint(p.alt), 0, h - 1.95, 0.4, W + 0.3, 0.2, 1.0); b(paint(p.alt), W * 0.5 - 0.9, 0, 0.2, 1.9, h + 1.4, 1.3)
 	for k in 7:   # striped awning
 		var u := (W - 3.4) / 7.0; var x := -W * 0.5 + 1.0 + u * (k + 0.5); bar(paint(p.col if k % 2 else "#ece8de", 0.8), Vector3(x, 3.35, 0.3), Vector3(x, 2.75, 2.3), 0.08); b(paint(p.col if k % 2 else "#ece8de", 0.8), x, 2.72, 1.55, u, 0.16, 2.1)
-	for x in [-1.0, 1.0]: b(glass(), x * (W * 0.5 + 0.02), 0.4, -d * 0.35, 0.1, 2.6, d * 0.5)
+	for x in [-1.0, 1.0]: b(shop_(1), x * (W * 0.5 + 0.02), 0.2, -d * 0.35, 0.1, 3.1, d * 0.5)
 	b(paint("#9a9c9e", 0.4, 0.3), -W * 0.25, h, -d * 0.6, 2.4, 1.3, 1.8); b(paint("#9a9c9e", 0.4, 0.3), W * 0.1, h, -d * 0.7, 1.6, 1.0, 1.6)
 	word(p.sign, -0.8, h - 0.8, 0.83, W * 0.78, 1.75, null, 0.4); umbrellas(int(W / 4.2), -W * 0.5 + 2.4, 4.8)
 	if W > 17: totem(W * 0.5 - 0.5, 7.0)
@@ -124,8 +133,8 @@ func _fuel() -> void:
 func _shop() -> void:   # supermarket or big store: panelled box, glazed entrance, one long board
 	var W: float = p.w; var d: float = p.d; var h: float = p.h; base(9); var m := own("panel" + p.alt, func(): return Build.shader("res://shaders/panels.gdshader", {"a": Color(p.alt) * 0.9, "b": Color(p.alt) * 0.72, "tile": Vector2(1.5, 1.1), "share": 0.3, "noise": w.noise}))
 	b(m, 0, 0, -d * 0.5, W, h, d); b(paint("#77797c"), 0, h, -d * 0.5, W + 0.3, 0.35, d + 0.3)
-	b(glass(), 0, 0.1, 0.05, W * 0.86, 3.3, 0.25); b(paint(p.col), 0, 3.6, 0.6, W * 0.9, 0.35, 2.4)
-	b(paint(p.col), 0, 4.6, 0.2, W * 0.66, 3.2, 0.5); b(paint("#dfe1e2"), 0, 0, 1.0, 9.0, 4.3, 2.2); b(glass(), 0, 0.1, 2.06, 7.6, 3.4, 0.15)
+	b(shop_(), 0, 0.1, 0.05, W * 0.86, 3.5, 0.25); b(paint(p.col), 0, 3.6, 0.6, W * 0.9, 0.35, 2.4)
+	b(paint(p.col), 0, 4.6, 0.2, W * 0.66, 3.2, 0.5); b(paint("#dfe1e2"), 0, 0, 1.0, 9.0, 4.3, 2.2); b(shop_(), 0, 0.1, 2.06, 7.6, 3.6, 0.15)
 	for x in [-1.0, 1.0]: b(paint(p.col), x * W * 0.44, 0, 0.3, 2.6, h + 1.6, 1.0)
 	for i in 4: b(paint("#9a9c9e", 0.4, 0.3), -W * 0.3 + i * W * 0.2, h, -d * 0.5, 2.6, 1.6, 2.2)
 	word(p.sign, 0, 6.2, 0.48, W * 0.6, 3.0, null, 0.4); totem(-W * 0.5 + 1.5, 8.5)
@@ -347,7 +356,7 @@ func _retail() -> void:
 	var a:bool=p.name=="دولفين مول"
 	var trim:=paint("#ece9de")
 	var c:=paint("#23547c" if a else "#72554a")
-	var shop:=own("window",func():return Build.shader("res://visual/shop.gdshader",{}))
+	var shop:=shop_()
 	var half:float=p.w*.5
 	b(plaster(),0,.1,-p.d*.5,p.w,p.h,p.d)
 	b(c,0,4.45,.53,p.w,8,1.15)

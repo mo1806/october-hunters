@@ -33,9 +33,9 @@ static func build(w: Node3D) -> void:
 	at.append_array(w.W.get("visitors",[]))
 	var groups := {}
 	for a in at:
-		var s: int = 0 if a[2] > 0.0 else rng.randi_range(1, 3); var k := [rng.randi() % 5, s, floori(a[0].x / CELL), floori(a[0].z / CELL)]
+		var s: int = a[3] if a.size() > 3 else 0 if a[2] > 0.0 else rng.randi_range(1, 3); var k := [rng.randi() % 5, s, floori(a[0].x / CELL), floori(a[0].z / CELL)]
 		if not groups.has(k): groups[k] = []
-		var yaw := atan2(a[1].x, a[1].y) + (0.0 if s == 0 else rng.randf() * TAU); groups[k].append([Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * rng.randf_range(0.94, 1.05)), a[0]), Color(rng.randf(), a[2], rng.randf_range(1.0, 1.45), 0)])
+		var yaw := atan2(a[1].x, a[1].y) + (0.0 if s in [0, 9] else rng.randf() * TAU); groups[k].append([Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * rng.randf_range(0.94, 1.05)), a[0]), Color(rng.randf(), a[2], rng.randf_range(1.0, 1.45), 0)])
 	for k in groups:
 		var g: Array = groups[k]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = figure(Person.LOOKS[k[0]], k[1]); mm.instance_count = g.size(); var mid := Vector3.ZERO
 		for x in g: mid += x[0].origin / g.size()
@@ -46,7 +46,7 @@ static var mats := {}
 static func warm() -> void:   # the figures need the tree, so they are made before the pieces, which are built elsewhere
 	for who in Person.LOOKS.slice(0, 5):
 		Person.still(who)
-		for s in 4: figure(who, s)
+		for s in [0, 1, 2, 3, 9]: figure(who, s)
 static func figure(who: String, stance: int) -> Mesh:
 	var key := who + str(stance)
 	if mats.has(key): return mats[key]

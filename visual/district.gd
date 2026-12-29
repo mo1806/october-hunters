@@ -16,7 +16,7 @@ func make(world):
 		site.call()
 		for mat in surfaces: w.done(surfaces[mat],mat,480.,mat in [turf,stone,clay,pane,paving,floor_glass])
 		surfaces.clear()
-	w.W.visitors=visitors
+	w.W.visitors=w.W.get("visitors",[])+visitors   # the cafes have theirs already
 	var bark=Build.shader("res://shaders/bark.gdshader",{"noise":w.noise})
 	var leaf=Build.shader("res://shaders/leaf.gdshader",{})
 	w.grove(w.whole(Build.palm(17,8.4),bark,leaf),w.whole(Build.palm(17,8.4,3),bark,leaf),palms,95,460,170)

@@ -84,10 +84,12 @@ func eye() -> Vector3: var h: Transform3D = G[ix["Head"]]; return h.origin + Vec
 func give(mesh: Mesh, mat: Material) -> void: hand_item.mesh = mesh; hand_item.material_override = mat
 # a still copy for far traffic: one mesh, no skeleton work
 static var stills := {}
-static func still(w: String, stand := -1) -> Mesh:   # stand: 0 to 3 = on the feet in that stance
+static func still(w: String, stand := -1) -> Mesh:   # stand: 0 to 3 = on the feet in that stance, 9 = on a chair
 	var name_ := w if stand < 0 else w + str(stand)
 	if stills.has(name_): return stills[name_]
-	var p := Person.make(w, false); p.stands = stand >= 0; p.stance = maxi(0, stand); (Engine.get_main_loop() as SceneTree).root.add_child(p); p.set_process(false); p.pose(0.001); var m: MeshInstance3D
+	var p := Person.make(w, stand == 9); p.stands = stand >= 0 and stand < 9; p.stance = maxi(0, stand) if stand < 9 else 0
+	if stand == 9: p.ground = -0.48   # on a chair, hands in the lap
+	(Engine.get_main_loop() as SceneTree).root.add_child(p); p.set_process(false); p.pose(0.001); var m: MeshInstance3D
 	for q: MeshInstance3D in p.skel.find_children("*", "MeshInstance3D", true, false):
 		if q.skin: m = q
 	var o := ArrayMesh.new(); var bt := []
