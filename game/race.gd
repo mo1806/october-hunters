@@ -1,4 +1,5 @@
 class_name Race extends Node3D
+const LAMPS := preload("res://visual/lamps.gd")
 # One race on the corridor: grid, countdown, rules, scoring, results. `setup` gives the world and who takes part.
 signal over
 var drive
@@ -50,8 +51,8 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 		if r.cop: r.s = from() - 78.0 - 9.0 * cops; r.off = lane.lane_off(cops % 4); cops += 1
 		c.put(lane.frame(r.s, r.off)); c.position.y += 0.02; c.crashed.connect(_crash.bind(r)); traffic.racers.append(c); traffic.place[c] = [r.s, r.off]
 		if r.human: traffic.humans.append(c)
-		var lamp := Npc.tail_lamps(c.size); c.add_child(lamp); c.set_meta("red", lamp)
-		if Weather.night > 0: c.add_child(Weather.beam(c.size)); c.add_child(Weather.headlights(c.size, r.human and r.local))
+		var lamp := LAMPS.brake(c.id, c.size); c.add_child(lamp); c.set_meta("red", lamp)
+		if Weather.night > 0: c.add_child(LAMPS.beam(c.id, c.size)); c.add_child(Weather.headlights(c.size, r.human and r.local))
 		if r.cop: Cop.dress(c)
 		if r.local:
 			if r.human:

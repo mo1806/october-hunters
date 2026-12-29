@@ -323,7 +323,7 @@ func _shine() -> void:   # by night the car on show gets its lamps and a light a
 		for q in [[Vector3(-3.4, 2.6, -5.2), Color(1.0, 0.97, 0.92), 3.0, 9.0], [Vector3(-3.8, 2.2, 3.4), Color(1.0, 0.80, 0.58), 2.2, 8.0]]:
 			var o := OmniLight3D.new(); o.position = q[0]; o.light_color = q[1]; o.light_energy = q[2]; o.omni_range = q[3]; o.light_size = 1.2; o.light_specular = 0.0; o.light_cull_mask = Weather.OUT; o.set_meta("shine", true); show_car.add_child(o)
 		return
-	var z: Vector3 = show_car.get_meta("size"); var a := [Weather.beam(z), Weather.headlights(z, true), OmniLight3D.new(), OmniLight3D.new()]
+	var z: Vector3 = show_car.get_meta("size"); var a := [preload("res://visual/lamps.gd").beam(show_car.scene_file_path.get_file().get_basename(), z), Weather.headlights(z, true), OmniLight3D.new(), OmniLight3D.new()]
 	for i in [2, 3]: a[i].light_color = Color(1.0, 0.84, 0.66) if i == 2 else Color(0.62, 0.74, 1.0); a[i].light_energy = 5.0; a[i].omni_range = 11.0; a[i].light_specular = 0.15; a[i].position = Vector3(3.2, 3.6, -2.6) if i == 2 else Vector3(-3.0, 3.2, 2.8); a[i].light_cull_mask = Weather.OUT
 	for n in a: n.set_meta("shine", true); show_car.add_child(n)
 func _walk(mode:=5) -> void:
@@ -364,6 +364,9 @@ func _menu() -> void:
 	var w := VBoxContainer.new(); w.layout_direction = Control.LAYOUT_DIRECTION_LTR; _put(w, -64, 60, 560)
 	for q in [[Prefs.d.name, 32], [Garage.SPECS[Prefs.d.car].title, 25], [_n(Wallet.coins) + " كوينز", 28]]: var l := _text(w, q[0], q[1], PALE); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5)); l.add_theme_constant_override("outline_size", int(6 * _k()))
 	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["F11", "ملء الشاشة"]]); _news()
+	var pres := _go_btn(w, "", _gift); pres.add_theme_font_size_override("font_size", int(25 * _k()))
+	var here := func(): pres.visible = Account.title == "" or Account.gift_ready(); pres.text = "اعمل حساب وخد هدية كل أسبوع" if Account.title == "" else "هدية الأسبوع: %s كوينز" % _n(Account.gift_size())
+	acc.changed.connect(here); pres.tree_exiting.connect(func(): acc.changed.disconnect(here)); here.call()
 	news.good(); news.ask()   # a small update is offered under the name and the coins
 	var up := _go_btn(w, "", news.press); up.add_theme_font_size_override("font_size", int(25 * _k())); var show_ := func(): up.text = news.words(); up.visible = up.text != ""
 	news.changed.connect(show_); up.tree_exiting.connect(func(): news.changed.disconnect(show_)); show_.call()
@@ -381,17 +384,28 @@ func _film(again: bool) -> void:   # again: from the menu, with everything ready
 	film = Intro.new(); film.ready_ = again; add_child(film); film.wake.connect(func(): get_viewport().disable_3d = false)
 	film.over.connect(func(): film = null; get_viewport().disable_3d = false; music.stream_paused = false; city.stream_paused = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; eye[2] = 0.0)
 	film.begin(font)
+func _gift() -> void:   # from the main menu or the account page
+	if Account.title == "": _account(); return
+	var n := Account.take_gift(); var where := page_name
+	if n > 0 and where != "account": Account.news = "أخدت هدية الأسبوع: %s كوينز. الجاية %s" % [_n(n), _n(Account.GIFTS[mini(Account.run, Account.GIFTS.size() - 1)])]
+	if where == "account": _account()
+	else: _menu()
 func _account() -> void:   # name and secret, or what is kept in the account
-	_page(0.0, "friends"); page_name = "account"; _preview(); _head("حسابي", _menu); var v := _box(64, 150, 760); v.add_theme_constant_override("separation", int(16 * _k()))
+	_page(0.0, "friends"); page_name = "account"; _preview(); _head("حسابي", _menu); var v := _box(64, 150, 760); v.add_theme_constant_override("separation", int(12 * _k()))
 	if Account.title != "" and Account.token != "":
 		_text(v, Account.title, 44, PALE, false, true); var st := _text(v, acc.say, 25, YELLOW)
 		for q in [["الكوينز", _n(Wallet.coins)], ["العربيات", "%d من %d" % [Wallet.owned.size(), Garage.SPECS.size()]], ["السباقات", _n(Wallet.races)], ["المركز الأول", _n(Wallet.wins)]]: var g := HBoxContainer.new(); v.add_child(g); _text(g, q[0], 28); _text(g, q[1], 28, PALE, false, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var up := func() -> void: st.text = acc.say
+		var pr := _go_btn(v, "", _gift); var pt := _text(v, "", 24, SOFT); pt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var up := func() -> void:
+			st.text = acc.say; pr.visible = Account.gift_ready(); pr.text = "خد هدية الأسبوع: %s كوينز" % _n(Account.gift_size())
+			var d := Account.days_left(); pt.text = "" if Account.this_week() == 0 or pr.visible else "أخدت هدية الأسبوع. الجاية %s كوينز %s." % [_n(Account.GIFTS[mini(Account.run, Account.GIFTS.size() - 1)]), "بكرة" if d == 1 else "بعد يومين" if d == 2 else "بعد %d %s" % [d, "أيام" if d < 11 else "يوم"]]
+			pt.visible = pt.text != ""
+		up.call()
 		acc.changed.connect(up); st.tree_exiting.connect(func(): acc.changed.disconnect(up))
 		_text(v, "ادخل بنفس الاسم والرقم السري على أي جهاز، وهتلاقي كل ده معاك.", 24, SOFT).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_sign(v, "تمام", _menu, true, 76); _btn(v, "اخرج من الحساب", func(): st.text = "بنخرج..."; await acc.leave(); if page_name == "account": _account())
 		_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]]); return
-	var again := Account.title != ""; _text(v, "احفظ الكوينز والعربيات والتعديلات، وترجعلك على أي جهاز." if not again else "اكتب الرقم السري تاني عشان نكمل حفظ على السيرفر.", 26, PALE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var again := Account.title != ""; _text(v, "احفظ الكوينز والعربيات والتعديلات، وترجعلك على أي جهاز. وليك هدية كوينز كل أسبوع." if not again else "اكتب الرقم السري تاني عشان نكمل حفظ على السيرفر.", 26, PALE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var f: Array = []
 	for q in [["الاسم", Account.title if again else Prefs.d.name, 16], ["الرقم السري", "", 40]]:
 		var h := HBoxContainer.new(); v.add_child(h); _text(h, q[0], 28).size_flags_stretch_ratio = 0.6; var e := LineEdit.new(); e.text = q[1]; e.max_length = q[2]; e.secret = f.size() == 1; e.placeholder_text = "6 حروف أو أرقام على الأقل" if e.secret else ""; e.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(e); f.append(e)

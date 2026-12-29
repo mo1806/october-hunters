@@ -10,7 +10,7 @@ func on(n: int) -> void:   # sit down at computer n
 func _ready() -> void:
 	Prefs.save_off = true; for n in [1, 2]: for f in DirAccess.get_files_at("user://acc_test/%d" % n): DirAccess.remove_absolute("user://acc_test/%d/%s" % [n, f])
 	var name_ := "test " + str(randi() % 1000000); var t := Time.get_ticks_msec(); Account.stretch(name_, "secret1"); print("ACC stretching takes %d ms" % (Time.get_ticks_msec() - t))
-	await on(1); Wallet.coins = 2000; Wallet.save(); ok("short secret refused", await Account.me.enter(true, name_, "123") != ""); ok("sign up", await Account.me.enter(true, name_, "secret1") == "", Account.me.say); ok("guest progress came along", Wallet.coins == 2000)
+	await on(1); Wallet.coins = 5000; Wallet.save(); ok("short secret refused", await Account.me.enter(true, name_, "123") != ""); ok("sign up", await Account.me.enter(true, name_, "secret1") == "", Account.me.say); ok("guest progress came along", Wallet.coins == 5000)
 	var car: String = Wallet.ranked()[2]; Wallet.buy(car); Prefs.d.trims[car] = {"rim": 2}; Prefs.d.car = car; Prefs.d.plate = "نمس ٤٦"; Prefs.d.plates = ["نمس ٤٦"]; var left := Wallet.coins; await settle(); ok("saved", Account.text() == Account.synced, Account.me.say)
 	await on(2); Prefs.d.trims = {}; Prefs.d.plate = ""; Prefs.d.plates = []; Prefs.d.car = "aveo"; Wallet.coins = 70; Wallet.save()
 	ok("taken name", (await Account.me.enter(true, name_.to_upper(), "secret1")).contains("متاخد")); ok("wrong secret", (await Account.me.enter(false, name_, "secret2")).contains("غلط") and Account.title == "")
@@ -22,6 +22,15 @@ func _ready() -> void:
 	# without internet
 	await on(2); Account.me.first = false; var a := OS.get_cmdline_user_args(); Wallet.gift(40); var keep := Account.token; Account.token = "0".repeat(64); await settle(); ok("old login: asked for the secret again, nothing lost", Account.token == "" and Account.title == name_ and Wallet.coins == left + 540, [Wallet.coins, a])
 	ok("in again", await Account.me.enter(false, name_, "secret1") == "" and Wallet.coins == left + 675, Wallet.coins); await settle()
+	# the weekly present: once a week for the account, whichever computer; more for weeks in a row
+	var got := Wallet.coins; ok("server tells the time", absf(Account.clock + Time.get_ticks_msec() / 1000.0 - Time.get_unix_time_from_system()) < 60.0, Account.clock); ok("present waits", Account.gift_ready() and Account.gift_size() == 1500)
+	ok("taken", Account.take_gift() == 1500 and Wallet.coins == got + 1500 and not Account.gift_ready() and Account.take_gift() == 0); await settle()
+	await on(1); ok("not before the server answered", not Account.gift_ready()); await settle(); ok("not again on the first computer", Wallet.coins == got + 1500 and not Account.gift_ready(), Wallet.coins)
+	Account.clock += 7 * 86400.0; ok("next week more", Account.gift_ready() and Account.take_gift() == 2000); await settle()
+	Account.clock += 14 * 86400.0; Account.take_gift(); Wallet.gift(7); var r2: int = Account.week    # third week taken here, and at the same time on the other one
+	await on(2); await settle(); Account.clock += 14 * 86400.0; ok("third there too", Account.take_gift() == 2500, [Account.week, Account.run]); await settle()
+	await on(1); await settle(); ok("one present for both", Wallet.coins == got + 1500 + 2000 + 2500 + 7 and Account.week == r2 and Account.run == 3, [Wallet.coins - got, Account.week - r2, Account.run]); await settle()
+	Account.clock += 28 * 86400.0; ok("missed a week: from the start", Account.gift_size() == 1500); Wallet.gift(-Wallet.coins + left + 675); await settle(); await on(2); await settle()
 	await Account.me.leave(); ok("guest has own coins back", Wallet.coins == 70 and not Wallet.has(car) and Prefs.d.car == "aveo" and Account.title == "", [Wallet.coins, Prefs.d.car]); ok("logged out", keep != "" and Account.token == "")
 	await on(1); await settle(); ok("first computer hears of it", Wallet.coins == left + 675, Wallet.coins)
 	print("ACC bad ", bad); get_tree().quit()

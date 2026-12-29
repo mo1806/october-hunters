@@ -73,7 +73,7 @@ func repair():
 	profile.cars[profile.id]=100
 	save()
 	career()
-func quote(id,condition): return roundi(maxi(1800,Wallet.price(id))*(.24+.006*condition))
+func quote(id,condition): return roundi(maxi(1800,Wallet.price(id)/Wallet.RISE)*(.24+.006*condition))
 func sell_price(): return int(.72*quote(profile.id,profile.cars[profile.id]))
 func confirm_sale():
 	var v=panel("بيع العربية",career,profile.id)
