@@ -92,9 +92,9 @@ func _ready() -> void:
 	_args()
 const FRESH := [["منيو جديدة", "صور متحركة من اللعبة، وبتختار أركيد ولا واقعية أول ما تختار الجيم"],
 	["مول العرب وأركان وهايبر", "اتبنوا من جديد على شكلهم الحقيقي"],
+	["عربية جديدة: جاك S3", "بداخليتها الحقيقية: الشاشة والعدادات والفتيس"],
 	["فوانيس وانعكاسات", "تفاصيل الليد باينة جوه الفانوس، وعلى الكمبيوتر الشارع نفسه بيبان في لمعة عربيتك"],
-	["التحديثات بقت صغيرة", "بينزل الجديد بس، مش اللعبة كلها من الأول"],
-	["لو اللعبة قفلت لوحدها", "هتسألك تبعت تقرير، علشان نعرف السبب ونصلّحه"],
+	["تحديثات صغيرة وتقارير", "بينزل الجديد بس. ولو اللعبة قفلت لوحدها هتسألك تبعت تقرير، علشان نصلّحها"],
 	["اركب جنب صاحبك", "بص حواليك ٣٦٠، واطلع من الشباك وارمي. وبقيت تشيل لحد ٤ أدوات"],
 	["الأونلاين", "الخبط بيبان عند كل اللي معاك، واللي نته يقطع عربيته بتقف بدل ما تكمّل لوحدها"],
 	["اتصلّح", "أخطاء في المشوار والكوينز والإعادة والدراع، وفي التحديث لما النت يفصل"]]
@@ -111,10 +111,10 @@ func _died() -> void:   # the game closed by itself the last time. Before the ro
 	if Prefs.d.reports == 1: reports.sent.connect(func(): notice.tell("تقرير المشكلة وصلنا، شكرًا • رقمه %s" % reports.code), CONNECT_ONE_SHOT); reports.send()
 	else: Reports.forget()
 func _fresh() -> void:   # what an update brought, shown once after it
-	Prefs.d.told_v = Updates.label(); Prefs.save(); _page(0.55, "fresh"); _head("إيه الجديد", _menu); var v := _box(64, 128, 1060); v.add_theme_constant_override("separation", int((0 if Prefs.phone_like() else 1) * _k()))
+	Prefs.d.told_v = Updates.label(); Prefs.save(); _page(0.55, "fresh"); _head("إيه الجديد", _menu); var v := _box(64, 143, 1060); v.add_theme_constant_override("separation", int((0 if Prefs.phone_like() else 1) * _k()))
 	for q in FRESH:
 		_text(v, q[0], 24, YELLOW, false, true); var l := _text(v, q[1], 21, PALE); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text(v, "عشان تلعبوا أونلاين مع بعض لازم كلكم تنزّلوا التحديث", 23, SOFT, true); _go_btn(v, "يلا نلعب", _menu, true).custom_minimum_size.y = 64 * _k(); _hints([["Enter", "تمام"], ["Esc", "رجوع"]])
+	_text(v, "عشان تلعبوا أونلاين مع بعض لازم كلكم تنزّلوا التحديث", 23, SOFT, true); _go_btn(v, "يلا نلعب", _menu, true).custom_minimum_size.y = 52 * _k(); _hints([["Enter", "تمام"], ["Esc", "رجوع"]])
 func _args() -> void:   # used by the automatic checks: --go solo|split|crew  --auto  --host  --join
 	var a := OS.get_cmdline_user_args(); var auto := a.has("--auto")
 	if a.has("--host"): net.open(); lobby = true; _lobby()
