@@ -5,10 +5,16 @@ concurrency: { group: ios, cancel-in-progress: true }
 env: { GH_TOKEN: "${{ github.token }}" }
 jobs:
   ios:
-    runs-on: macos-15
+    runs-on: macos-26   # the engine for iPhones wants the iOS 26 SDK (Xcode 26); it still runs on iOS 15 and later
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      - id: seen
+        uses: actions/cache/restore@v4
+        with: { path: .godot/imported, key: "imported-ios-${{ github.run_id }}", restore-keys: "imported-ios-" }
       - run: bash dev/cloud/ios.sh
+      - if: always()   # turning the pictures into the phone's format takes 25 minutes: keep them even when a later step fails
+        uses: actions/cache/save@v4
+        with: { path: .godot/imported, key: "imported-ios-${{ github.run_id }}" }
       - uses: actions/upload-artifact@v4
         with: { name: ipa, path: out/ipa/*.ipa, compression-level: 0, retention-days: 7 }
