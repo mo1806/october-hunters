@@ -49,6 +49,7 @@ func build() -> void:
 	if first:
 		preload("res://visual/avenue.gd").build(self)
 		preload("res://visual/district.gd").new().make(self)
+	SunShade.build(self)
 	var t1 := Time.get_ticks_msec(); Merge.run(self); share_ = 0.95; log_ += "merge %d  " % (Time.get_ticks_msec() - t1); t1 = Time.get_ticks_msec(); Colliders.build(self); log_ += "colliders %d  " % (Time.get_ticks_msec() - t1); t1 = Time.get_ticks_msec(); Walkers.build(self); share_ = 1.0
 	print("piece %d: %d ms, %d nodes   %s" % [number, Time.get_ticks_msec() - t0, get_child_count(), log_])
 func hold_on(n: Node, by: Node) -> void: n.set_meta("by", by)   # shown only while `by` lets it; set once both are in the tree

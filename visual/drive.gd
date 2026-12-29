@@ -7,7 +7,7 @@ var env:Environment
 var sun:DirectionalLight3D
 var previous:=[]
 var refresh:=0.0
-var lite:=false   # medium level: only the blur and the eye that gets used to the light
+var lite:=false   # medium level: only the blur
 func start(r):
 	race=r
 	lite=Prefs.d.quality<2
@@ -21,12 +21,7 @@ func start(r):
 	env.volumetric_fog_enabled=not lite
 	env.volumetric_fog_density=.0013
 	sun.light_volumetric_fog_energy=1.65
-	var lens:=CameraAttributesPractical.new()
-	lens.auto_exposure_enabled=true
-	lens.auto_exposure_min_sensitivity=48
-	lens.auto_exposure_max_sensitivity=165
-	lens.auto_exposure_speed=1.6
-	r.cams.values()[0].attributes=lens
+	# no automatic exposure: the dark road fills half of the picture, so it took every day for a dark one and washed it out
 	if not lite:
 		probe=ReflectionProbe.new()
 		probe.size=Vector3(24,10,28)

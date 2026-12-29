@@ -6,3 +6,4 @@ assets/models/
 assets/sky/
 assets/cars/
 __pycache__/
+assets/light/*.scn

@@ -46,6 +46,9 @@ static func run(w: Node3D) -> void:
 		if not known.has(mk): known[mk] = look(m.material_override, coloured)
 		var q: Array = known[mk]; var tang: bool = a[Mesh.ARRAY_TANGENT] != null and a[Mesh.ARRAY_TANGENT].size() > 0; var uv: bool = a[Mesh.ARRAY_TEX_UV] != null and a[Mesh.ARRAY_TEX_UV].size() > 0
 		var uv2: bool = m.material_override is ShaderMaterial and m.material_override.shader.resource_path.contains("/home")   # their second UV says what each wall is
+		if m.material_override is StandardMaterial3D:   # plain colours read no picture, and pictures laid on by the place in the world need no UV
+			var sm: StandardMaterial3D = m.material_override; var bare := not sm.albedo_texture and not sm.normal_enabled and not sm.roughness_texture and not sm.ao_enabled and not sm.emission_texture
+			if bare or sm.uv1_triplanar: uv = false; tang = false
 		# everything into the piece's own frame, and into plain triangles without a list of corners
 		var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var N: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var T: Variant = a[Mesh.ARRAY_TANGENT] if tang else null; var U: Variant = a[Mesh.ARRAY_TEX_UV] if uv else null; var U2: Variant = a[Mesh.ARRAY_TEX_UV2] if uv2 else null; var C: Variant = a[Mesh.ARRAY_COLOR] if coloured else null
 		if m.transform != Transform3D.IDENTITY:
@@ -92,9 +95,18 @@ static func run(w: Node3D) -> void:
 		if o.U.size(): a[Mesh.ARRAY_TEX_UV] = o.U
 		if o.U2.size(): a[Mesh.ARRAY_TEX_UV2] = o.U2
 		if o.T.size(): a[Mesh.ARRAY_TANGENT] = o.T
-		var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); o.clear()
+		var am := pack(a); o.clear()
 		var CL := cell(mats[k[0]]); var n := MeshInstance3D.new(); n.mesh = am; n.material_override = mats[k[0]]; n.position = Vector3(k[-1].x + 0.5, 0, k[-1].y + 0.5) * CL; n.visibility_range_end = k[1] + (CL * 0.5 if k[1] > 0 else 0.0); n.visibility_range_begin = k[2]; n.cast_shadow = k[3]; n.gi_mode = k[4]; w.add_child(n); now += 1
 	print("merged %d meshes into %d, %d kinds of surface" % [was, now, mats.size()])
+# In half the bytes where nobody can see it. 16 bits must be enough for the places on the surface: roads count metres over kilometres, so they stay exact.
+static func pack(a: Array) -> ArrayMesh:
+	var top := 0.0
+	for c in [Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
+		if a[c] == null: continue
+		var u: PackedVector2Array = a[c]; var lo := u[0]; var hi := lo
+		for i in range(0, u.size(), 3): lo = lo.min(u[i]); hi = hi.max(u[i]); lo = lo.min(u[i + 1]); hi = hi.max(u[i + 1]); lo = lo.min(u[i + 2]); hi = hi.max(u[i + 2])
+		var far := maxf(maxf(absf(lo.x), absf(lo.y)), maxf(absf(hi.x), absf(hi.y))); top = maxf(top, far)   # the second UV holds whole numbers; the shaders round them
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if top < 140.0 else 0); return m
 static func _deal(a: Variant, I: PackedInt32Array) -> Variant:
 	if a == null: return null
 	var o: Variant = a.duplicate(); o.resize(I.size())

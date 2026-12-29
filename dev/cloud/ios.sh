@@ -6,7 +6,7 @@ curl -fsSL -o $W/sums $B/SHA512-SUMS.txt; for p in "g.zip macos.arm64.zip" "t.tp
 unzip -q $W/g.zip -d $W/godot; G=$W/godot/Godot.app/Contents/MacOS/Godot; T="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"; mkdir -p "$T"; unzip -q -j $W/t.tpz templates/ios.zip templates/version.txt -d "$T"; rm $W/t.tpz $W/g.zip
 xcodebuild -version; xcrun --sdk iphoneos --show-sdk-version | grep -qE "^(2[6-9]|[3-9][0-9])" || { echo "this machine has an older iOS SDK than 26"; exit 1; }   # known before the long part
 while read -r p; do case $p in engine*) continue;; esac; gh release download files -R $GITHUB_REPOSITORY -p "$p" -D $W --clobber; tar -xzf $W/$p; rm $W/$p; done < dev/cloud/packs.txt
-rm -f assets/cars/nexia.* assets/cars/elantrahd.*; rm -rf assets/cars/CarConcept* world/stretch.tscn tools
+rm -f assets/cars/nexia.* assets/cars/elantrahd.*; rm -rf assets/tex/m assets/light/*_mid.scn assets/cars/CarConcept* world/stretch.tscn tools
 python3 - <<'P'
 import glob,re
 def ed(p,*q):
@@ -15,6 +15,7 @@ def ed(p,*q):
     open(p,'w').write(t)
 ed('project.godot',('import_etc2_astc=false','import_etc2_astc=true'))
 for p in glob.glob('assets/tex/*.import'): ed(p,('process/size_limit=0','process/size_limit=1024'))
+for p in glob.glob('assets/tex/s/*.import'): ed(p,('process/size_limit=0','process/size_limit=512'))
 for p in glob.glob('assets/sky/*.import'): ed(p,('compress/mode=2','compress/mode=0'),('size_limit=0','size_limit=2048'))
 v=open('VERSION').read().strip()
 open('export_presets.cfg','a').write(f'''

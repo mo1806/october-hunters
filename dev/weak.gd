@@ -13,17 +13,30 @@ func _process(_d: float) -> void:
 	if not DisplayServer.window_can_draw(): RenderingServer.force_draw(false)
 func _ready() -> void:
 	seed(7); process_mode = PROCESS_MODE_ALWAYS; Prefs.save_off = true; Wallet.loaded = true; var a := OS.get_cmdline_user_args(); var q := int(a[a.find("--q") + 1]) if a.has("--q") else 0
+	var grade := int(a[a.find("--grade") + 1]) if a.has("--grade") else q + 1; var t_ := Time.get_ticks_msec()   # --grade 0..4: one of the five levels
+	if a.has("--grade"): Prefs.set_grade(grade); q = Prefs.d.quality
 	var m: Node = load("res://ui/main.tscn").instantiate(); add_child(m); v = get_viewport()
 	for k in {"full": false, "vsync": false, "quality": q, "rivals": 5, "traffic": 1, "view": int(a[a.find("--view") + 1]) if a.has("--view") else 0, "steady": false, "sky": 0}: Prefs.d[k] = {"full": false, "vsync": false, "quality": q, "rivals": 5, "traffic": 1, "view": int(a[a.find("--view") + 1]) if a.has("--view") else 0, "steady": false, "sky": int(a[a.find("--sky") + 1]) if a.has("--sky") else 0}[k]
 	DisplayServer.window_set_size(Vector2i(1600, 720) if a.has("--phone") else Vector2i(1366, 768))
-	while not m.race or m.race.clock < 7: await get_tree().process_frame
+	while not m.race: await get_tree().process_frame
+	var t_race := Time.get_ticks_msec()
+	while m.race.clock < 7: await get_tree().process_frame
 	Engine.max_fps = 0; DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), true)
 	var t0 := Time.get_ticks_usec(); var pr := 0.0; var ph := 0.0; var n := 150
 	for i in n: await get_tree().process_frame; pr += Performance.get_monitor(Performance.TIME_PROCESS); ph += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
 	print("WEAK q ", q, " ", RenderingServer.get_current_rendering_method(), " picture ", v.get_visible_rect().size, " x ", v.scaling_3d_scale, " traffic ", m.race.traffic.get_child_count(), " frame ms %.1f  scripts %.1f  physics %.1f" % [(Time.get_ticks_usec() - t0) / 1000.0 / n, pr / n * 1000, ph / n * 1000])
 	print("MEM textures %.0f MB  buffers %.0f MB  nodes %d" % [Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1e6, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1e6, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+	var rss := []; OS.execute("ps", ["-o", "rss=", "-p", str(OS.get_process_id())], rss); var vid := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1e6
+	print("SUM grade %d  own now %.0f MB  own top %.0f MB  video %.0f MB  own+video %.0f MB  resident %.0f MB  start to race %.1f s  kinds %d" % [grade, OS.get_static_memory_usage() / 1e6, OS.get_static_memory_peak_usage() / 1e6, vid, OS.get_static_memory_usage() / 1e6 + vid, float(rss[0].strip_edges()) / 1000.0, (t_race - t_) / 1000.0, m.race.traffic.cars.map(func(n): return n.kind).reduce(func(o, k): o[k] = 1; return o, {}).size()])
 	get_tree().paused = true; var b := await look(); print("BASE card %.2f  processor %.2f  draws %d  triangles %dk" % [b[0], b[1], b[2], b[3] / 1000])
-	v.get_texture().get_image().save_jpg("user://weak_%s_%d%s.jpg" % [RenderingServer.get_current_rendering_method(), q, a[a.find("--tag") + 1] if a.has("--tag") else ""], 0.92)
+	v.get_texture().get_image().save_jpg("user://weak_%s_%d%s.jpg" % [RenderingServer.get_current_rendering_method(), grade - 1, a[a.find("--tag") + 1] if a.has("--tag") else ""], 0.92)
+	if a.has("--ab"):   # new things of the picture, off and on in turn on the same frozen moment: card ms with, without
+		var under: ShaderMaterial = Car.PLATES.under.material; var U: Array = m.find_children("Under*", "MeshInstance3D", true, false); var T := {"painted shadows": func(on: bool): if SunShade.mat: SunShade.mat.set_shader_parameter("on", float(on)),
+			"shade of cars": func(on: bool): for x in U: x.visible = on, "people": func(on: bool): for x in m.world.parts(): if x.has_meta("folk"): x.visible = on}
+		for k in T:
+			var on := []; var off := []
+			for i in 4: T[k].call(false); off.append((await look(20))[0]); T[k].call(true); on.append((await look(20))[0])
+			on.sort(); off.sort(); print("WEAK_AB %-16s with %.2f without %.2f" % [k, (on[1] + on[2]) / 2, (off[1] + off[2]) / 2])
 	if not a.has("--parts"): get_tree().quit(); return
 	var say := func(what: String) -> void: var z := await look(30); print("  without %-22s card %+.2f  processor %+.2f  draws %+d  triangles %+dk" % [what, z[0] - b[0], z[1] - b[1], z[2] - b[2], (z[3] - b[3]) / 1000])
 	if a.has("--air"):   # what the air costs: sky, haze, glow, soft edges

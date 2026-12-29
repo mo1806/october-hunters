@@ -10,6 +10,11 @@ static func grade() -> int: return int(d.quality) + 1 + int(d.edge)
 static func set_grade(g: int) -> void: d.quality = clampi(g - 1, 0, 2); d.edge = -1 if g <= 0 else 1 if g >= 4 else 0
 static func least() -> bool: return d.quality == 0 and d.edge < 0
 static func most() -> bool: return d.quality == 2 and d.edge > 0
+static func ram() -> float: return float(OS.get_memory_info().get("physical", -1)) / 1e9   # GB; under 0: not known
+static func tiny() -> bool: return least() and (ram() > 0.0 and ram() < 3.3 or OS.is_debug_build() and OS.get_cmdline_user_args().has("--tiny"))   # phones of 3 GB: a shorter piece of road, fewer kinds of cars, smaller pictures
+static func tex_dir() -> String:   # which size of the ground and wall pictures. A phone's own are already at 1024, and those in s at 512
+	if OS.has_feature("mobile"): return "s/" if tiny() else ""
+	return "s/" if d.quality == 0 or phone_like() else "m/" if d.quality == 1 else ""
 static func reach() -> float: return 0.75 if least() else 1.5 if most() else 1.0   # how far things keep their full shape
 # what each level needs. Measured here on an RTX 3050 at 1080p; the other cards are placed by their known strength next to it
 const NEEDS := ["لاب قديم أو كارت داخلي ضعيف (Intel HD)، ورامات 8 جيجا. أسرع مستوى: الصورة أنعم شوية، والحاجات البعيدة أبسط.", "لاب من غير كارت شاشة (Intel UHD أو Radeon Vega)، أو كارت GTX 1050 أو RX 560، ورامات 8 جيجا. أخف صورة، والشجر والعربيات البعيدة أبسط.", "كارت GTX 1660 أو RTX 3050 أو RX 5600، ورامات 16 جيجا. الصورة كاملة من غير الانعكاسات التقيلة.", "كارت RTX 3060 Ti أو RTX 4060 أو RX 6700 وأعلى، ورامات 16 جيجا. كل حاجة شغالة: انعكاسات وضل بعيد وتفاصيل أكتر.", "كارت RTX 4070 Ti أو RTX 5070 أو RX 7900 وأعلى، ورامات 16 جيجا. الصورة بدقة الشاشة كاملة، وأنعم ضل، والتفاصيل لأبعد مسافة. تقيل."]
@@ -25,6 +30,7 @@ static func phone_guess(n: String) -> int:   # from the name of the picture chip
 		"immortalis-g", "xclipse": return 2
 	return 0
 static func guess_grade() -> int:   # the same with the lowest level for the slowest chips. The highest is never chosen by itself
+	if ram() > 0.0 and ram() < 5.0: return 0   # 4 GB and less
 	var g := guess(); var n := RenderingServer.get_video_adapter_name().to_lower()
 	if g > 0: return g + 1
 	if phone_like(): var m := RegEx.create_from_string("(adreno|mali-g|powervr).*?(\\d+)").search(n); return 1 if m and (m.get_string(1) == "adreno" and int(m.get_string(2)) >= 616 or m.get_string(1) == "mali-g" and int(m.get_string(2)) in [57, 72]) else 0
@@ -162,7 +168,7 @@ static func apply(w: Node3D, vp: Viewport, stage := false) -> void:   # stage: t
 	dress(w.parts() if w.has_method("parts") else w.get_children())
 	for n in w.get_children():
 		if n is WorldEnvironment:
-			var e: Environment = n.environment; e.sdfgi_enabled = desk and q == 2 and d.gi; e.sdfgi_cascades = 4; e.ssr_enabled = desk and q == 2; e.ssr_max_steps = 72 if hi else 40; e.ssao_enabled = desk and q == 2; e.ssil_enabled = desk and q == 2 and (d.gi or stage or hi); e.glow_enabled = desk or q > 0
+			var e: Environment = n.environment; e.sky.radiance_size = Sky.RADIANCE_SIZE_512 if q == 2 else Sky.RADIANCE_SIZE_256; e.sdfgi_enabled = desk and q == 2 and d.gi; e.sdfgi_cascades = 4; e.ssr_enabled = desk and q == 2; e.ssr_max_steps = 72 if hi else 40; e.ssao_enabled = desk and q == 2; e.ssil_enabled = desk and q == 2 and (d.gi or stage or hi); e.glow_enabled = desk or q > 0
 			e.ambient_light_energy = 1.0 if e.sdfgi_enabled else 0.85
 		if n is DirectionalLight3D and Weather.is_sun(n): n.directional_shadow_max_distance = ([55, 80, 180] if desk else [45, 70, 110])[q] * (0.7 if lo else 1.5 if hi else 1.0); n.directional_shadow_mode = ([0, 0, 2] if desk else [0, 0, 1])[q]; n.shadow_enabled = desk or q > 0
 	Weather.apply(w, Weather.kind)

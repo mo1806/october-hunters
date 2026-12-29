@@ -22,9 +22,9 @@ func mat(m: Material) -> void:
 			var v = m.get_shader_parameter(u.name)
 			if v is Texture2D: m.set_shader_parameter(u.name, fix(v, u.name == "nor"))
 func _ready() -> void:
-	for f in DirAccess.get_files_at("res://assets/cars"):
+	for f in Array(DirAccess.get_files_at("res://assets/cars")).map(func(x): return "res://assets/cars/" + x) + Array(DirAccess.get_files_at("res://assets/light")).map(func(x): return "res://assets/light/" + x):
 		if not f.ends_with(".scn"): continue
-		seen = {}; var p := "res://assets/cars/" + f; var s: PackedScene = load(p); var n := s.instantiate(PackedScene.GEN_EDIT_STATE_MAIN)
+		seen = {}; var p: String = f; var s: PackedScene = load(p); var n := s.instantiate(PackedScene.GEN_EDIT_STATE_MAIN)
 		for c in [n] + n.find_children("*", "MeshInstance3D", true, false):
 			if not c is MeshInstance3D: continue
 			mat(c.material_override)
