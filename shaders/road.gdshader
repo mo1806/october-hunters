@@ -69,9 +69,9 @@ void fragment() {
 	float patch_m = step(0.90, h) * smoothstep(0.10, 0.115, q.x) * smoothstep(0.90, 0.885, q.x) * smoothstep(0.1, 0.103, q.y) * smoothstep(0.1 + 0.7 * fract(h * 97.0), 0.097 + 0.7 * fract(h * 97.0), q.y);
 	c = mix(c, c * 0.62, patch_m);
 	if (close) {   // cracks where the surface is old, and black lines left by hard braking
-		float old = smoothstep(0.46, 0.56, texture(noise, m / vec2(31.0, 47.0) + 0.61).r) * inside; float fade = 1.0 - smoothstep(18.0, 50.0, -VERTEX.z);
+		float old = smoothstep(0.57, 0.70, texture(noise, m / vec2(67.0, 173.0) + 0.61).r) * inside; float fade = 1.0 - smoothstep(18.0, 50.0, -VERTEX.z);
 		float r1 = abs(textureGrad(noise, m / vec2(4.3, 7.1), dx / vec2(4.3, 7.1), dy / vec2(4.3, 7.1)).r + (n3 - 0.5) * 0.10 - 0.5); float crack = (1.0 - smoothstep(0.010, 0.026, r1)) * old * fade;
-		c *= 1.0 - 0.72 * crack; rough = mix(rough, 1.0, crack * 0.6);
+		c *= 1.0 - 0.46 * crack; rough = mix(rough, 1.0, crack * 0.6);
 		vec2 sc = vec2(floor((m.x + half_width) / lw), floor(m.y / 37.0)); float sh = fract(sin(dot(sc, vec2(41.3, 17.9))) * 9631.7); float sy = fract(m.y / 37.0); float bend = (sy - 0.3) * (fract(sh * 31.0) - 0.5) * 2.4;
 		float sk = (abs(lx - bend) - 0.74) / 0.10; float skid = step(0.74, sh) * inside * exp(-sk * sk) * smoothstep(0.08, 0.30, sy) * (1.0 - smoothstep(0.34 + 0.4 * fract(sh * 7.0), 0.38 + 0.4 * fract(sh * 7.0), sy)); c *= 1.0 - min(0.8, 0.95 * skid * (0.6 + 0.6 * n3));
 	}

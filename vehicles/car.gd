@@ -116,22 +116,22 @@ func suit(t: Dictionary) -> void:
 	body.get_node("Under").position.y=.028+d
 const NEAR := 46.0              # beyond this a car is one light piece
 static var light := {}           # car -> its lighter pieces for the distance (tools/far_fix.gd), for the models whose own were as heavy as the car
-static func lighten(n: Node3D, near: float = [30.0, 38.0, NEAR][Prefs.d.quality] * Prefs.reach()) -> void:
+static func lighten(n: Node3D, near: float = [30.0, 38.0, NEAR][Prefs.d.quality] * Prefs.reach(), done := false) -> void:   # done: it has its light pieces already
 	if not n.has_node("Far"): return
 	var id_ := n.scene_file_path.get_file().get_basename(); var low: bool = Prefs.d.quality == 0; var lk := id_ + str(low)
-	if not light.has(lk):
+	if not done and not light.has(lk):
 		light[lk] = {}
 		for k in ["Far", "Shade"] + (["Body", "FL", "FR", "RL", "RR"] if low else []):   # on the lightest level also the car itself (tools/body_fix.gd)
 			var p := "res://assets/light/%s_%s.res" % [id_, k.to_lower()]
 			if not ResourceLoader.exists(p) or not n.has_node(k): continue
 			var o: ArrayMesh = load(p); var own: Mesh = n.get_node(k).mesh; light[lk][k] = o
 			for i in o.get_surface_count(): if not o.surface_get_material(i): o.surface_set_material(i, own.surface_get_material(i))
-	for k in light[lk]: if n.has_node(k): (n.get_node(k) as MeshInstance3D).mesh = light[lk][k]
+	if not done: for k in light[lk]: if n.has_node(k): (n.get_node(k) as MeshInstance3D).mesh = light[lk][k]
 	for m: MeshInstance3D in n.get_children():
 		if m.name == "Far": m.visibility_range_begin = near; m.visibility_range_begin_margin = 2.0
 		elif m.name == "Shade": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.visibility_range_end = near; m.visibility_range_end_margin = 2.0
 		else: m.visibility_range_end = near; m.visibility_range_end_margin = 2.0; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.lod_bias = [0.35, 0.8, 1.0][Prefs.d.quality] * (1.5 if Prefs.most() else 1.0)
+		m.lod_bias = ([0.35, 0.4, 0.7] if m.name == "Far" else [0.35, 0.8, 1.0])[Prefs.d.quality] * (1.5 if Prefs.most() else 1.0)   # Far has simple steps made for it (tools/far_fix.gd --steps)
 # Some imported wheels are off-centre. Correct the geometry once for both the
 # garage and the spinning wheel, without changing the suspension hard points.
 static var aligned := {}
@@ -214,6 +214,8 @@ static func _plates(n: Node3D, id_: String, personal:=false) -> void:   # number
 		m.scale = Vector3(a[3], 1.0 if a[3] < 1.2 else 1.08, 1); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.visibility_range_end = 32.0; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; m.set_instance_shader_parameter("no", float(no)); n.add_child(m)
 	var u := MeshInstance3D.new(); u.mesh = PLATES.under; u.name = "Under"; u.scale = Vector3(size.x + 0.9, 1, size.z + 0.9); u.position.y = 0.028; u.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; u.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	u.visibility_range_end = 90.0; u.set_instance_shader_parameter("box", Vector2(size.x, size.z))
+	if SunShade.used() and Prefs.d.quality == 0:   # no real sun shadows on this level: the shade under the car also falls away from the sun
+		var far := minf(size.y, 3.0) * 0.8 * SunShade.LONG; u.scale += Vector3(far * 2.0, 0, far * 2.0); u.set_instance_shader_parameter("grow", Vector2(far, far))
 	var wh: Array=n.get_meta("wheels")
 	u.set_instance_shader_parameter("axles",Vector4(absf(wh[0][0].x),wh[0][0].z,absf(wh[2][0].x),wh[2][0].z))
 	n.add_child(u)

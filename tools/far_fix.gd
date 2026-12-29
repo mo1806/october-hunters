@@ -18,14 +18,37 @@ func gather(n: Node, shade: bool) -> Array:   # the car as seen from near, in on
 			for i in ar[0].size():
 				var c := base; var q: Vector3 = ar[0][i]
 				if im: var uv: Vector2 = ar[Mesh.ARRAY_TEX_UV][i]; c *= im.get_pixel(posmod(int(uv.x * 256), 256), posmod(int(uv.y * 256), 256))
+				if m.name != &"Body" and c.s > 0.5: c = Color(0.42, 0.42, 0.43)   # rims are never blue
 				c = c.srgb_to_linear(); c.a = 1.0 if kind == "paint" else 0.0
 				if kind == "glass": c = Color(0.02, 0.024, 0.028, 0)
 				if Vector2(q.y, q.z).length() > r: c = Color(0.022, 0.022, 0.024, 0).srgb_to_linear(); c.a = 0
 				V.append(m.transform * q); N.append(m.basis * ar[1][i]); C.append(c); U.append(gloss)
 			for j in ar[Mesh.ARRAY_INDEX]: I.append(j + at)
 	var o := []; o.resize(Mesh.ARRAY_MAX); o[0] = V; o[1] = N; o[Mesh.ARRAY_COLOR] = C; o[Mesh.ARRAY_TEX_UV] = U; o[Mesh.ARRAY_INDEX] = I; return o
+# --steps names|none for all: writes assets/light/<car>_far.res for every traffic car with two really simple steps in it (about 1000 and 450 triangles) for when it is a few dots on the screen;
+# the steps of the engine keep thousands of triangles to the horizon. BROKEN: their far shape lacked doors, wheels or the roof, it is made again from the whole car. Run tools/light_cars.gd after it.
+const BROKEN := ["hiace", "sunny17", "sentra", "sportage", "fortuner", "swift", "p3008", "bus"]
+const STEPS := [[0.8, 1000], [2.0, 450]]   # length of an edge as the engine counts (from where on it may be used), triangles wanted
+func steps(ids: Array) -> void:
+	turn = true
+	if ids.is_empty(): ids = load("res://vehicles/garage.gd").TRAFFIC.keys()
+	for id: String in ids:
+		var p := "res://assets/light/%s_far.res" % id; var n: Node = (load("res://assets/cars/%s.scn" % id) as PackedScene).instantiate(); var own: Mesh = n.get_node("Far").mesh; var mt := own.surface_get_material(0)
+		var a := gather(n, false) if id in BROKEN else (load(p) if ResourceLoader.exists(p) else own).surface_get_arrays(0) as Array; var b: Array = light(a, 7000, mt).surface_get_arrays(0) if id in BROKEN else a
+		for i in Mesh.ARRAY_MAX: if not i in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_INDEX]: b[i] = null
+		var lods := {}; var say := "%d" % (b[Mesh.ARRAY_INDEX].size() / 3)
+		for s in STEPS:
+			var q := light(a, s[1], mt).surface_get_arrays(0); var at: int = b[0].size(); var ix := PackedInt32Array()
+			for i in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV]: b[i].append_array(q[i])
+			for i in q[Mesh.ARRAY_INDEX]: ix.append(i + at)
+			lods[s[0]] = ix; say += " -> %d" % (ix.size() / 3)
+		var r := ArrayMesh.new(); r.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b, [], lods); r.surface_set_material(0, mt)
+		for k in own.get_meta_list(): r.set_meta(k, own.get_meta(k))
+		print("STEPS ", id, " ", say, " ", ResourceSaver.save(r, p, ResourceSaver.FLAG_COMPRESS)); n.free()
 func _init() -> void:
-	for id in OS.get_cmdline_user_args():
+	var args := Array(OS.get_cmdline_user_args())
+	if args.has("--steps"): args.erase("--steps"); steps(args); quit(); return
+	for id in args:
 		var p := "res://assets/cars/%s.scn" % id; var n: Node = (load(p) as PackedScene).instantiate(PackedScene.GEN_EDIT_STATE_MAIN)
 		for part in [["Far", 12000], ["Shade", 4000]]:
 			var m := n.get_node_or_null(part[0]) as MeshInstance3D
@@ -57,7 +80,7 @@ func seen(V: PackedVector3Array, I: PackedInt32Array) -> PackedInt32Array:   # o
 		var a := V[I[t]]; var b := V[I[t + 1]]; var c := V[I[t + 2]]; var n := clampi(ceili(sqrt((b - a).cross(c - a).length()) / PX), 1, 40)
 		for x in n:
 			for y in n - x: pts.append(a + (b - a) * ((x + 0.33) / n) + (c - a) * ((y + 0.33) / n)); of.append(t)
-	var keep := PackedByteArray(); keep.resize(I.size()); const W := 700
+	var keep := PackedByteArray(); keep.resize(I.size()); const W := 1100
 	for d: Vector3 in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(0, 1, 0.01), Vector3(1, 0.5, 0), Vector3(-1, 0.5, 0), Vector3(0, 0.5, 1), Vector3(0, 0.5, -1), Vector3(1, 0.25, 1), Vector3(-1, 0.25, 1), Vector3(1, 0.25, -1), Vector3(-1, 0.25, -1)]:
 		var w := d.normalized(); var u := Vector3.UP.cross(w).normalized(); var v := w.cross(u); var deep := PackedFloat32Array(); deep.resize(W * W); deep.fill(-99.0); var at := PackedInt32Array(); at.resize(pts.size()); var z := PackedFloat32Array(); z.resize(pts.size())
 		for i in pts.size():
@@ -67,11 +90,12 @@ func seen(V: PackedVector3Array, I: PackedInt32Array) -> PackedInt32Array:   # o
 	var o := PackedInt32Array()
 	for t in range(0, I.size(), 3): if keep[t]: o.append(I[t]); o.append(I[t + 1]); o.append(I[t + 2])
 	print("   seen from outside: ", o.size() / 3, " of ", I.size() / 3); return o
+var turn := false
 func light(ar: Array, goal: int, mt: Material) -> ArrayMesh:
 	var V: PackedVector3Array = ar[0]; var N: PackedVector3Array = ar[1]; var C: PackedColorArray = ar[Mesh.ARRAY_COLOR]; var U: PackedVector2Array = ar[Mesh.ARRAY_TEX_UV]; var I: PackedInt32Array = ar[Mesh.ARRAY_INDEX]
 	I = seen(V, I)
 	var P := V; var pick := I
-	for cell in [0.02, 0.025, 0.03, 0.035, 0.04, 0.045, 0.05, 0.055, 0.06, 0.07, 0.08, 0.09, 0.10]:   # even steps only: the engine's own simplifier drops whole wheels at this size
+	for cell in [0.02, 0.025, 0.03, 0.035, 0.04, 0.045, 0.05, 0.055, 0.06, 0.07, 0.08, 0.09, 0.10, 0.115, 0.13, 0.145, 0.16, 0.18, 0.20, 0.22, 0.25, 0.28, 0.32, 0.36, 0.40, 0.45]:   # even steps only: the engine's own simplifier drops whole wheels at this size
 		var j := join(V, I, cell); P = j[0]; pick = j[1]
 		if pick.size() / 3 <= goal: print("   joined at ", cell); break
 	# colours, gloss and smooth directions: what most of the old skin around says
@@ -89,18 +113,22 @@ func light(ar: Array, goal: int, mt: Material) -> ArrayMesh:
 	for t in range(0, pick.size(), 3):
 		var tri := [P[pick[t]], P[pick[t + 1]], P[pick[t + 2]]]; var mid: Vector3 = (tri[0] + tri[1] + tri[2]) / 3.0; var up: Vector3 = (tri[2] - tri[0]).cross(tri[1] - tri[0]).normalized()
 		if up.dot(mid - mid_all) < 0.0: up = -up
-		var vote := {}; var who := {}; var k := Vector3i((mid / G).floor())
+		var vote := {}; var who := {}; var k := Vector3i((mid / G).floor()); var out_ := Vector3.ZERO
 		for r in [1, 2, 3]:
 			for x in range(-r, r + 1):
 				for y in range(-r, r + 1):
 					for z in range(-r, r + 1):
 						for i: int in grid.get(k + Vector3i(x, y, z), []):
 							var d := mid - sp[i]; var g := exp(-d.length_squared() / 0.0018) * absf(up.dot(sf[i])) * sw[i] * exp(-d.dot(up) * 40.0)   # the outermost skin counts most
-							var c := C[st[i]].to_rgba32(); vote[c] = vote.get(c, 0.0) + g; who[c] = st[i]
+							var c := C[st[i]].to_rgba32(); vote[c] = vote.get(c, 0.0) + g; who[c] = st[i]; out_ += sn[i] * g
 			if vote.size(): break
 		var win := -1.0; var col := Color.BLACK; var uv := Vector2(0.5, 0)
 		for c in vote: if vote[c] > win: win = vote[c]; col = C[who[c]]; uv = U[who[c]]
-		for q in 3:
+		var order := [0, 1, 2]
+		if turn and out_.length_squared() > 0.0:   # a joined triangle may look inwards: turn it to where the old skin looks, or there is a hole
+			if up.dot(out_) < 0.0: up = -up
+			if (tri[2] - tri[0]).cross(tri[1] - tri[0]).dot(up) < 0.0: order = [0, 2, 1]
+		for q: int in order:
 			var side := Vector3i((up * 1.3).round()); var ck := [pick[t + q], col.to_rgba32(), side]
 			if not map.has(ck):
 				var sk := [pick[t + q], side]

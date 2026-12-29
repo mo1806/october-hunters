@@ -93,7 +93,7 @@ func _ready() -> void:
 const FRESH := [["منيو جديدة", "صور متحركة من اللعبة، وبتختار أركيد ولا واقعية أول ما تختار الجيم"],
 	["مول العرب وأركان وهايبر", "اتبنوا من جديد على شكلهم الحقيقي"],
 	["عربية جديدة: جاك S3", "بداخليتها الحقيقية: الشاشة والعدادات والفتيس"],
-	["فوانيس وانعكاسات", "تفاصيل الليد باينة جوه الفانوس، وعلى الكمبيوتر الشارع نفسه بيبان في لمعة عربيتك"],
+	["صورة أحلى، واللعبة أخف", "ألوان أوضح وتفاصيل ليد وانعكاسات، والعربيات البعيدة كاملة، وبتاخد رامات أقل"],
 	["تحديثات صغيرة وتقارير", "بينزل الجديد بس. ولو اللعبة قفلت لوحدها هتسألك تبعت تقرير، علشان نصلّحها"],
 	["اركب جنب صاحبك", "بص حواليك ٣٦٠، واطلع من الشباك وارمي. وبقيت تشيل لحد ٤ أدوات"],
 	["الأونلاين", "الخبط بيبان عند كل اللي معاك، واللي نته يقطع عربيته بتقف بدل ما تكمّل لوحدها"],
@@ -835,7 +835,7 @@ func _lost(w: String) -> void:
 	lobby = true; _lobby(); var l := _text(page, w, 32, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW)); _put(l, -260, 46, _wide() - 260 - 64 - 480, 68)
 # ---------- race ----------
 func _go(mode: String, auto := false) -> void:
-	var da := OS.get_cmdline_user_args(); var cfg := {"mode": mode, "seed": randi() % 100000, "traffic": Prefs.CROWD[Prefs.d.traffic], "level": Prefs.d.level, "damage": Prefs.breaks(), "radar": Prefs.d.radar, "throws": Prefs.d.throws, "bump": Prefs.d.bump, "stage": int(da[da.find("--stage") + 1]) if da.has("--stage") else Prefs.d.stage, "sky": Prefs.d.sky, "auto": auto, "from": float(da[da.find("--from") + 1]) if da.has("--from") else 135.0, "fps": Prefs.d.fps or auto}; var bots := []; var ids := Garage.SPECS.keys(); ids.shuffle(); var names := ["حودة", "كيمو", "الأسطى عبده", "بوجي", "زيزو", "شيكا", "تامر", "ميدو"]; names.shuffle(); var top: int = Garage.SPECS[Prefs.d.car].price
+	var da := OS.get_cmdline_user_args(); var cfg := {"mode": mode, "few": Prefs.tiny(), "seed": randi() % 100000, "traffic": Prefs.CROWD[Prefs.d.traffic], "level": Prefs.d.level, "damage": Prefs.breaks(), "radar": Prefs.d.radar, "throws": Prefs.d.throws, "bump": Prefs.d.bump, "stage": int(da[da.find("--stage") + 1]) if da.has("--stage") else Prefs.d.stage, "sky": Prefs.d.sky, "auto": auto, "from": float(da[da.find("--from") + 1]) if da.has("--from") else 135.0, "fps": Prefs.d.fps or auto}; var bots := []; var ids := Garage.SPECS.keys(); ids.shuffle(); var names := ["حودة", "كيمو", "الأسطى عبده", "بوجي", "زيزو", "شيكا", "تامر", "ميدو"]; names.shuffle(); var top: int = Garage.SPECS[Prefs.d.car].price
 	ids.sort_custom(func(a, b): return absi(Garage.SPECS[a].price - top) < absi(Garage.SPECS[b].price - top))
 	for i in Prefs.d.rivals: bots.append({"name": names[i], "car": ids[i % 5], "paint": randi() % Garage.PAINTS.size(), "trim": {"rim": randi() % 7 if i % 2 else 0, "art": randi() % 6 if i % 3 == 0 else 0, "low": i % 2, "horn": i % 5}, "human": false, "mate": true})
 	if Prefs.d.kind in [1, 2]: cfg["cup"] = {"of": [3, 5][Prefs.d.kind - 1], "at": 1, "pts": {}}

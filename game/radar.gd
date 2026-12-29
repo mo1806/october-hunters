@@ -11,11 +11,12 @@ func _ready() -> void:
 	for i in AT.size(): AT[i] = Pit.clear(AT[i], 260.0)   # the same places in every kind of race
 	for s in AT:
 		var t: Transform3D = race.lane.frame(s, -9.1); var n := Node3D.new(); add_child(n); n.global_transform = t; Build.box(n, Vector3(0.16, 4.4, 0.16), Vector3(0, 2.2, 0), grey); Build.box(n, Vector3(0.62, 0.50, 0.80), Vector3(0, 4.5, 0), grey); Build.box(n, Vector3(0.22, 0.22, 0.04), Vector3(0.12, 4.52, 0.42), dark); Build.box(n, Vector3(0.14, 0.14, 0.04), Vector3(-0.17, 4.52, 0.42), dark)
-		var l := OmniLight3D.new(); l.light_energy = 0.0; l.omni_range = 26; l.position = Vector3(0.8, 4.4, 1.2); n.add_child(l); lamps.append(l)
+		var l := OmniLight3D.new(); l.light_energy = 0.0; l.visible = false; l.omni_range = 26; l.position = Vector3(0.8, 4.4, 1.2); n.add_child(l); lamps.append(l)
 		var b: Transform3D = race.lane.frame(s - 260.0, -9.1); var p := Node3D.new(); add_child(p); p.global_transform = b; Build.box(p, Vector3(0.10, 3.2, 0.10), Vector3(0, 1.6, 0), grey); Build.box(p, Vector3(1.5, 1.5, 0.05), Vector3(0, 3.6, 0), Build.flat(Color(0.012, 0.05, 0.30), 0.5))
 		var w := Label3D.new(); w.text = "رادار\n120"; w.font = race.world.font; w.font_size = 96; w.pixel_size = 0.0055; w.outline_size = 0; w.position = Vector3(0, 3.6, 0.035); p.add_child(w)
 func _physics_process(_d: float) -> void:
-	for l in lamps: l.light_energy = maxf(0.0, l.light_energy - 1.6)
+	for l in lamps:
+		if l.visible: l.light_energy = maxf(0.0, l.light_energy - 1.6); l.visible = l.light_energy > 0.0   # a dark lamp still costs the card
 	if race.state != "go": return
 	for r: Racer in race.racers:
 		var o: float = was.get(r, r.s); was[r] = r.s
@@ -32,7 +33,7 @@ func _caught(r: Racer, i: int) -> void:
 	if hidden(r):
 		if r.human and r.local: race.say(r, "النقل غطّى عليك من الرادار", Color(0.5, 1, 0.6))
 		return
-	lamps[i].light_energy = 14.0
+	lamps[i].light_energy = 14.0; lamps[i].visible = true
 	if not r.local: return
 	r.car.nitro = maxf(0.0, r.car.nitro - 0.35); r.fines += 1
 	if r.human: race.say(r, "الرادار صوّرك  %d كم/س" % int(r.car.linear_velocity.length() * 3.6), Color(1, 0.4, 0.3), 2.2); race.snd("beep", r)

@@ -25,6 +25,7 @@ void fragment() {
 	c *= 1.-.48*shade;
 	float streak=texture(noise,UV*vec2(1.14,.09)).r;
 	c *= .91+.15*streak;
+	c *= mix(.68, 1., smoothstep(0., 1.4, UV.y)) * mix(.93, 1.05, smoothstep(0., 14., UV.y));   // dust and splashes at the foot, more sky further up
 	c = mix(c, vec3(.095,.089,.077), inw);
 	float sill=(1.-smoothstep(.005,.012+e.y,abs(f.y+w.y+.009)))*(1.-smoothstep(w.x+.01,w.x+.04+e.x,abs(f.x)));
 	c=mix(c,vec3(.46,.41,.33),sill);

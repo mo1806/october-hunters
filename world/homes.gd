@@ -4,7 +4,7 @@ class_name Homes
 const F := 3.2
 const PEACH := [Color(0.84, 0.57, 0.39), Color(0.90, 0.71, 0.51), Color(0.93, 0.82, 0.65), Color(0.80, 0.50, 0.34)]
 const BEIGE := [Color(0.90, 0.79, 0.61), Color(0.86, 0.72, 0.53), Color(0.93, 0.86, 0.72), Color(0.82, 0.70, 0.55)]
-const TOWN := [Color(0.90, 0.80, 0.63), Color(0.88, 0.73, 0.55), Color(0.93, 0.89, 0.80), Color(0.80, 0.72, 0.62), Color(0.84, 0.63, 0.47), Color(0.86, 0.84, 0.80), Color(0.78, 0.78, 0.74)]
+const TOWN := [Color(0.90, 0.80, 0.63), Color(0.88, 0.73, 0.55), Color(0.93, 0.89, 0.80), Color(0.80, 0.72, 0.62), Color(0.84, 0.63, 0.47), Color(0.86, 0.84, 0.80), Color(0.78, 0.78, 0.74), Color(0.87, 0.67, 0.38), Color(0.74, 0.55, 0.44), Color(0.72, 0.77, 0.78), Color(0.83, 0.80, 0.66)]
 const STONES := [Color(0.80, 0.70, 0.54), Color(0.66, 0.58, 0.47), Color(0.50, 0.47, 0.43)]
 const WHITE := Color(0.94, 0.93, 0.90)
 const GREY := Color(0.27, 0.28, 0.30)

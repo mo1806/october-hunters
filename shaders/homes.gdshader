@@ -58,6 +58,8 @@ void fragment() {
 		float fr_ = max(1.0 - smoothstep(0.15, 0.15 + px, abs(fract(g.y + 0.5) - 0.5) * FH), 1.0 - smoothstep(0.14, 0.14 + px, abs(fract(g.x + 0.5) - 0.5) * BAY)); base = mix(base, vec3(0.40, 0.385, 0.36), fr_);
 	} else if (s == 0) base *= 1.0 - 0.22 * (1.0 - smoothstep(0.04, 0.05 + px, abs(fract(g.y + 0.5) - 0.5) * FH));
 	if (s != 2 && s != 3 && k != 6) base *= mix(0.70, 1.0, smoothstep(0.0, 0.9, y));
+	base *= mix(0.80, 1.0, smoothstep(0.0, 2.6, y));   // less sky reaches the foot of a wall
+	if (k == 1 || k == 8) base *= mix(1.0, 0.74, smoothstep(0.35, 0.95, fract(g.y)));   // and the wall under the balcony above
 	float streak = texture(noise, vec2(UV.x / 1.3, y / 14.0)).r; float under = open ? (1.0 - smoothstep(h.x, h.x + 0.15, abs(p.x))) * (1.0 - smoothstep(0.0, 1.1, -h.y - p.y)) * step(p.y, -h.y) : 0.0;
 	vec3 c = tex * base * 1.5 * mix(s == 2 || s == 3 ? 0.90 : 0.74, 1.06, grime); c *= 1.0 - under * streak * 0.34;
 	if (trim > 0.0 && k != 3) { float t = 1.0 - smoothstep(trim, trim + px, dp); c = mix(c, tex * vec3(0.95, 0.89, 0.78) * 1.5, t); c *= 1.0 - 0.35 * near * (1.0 - smoothstep(0.0, 0.02 + px, abs(dp - trim))); }

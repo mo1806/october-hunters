@@ -46,18 +46,25 @@ var net_hold := 0.0
 var smoke: GPUParticles3D
 
 var kia_shell: MeshInstance3D
+static var opened := {}          # file -> its scene, while the crowd is being made: otherwise each car reads it from the disk again
+static func _open(f: String) -> PackedScene:
+	if not opened.has(f): opened[f] = load(f)
+	return opened[f]
 func _stop_lights(on: bool) -> void:
 	if red.visible == on: return
 	red.visible = on
 	if kia_shell: kia_shell.set_instance_shader_parameter("traffic_brake", 2.8 if on else 0.0)
 func setup(kind_: String, paint: Color, i: int) -> void:
 	kind = kind_; info = Garage.TRAFFIC[kind]; index = i; name = "npc%d" % i
-	body = (load("res://assets/cars/%s.scn" % kind) as PackedScene).instantiate(); add_child(body); size = body.get_meta("size"); var W: Array = body.get_meta("wheels")
+	var lite: String = ["", "_mid", "-"][Prefs.d.quality]; var file := "res://assets/light/%s%s.scn" % [kind, lite]; var small := ResourceLoader.exists(file)   # tools/light_cars.gd
+	if not small: file = "res://assets/cars/%s.scn" % kind
+	body = _open(file).instantiate(); body.scene_file_path = "res://assets/cars/%s.scn" % kind; add_child(body); size = body.get_meta("size"); var W: Array = body.get_meta("wheels")
 	var key := kind + str(paint)
 	if not looks.has(key): looks[key] = {}
 	var kia := kind in ["cerato", "carens"]
-	if kia: preload("res://visual/kia.gd").body(body, kind); kia_shell = body.get_node("Body")
-	var lvl: int = Prefs.d.quality; close = ([26.0, 34.0, 46.0][lvl] if info.has("driver") else [22.0, 26.0, 32.0][lvl]) * Prefs.reach(); Car.lighten(body, close)
+	if kia and not small: preload("res://visual/kia.gd").body(body, kind)
+	if kia: kia_shell = body.get_node("Body")
+	var lvl: int = Prefs.d.quality; close = ([26.0, 34.0, 46.0][lvl] if info.has("driver") else [22.0, 26.0, 32.0][lvl]) * Prefs.reach(); Car.lighten(body, close, small and lite == "")
 	if body.has_node("Far"): body.get_node("Far").visibility_range_end = [400.0, 520.0, 760.0][lvl] * (1.0 if body.get_meta("size").y < 2.3 else 1.5)   # smaller than a few pixels
 	for m: MeshInstance3D in body.get_children():
 		m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED

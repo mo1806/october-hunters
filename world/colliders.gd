@@ -4,6 +4,8 @@ const CELL := 250.0
 var w: Node3D
 var D: Dictionary
 var cells := {}
+var posts := {}
+var walls := {}
 var into: Node3D                # where the bodies go; the world when not set
 static func build(world: Node3D) -> void:
 	var c := Colliders.new(); c.w = world; c.D = world.W; c._all()
@@ -20,9 +22,11 @@ func _static(grip: float, kind: String) -> StaticBody3D:
 	var b := StaticBody3D.new(); b.collision_layer = 1; b.collision_mask = 0; b.set_meta("grip", grip); b.set_meta("kind", kind)
 	var m := PhysicsMaterial.new(); m.friction = 0.5; b.physics_material_override = m; (into if into else w).add_child(b); return b
 func put(sh: Shape3D, t: Transform3D) -> void:
-	var c := CollisionShape3D.new(); c.shape = sh; c.transform = t; body(t.origin.x, t.origin.z).add_child(c)
+	var b := body(t.origin.x, t.origin.z); var o := b.create_shape_owner(b); b.shape_owner_set_transform(o, t); b.shape_owner_add_shape(o, sh)   # without a node for each of the 14 000
 func post(x: float, z: float, r: float, h: float) -> void:
-	var s := CylinderShape3D.new(); s.radius = r; s.height = h; put(s, Transform3D(Basis.IDENTITY, Vector3(x, h / 2, z)))
+	var k := Vector2(r, h); var s: CylinderShape3D = posts.get(k)   # one shape for all posts of a size
+	if not s: s = CylinderShape3D.new(); s.radius = r; s.height = h; posts[k] = s
+	put(s, Transform3D(Basis.IDENTITY, Vector3(x, h / 2, z)))
 func box(t: Transform3D, s: Vector3) -> void:
 	var b := BoxShape3D.new(); b.size = s; put(b, t)
 func mesh(f: PackedVector3Array, grip: float, kind: String) -> void:
@@ -44,11 +48,12 @@ func rails(L: Lane) -> void:   # smooth thick walls behind the barriers, high en
 		if n % 40 == 0:
 			b = _rail()
 		for side in [1.0, -1.0]:
-			var a: Vector3 = L.at(s, (w.RAIL + 1.0) * side); var c: Vector3 = L.at(minf(s + long, L.length), (w.RAIL + 1.0) * side); var d := c - a; var h := BoxShape3D.new(); h.size = Vector3(2.0, 14.0, d.length() + 0.3); var o := CollisionShape3D.new(); o.shape = h; o.transform = Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), (a + c) * 0.5 + Vector3.UP * 6.6)
+			var a: Vector3 = L.at(s, (w.RAIL + 1.0) * side); var c: Vector3 = L.at(minf(s + long, L.length), (w.RAIL + 1.0) * side); var d := c - a; var z := snappedf(d.length() + 0.3, 0.1); var h: BoxShape3D = walls.get(z); var t := Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), (a + c) * 0.5 + Vector3.UP * 6.6)
+			if not h: h = BoxShape3D.new(); h.size = Vector3(2.0, 14.0, z); walls[z] = h
 			if side < 0 and Pit.gate(s + long * 0.5):   # opens in realistic races, see game/pit.gd
 				if not door or s - float(door.get_meta("s")) > 300.0: door = _rail(); door.set_meta("s", s); door.add_to_group("pit_gate")
-				door.add_child(o)
-			else: b.add_child(o)
+				var c2 := CollisionShape3D.new(); c2.shape = h; c2.transform = t; door.add_child(c2)
+			else: var o := b.create_shape_owner(b); b.shape_owner_set_transform(o, t); b.shape_owner_add_shape(o, h)   # without a node for each of the 10 000
 		s += long; n += 1
 	for q in [4.0, L.length - 4.0]: var f := L.frame(q); box(Transform3D(f.basis, f.origin + Vector3.UP * 2.0), Vector3(20, 4.6, 1.0))   # nobody drives off at the ends
 func _all() -> void:

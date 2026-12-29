@@ -4,7 +4,8 @@ set -euo pipefail; W=$RUNNER_TEMP; B=$(cat VERSION)   # B: the last whole versio
 sed -i 's/import_etc2_astc=false/import_etc2_astc=true/' project.godot
 sed -i 's/process\/size_limit=0/process\/size_limit=1024/' assets/tex/*.import
 sed -i -e 's/compress.mode=2/compress\/mode=0/' -e 's/size_limit=0/size_limit=2048/' assets/sky/*.import
-rm -rf assets/cars/CarConcept* world/stretch.tscn tools; find dev -type f ! -name 'phone_cars.*' ! -path 'dev/cloud/*' -delete
+sed -i 's/process\/size_limit=0/process\/size_limit=512/' assets/tex/s/*.import; rm -rf assets/tex/m   # the smaller ones are for phones of 3 GB
+rm -rf assets/light/*_mid.scn assets/cars/CarConcept* world/stretch.tscn tools; find dev -type f ! -name 'phone_cars.*' ! -path 'dev/cloud/*' -delete
 godot --headless --path . --import 2>&1 | grep -E "ERROR|SCRIPT" | sort | uniq -c | head -20 || true
 python3 dev/cloud/cars_base.py write $W/cars_now.txt
 if [ "$KIND" != full ]; then

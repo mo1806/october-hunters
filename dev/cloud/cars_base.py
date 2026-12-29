@@ -18,7 +18,7 @@ how, L, packs = sys.argv[1], sys.argv[2], sys.argv[3:]
 where = {}
 for p in packs:
     for k, v in ls(p).items(): where[k] = (p,) + v
-if how == 'write': open(L, 'w').write(''.join('%s %s\n' % (md5(p), p) for p in sorted(glob.glob('assets/cars/*.scn'))))
+if how == 'write': open(L, 'w').write(''.join('%s %s\n' % (md5(p), p) for p in sorted(glob.glob('assets/cars/*.scn') + glob.glob('assets/light/*.scn'))))
 elif how == 'take':
     same = [p for h, p in (l.split() for l in open(L)) if p in where and os.path.exists(p) and md5(p) == h]
     for p in same: os.remove(p)
