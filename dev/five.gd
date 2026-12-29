@@ -9,7 +9,7 @@ func _ready() -> void:
 	while not m.race or m.race.clock < 5: await get_tree().process_frame
 	get_tree().paused = true; Engine.max_fps = 0; RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), true)
 	if a.has("--parts"): await parts(m, v); get_tree().quit(); return
-	for g in ([0, 1, 0, 1] if a.has("--low") else [0, 1, 2, 3, 4, 0, 1, 2, 3, 4]):   # twice: the first round also warms the card up, the second counts
+	for g in ([0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1] if a.has("--low") else [0, 1, 2, 3, 4, 0, 1, 2, 3, 4]):   # twice: the first round also warms the card up, the second counts
 		Prefs.set_grade(g); Prefs.apply(m.world, v); Engine.max_fps = 0; assert(Prefs.grade() == g)
 		for i in 30: await get_tree().process_frame
 		var c := []
