@@ -57,8 +57,8 @@ func setup(kind_: String, paint: Color, i: int) -> void:
 	if not looks.has(key): looks[key] = {}
 	var kia := kind in ["cerato", "carens"]
 	if kia: preload("res://visual/kia.gd").body(body, kind); kia_shell = body.get_node("Body")
-	var lvl: int = Prefs.d.quality; Car.lighten(body, ([26.0, 34.0, 46.0][lvl] if info.has("driver") else [22.0, 26.0, 32.0][lvl]) * Prefs.reach())
-	if body.has_node("Far"): body.get_node("Far").visibility_range_end = [260.0, 380.0, 640.0][lvl] * (1.0 if body.get_meta("size").y < 2.3 else 1.5)   # smaller than a few pixels
+	var lvl: int = Prefs.d.quality; close = ([26.0, 34.0, 46.0][lvl] if info.has("driver") else [22.0, 26.0, 32.0][lvl]) * Prefs.reach(); Car.lighten(body, close)
+	if body.has_node("Far"): body.get_node("Far").visibility_range_end = [400.0, 520.0, 760.0][lvl] * (1.0 if body.get_meta("size").y < 2.3 else 1.5)   # smaller than a few pixels
 	for m: MeshInstance3D in body.get_children():
 		m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		if not m.name in [&"Body", &"Far", &"Shade"]: wheels.append(m)
@@ -134,12 +134,13 @@ func _chase(t: Transform3D, d: float) -> void:
 	angular_velocity = Vector3(0, wrapf(t.basis.get_euler().y - global_rotation.y, -PI, PI) / d * 0.6, 0)
 static var eyes := PackedVector3Array()   # where the players' cameras are
 var away := false               # far from every racer: thinks half as often
+var close := 46.0              # up to here it has its full shape, beyond it the light piece
 var whole := true               # false: too far for wheels and cabin, only the light piece is left
 func _process(d: float) -> void:
 	var near := 1e12
 	for e in eyes: near = minf(near, e.distance_squared_to(global_position))
 	if eyes.is_empty(): near = 0.0
-	if whole != (near < (2700.0 if whole else 2400.0)) and body.has_node("Far"):
+	if whole != (near < pow(maxf(close, 46.0) + (6.0 if whole else 3.0), 2.0)) and body.has_node("Far"):
 		whole = not whole
 		for m in body.get_children():
 			if m.name != &"Far": m.visible = whole

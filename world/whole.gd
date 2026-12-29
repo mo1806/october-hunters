@@ -112,7 +112,7 @@ var gentle := false                 # a film is on the screen: only a little wor
 var adding: Array = []              # nodes of a finished piece that still have to go in, a few each frame
 var going: Array = []               # pieces being taken apart
 func _plan(s: float) -> void:
-	for k in [piece_at(s), piece_at(minf(s + 2300.0, rs[-1])), piece_at(maxf(0.0, s - 350.0))]:
+	for k in [piece_at(s), piece_at(minf(s + 2900.0, rs[-1])), piece_at(maxf(0.0, s - 350.0))]:
 		if not wanted.has(k): wanted.append(k)
 func _start() -> void:
 	if making: return

@@ -172,5 +172,9 @@ static func dress(nodes: Array, _of: Node3D = null) -> void:   # what the graphi
 		if n.has_meta("swap"): n.visibility_range_begin = minf(n.get_meta("swap") * [0.13, 0.50, 1.0][q] * reach(), n.get_meta("swap") + 130.0)
 		if n.has_meta("big"): n.visibility_range_begin = n.get_meta("big") * [0.5, 0.8, 1.0][q] * reach()   # nine cells in one, sooner
 		if n.has_meta("folk"): n.visibility_range_end = [150.0, 226.0, 226.0][q] * minf(reach(), 1.0)
+		# balconies, roof edges, shop fronts: they came out of nothing 280 m ahead. Further off on the stronger levels, where they are only a few dots high (dev/pops.gd)
+		if n is GeometryInstance3D and not n.has_meta("near") and not n.has_meta("shade") and not n.has_meta("folk") and not n.has_meta("endless") and n.visibility_parent == NodePath() and not n.has_meta("by"):
+			var e0: float = n.get_meta("end0", n.visibility_range_end)
+			if e0 >= 400.0 and e0 <= 900.0: n.set_meta("end0", e0); n.visibility_range_end = e0 * ([1.0, 1.3, 1.8][q] if not phone_like() else 1.0)
 		# what never ends (all but the skyline, which throws no shadow) stops in the haze on the lighter levels
 		if n is GeometryInstance3D and (n.has_meta("endless") or n.visibility_range_end == 0.0 and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON): n.set_meta("endless", true); n.visibility_range_end = [1000.0, 1900.0, 0.0][q]

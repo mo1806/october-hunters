@@ -46,7 +46,7 @@ func _sees(p: Vector3) -> float:
 	var d := 1e9
 	for h in humans: d = minf(d, h.global_position.distance_to(p))
 	return d
-const CLEAR := 350.0             # a new car never appears closer to any player than this
+const CLEAR := 440.0             # a new car never appears closer to any player than this
 func _enter(n: Npc, first := false) -> void:
 	if humans.is_empty(): return
 	for go in 6:
@@ -57,7 +57,7 @@ func _enter(n: Npc, first := false) -> void:
 		while i < pick.size() - 1 and x > share[pick[i]]: x -= share[pick[i]]; i += 1
 		var k := pick[i]; var L := streams[k]; var here := Vector2(place[h][0], place[h][1]) if k == 0 and place.has(h) else L.find(h.global_position); var with := L.dir(clampf(here.x, 0, L.length)).dot(streams[0].dir(clampf(place.get(h, [130.0])[0], 0, streams[0].length))) > 0
 		if here.y > 90 or here.y < -90: continue
-		var far := rng.randf_range(65, 640) if first else rng.randf_range(420, 680); var s := here.x + (far if with else -far)
+		var far := rng.randf_range(65, 640) if first else rng.randf_range(500, 740); var s := here.x + (far if with else -far)
 		if first and not with and rng.randf() < 0.3: s = here.x - far * 0.4
 		if s < 6 or s > L.length - 30: continue
 		if not first and _sees(L.at(s)) < CLEAR: continue   # far ahead of one player may be right in front of another
@@ -119,7 +119,7 @@ func _physics_process(_d: float) -> void:
 func _gone(n: Npc) -> bool:
 	for h in humans:
 		var to := n.global_position - h.global_position; var a := to.dot(streams[0].dir(clampf(place.get(h, [130.0])[0], 0, streams[0].length)))
-		if a > -110 and a < 720: return false
+		if a > -110 and a < 780: return false
 	return true
 func _away(n: Npc) -> bool:
 	for r in racers:
