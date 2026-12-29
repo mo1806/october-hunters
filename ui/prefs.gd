@@ -3,7 +3,7 @@ class_name Prefs
 static var save_off := false
 const FILE := "user://settings3.cfg"   # apart from 0.2, which would drop what it does not know
 const OLD := "user://settings.cfg"
-static var d := {"quality": 2, "drawing": 0, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "stage": 0, "cinema": true, "kind": 0, "sky": 5, "trims": {}, "plate": "", "plates": [], "touch_way": 0, "touch_gas": false, "touch_size": 1, "touch_feel": 1, "touch_flip": false, "radio": "", "traffic": 1, "level": 1, "damage": true, "names": true, "radar": true, "throws": true, "bump": 0, "steady": true, "mirror": true,  "handling": 0, "picked": false, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "dmode": 0, "dmodel": 0, "sharp": 0, "res": 0, "frames": false, "gi": false, "intro": false, "film": false, "v": 2}
+static var d := {"quality": 2, "drawing": 0, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "stage": 0, "cinema": true, "kind": 0, "sky": 5, "trims": {}, "plate": "", "plates": [], "touch_way": 0, "touch_gas": false, "touch_size": 1, "touch_feel": 1, "touch_flip": false, "radio": "", "traffic": 1, "level": 1, "police": 0, "roam_at": 4, "roam_with": 0, "job_far": 0, "job_with": 0, "job_level": 0, "damage": true, "names": true, "radar": true, "throws": true, "bump": 0, "steady": true, "mirror": true,  "handling": 0, "picked": false, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "dmode": 0, "dmodel": 0, "sharp": 0, "res": 0, "frames": false, "gi": false, "intro": false, "film": false, "v": 2}
 const LEVELS := ["ضعيف", "متوسط", "قوي"]
 # what each level needs. Measured here on an RTX 3050 at 1080p; the other cards are placed by their known strength next to it
 const NEEDS := ["لاب من غير كارت شاشة (Intel UHD أو Radeon Vega)، أو كارت GTX 1050 أو RX 560، ورامات 8 جيجا. أخف صورة، والشجر والعربيات البعيدة أبسط.", "كارت GTX 1660 أو RTX 3050 أو RX 5600، ورامات 16 جيجا. الصورة كاملة من غير الانعكاسات التقيلة.", "كارت RTX 3060 Ti أو RTX 4060 أو RX 6700 وأعلى، ورامات 16 جيجا. كل حاجة شغالة: انعكاسات وضل بعيد وتفاصيل أكتر."]
@@ -28,7 +28,7 @@ static func guess() -> int:   # the level that suits this card
 	if has.call("RTX|GTX\\s*(16[56]0|10[678]0|980)|RX\\s*(5[678]0|5[567]00|6[456]\\d0)|VEGA (56|64)|ARC.*A[57]"): return 1
 	return 0 if t != RenderingDevice.DEVICE_TYPE_DISCRETE_GPU or has.call("GTX|MX\\d|RX|GT ") else 1
 const VIEWS := ["كاميرا بعيدة", "كاميرا قريبة", "الكبوت", "من جوه العربية"]
-const CROWD := [70, 120, 170]
+const CROWD := [70, 120, 170, 0]     # the last one: an empty road
 static func read() -> void:
 	var c := ConfigFile.new()
 	if phone_like(): d.quality = guess(); d.traffic = 0; d.rivals = 3

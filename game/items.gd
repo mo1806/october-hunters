@@ -20,15 +20,18 @@ var rng := RandomNumberGenerator.new()
 func setup(seed_: int, with_boxes := true) -> void:
 	rng.seed = seed_
 	if not with_boxes: return
+	var far: bool = race.FINISH - race.START > 9000.0
 	var m := BoxMesh.new(); m.size = Vector3(0.85, 0.62, 0.6); var red := Build.flat(Color(0.62, 0.02, 0.02), 0.35); red.emission_enabled = true; red.emission = Color(0.8, 0.05, 0.02); red.emission_energy_multiplier = 0.8; m.material = red
 	var lid := BoxMesh.new(); lid.size = Vector3(0.90, 0.10, 0.65); lid.material = Build.flat(Color(0.75, 0.75, 0.74), 0.3, 0.6)
-	for s in range(420, 5650, 260):
+	for s in range(int(race.START) + 285, int(race.FINISH) - 149, 260):   # from the start of this very road
 		for k in 2:
 			var n := Node3D.new(); add_child(n); var off: float = race.lane.lane_off(rng.randi() % 4); var q: float = s + k * 6.0
 			for a in [[m, 0.0], [lid, 0.34]]:
 				var i := MeshInstance3D.new(); i.mesh = a[0]; i.position.y = a[1]; n.add_child(i)
 			var l := Label3D.new(); l.text = "?"; l.font = race.world.font; l.font_size = 96; l.pixel_size = 0.005; l.position = Vector3(0, 0, 0.31); n.add_child(l); var l2: Label3D = l.duplicate(); l2.rotation.y = PI; l2.position.z = -0.31; n.add_child(l2)
-			n.position = race.lane.at(q, off) + Vector3.UP * 0.85; boxes.append({"s": q, "off": off, "n": n, "wait": 0.0})
+			n.position = race.lane.at(q, off) + Vector3.UP * 0.85
+			if far: for i: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false): i.visibility_range_end = 420.0   # the whole corridor has more than two hundred
+			boxes.append({"s": q, "off": off, "n": n, "wait": 0.0})
 func near_box(s: float, off: float) -> bool:
 	for b in boxes:
 		if b.wait <= 0 and b.s > s + 8 and b.s < s + 90 and absf(b.off - off) < 1.0: return true
@@ -139,8 +142,8 @@ func _process(d: float) -> void:
 		for r: Racer in race.racers: if absf(r.s - b.s) < 220.0: near = true; break
 		if not near: continue   # nobody can see it turn
 		b.n.rotation.y += d * 1.6
-		if b.n.visible != (b.wait <= 0): b.n.visible = b.wait <= 0
-		if b.wait > 0: continue
+		if b.n.visible != (on and b.wait <= 0): b.n.visible = on and b.wait <= 0
+		if b.wait > 0 or not on: continue
 		for r: Racer in race.racers:
 			if absf(r.s - b.s) < 14 and r.local and not r.cop and r.car.global_position.distance_to(b.n.position) < 2.1:
 				b.wait = 7.0; race.net_box(boxes.find(b))

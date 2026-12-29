@@ -44,7 +44,7 @@ func _ready() -> void:
 	await click(find("الإعدادات")); m._settings(2); await get_tree().process_frame; var e: LineEdit = m.page.find_children("*", "LineEdit", true, false)[0]; e.grab_focus(); e.text = "اسم جديد"; e.text_changed.emit(e.text); await click(find("الصوت")); ok("a name typed is kept when another page is clicked", Prefs.d.name == "اسم جديد" and m.tab_now == 1); m._menu()
 	m.lobby = true; m.net.on = true; m.net.host = true; m.net.id = 1; m.net.people = {1: m.net._me(), 2: {"name": "ب", "car": "e36", "paint": 1, "ride": 0, "look": "sport", "ok": true}}; m._lobby(); await key(KEY_F24)
 	var seen_ := {}; for i in 20: seen_[f()] = true; await key(KEY_UP)
-	var all: Array = m.page.find_children("*", "PanelContainer", true, false).filter(func(x): return x.has_method("to")); ok("up from start reaches all %d rules" % all.size(), all.size() == 9 and all.all(func(x): return seen_.has(x)))
+	var all: Array = m.page.find_children("*", "PanelContainer", true, false).filter(func(x): return x.has_method("to")); ok("up from start reaches all %d rules" % all.size(), all.size() == 11 and all.all(func(x): return seen_.has(x)))
 	m.net.on = false; m.net.host = false; m.net.people = {}; m.lobby = false; m._ready_to("solo"); await key(KEY_DOWN); await key(KEY_DOWN); var was: String = f().name_l.text
 	for z in [Vector2i(1280, 720), Vector2i(1024, 768)]:
 		DisplayServer.window_set_size(z); for i in 4: await get_tree().process_frame

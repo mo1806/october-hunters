@@ -26,12 +26,20 @@ func setup(world: Node3D, count: int, seed_: int) -> void:
 	share = [0.62, 0.22]
 	for i in streams.size() - 2: share.append(0.16)
 	for L in streams: boxes.append(_box(L))
-	var bag := []
+	bag.clear()
 	for k in Garage.TRAFFIC:
 		for i in Garage.TRAFFIC[k].w: bag.append(k)
-	for i in count:
+	amount(count)
+var bag := []
+func amount(count: int) -> void:   # also in the middle of a race, when the player asks for more or fewer
+	while cars.size() > count: var n: Npc = cars.pop_back(); n.rest(); wrecks.erase(n); n.queue_free()
+	by.clear()
+	for i in range(cars.size(), count):
 		var k: String = bag[(i * 7) % bag.size()]; var ps: Array = Garage.TRAFFIC[k].paints; var n := Npc.new(); add_child(n); n.setup(k, ps[i % ps.size()], i); cars.append(n)
+		if begun: n.rest()
+var begun := false
 func begin() -> void:
+	begun = true
 	for n in cars: n.rest()
 	for n in cars: _enter(n, true)
 func _sees(p: Vector3) -> float:

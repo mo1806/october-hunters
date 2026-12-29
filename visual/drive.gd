@@ -6,10 +6,7 @@ var blur:ColorRect
 var env:Environment
 var sun:DirectionalLight3D
 var previous:=[]
-var next_weather:=22.0
 var refresh:=0.0
-var cycle:=[5,0,2,3,0]
-var index:=0
 var lite:=false   # medium level: only the blur and the eye that gets used to the light
 func start(r):
 	race=r
@@ -48,8 +45,6 @@ func start(r):
 	blur.material=mat
 	r.views.add_child(blur)
 	r.views.move_child(blur,0)
-	if Weather.kind in [1,4]: cycle=[1,4]
-	index=maxi(0,cycle.find(Weather.kind))
 func _process(d):
 	if not env or race.state=="done": return
 	if not env.ssr_enabled and not lite: env.ssr_enabled=true
@@ -60,10 +55,6 @@ func _process(d):
 	if refresh<=0 and probe:
 		refresh=.68
 		probe.global_position=hero.global_position+Vector3.UP*(1.2+randf()*.015)
-	if race.cfg.get("roam",false) and race.clock>=next_weather:   # in a race the weather stays as chosen
-		next_weather=race.clock+28
-		index=(index+1)%cycle.size()
-		Weather.shift(self,race.world,cycle[index],5.0)
 func stop():
 	if not previous: return
 	env.ssr_enabled=previous[0]

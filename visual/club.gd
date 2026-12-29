@@ -57,7 +57,7 @@ func career():
 	var cars=p.cars.keys()
 	m._row(v,"عربيتك",cars.map(func(id): return Garage.spec(id).title),cars.find(p.id),choose,false,true)
 	m._text(v,"الحالة %d%%   •   %d تعديل"%[p.cars[p.id],parts(true,p.id).count(true)],26,m.PALE,true)
-	m._sign(v,"سباق رقم %d   •   %d متر"%[p.events+1,length_m()],start_event,true,92)
+	m._sign(v,"سباق رقم %d   •   %d متر"%[p.events+1,how_far()],start_event,true,92)
 	m._btn(v,"ورشة التعديل",tune.bind(true))
 	m._btn(v,"سوق المستعمل",market)
 	m._btn(v,"صيانة كاملة  •  %s"%m._n(repair_cost()),repair).disabled=p.cars[p.id]>=100 or p.cash<repair_cost()
@@ -131,20 +131,23 @@ func upgrade(paid,id,i):
 	else: sandbox[id]=a
 	tune(paid)
 func length_m(): return [550,1150,1900,3400,4650][rank_id()]
-func roam(): launch(false)
-func start_event(): launch(true)
+func roam(): m._ready_to("roam")
+func start_event(): m._ready_to("career")
+func how_far(): return [length_m(),1000,2000,3500,4650][clampi(Prefs.d.job_far,0,4)]
 func launch(paid,auto:=false):
 	var id=profile.id if paid else Prefs.d.car
-	var cfg={"mode":"solo","seed":randi()%90000,"traffic":Prefs.CROWD[Prefs.d.traffic],"level":mini(2,rank_id()/2) if paid else 1,"damage":Prefs.breaks(),"radar":false,"throws":Prefs.d.throws,"bump":Prefs.d.bump,"stage":0,"sky":5,"auto":auto,"roam":not paid,"career":paid}
-	var list=[{"name":Prefs.d.name,"car":id,"paint":Prefs.d.paint,"trim":Prefs.trim(id),"human":true,"look":Prefs.d.look}]
+	var cfg={"mode":"solo","seed":randi()%90000,"traffic":Prefs.CROWD[Prefs.d.traffic],"level":(mini(2,rank_id()/2) if Prefs.d.job_level==0 else Prefs.d.job_level-1) if paid else Prefs.d.level,"damage":Prefs.breaks(),"radar":Prefs.d.radar,"throws":Prefs.d.throws,"bump":Prefs.d.bump,"stage":0,"sky":Prefs.d.sky,"auto":auto,"roam":not paid,"career":paid}
+	var list=[{"name":Prefs.d.name,"car":id,"paint":Prefs.d.paint,"trim":Prefs.trim(id),"human":true,"mate":Prefs.d.mate,"look":Prefs.d.look}]
+	if Prefs.d.mate: list[0]["mate_look"]=Prefs.d.mate_look
 	if paid:
-		cfg.route={"a":7065.2,"b":7065.2+length_m(),"from":"زايد","to":"تحدي النادي","name":"المشوار"}
-		for i in 1+rank_id()/2:
-			list.append({"name":["شادي","حازم","نور"][i],"car":["aveo","logan","carens","corolla22","e36"][rank_id()],"human":false,"paint":i+1})
+		cfg.route={"a":7065.2,"b":7065.2+how_far(),"from":"زايد","to":"تحدي النادي","name":"المشوار"}
+		for i in (1+rank_id()/2 if Prefs.d.job_with==0 else Prefs.d.job_with):
+			list.append({"name":["شادي","حازم","نور","كيمو","بوجي","زيزو","ميدو"][i%7],"car":["aveo","logan","carens","corolla22","e36"][rank_id()],"human":false,"paint":(i+1)%Garage.PAINTS.size()})
 	else:
 		cfg.stage=5
 		cfg.route=m.world.STAGES[5]
-		cfg.from=7065.2
+		cfg.from=PLACES[clampi(Prefs.d.roam_at,0,PLACES.size()-1)][1]
+		for i in Prefs.d.roam_with: list.append({"name":["حودة","كيمو","بوجي","زيزو","شيكا","تامر","ميدو"][i%7],"car":Garage.SPECS.keys()[randi()%Garage.SPECS.size()],"human":false,"mate":true,"paint":randi()%Garage.PAINTS.size()})
 	m._launch(cfg,list)
 func award(r):
 	var win=r.place==1
@@ -381,11 +384,12 @@ func service(id:=""):
 	for i in 4: if i<3 or id!="lancermid": m._btn(v,["الكبوت والموتور","الأبواب الأمامية","الأبواب الخلفية","الشنطة"][i],kit.toggle.bind(i),i==0)
 	m._btn(v,"اقفل الكل",kit.reset)
 	m._btn(v,"عربية تانية",func(): service(OPENS[(OPENS.find(id)+1)%OPENS.size()]))
+const PLACES := [["مدخل أكتوبر",170.],["جامعة ماست",5050.],["مول العرب",6210.],["المحطة",6740.],["ممشى زايد",7065.],["أركان",9670.],["هايبر وان",11650.],["ميدان لبنان",29200.]]
 func map_page():
 	m._page(.37,"map")
 	var v=m._mid(630)
 	m._text(v,"انتقال على المحور",43,m.YELLOW,true,true)
-	for spot in [["مدخل أكتوبر",170.],["جامعة ماست",5050.],["مول العرب",6210.],["المحطة",6740.],["ممشى زايد",7065.],["أركان",9670.],["هايبر وان",11650.],["ميدان لبنان",29200.]]:
+	for spot in PLACES:
 		m._btn(v,spot[0],jump.bind(spot[1]))
 	m._btn(v,"كمل السواقة",m._resume,true)
 func jump(s):

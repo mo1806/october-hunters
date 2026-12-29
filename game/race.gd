@@ -36,7 +36,7 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	world = w; cfg = cfg_; net = net_; rng.seed = cfg.get("seed", 1); Ads.pick(cfg.get("seed", 1)); stretch = world.STAGES[clampi(cfg.get("stage", 0), 0, world.STAGES.size() - 1)]
 	if cfg.has("route"): stretch=cfg.route
 	START = stretch.a; FINISH = stretch.b; lane = world.lane(); Npc.mild = clampi(int(cfg.get("bump", 0)), 0, 2); add_child(traffic); traffic.remote = net != null and not net.host; traffic.setup(world, cfg.get("traffic", 70), rng.randi())
-	tough = not cfg.get("damage", true); Npc.tough = tough; add_child(items); items.race = self; Items.on = cfg.get("throws", true); items.setup(rng.randi(), Items.on and not cfg.get("fare", false) and not cfg.get("roam",false)); var me := 0; var cops := 0
+	tough = not cfg.get("damage", true); Npc.tough = tough; add_child(items); items.race = self; Items.on = cfg.get("throws", true); items.setup(rng.randi(), Items.on and not cfg.get("fare", false)); var me := 0; var cops := 0
 	for i in list.size():
 		var q: Dictionary = list[i]; var r := Racer.new(); racers.append(r); r.name = q.name; r.human = q.human; r.peer = q.get("peer", 1); r.local = net == null or (r.peer == net.id if r.human else net.host); r.bot_mate = q.get("mate", false); r.info = q; r.cop = q.get("cop", false); var looks := Person.LOOKS; var mine: String = q.get("look", looks[(i * 2 + cfg.get("seed", 1)) % 5]); var his: String = q.get("mate_look", looks[(i * 2 + 1 + cfg.get("seed", 1)) % 5]) if r.bot_mate or q.has("mate_look") else ""
 		var c := Car.make(q.car, Garage.PAINTS[q.paint], 0.12 if r.human else 0.3); c.name = "racer%d" % i; c.tough = tough; c.easy = r.human and Prefs.d.handling == 0 and not cfg.get("auto", false); r.car = c; add_child(c); c.suit(Garage.trim(q.get("trim"))); c.crew(mine if looks.has(mine) else looks[0], his if looks.has(his) or his == "" else looks[1]); c.remote = not r.local; r.off = lane.lane_off(1 + i % 2) if list.size() > 1 else -1.8; r.s = from() - (i / 2) * 7.5 - (i % 2) * 3.0; r.place = i + 1
@@ -52,7 +52,7 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 		c.put(lane.frame(r.s, r.off)); c.position.y += 0.02; c.crashed.connect(_crash.bind(r)); traffic.racers.append(c); traffic.place[c] = [r.s, r.off]
 		if r.human: traffic.humans.append(c)
 		var lamp := LAMPS.brake(c.id, c.size); c.add_child(lamp); c.set_meta("red", lamp)
-		if Weather.night > 0: c.add_child(LAMPS.beam(c.id, c.size)); c.add_child(Weather.headlights(c.size, r.human and r.local))
+		_shine(r)
 		if r.cop: Cop.dress(c)
 		if r.local:
 			if r.human:
@@ -76,8 +76,7 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 		var v := Voice.new(); v.car = r.car; v.mine = shown.has(r); r.car.add_child(v); voices[r] = v; _dress(r)
 	if shown.size() and not cfg.get("roam",false): film = Replay.new(); add_child(film); film.begin(self, racers.find(shown[0])); film.set_process(false)
 	if cfg.get("fare", false): fare = Fare.new(); add_child(fare); fare.begin(self, racers[0])
-	if cfg.get("radar", true): var rad := Radar.new(); rad.race = self; add_child(rad)
-	if cfg.get("damage", true) and not cfg.get("fare", false) and not cfg.get("roam", false) and not cfg.has("route") and not cfg.get("preview", false): pit = Pit.new(); pit.race = self; add_child(pit)
+	_radars(); _pits()
 	if cfg.get("rough", true) and not cfg.get("fare", false): rough = preload("res://game/rough.gd").new(); add_child(rough); rough.setup(self)
 	traffic.passed.connect(_near); traffic.begin()
 	if cfg.get("cinema",false) and shown.size()==1:
@@ -86,6 +85,41 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 		drive.start(self)
 	if cfg.get("roam",false): return
 	_arch(START + 5.0, "البداية", stretch.from); _arch(FINISH, "النهاية", stretch.to)
+var rad: Radar
+func _radars() -> void:
+	if cfg.get("radar", true) and not rad: rad = Radar.new(); rad.race = self; add_child(rad)
+	elif not cfg.get("radar", true) and rad: rad.queue_free(); rad = null
+func _pits() -> void:
+	if not pit and cfg.get("damage", true) and not cfg.get("fare", false) and not cfg.get("roam", false) and not cfg.has("route") and not cfg.get("preview", false): pit = Pit.new(); pit.race = self; add_child(pit)
+func _shine(r: Racer) -> void:   # lamps by night
+	var c := r.car
+	if Weather.night > 0 and not c.has_meta("beams"):
+		var b := [LAMPS.beam(c.id, c.size), Weather.headlights(c.size, r.human and r.local)]; c.set_meta("beams", b)
+		for n in b: c.add_child(n)
+	for n in c.get_meta("beams", []): n.visible = Weather.night > 0
+# a rule changed while driving: `cfg` is kept too, so "from the beginning" starts with it. Not in a room: there everybody has to agree first
+func rule(k: String, to: Variant) -> void:
+	cfg[k] = to
+	match k:
+		"sky":
+			if to != Weather.TURNS and to != Weather.kind: Weather.shift(self, world, to, 3.0)
+			for r in racers: _shine(r)
+			for n in traffic.cars: n.shine()
+		"traffic": traffic.amount(to)
+		"radar": _radars()
+		"damage":
+			tough = not to; Npc.tough = tough
+			for r in racers: r.car.tough = tough
+			_pits()
+		"easy": for r in racers: if r.human and r.local: r.car.easy = to and not cfg.get("auto", false)
+		"bump":
+			Npc.mild = to
+			for n in traffic.cars: n.weigh()
+		"throws":
+			Items.on = to
+			if to and items.boxes.is_empty() and not cfg.get("fare", false): items.setup(rng.randi())
+			for b in items.boxes: b.n.visible = to and b.wait <= 0.0
+			if not to: for r in racers: r.item = ""
 func _arch(s: float, big: String, small: String) -> void:   # inflatable-looking gate and a chequered line on the asphalt
 	var f := lane.frame(s); var g := Node3D.new(); add_child(g); g.global_transform = f; g.position.y -= 0.10; var red := Build.flat(Color(0.45, 0.01, 0.012), 0.45); var dark := Build.flat(Color(0.02, 0.02, 0.024), 0.5)
 	for q in [[Vector3(-9.1, 3.3, 0), Vector3(1.0, 6.6, 1.0), red], [Vector3(9.1, 3.3, 0), Vector3(1.0, 6.6, 1.0), red], [Vector3(0, 7.2, 0), Vector3(19.2, 1.9, 1.0), dark]]:

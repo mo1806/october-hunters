@@ -74,7 +74,7 @@ func setup(kind_: String, paint: Color, i: int) -> void:
 	Car._plates(body, kind)
 	if info.has("driver"):   # somebody at the wheel, only drawn when close
 		var h := MeshInstance3D.new(); h.mesh = Person.still(Person.LOOKS[i % 5]); h.position = Car.seat_of(body, kind) * Vector3(-1, 1, 1); h.rotation.y = PI; h.visibility_range_end = 38.0; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; h.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(h)
-	radius = W[0][1]; mass = info.mass * (40.0 if mild else 1.0);   # never leaves its lane: nobody can push it
+	radius = W[0][1]; weigh();   # never leaves its lane: nobody can push it
 	collision_layer = 4; collision_mask = 1 | 2 | 4; can_sleep = false; max_contacts_reported = 4
 	center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM; center_of_mass = Vector3(0, size.y * 0.27, 0)
 	linear_damp_mode = DAMP_MODE_REPLACE; angular_damp_mode = DAMP_MODE_REPLACE; linear_damp = 0.0; angular_damp = 0.0
@@ -99,6 +99,10 @@ func setup(kind_: String, paint: Color, i: int) -> void:
 
 var glow: MeshInstance3D
 
+func weigh() -> void: mass = info.mass * (40.0 if mild else 1.0)
+func shine() -> void:   # the weather has been changed to night, or back to day
+	if Weather.night > 0 and not glow: glow = LAMPS.beam(kind, size); add_child(glow)
+	if glow: glow.visible = Weather.night > 0
 func rest() -> void:   # waiting to be used again
 	live = false; loose = false; visible = false; freeze = true; process_mode = PROCESS_MODE_DISABLED; position = Vector3(0, -40 - index * 4, 0)
 func enter(p: Lane, st: int, l: int, s_: float) -> void:

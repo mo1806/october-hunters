@@ -427,30 +427,63 @@ func _friends() -> void:
 	_sign(v, "شاشة مقسومة", func(): _ready_to("split"), false, 104, "لاعبين على نفس الجهاز، كل واحد بعربيته"); _sign(v, "سواق وراكب", func(): _ready_to("crew"), false, 104, "نفس العربية: واحد يسوق والتاني يرمي")
 	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _ready_to(mode: String) -> void:   # the rules, then go
-	who = 0; rules_for = mode; _page(0.0, "solo"); _preview(); _head({"solo": "العب لوحدك", "split": "شاشة مقسومة", "crew": "سواق وراكب"}[mode], _menu if mode == "solo" else _friends); var w := _box(64, 134, 820, true); w.add_theme_constant_override("separation", int(12 * _k())); _rules(_panel(w), true, mode != "crew")
+	var job := mode == "career"; var free := mode == "roam"
+	who = 0; rules_for = mode; _page(0.0, "solo"); _preview(club.profile.id if job else ""); _head({"solo": "العب لوحدك", "split": "شاشة مقسومة", "crew": "سواق وراكب", "roam": "جولة حرة", "career": "المشوار  /  القواعد"}[mode], _menu if mode == "solo" else club.home if free else club.career if job else _friends); var w := _box(64, 134, 820, true); w.add_theme_constant_override("separation", int(12 * _k())); _rules(_panel(w), true, mode != "crew")
 	if mode == "split":
 		var two := HBoxContainer.new(); two.layout_direction = Control.LAYOUT_DIRECTION_RTL; two.add_theme_constant_override("separation", int(12 * _k())); w.add_child(two)
 		for i in 2: _btn(two, "لاعب %d: %s" % [i + 1, Garage.SPECS[Prefs.d["car" if i == 0 else "car2"]].title], func(): who = i; _garage(func(): _ready_to(mode)))
-	_go_btn(w, "ابدأ السباق", func(): _go(mode)); _hints([["← →", "غيّر"], ["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
+	var s := _go_btn(w, "انطلق" if free else "ابدأ السباق", func(): _set_off(mode))
+	if job or free: s.grab_focus.call_deferred()
+	_hints([["← →", "غيّر"], ["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
+func _set_off(mode: String) -> void:
+	Prefs.save()
+	if mode in ["career", "roam"]: club.launch(mode == "career")
+	else: _go(mode)
 func _rules(v: Node, first := false, mate := true) -> void:
 	if Weather.kind != mini(Prefs.d.sky, Weather.NAMES.size() - 1): Weather.apply(world, Prefs.d.sky); _shine()
-	var room := rules_for == ""; tight = true; v.add_theme_constant_override("separation", int((2 if room else 7) * _k())); var g := v   # the room shows them in two columns
-	var way := _row(v, "الطريق", world.STAGES.map(func(q): return "%s   %.1f كم" % [q.name, (q.b - q.a) / 1000.0]), clampi(Prefs.d.stage, 0, world.STAGES.size() - 1), func(i): Prefs.d.stage = i, first, true); way.say.custom_minimum_size.x = 430 * _k()
+	var room := rules_for == ""; var job := rules_for == "career"; var free := rules_for == "roam"; tight = true; v.add_theme_constant_override("separation", int((2 if room else 0 if rules_for == "split" else 5) * _k())); var g := v; var top: Row   # the room shows them in two columns
+	if free: top = _row(v, "تبدأ من", club.PLACES.map(func(q): return q[0]), Prefs.d.roam_at, func(i): Prefs.d.roam_at = i, first, true)
+	elif job: top = _row(v, "طول السباق", ["حسب مستواك", "1 كم", "2 كم", "3.5 كم", "4.6 كم"], Prefs.d.job_far, func(i): Prefs.d.job_far = i, first, true)
+	else: top = _row(v, "الطريق", world.STAGES.map(func(q): return "%s   %.1f كم" % [q.name, (q.b - q.a) / 1000.0]), clampi(Prefs.d.stage, 0, world.STAGES.size() - 1), func(i): Prefs.d.stage = i, first, true)
+	top.say.custom_minimum_size.x = (260 if free or job else 430) * _k()
 	if room: g = GridContainer.new(); g.columns = 2; g.layout_direction = Control.LAYOUT_DIRECTION_RTL; g.add_theme_constant_override("h_separation", int(20 * _k())); g.add_theme_constant_override("v_separation", int(2 * _k())); v.add_child(g)
-	_row(g, "النوع", KINDS.slice(0, 5 if rules_for == "solo" else 4), Prefs.d.kind if Prefs.d.kind < 4 or rules_for == "solo" else 0, func(i): Prefs.d.kind = i, false, room); _row(g, "المنافسين", range(8), Prefs.d.rivals, func(i): Prefs.d.rivals = i, false, room); _row(g, "مستواهم", LEVELS, Prefs.d.level, func(i): Prefs.d.level = i, false, room); _row(g, "الزحمة", CROWDS, Prefs.d.traffic, func(i): Prefs.d.traffic = i, false, room)
-	if not room: _row(g, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i)
-	_row(g, "الجو", SKIES, Prefs.d.sky, func(i): Prefs.d.sky = i; Weather.apply(world, i); _shine(), false, room)
-	_yes(g, "التكسير (واقعية بس)" if room else "تكسير العربيات (في الواقعية بس)", "damage", ["شغال", "مقفول"]); _yes(g, "رادارات السرعة", "radar", ["شغالة", "مقفولة"])
-	_yes(g, "رمي الحاجات", "throws", ["شغال", "مقفول"]); _row(g, "العربية اللي تتخبط", BUMPS, Prefs.d.bump, func(i): Prefs.d.bump = i, false, room)
-	if mate: _yes(g, "راكب كمبيوتر بيرمي معاك", "mate", ["أيوه", "لأ"], func(): _preview())
+	if job:
+		_row(g, "المنافسين", ["حسب مستواك"] + range(1, 8), Prefs.d.job_with, func(i): Prefs.d.job_with = i, false, true); _row(g, "مستواهم", ["حسب مستواك"] + LEVELS, Prefs.d.job_level, func(i): Prefs.d.job_level = i, false, true)
+	elif free:
+		_row(g, "عربيات بتجري معاك", range(8), Prefs.d.roam_with, func(i): Prefs.d.roam_with = i); _row(g, "مستواهم", LEVELS, Prefs.d.level, func(i): Prefs.d.level = i)
+	else:
+		_row(g, "النوع", KINDS.slice(0, 5 if rules_for == "solo" else 4), Prefs.d.kind if Prefs.d.kind < 4 or rules_for == "solo" else 0, func(i): Prefs.d.kind = i, false, room); _row(g, "المنافسين", range(8), Prefs.d.rivals, func(i): Prefs.d.rivals = i, false, room); _row(g, "مستواهم", LEVELS, Prefs.d.level, func(i): Prefs.d.level = i, false, room)
+		_row(g, "شرطة المطاردة", POLICE, Prefs.d.police, func(i): Prefs.d.police = i, false, room)
+	_live_rules(g, room)
+	if mate: _yes(g, "راكب كمبيوتر بيرمي معاك", "mate", ["أيوه", "لأ"], func(): _preview(club.profile.id if job else ""))
 	tight = false
+func _live_rules(g: Node, room := false, now := Callable()) -> void:   # what can also be changed while driving: then `now` tells the race
+	var tell := func(k: String, to: Variant) -> void: if now.is_valid(): now.call(k, to)
+	_row(g, "الزحمة", CROWDS, clampi(Prefs.d.traffic, 0, 3), func(i): Prefs.d.traffic = i; tell.call("traffic", Prefs.CROWD[i]), now.is_valid(), room)
+	if not room: _row(g, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i; tell.call("easy", i == 0); tell.call("damage", Prefs.breaks()))
+	var sky := func(i: int) -> void:
+		Prefs.d.sky = i
+		if now.is_valid(): now.call("sky", i)
+		else: Weather.apply(world, i); _shine()
+	_row(g, "الجو", SKIES, Prefs.d.sky, sky, false, room)
+	_yes(g, "التكسير (واقعية بس)" if room else "تكسير العربيات (في الواقعية بس)", "damage", ["شغال", "مقفول"], func(): tell.call("damage", Prefs.breaks())); _yes(g, "رادارات السرعة", "radar", ["شغالة", "مقفولة"], func(): tell.call("radar", Prefs.d.radar))
+	_yes(g, "رمي الحاجات", "throws", ["شغال", "مقفول"], func(): tell.call("throws", Prefs.d.throws)); _row(g, "العربية اللي تتخبط", BUMPS, Prefs.d.bump, func(i): Prefs.d.bump = i; tell.call("bump", i), false, room)
+func _pause_rules() -> void:   # the same rules in the middle of the game
+	_page(0.45); page_name = ""; var v := _mid(960); _text(v, "قواعد الجيم", 40, PALE, true, true); tight = true; v.add_theme_constant_override("separation", int(7 * _k())); _live_rules(v, false, func(k: String, to: Variant): race.rule(k, to)); tight = false
+	_sign(v, "كمل", func(): Prefs.save(); _resume(), false, 78); _sign(v, "غيّر الباقي وابدأ من جديد", _other_rules, false, 78)
+func _other_rules() -> void:
+	Prefs.save(); var to: String = "career" if race.cfg.get("career", false) else "roam" if race.cfg.get("roam", false) else race.cfg.mode
+	if to in ["career", "roam"]: _end_race(); await club.home()
+	else: await _quit_race()
+	_ready_to(to)
+const POLICE := ["حسب المستوى", "1", "2", "3", "4"]
 const KINDS := ["سباق", "بطولة 3", "بطولة 5", "مطاردة", "ميكروباص"]
 const SKIES: Array = Weather.NAMES + ["متغير"]
 const BUMPS := ["واقعي", "تهدّي 5 ثواني", "ولا كأن حاجة"]   # Npc.mild
 const LEVELS := ["سهل", "متوسط", "صعب"]
-const CROWDS := ["خفيفة", "عادية", "ساعة ذروة"]
+const CROWDS := ["خفيفة", "عادية", "ساعة ذروة", "فاضي"]
 func _rules_said() -> Array:   # the host's rules in words, for the guests
-	var d := Prefs.d; return [["الطريق", world.STAGES[clampi(d.stage, 0, world.STAGES.size() - 1)].name], ["النوع", KINDS[d.kind] if d.kind < 4 else KINDS[0]], ["المنافسين", str(d.rivals)], ["مستواهم", LEVELS[d.level]], ["الزحمة", CROWDS[d.traffic]], ["الجو", SKIES[clampi(d.sky, 0, SKIES.size() - 1)]], ["التكسير", "شغال" if Prefs.breaks() else "مقفول"], ["الرادارات", "شغالة" if d.radar else "مقفولة"], ["رمي الحاجات", "شغال" if d.throws else "مقفول"], ["اللي تتخبط", BUMPS[clampi(d.bump, 0, 2)]]]
+	var d := Prefs.d; return [["الطريق", world.STAGES[clampi(d.stage, 0, world.STAGES.size() - 1)].name], ["النوع", KINDS[d.kind] if d.kind < 4 else KINDS[0]], ["المنافسين", str(d.rivals)], ["مستواهم", LEVELS[d.level]], ["الزحمة", CROWDS[d.traffic]], ["الجو", SKIES[clampi(d.sky, 0, SKIES.size() - 1)]], ["التكسير", "شغال" if Prefs.breaks() else "مقفول"], ["الرادارات", "شغالة" if d.radar else "مقفولة"], ["رمي الحاجات", "شغال" if d.throws else "مقفول"], ["اللي تتخبط", BUMPS[clampi(d.bump, 0, 2)]]] + ([["عدد الشرطة", POLICE[clampi(d.police, 0, 4)]]] if d.kind == 3 else [])
 # ---------- garage ----------
 class Bar extends Control:
 	var a := 0.0; var b := 0.0; var shown := 0.0
@@ -712,7 +745,7 @@ func _go(mode: String, auto := false) -> void:
 	if Prefs.d.kind in [1, 2]: cfg["cup"] = {"of": [3, 5][Prefs.d.kind - 1], "at": 1, "pts": {}}
 	if Prefs.d.kind == 3:
 		cfg["chase"] = true
-		for i in [2, 3, 4][Prefs.d.level]: bots.append({"name": "شرطة %d" % (i + 1), "car": ["corolla22", "logan", "lancermid", "tucson"][i], "paint": 1, "human": false, "mate": false, "cop": true, "look": "cop"})
+		for i in ([2, 3, 4][Prefs.d.level] if Prefs.d.police == 0 else Prefs.d.police): bots.append({"name": "شرطة %d" % (i + 1), "car": ["corolla22", "logan", "lancermid", "tucson"][i], "paint": 1, "human": false, "mate": false, "cop": true, "look": "cop"})
 	if mode == "net": net.begin(cfg, bots); return
 	if Prefs.d.kind == 4 and mode == "solo": cfg["fare"] = true; _launch(cfg, [{"name": Prefs.d.name, "car": "hiace", "paint": 1, "human": true, "mate": false, "look": Prefs.d.look}]); return
 	var list := [{"name": Prefs.d.name, "car": Prefs.d.car, "paint": Prefs.d.paint, "trim": Prefs.trim(Prefs.d.car), "human": true, "mate": Prefs.d.mate and mode == "solo", "look": Prefs.d.look}]
@@ -757,6 +790,7 @@ func _pause() -> void:
 		_sign(v,"انتقال على المحور",club.map_page,false,78)
 		if is_instance_valid(fuel): _sign(v,"محطة البنزين  •  تفويل",fuel.open,false,78)
 	if race.cfg.mode=="solo": _sign(v,"تصوير   •   P",club.photo,false,78)
+	if not net.on: _sign(v, "قواعد الجيم", _pause_rules, false, 78)
 	if not net.on: _sign(v, "من الأول", func(): _launch(last.cfg, last.list), false, 78)
 	if pads: _sign(v, "طريقة التحكم", _pause_touch, false, 78)
 	_sign(v, "القايمة", _quit_race, false, 78)

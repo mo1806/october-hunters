@@ -31,7 +31,7 @@ func setup(main):
 	gauge.add_theme_constant_override("outline_size",4)
 	gauge.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	gauge.offset_left=48*m._k()
-	gauge.offset_top=-98*m._k()
+	gauge.offset_top=-262*m._k()   # above the tool in hand
 	gauge.text_direction=Control.TEXT_DIRECTION_LTR
 	gauge.mouse_filter=Control.MOUSE_FILTER_IGNORE
 func near_pump():
