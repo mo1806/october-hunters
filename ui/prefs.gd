@@ -127,7 +127,8 @@ static var leaned := false
 static func lean(on: bool) -> void:   # the lightest level draws road, soil and cars with shorter programs: the same files with LEAN set
 	if on == leaned: return
 	leaned = on
-	for n in LEAN:
+	for n: String in LEAN:
+		if n.begins_with("car") and RenderingServer.get_current_rendering_method() == "mobile": continue   # see PLAIN in shaders/car_common.gdshaderinc
 		var s: Shader = load("res://shaders/%s.gdshader" % n); if not kept.has(n): kept[n] = s
 		var c := s.code.replace("\n#define LEAN\n", "\n")
 		if on: var i := c.find("\n", c.find("shader_type")); c = c.insert(i, "\n#define LEAN")

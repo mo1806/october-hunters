@@ -15,10 +15,12 @@ uniform float light = 0.0;         // glow of lamps
 uniform vec3 light_col : source_color = vec3(1.0);
 uniform float nor_on = 0.0;
 uniform float ribs = 0.0;          // 1: the fluted glass of an old headlamp
+#ifndef PLAIN
 uniform int finish = 0;            // the workshop: lacquer, satin, metal, two-tone, carbon
 uniform int top_style = 0;         // the roof: black, carbon, second colour
 uniform float roof_y = 1.2;
 uniform vec4 ink_custom : source_color = vec4(0.0);
+#endif
 uniform float gain = 1.6;
 uniform bool old_sticker=false;
 uniform bool double_lens=false;
@@ -31,6 +33,7 @@ varying vec3 on;                   // normal in car space
 float vn(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(ah(i.x + i.y * 57.0), ah(i.x + 1.0 + i.y * 57.0), f.x), mix(ah(i.x + (i.y + 1.0) * 57.0), ah(i.x + 1.0 + (i.y + 1.0) * 57.0), f.x), f.y); }
 vec4 drawn(vec3 p, vec3 n, vec3 base) {   // colour and how much of it
 	int k = int(art + 0.5); float dark = step(dot(base, vec3(0.3, 0.6, 0.1)), 0.36); vec3 ink = mix(vec3(0.012), vec3(0.80), dark); float e = fwidth(p.x) + fwidth(p.y) + fwidth(p.z) + 0.001; float side = smoothstep(0.45, 0.6, abs(n.x));
+#ifndef PLAIN
 	if(ink_custom.a>.5) ink=ink_custom.rgb;
 	if(k>=6){
 		float u=p.z/half_car.y, v=p.y;
@@ -48,6 +51,7 @@ vec4 drawn(vec3 p, vec3 n, vec3 base) {   // colour and how much of it
 		if(k==11)return vec4(ink,mix(max(band,line),max(l,1.-smoothstep(.01,.024,abs(d-.125))),side));
 		vec2 g=vec2(p.z*4.,(p.x+v)*6.);return vec4(ink,step(fract(g.x),fract(g.y))*smoothstep(-.65,.7,u));
 	}
+#endif
 	if (k == 1) { float a = abs(abs(p.x) - 0.155); return vec4(ink, (1.0 - smoothstep(0.10 - e, 0.10 + e, a)) * (1.0 - side)); }
 	if (k == 2) { float t = clamp((p.z + half_car.y) / (2.0 * half_car.y), 0.0, 1.0); float w = 0.015 + 0.055 * t; float y = p.y - 0.60 - 0.06 * t; return vec4(ink, max(1.0 - smoothstep(w - e, w + e, abs(y)), 1.0 - smoothstep(0.008 - e * 0.5, 0.008 + e, abs(y - w - 0.030))) * side); }
 	if (k == 3) return vec4(ink, 1.0 - smoothstep(0.56 - e, 0.56 + e, p.y + 0.05 * p.z / half_car.y));
@@ -88,6 +92,7 @@ void fragment() {
 	else if (paint_on > 2.5) c *= paint;
 	else if (paint_on > 1.5) { float mx = max(c.r, max(c.g, c.b)); float mn = min(c.r, min(c.g, c.b)); float s = smoothstep(0.12, 0.38, (mx - mn) / max(mx, 0.001)) * smoothstep(0.035, 0.075, mx - mn); c = mix(c, paint * clamp(mx * gain, 0.0, 1.15), s); cc *= s; pm *= s; }
 	if (art > 0.5 && pm > 0.0) { vec4 w = drawn(cp, normalize(on), paint); c = mix(c, w.rgb, w.a * pm); }
+#ifndef PLAIN
 	if(pm>0. && (finish>0 || top_style>0)){
 		float weave=mod(floor((cp.x+cp.z+cp.y)*152.)+floor((cp.x-cp.z)*130.),2.);
 		vec3 fibre=vec3(.013+.012*weave);
@@ -97,6 +102,7 @@ void fragment() {
 		if(finish==6)c=mix(c,fibre,pm);
 		if(top_style!=0 && cp.y>roof_y && on.y>.48)c=mix(c,top_style==1?vec3(.011):top_style==2?fibre:(ink_custom.a>.5?ink_custom.rgb:vec3(.88)),pm);
 	}
+#endif
 	if (matt > 0.5) { cc *= 1.0 - 0.94 * pm; r = mix(r, 0.62, pm); }
 	if (van > 0.5) {
 		float side = step(0.0, 1.0); float win = smoothstep(1.13, 1.15, cp.y) * smoothstep(1.66, 1.64, cp.y);
@@ -119,9 +125,9 @@ void fragment() {
 		c *= mix(1.,.68+.38*smoothstep(.12,.87,cp.y),pm);
 		shine = w.rgb * w.a * f * cc; c *= 1.0 - 0.45 * f * cc; RADIANCE = vec4(w.rgb, w.a * 0.36 * cc); cc *= 1.0 - w.a;
 	}
-#if CURRENT_RENDERER == RENDERER_MOBILE
-	{ float edge = smoothstep(0.12, 0.6, length(fwidth(NORMAL))); r = mix(r, 0.75, edge); me *= 1.0 - edge; cc *= 1.0 - edge; shine *= 1.0 - edge; RADIANCE.a *= 1.0 - edge; c *= 1.0 - 0.75 * edge; }   // the rim of a panel, thinner than a dot of the screen: no white sparks along the doors
-#endif
+#ifdef PLAIN
+	ALBEDO = c; ROUGHNESS = clamp(r, 0.04, 1.0); METALLIC = me; CLEARCOAT = cc; CLEARCOAT_ROUGHNESS = 0.19; AO = m.r;
+#else
 	ALBEDO = c; ROUGHNESS = clamp(r, 0.04, 1.0); METALLIC = me; AO = m.r;
 #ifdef LEAN
 	SPECULAR = mix(0.5, 0.8, cc); ROUGHNESS = mix(ROUGHNESS, 0.17, cc * 0.75);   // one shine instead of paint and lacquer apart
@@ -130,6 +136,7 @@ void fragment() {
 #define CLEARCOAT_ROUGHNESS lac_r
 #else
 	CLEARCOAT = cc; CLEARCOAT_ROUGHNESS = 0.19;
+#endif
 #endif
 #ifdef HOLLOW
 	if (eye > 0.5 && abs(cp.x) > 0.82 && on.z > 0.25) { ROUGHNESS = max(ROUGHNESS, 0.5); METALLIC = 0.0; SPECULAR = 0.15; CLEARCOAT = 0.0; ALBEDO *= 0.30; }   // rims of the door mirrors: headlights behind must not turn them into lamps

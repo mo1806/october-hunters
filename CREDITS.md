@@ -48,10 +48,14 @@
 | Skoda Octavia RS 2020, Cupra Leon 2025 (reduced and changed by us) | BloxBloger (CC BY-NC 4.0: only in a free game), https://sketchfab.com/3d-models/2020-skoda-octavia-sedan-rs-be50546f55ed4192b76b26d880fc60fa https://sketchfab.com/3d-models/2025-cupra-leon-9c636133ff284b42adb6ded0700732f4 |
 | Cupra Formentor 2021 (reduced by us) | SLB (CC BY 4.0), https://sketchfab.com/3d-models/cupra-formentor-2021-3674038309c84faa86c3be4642db2c27 |
 | Chevrolet Gentra and Lacetti, sold in Egypt as the Optra (reduced and coloured by us) | uzb_rx7 (CC BY 4.0), https://sketchfab.com/3d-models/gentra-99f158337e2741ac9af2848675f9128a https://sketchfab.com/3d-models/lacetti-d3c32dfa9aea435b838a907394e4f0d2 |
+| Daewoo Lanos (reduced by us) | ORO_POPROSTU (CC BY 4.0), https://sketchfab.com/3d-models/daewoo-lanos-5-door-f7d2a1ba5e7d49a0aedf5374cc724b83 |
 | Peugeot 508 PSE (reduced, doubled sheets taken out by us) | Car2022 (CC BY 4.0), https://sketchfab.com/3d-models/peugeot-508-8192f18de3d2431197c9e707666212c7 |
+| Peugeot 508 GT | KOElkast1007 (Sketchfab Free Standard), https://sketchfab.com/3d-models/peugeot-508-gt-70c837db3ae84a718522ab51dca26d2a |
 | Skoda Octavia 2024 | geyges (Sketchfab Free Standard), https://sketchfab.com/3d-models/skoda-octavia-2024-4ee0fe652bd44bfdb9f79a7af39cc938 |
+| Hyundai Accent 2013 (reduced by us) | L95XP (CC BY 4.0), https://sketchfab.com/3d-models/hyundai-accent-2013-cec6b04b06724f1088129c1054ccb1ec |
 | Mercedes C class W204 (reduced by us) | niev (CC BY) |
 | BMW 3 series F30 and M3 F80 with their parts (coloured, put together and reduced by us) | szymonpasterczyk (CC BY) |
+| Kia K4 hatchback 2025 (reduced by us) | from Sketchfab; we do not know the name of the author |
 | Volkswagen Amarok | KrStolorz (Sketchfab Free Standard) |
 | Peugeot 504 estate | medraphc (CC BY) |
 | Mercedes Sprinter, KamAZ tipper | kuwalol93 (CC BY) |

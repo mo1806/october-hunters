@@ -3,7 +3,9 @@ extends RefCounted
 # The body stays one mesh. The shader (shaders/car_common.gdshaderinc) leaves out the lost part, and the piece on the road is the same
 # mesh with everything else left out. Where the parts begin is measured per car by dev/mirror_cut.gd.
 static var table := {}
+static var plain := RenderingServer.get_current_rendering_method() == "mobile"   # phones keep the short paint program (shaders/car_common.gdshaderinc), which cannot leave parts out: there nothing comes off
 static func of(id: String) -> Dictionary:
+	if plain: return {}
 	if table.is_empty(): table = JSON.parse_string(FileAccess.get_file_as_string("res://data/parts.json"))
 	return table.get(id, {})
 static func fit(c: Car) -> void:   # tells the shader where the parts are, once

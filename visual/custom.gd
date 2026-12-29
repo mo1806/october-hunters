@@ -68,6 +68,14 @@ static func apply(c,a,condition):
 		wheel.k*=k
 		wheel.rest/=k
 		wheel.c*=sqrt(k)
+static func _plain(ms,a):	# phones: the short paint program knows six drawings, matt, metal and one colour
+	for mat in ms:
+		if mat.get_meta("kind","")!="paint":continue
+		if a.wrap>6:mat.set_shader_parameter("art",[2.,2.,4.,4.,3.,2.,5.][mini(a.wrap-7,6)])
+		if a.finish==3:mat.set_shader_parameter("matt",1.)
+		if not mat.has_meta("metal0"):mat.set_meta("metal0",mat.get_shader_parameter("metal"))
+		mat.set_shader_parameter("metal",.72 if a.finish in [4,5] else mat.get_meta("metal0"))
+		if a.finish==6:mat.set_shader_parameter("paint",Color(.13,.13,.135))
 static func dress(n,ms,id,a):
 	if a.is_empty():return
 	var old=n.get_node_or_null("Custom")
@@ -88,5 +96,6 @@ static func dress(n,ms,id,a):
 		if a.rim and mat.shader.resource_path.ends_with("car_wheel.gdshader"):
 			var col=rgb(a.rim)
 			mat.set_shader_parameter("rim",Vector4(col.r,col.g,col.b,1.))
+	if RenderingServer.get_current_rendering_method()=="mobile":_plain(ms,a)
 	a=Bmw.fit(n,ms,id,a)
 	preload("res://visual/aero.gd").new().build(n,id,a,HEX)
