@@ -16,6 +16,7 @@ uniform vec3 light_col : source_color = vec3(1.0);
 uniform float nor_on = 0.0;
 uniform float ribs = 0.0;          // 1: the fluted glass of an old headlamp
 #ifndef PLAIN
+uniform float street_seen = 0.0;   // 1: the surroundings are photographed for this car
 uniform int finish = 0;            // the workshop: lacquer, satin, metal, two-tone, carbon
 uniform int top_style = 0;         // the roof: black, carbon, second colour
 uniform float roof_y = 1.2;
@@ -118,8 +119,14 @@ void fragment() {
 	vec3 shine = vec3(0.0);
 	if (cc > 0.01) {   // the lacquer: what stands around the car hides the sky in it
 		float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); float f = mix(0.07, 1.0, pow(1.0 - nv, 5.0)); vec4 w = around(cp, home * reflect(-VIEW, NORMAL));
+#ifndef PLAIN
+		w.a *= 1.0 - street_seen * smoothstep(-0.10, 0.02, (home * reflect(-VIEW, NORMAL)).y);   // a real picture of the street stands there (visual/mirror.gd); below, the asphalt with its running lines stays
+#endif
 		c *= mix(1.0, mix(0.34, 0.66, nv) * mix(1.5, 1.0, smoothstep(0.02, 0.35, dot(c, vec3(0.3, 0.6, 0.1)))), step(0.5, paint_on)); me = max(me, 0.45 * step(0.5, paint_on) * (1.0 - matt)); r = mix(r, mix(0.195, 0.55, matt), step(0.5, paint_on));   // metallic paint: deep where it turns away
 		c *= mix(vec3(1.),mix(vec3(.8),vec3(1.14),smoothstep(vec3(.025),vec3(.34),c)),pm);
+#ifndef PLAIN
+		r = mix(r, min(r, 0.13), street_seen * pm);   // sharp enough to make out a pillar or a house
+#endif
 		float flake = fract(sin(dot(floor((cp.xy+cp.z*vec2(.47,.85))*710.),vec2(38.1,74.4)))*412.42);
 		c *= 1.+.052*(flake-.5)*pm*(1.-smoothstep(1.5,6.,-VERTEX.z));
 		c *= mix(1.,.68+.38*smoothstep(.12,.87,cp.y),pm);
@@ -135,7 +142,7 @@ void fragment() {
 #define CLEARCOAT lac
 #define CLEARCOAT_ROUGHNESS lac_r
 #else
-	CLEARCOAT = cc; CLEARCOAT_ROUGHNESS = 0.19;
+	CLEARCOAT = cc; CLEARCOAT_ROUGHNESS = mix(0.19, 0.05, street_seen);
 #endif
 #endif
 #ifdef HOLLOW
