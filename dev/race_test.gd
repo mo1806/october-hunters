@@ -14,7 +14,7 @@ func _ready() -> void:
 		for i in 3: list.append({"name": "COP%d" % i, "human": false, "cop": true, "car": ["corolla22", "logan", "lancermid"][i], "paint": 1})
 	AudioServer.add_bus(); AudioServer.set_bus_name(1, "Cars")
 	if a.has("--rain"): Weather.apply(w, 4)
-	var r := Race.new(); add_child(r); r.setup(w, {"seed": int(a[3]) if a.size() > 3 and a[3].is_valid_int() else 7, "traffic": tr, "auto": true, "chase": chase, "stage": stage, "from": num.call("--from", 135.0), "throws": not a.has("--nothrow")}, list); r.start()
+	var r := Race.new(); add_child(r); r.setup(w, {"seed": int(a[3]) if a.size() > 3 and a[3].is_valid_int() else 7, "traffic": tr, "auto": true, "chase": chase, "stage": stage, "from": num.call("--from", 135.0), "throws": not a.has("--nothrow"), "bump": int(num.call("--bump", 0))}, list); r.start()
 	if a.has("--hurt"):
 		for q in r.racers: q.car.health = 0.4
 	var t0 := Time.get_ticks_msec(); var f0 := Engine.get_physics_frames(); var knocks := [0]; r.traffic.knocked.connect(func(_n): knocks[0] += 1)

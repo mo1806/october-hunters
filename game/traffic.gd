@@ -125,12 +125,14 @@ func _think(n: Npc, row: Array, i: int, d: float) -> void:
 	if n.stream == 0:   # racers and wrecks are obstacles too
 		for r in racers:
 			var q: Array = place.get(r, [0, 99]); var g: float = q[0] - n.s
-			if g > 0 and g - 5 < gap and absf(q[1] - n.off) < 1.8: gap = maxf(0.1, g - 5); lv = maxf(0.0, r.speed)
+			var wide := 1.8
+			if Npc.mild: var x := absf(r.global_basis.z.dot(n.global_basis.x)); wide = maxf(1.8, (r.size.z * x + r.size.x * sqrt(maxf(0.0, 1.0 - x * x)) + n.size.x) * 0.5 + 0.1)   # it cannot be pushed aside, so it brakes for a car that stands across
+			if g > 0 and g - 5 < gap and absf(q[1] - n.off) < wide: gap = maxf(0.1, g - 5); lv = maxf(0.0, r.speed if wide < 2.4 else -r.linear_velocity.dot(n.global_basis.z))
 		for o in wrecks:
 			if o.loose:
 				var to := o.global_position - n.global_position; var g := to.dot(n.ahead())
 				if g > 0 and g - 4 < gap and absf(to.dot(n.global_basis.x)) < 2.2: gap = maxf(0.1, g - 4.5); lv = 0.0
-	var v0 := n.want
+	var v0 := n.pace()
 	n.stop_in -= d
 	if n.stop_in < 0.0:   # the microbus sees a passenger
 		n.stop_for += d
@@ -147,7 +149,7 @@ func _think(n: Npc, row: Array, i: int, d: float) -> void:
 				n.stop_in=rng.randf_range(15,50)
 		return
 	var star := 2.2 + maxf(0.0, n.v * 1.05 + n.v * (n.v - lv) / (2.0 * sqrt(1.7 * 2.6)))
-	n.acc = clampf(1.7 * (1.0 - pow(n.v / v0, 4) - pow(star / maxf(gap, 0.3), 2)), -8.5, 1.7)
+	n.acc = clampf(1.7 * (maxf(1.0 - pow(n.v / v0, 4), -2.6) - pow(star / maxf(gap, 0.3), 2)), -8.5, 1.7)
 	if n.move_t < 1.0: return
 	if n.blink != 0:   # has been signalling: goes once the time is up and the lane is still free
 		n.blink_t -= d
@@ -182,7 +184,7 @@ func _watch(n: Npc) -> void:
 			if gap < 2.4 and gap > -0.4 and fast > 4.0: passed.emit(r, n, gap, fast)
 
 func hit(car: Car, n: Npc, dv: Vector3, at: Vector3) -> void:   # `dv` = what the racer's own speed changed by
-	n.knock((-dv * car.mass / n.mass).limit_length(22.0), at); knocked.emit(n)
+	n.knock((-dv * car.mass / n.info.mass).limit_length(22.0), at); knocked.emit(n)
 
 # ---------- network: the host sends, the others follow ----------
 func parts() -> int: return maxi(2, ceili(cars.size() / 43.0))

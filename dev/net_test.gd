@@ -5,7 +5,7 @@ func _ready() -> void:
 	if i >= 0: Net.lag = float(a[i + 1]); Net.loss = float(a[i + 2])
 	Prefs.read(); Prefs.d.name = me + str(OS.get_process_id() % 100); Prefs.d.rivals = 2; Prefs.d.traffic = 0; Prefs.d.full = false; Prefs.save_off = true; Wallet.loaded = true
 	var m: Node = load("res://ui/main.tscn").instantiate(); add_child(m)
-	for k in ["kind", "sky", "traffic", "rivals"]: if a.has("--" + k): Prefs.d[k] = int(a[a.find("--" + k) + 1])
+	for k in ["kind", "sky", "traffic", "rivals", "bump"]: if a.has("--" + k): Prefs.d[k] = int(a[a.find("--" + k) + 1])
 	if a.has("--nothrow"): Prefs.d.throws = false
 	if a.has("--tough"): Prefs.d.damage = false
 	if a.has("--real"): Prefs.d.handling = 1; Prefs.d.damage = true
@@ -24,6 +24,15 @@ func _ready() -> void:
 	while not m.race: await get_tree().process_frame
 	var r: Race = m.race; print(me, " in race, waiting"); print("%s STATE sky %d grip %.2f chase %s damage off %s cops %d | " % [me, Weather.kind, Weather.grip(), r.cfg.get("chase", false), r.tough, r.racers.filter(func(q): return q.cop).size()], r.racers.map(func(q): return "%s:%s:%s" % [q.name, q.info.get("car", "?"), JSON.stringify(q.info.get("trim", {}))]))
 	if a.has("--cup"): await cup(m, me); return
+	if a.has("--bump"):   # the guest drives into the traffic: what does each side see of it
+		print(me, " BUMP rule ", Npc.mild); var seen := {"loose": 0, "slow": 0, "hits": 0}; r.traffic.knocked.connect(func(_n): seen.hits += 1)
+		get_tree().physics_frame.connect(func(): if is_instance_valid(r): for n in r.traffic.cars: seen.loose += int(n.loose); seen.slow = maxi(seen.slow, int(n.slow_t > 0.0)))
+		get_tree().create_timer(24.0).timeout.connect(func(): print(me, " BUMP seen ", seen))
+		if me == "JOIN":
+			for z in 5: get_tree().create_timer(6.0 + z * 3.5).timeout.connect(func():
+				for q in r.racers:
+					if q.local and q.human:
+						for n in r.traffic.cars: if n.live and n.stream == 0 and n.s > q.s + 20: q.car.put(r.lane.frame(n.s - 9.0, n.off), n.v + 16.0); break)
 	if a.has("--ride"): ride(m, r)
 	if a.has("--mend"):   # the host's car, broken, goes through a petrol station: the other computer must see it whole again
 		print(me, " MEND stations open ", r.pit.open.size() if r.pit else -1)

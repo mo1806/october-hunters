@@ -13,6 +13,10 @@ var lane := 0
 var from_off := 0.0
 const MOVE := 3.4                # seconds to cross into the next lane
 static var tough := false       # race rule: nothing gets dented
+static var mild := 0            # race rule, what a blow does to it: 0 knocks it loose, 1 only slows it for a while, 2 nothing at all
+const SLOW := 5.0               # seconds a blow slows it for, when mild is 1
+var slow_t := 0.0
+func pace() -> float: return want * 0.4 if slow_t > 0.0 else want
 var blink := 0                  # -1 right, 1 left: the way it is about to go
 var blink_t := 0.0              # until it starts to move over
 var amber: Array[MeshInstance3D] = []
@@ -70,7 +74,8 @@ func setup(kind_: String, paint: Color, i: int) -> void:
 	Car._plates(body, kind)
 	if info.has("driver"):   # somebody at the wheel, only drawn when close
 		var h := MeshInstance3D.new(); h.mesh = Person.still(Person.LOOKS[i % 5]); h.position = Car.seat_of(body, kind) * Vector3(-1, 1, 1); h.rotation.y = PI; h.visibility_range_end = 38.0; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; h.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(h)
-	radius = W[0][1]; mass = info.mass; collision_layer = 4; collision_mask = 1 | 2 | 4; can_sleep = false; max_contacts_reported = 4
+	radius = W[0][1]; mass = info.mass * (40.0 if mild else 1.0);   # never leaves its lane: nobody can push it
+	collision_layer = 4; collision_mask = 1 | 2 | 4; can_sleep = false; max_contacts_reported = 4
 	center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM; center_of_mass = Vector3(0, size.y * 0.27, 0)
 	linear_damp_mode = DAMP_MODE_REPLACE; angular_damp_mode = DAMP_MODE_REPLACE; linear_damp = 0.0; angular_damp = 0.0
 	var pm := PhysicsMaterial.new(); pm.friction = 0.42; pm.bounce = 0.05; physics_material_override = pm
@@ -97,7 +102,7 @@ var glow: MeshInstance3D
 func rest() -> void:   # waiting to be used again
 	live = false; loose = false; visible = false; freeze = true; process_mode = PROCESS_MODE_DISABLED; position = Vector3(0, -40 - index * 4, 0)
 func enter(p: Lane, st: int, l: int, s_: float) -> void:
-	path = p; stream = st; lane = l; s = s_; off = p.lane_off(l); from_off = off; move_t = 1.0; blink = 0; blink_t = 0.0; live = true; visible = true; freeze = false; process_mode = PROCESS_MODE_INHERIT; was.clear(); loose = false; loose_t = 0.0; stop_for = 0.0; unloading=false; horn_wait = 0.0
+	path = p; stream = st; lane = l; s = s_; off = p.lane_off(l); from_off = off; move_t = 1.0; blink = 0; blink_t = 0.0; live = true; visible = true; freeze = false; process_mode = PROCESS_MODE_INHERIT; was.clear(); loose = false; slow_t = 0.0; loose_t = 0.0; stop_for = 0.0; unloading=false; horn_wait = 0.0
 	want = info.v * randf_range(0.82, 1.22) * (1.0 + 0.06 * l); v = want; stop_in = randf_range(8.0, 40.0) if info.get("stops", false) and l == 0 else 1e9
 	if dents.size(): dents.clear(); _send()
 	if smoke: smoke.emitting = false
@@ -109,7 +114,7 @@ func _rail(on: bool) -> void:   # on rails it needs no ground
 	hilly = false; gravity_scale = 0.0 if on else 1.0; axis_lock_linear_y = on; axis_lock_angular_x = on; axis_lock_angular_z = on; contact_monitor = not on; continuous_cd = not on; angular_damp = 0.0 if on else 0.6; collision_mask = 2 if on else 7
 
 func drive(d: float) -> void:   # called by Traffic about 30 times a second
-	v = maxf(0.0, v + acc * d); s += v * d; _stop_lights(acc < -1.2 or stop_for > 0.0)
+	slow_t = maxf(0.0, slow_t - d); v = maxf(0.0, v + acc * d); s += v * d; _stop_lights(acc < -1.2 or stop_for > 0.0)
 	if move_t >= 0.8 and move_t < 1.0: blink = 0
 	if move_t < 1.0: move_t = minf(1.0, move_t + d / MOVE); off = lerpf(from_off, path.lane_off(lane), smoothstep(0, 1, move_t))
 	var t := path.frame(s + v * d, off); var side := (path.lane_off(lane) - from_off) / MOVE * 6.0 * move_t * (1.0 - move_t) if move_t < 1.0 else 0.0
@@ -145,6 +150,11 @@ func _process(d: float) -> void:
 		for w in wheels: w.rotation.x = turn
 func knock(dv: Vector3, at: Vector3) -> void:   # dv = change of this car's speed, m/s
 	if not live: return
+	if mild:
+		if mild == 1:
+			if slow_t <= 0.0: slow_t = SLOW   # a second push meanwhile does not make it longer
+			dent(at, dv)
+		return
 	if not loose:
 		loose = true; loose_t = 0.0; _rail(false); linear_velocity = -global_basis.z * v
 	loose_t = 0.0; linear_velocity += dv + Vector3.UP * minf(0.6, dv.length() * 0.05); var arm := at - global_position; arm.y = clampf(arm.y, -0.1, 0.35); var twist := global_basis.inverse() * arm.cross(dv); angular_velocity += global_basis * Vector3(clampf(twist.x * 0.05, -0.5, 0.5), clampf(twist.y * 0.42, -4.5, 4.5), clampf(twist.z * 0.10, -1.2, 1.2))   # mostly spins, rolls only when hit hard from the side

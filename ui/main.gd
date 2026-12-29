@@ -441,15 +441,16 @@ func _rules(v: Node, first := false, mate := true) -> void:
 	if not room: _row(g, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i)
 	_row(g, "الجو", SKIES, Prefs.d.sky, func(i): Prefs.d.sky = i; Weather.apply(world, i); _shine(), false, room)
 	_yes(g, "التكسير (واقعية بس)" if room else "تكسير العربيات (في الواقعية بس)", "damage", ["شغال", "مقفول"]); _yes(g, "رادارات السرعة", "radar", ["شغالة", "مقفولة"])
-	_yes(g, "رمي الحاجات", "throws", ["شغال", "مقفول"])
+	_yes(g, "رمي الحاجات", "throws", ["شغال", "مقفول"]); _row(g, "العربية اللي تتخبط", BUMPS, Prefs.d.bump, func(i): Prefs.d.bump = i, false, room)
 	if mate: _yes(g, "راكب كمبيوتر بيرمي معاك", "mate", ["أيوه", "لأ"], func(): _preview())
 	tight = false
 const KINDS := ["سباق", "بطولة 3", "بطولة 5", "مطاردة", "ميكروباص"]
 const SKIES: Array = Weather.NAMES + ["متغير"]
+const BUMPS := ["واقعي", "تهدّي 5 ثواني", "ولا كأن حاجة"]   # Npc.mild
 const LEVELS := ["سهل", "متوسط", "صعب"]
 const CROWDS := ["خفيفة", "عادية", "ساعة ذروة"]
 func _rules_said() -> Array:   # the host's rules in words, for the guests
-	var d := Prefs.d; return [["الطريق", world.STAGES[clampi(d.stage, 0, world.STAGES.size() - 1)].name], ["النوع", KINDS[d.kind] if d.kind < 4 else KINDS[0]], ["المنافسين", str(d.rivals)], ["مستواهم", LEVELS[d.level]], ["الزحمة", CROWDS[d.traffic]], ["الجو", SKIES[clampi(d.sky, 0, SKIES.size() - 1)]], ["التكسير", "شغال" if Prefs.breaks() else "مقفول"], ["الرادارات", "شغالة" if d.radar else "مقفولة"], ["رمي الحاجات", "شغال" if d.throws else "مقفول"]]
+	var d := Prefs.d; return [["الطريق", world.STAGES[clampi(d.stage, 0, world.STAGES.size() - 1)].name], ["النوع", KINDS[d.kind] if d.kind < 4 else KINDS[0]], ["المنافسين", str(d.rivals)], ["مستواهم", LEVELS[d.level]], ["الزحمة", CROWDS[d.traffic]], ["الجو", SKIES[clampi(d.sky, 0, SKIES.size() - 1)]], ["التكسير", "شغال" if Prefs.breaks() else "مقفول"], ["الرادارات", "شغالة" if d.radar else "مقفولة"], ["رمي الحاجات", "شغال" if d.throws else "مقفول"], ["اللي تتخبط", BUMPS[clampi(d.bump, 0, 2)]]]
 # ---------- garage ----------
 class Bar extends Control:
 	var a := 0.0; var b := 0.0; var shown := 0.0
@@ -655,7 +656,7 @@ func _lobby() -> void:
 	var col := _box(-64, 140, left, true); col.add_theme_constant_override("separation", int(12 * _k())); var many: int = net.people.size(); var ok := 0; var driving := 0
 	for p in net.people: ok += int(net.people[p].get("ok", false)); driving += int(net.people[p].ride == 0)
 	var v := _panel(col); _text(v, "بيوصّل بالأوضة، ثانية واحدة" if many == 0 else "إنت لوحدك في الأوضة لسه" if many == 1 else "%d في الأوضة، %d جاهزين" % [many, ok], 30, PALE, false, true)
-	var high := 54.0 if many < 6 else 50.0; var sc := ScrollContainer.new(); sc.layout_direction = Control.LAYOUT_DIRECTION_RTL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.follow_focus = true; sc.custom_minimum_size.y = mini(many, 5 if many < 6 else 6) * (high + 4) * _k(); v.add_child(sc)
+	var high := 54.0 if many < 6 else 50.0; var sc := ScrollContainer.new(); sc.layout_direction = Control.LAYOUT_DIRECTION_RTL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.follow_focus = true; sc.custom_minimum_size.y = mini(many, 5 if many < 6 or net.host else 6) * (high + 4) * _k(); v.add_child(sc)
 	var rows := VBoxContainer.new(); rows.layout_direction = Control.LAYOUT_DIRECTION_RTL; rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rows.add_theme_constant_override("separation", int(4 * _k())); var edge := MarginContainer.new(); edge.size_flags_horizontal = Control.SIZE_EXPAND_FILL; edge.add_theme_constant_override("margin_left", int((26 if many > 6 else 0) * _k())); sc.add_child(edge); edge.add_child(rows); var seats := []   # the bar of a long list stands beside the words
 	for p in net.people:
 		var q: Dictionary = net.people[p]; var h := HBoxContainer.new(); h.custom_minimum_size.y = high * _k(); rows.add_child(h); var cc := ColorRect.new(); cc.color = Garage.PAINTS[q.paint].linear_to_srgb(); cc.custom_minimum_size.x = 14 * _k(); h.add_child(cc)
@@ -705,7 +706,7 @@ func _lost(w: String) -> void:
 	lobby = true; _lobby(); var l := _text(page, w, 32, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW)); _put(l, -260, 46, _wide() - 260 - 64 - 480, 68)
 # ---------- race ----------
 func _go(mode: String, auto := false) -> void:
-	var da := OS.get_cmdline_user_args(); var cfg := {"mode": mode, "seed": randi() % 100000, "traffic": Prefs.CROWD[Prefs.d.traffic], "level": Prefs.d.level, "damage": Prefs.breaks(), "radar": Prefs.d.radar, "throws": Prefs.d.throws, "stage": int(da[da.find("--stage") + 1]) if da.has("--stage") else Prefs.d.stage, "sky": Prefs.d.sky, "auto": auto, "from": float(da[da.find("--from") + 1]) if da.has("--from") else 135.0, "fps": Prefs.d.fps or auto}; var bots := []; var ids := Garage.SPECS.keys(); ids.shuffle(); var names := ["حودة", "كيمو", "الأسطى عبده", "بوجي", "زيزو", "شيكا", "تامر", "ميدو"]; names.shuffle(); var top: int = Garage.SPECS[Prefs.d.car].price
+	var da := OS.get_cmdline_user_args(); var cfg := {"mode": mode, "seed": randi() % 100000, "traffic": Prefs.CROWD[Prefs.d.traffic], "level": Prefs.d.level, "damage": Prefs.breaks(), "radar": Prefs.d.radar, "throws": Prefs.d.throws, "bump": Prefs.d.bump, "stage": int(da[da.find("--stage") + 1]) if da.has("--stage") else Prefs.d.stage, "sky": Prefs.d.sky, "auto": auto, "from": float(da[da.find("--from") + 1]) if da.has("--from") else 135.0, "fps": Prefs.d.fps or auto}; var bots := []; var ids := Garage.SPECS.keys(); ids.shuffle(); var names := ["حودة", "كيمو", "الأسطى عبده", "بوجي", "زيزو", "شيكا", "تامر", "ميدو"]; names.shuffle(); var top: int = Garage.SPECS[Prefs.d.car].price
 	ids.sort_custom(func(a, b): return absi(Garage.SPECS[a].price - top) < absi(Garage.SPECS[b].price - top))
 	for i in Prefs.d.rivals: bots.append({"name": names[i], "car": ids[i % 5], "paint": randi() % Garage.PAINTS.size(), "trim": {"rim": randi() % 7 if i % 2 else 0, "art": randi() % 6 if i % 3 == 0 else 0, "low": i % 2, "horn": i % 5}, "human": false, "mate": true})
 	if Prefs.d.kind in [1, 2]: cfg["cup"] = {"of": [3, 5][Prefs.d.kind - 1], "at": 1, "pts": {}}
