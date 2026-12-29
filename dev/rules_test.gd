@@ -9,8 +9,8 @@ func wait(n: int) -> void:
 		await get_tree().process_frame
 		if not DisplayServer.window_can_draw() and DisplayServer.get_name() != "headless": RenderingServer.force_draw(false)
 func shot(n: String) -> void:
-	await wait(12); if DisplayServer.get_name() == "headless": return
-	get_viewport().get_texture().get_image().save_webp(OS.get_environment("OUT") + "/rules_%s.webp" % n, true, 0.88)
+	if DisplayServer.get_name() == "headless": return
+	await wait(12); get_viewport().get_texture().get_image().save_webp(OS.get_environment("OUT") + "/rules_%s.webp" % n, true, 0.88)
 func row(t: String) -> Node:
 	for x in m.page.find_children("*", "PanelContainer", true, false): if x.has_method("to") and x.name_l.text.begins_with(t): return x
 	return null

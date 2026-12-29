@@ -28,7 +28,7 @@ var each := 0                   # cars around one player, 0 = one player only, w
 var round_ := {}                # player -> cars around now
 func crowd(count: int, players: int) -> void:
 	each = roundi(count * GROUP) if players > 1 else 0
-	amount(mini(MOST, roundi(count * minf(players * GROUP, 3.0))) if players > 1 else count)
+	amount(mini(MOST, roundi(count * minf(players * GROUP, 2.0 if few else 3.0))) if players > 1 else count)
 func _by(p: Vector3, h: Car, back := 110.0, front := 780.0) -> bool:
 	var to := p - h.global_position
 	if to.length_squared() > (front + 200.0) * (front + 200.0): return false   # the road bends: far away to the side is not beside
@@ -51,16 +51,24 @@ func setup(world: Node3D, count: int, seed_: int, players := 1) -> void:
 	for i in streams.size() - 2: share.append(0.16)
 	for L in streams: boxes.append(_box(L))
 	bag.clear()
-	for k in Garage.TRAFFIC:
+	for k in _kinds():
 		for i in Garage.TRAFFIC[k].w: bag.append(k)
 	crowd(count, players)
 var bag := []
+static var reach := 1.0          # less on a slow processor, see ui/steady.gd
+var few := false                # 3 GB phones: the most common cars and one lorry. Whoever hosts decides, so that everybody sees the same cars
+func _kinds() -> Array:
+	var a := Garage.TRAFFIC.keys()
+	if not few: return a
+	var o := a.filter(func(k): return Garage.TRAFFIC[k].w >= 4); o.sort_custom(func(p, q): return Garage.TRAFFIC[p].w > Garage.TRAFFIC[q].w); return o.slice(0, 11) + ["dump"]
 func amount(count: int) -> void:   # also in the middle of a race, when the player asks for more or fewer
 	while cars.size() > count: var n: Npc = cars.pop_back(); n.rest(); wrecks.erase(n); n.queue_free()
-	by.clear()
+	by.clear(); var step := 7
+	while bag.size() % step == 0: step += 4 if step == 7 else 2   # a step that divides the bag would only ever reach a few kinds
 	for i in range(cars.size(), count):
-		var k: String = bag[(i * 7) % bag.size()]; var ps: Array = Garage.TRAFFIC[k].paints; var n := Npc.new(); add_child(n); n.setup(k, ps[i % ps.size()], i); cars.append(n)
+		var k: String = bag[(i * step) % bag.size()]; var ps: Array = Garage.TRAFFIC[k].paints; var n := Npc.new(); add_child(n); n.setup(k, ps[i % ps.size()], i); cars.append(n)
 		if begun: n.rest()
+	Npc.opened.clear()
 var begun := false
 func begin() -> void:
 	begun = true
@@ -161,7 +169,7 @@ func _gone(n: Npc) -> bool:
 	return true
 func _away(n: Npc) -> bool:
 	for r in racers:
-		if is_instance_valid(r) and r.global_position.distance_squared_to(n.global_position) < 48000.0: return false
+		if is_instance_valid(r) and r.global_position.distance_squared_to(n.global_position) < 48000.0 * reach: return false
 	return true
 func _think(n: Npc, row: Array, i: int, d: float) -> void:
 	var gap := 200.0; var lv := n.v; var my := n.path.lane_off(n.lane)

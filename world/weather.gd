@@ -17,7 +17,7 @@ static func grip() -> float: return lerpf(1.0, 0.86, soak)
 # called for every level change and every race: the world, and which weather
 static func apply(w: Node3D, k: int) -> void:
 	kind = clampi(k, 0, NAMES.size()-1); night = float(kind in [1, 4]); wet = float(kind in [3, 4]); RenderingServer.global_shader_parameter_set("night", night); RenderingServer.global_shader_parameter_set("wet", wet); soak = wet
-	var e: Environment; var sun: DirectionalLight3D; var probe: ReflectionProbe
+	SunShade.show_(); var e: Environment; var sun: DirectionalLight3D; var probe: ReflectionProbe
 	for n in w.get_children():
 		if n is WorldEnvironment: e = n.environment
 		elif n is DirectionalLight3D and Weather.is_sun(n): sun = n

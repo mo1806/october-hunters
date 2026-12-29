@@ -36,7 +36,7 @@ func from() -> float: return START - 135.0 + cfg.get("from", 135.0)   # the chec
 func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	world = w; cfg = cfg_; net = net_; rng.seed = cfg.get("seed", 1); Ads.pick(cfg.get("seed", 1)); stretch = world.STAGES[clampi(cfg.get("stage", 0), 0, world.STAGES.size() - 1)]
 	if cfg.has("route"): stretch=cfg.route
-	START = stretch.a; FINISH = stretch.b; lane = world.lane(); Npc.mild = clampi(int(cfg.get("bump", 0)), 0, 2); add_child(traffic); traffic.remote = net != null and not net.host; traffic.setup(world, cfg.get("traffic", 70), rng.randi(), list.filter(func(q): return q.human).size())
+	START = stretch.a; FINISH = stretch.b; lane = world.lane(); Npc.mild = clampi(int(cfg.get("bump", 0)), 0, 2); add_child(traffic); traffic.remote = net != null and not net.host; traffic.few = cfg.get("few", false); traffic.setup(world, cfg.get("traffic", 70), rng.randi(), list.filter(func(q): return q.human).size())
 	tough = not cfg.get("damage", true); Npc.tough = tough; add_child(items); items.race = self; Items.on = cfg.get("throws", true); items.setup(rng.randi(), Items.on and not cfg.get("fare", false)); var me := 0; var cops := 0
 	for i in list.size():
 		var q: Dictionary = list[i]; var r := Racer.new(); racers.append(r); r.name = q.name; r.human = q.human; r.peer = q.get("peer", 1); r.local = net == null or (r.peer == net.id if r.human else net.host); r.bot_mate = q.get("mate", false); r.info = q; r.cop = q.get("cop", false); var looks := Person.LOOKS; var mine: String = q.get("look", looks[(i * 2 + cfg.get("seed", 1)) % 5]); var his: String = q.get("mate_look", looks[(i * 2 + 1 + cfg.get("seed", 1)) % 5]) if r.bot_mate or q.has("mate_look") else ""

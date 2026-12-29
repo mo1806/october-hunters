@@ -1,6 +1,8 @@
 class_name Build
 # Small mesh helpers shared by the world scripts.
-static func tex(n: String) -> Texture2D: return load("res://assets/tex/%s.jpg" % n)
+static func tex(n: String) -> Texture2D:   # as large as the graphics level needs (tools/small_tex.py)
+	var d := Prefs.tex_dir(); var p := "res://assets/tex/%s%s.jpg" % [d, n]
+	return load(p if d == "" or ResourceLoader.exists(p) else "res://assets/tex/%s.jpg" % n)
 static func noise() -> NoiseTexture2D:
 	var f := FastNoiseLite.new()
 	f.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH

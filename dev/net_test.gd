@@ -6,6 +6,7 @@ func _ready() -> void:
 	Prefs.read(); Prefs.d.name = me + str(OS.get_process_id() % 100); Prefs.d.rivals = 2; Prefs.d.traffic = 0; Prefs.d.full = false; Prefs.save_off = true; Wallet.loaded = true
 	var m: Node = load("res://ui/main.tscn").instantiate(); add_child(m)
 	for k in ["kind", "stage", "sky", "traffic", "rivals", "bump"]: if a.has("--" + k): Prefs.d[k] = int(a[a.find("--" + k) + 1])
+	if a.has("--grade"): Prefs.set_grade(int(a[a.find("--grade") + 1]))   # a weak one and a strong one in one room
 	if a.has("--nothrow"): Prefs.d.throws = false
 	if a.has("--tough"): Prefs.d.damage = false
 	if a.has("--real"): Prefs.d.handling = 1; Prefs.d.damage = true
