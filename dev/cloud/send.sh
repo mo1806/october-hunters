@@ -8,10 +8,10 @@ if [[ $2 == build || $2 == update ]]; then   # which version this is, for the ga
 	python3 - $2 <<'P'
 import json,sys
 v=open("VERSION").read().strip(); d=json.load(open("data/build.json"))
+if v=="0.5": sys.exit("the games of 0.5 cannot read these updates: raise VERSION to 0.6 and build the whole game")
 if sys.argv[1]=="update" and d["base"]!=v: sys.exit("VERSION and data/build.json do not agree: build the whole game first")
 json.dump({"base":v,"n":d["n"]+1 if sys.argv[1]=="update" else 0},open("data/build.json","w"),separators=(",",":"))
 P
-	if [[ $2 == build ]]; then python3 dev/cloud/cars_base.py write; git add dev/cloud/cars_base.txt; git diff --cached --quiet -- dev/cloud/cars_base.txt || git -c user.name="October Hunters" -c user.email="dev@localhost" commit -qm "Cars in this whole build" -- dev/cloud/cars_base.txt; fi
 	git diff --quiet -- data/build.json || git -c user.name="October Hunters" -c user.email="dev@localhost" commit -qm "Version $(cat data/build.json)" -- data/build.json
 fi
 $H repo view $repo --json visibility -q .visibility   # the owner opened it to everyone on 2026-12-28

@@ -19,4 +19,4 @@ static func again(tree: SceneTree) -> bool:
 	Boot.write(TRY, {"tries": int(t.get("tries", 0)) + 1}); var a := Array(OS.get_cmdline_args()); var u := Array(OS.get_cmdline_user_args())
 	var keep := ["--rendering-method", "mobile", "--rendering-driver", RenderingServer.get_current_rendering_driver_name()]   # the engine does not repeat what it was told itself
 	var pack := OS.get_executable_path().get_base_dir().path_join("../OctoberHunters.pck"); if OS.get_executable_path().get_base_dir().ends_with("plain") and FileAccess.file_exists(pack): keep += ["--main-pack", pack]   # Plain-Start.bat
-	OS.set_restart_on_exit(true, PackedStringArray(keep + a + (["--"] + u if u else []))); tree.quit(); return true
+	DirAccess.remove_absolute(Boot.RUN); OS.set_restart_on_exit(true, PackedStringArray(keep + a + (["--"] + u if u else []))); tree.quit(); return true

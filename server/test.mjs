@@ -13,6 +13,8 @@ ok("save", (await call("PUT", "/save", { save: { coins: 90 }, rev: 1 }, a.token)
 let [s3, c] = await call("PUT", "/save", { save: { coins: 10 }, rev: 1 }, b.token); ok("older save does not overwrite", s3 === 409 && c.save.coins === 90 && c.rev === 2);
 ok("log out", (await call("POST", "/logout", null, b.token))[0] === 200 && (await call("GET", "/save", null, b.token))[0] === 401);
 let slow = 0; for (let i = 0; i < 9; i++) slow = (await call("POST", "/login", { name, pass: wrong }))[0]; ok("guessing is stopped", slow === 429, slow);
+const rep = { ver: "0.6.1", os: "Android 12", device: "test", died: { at: "page main" }, log: "GPU\nlast line" }; let [s4, d] = await call("POST", "/report", rep); ok("report of a crash", s4 === 200 && /^[A-Z2-9]{5}$/.test(d.code), s4 + JSON.stringify(d));
+ok("bad report refused", (await call("POST", "/report", { ver: 1 }))[0] === 400); ok("reports cannot be read from outside", (await call("GET", "/report"))[0] === 404); let many = 0; for (let i = 0; i < 12; i++) many = (await call("POST", "/report", rep))[0]; ok("a flood of reports is stopped", many === 429, many);
 const open = p => new Promise((yes, no) => { const w = new WebSocket(B.replace("http", "ws") + p); w.binaryType = "arraybuffer"; w.q = []; w.w = []; w.onmessage = e => w.w.length ? w.w.shift()(e.data) : w.q.push(e.data); w.onopen = () => yes(w); w.onerror = no; w.next = () => w.q.length ? Promise.resolve(w.q.shift()) : new Promise(r => { w.w.push(r); setTimeout(() => r("TIMEOUT"), 5000); }); });
 const h = await open("/room/new"), room = JSON.parse(await h.next()); ok("room code", /^[A-Z2-9]{5}$/.test(room.code), JSON.stringify(room));
 const g = await open("/room/" + room.code); ok("guest is in", JSON.parse(await g.next()).n === 1);

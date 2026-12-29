@@ -56,6 +56,15 @@ export default {
       if (!p || !same(h, p.pass)) return no("wrong", 401);
       return say({ name: p.name, token: await token(env, p.id), save: JSON.parse(p.save), rev: p.rev });
     }
+    if (at === "POST /report") {   // the game died on somebody's device and they let it tell us. Nobody can read these from outside
+      const j = await body(req); if (!j || typeof j.log !== "string" || typeof j.ver !== "string") return no("bad");
+      if (!await allowed(env, "report:" + ip, 12, 86400) || !await allowed(env, "reports", 2000, 86400)) return no("slow", 429);
+      const code = [...crypto.getRandomValues(new Uint8Array(5))].map(x => ABC[x & 31]).join(""), s = (x, n = 60) => String(x ?? "").slice(0, n), log = j.log; delete j.log;
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO reports (code,made,ver,os,device,at,data,log) VALUES (?,?,?,?,?,?,?,?)").bind(code, now(), s(j.ver, 20), s(j.os), s(j.device), s(j.died?.at), JSON.stringify(j), log),
+        env.DB.prepare("DELETE FROM reports WHERE made < ?").bind(now() - 90 * 86400)]);
+      return say({ code });
+    }
     if (u.pathname === "/save" || at === "POST /logout") {
       const p = await who(req, env); if (!p) return no("login", 401);
       if (at === "GET /save") return say({ name: p.name, save: JSON.parse(p.save), rev: p.rev });

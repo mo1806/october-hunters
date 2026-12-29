@@ -6,13 +6,18 @@ sed -i 's/process\/size_limit=0/process\/size_limit=1024/' assets/tex/*.import
 sed -i -e 's/compress.mode=2/compress\/mode=0/' -e 's/size_limit=0/size_limit=2048/' assets/sky/*.import
 rm -rf assets/cars/CarConcept* world/stretch.tscn tools; find dev -type f ! -name 'phone_cars.*' ! -path 'dev/cloud/*' -delete
 godot --headless --path . --import 2>&1 | grep -E "ERROR|SCRIPT" | sort | uniq -c | head -20 || true
-if [ "$KIND" != full ]; then gh release download files -R $GITHUB_REPOSITORY -p "base-android-$B.pck" -D $W; python3 dev/cloud/cars_base.py take $W/base-android-$B.pck; fi
+python3 dev/cloud/cars_base.py write $W/cars_now.txt
+if [ "$KIND" != full ]; then
+  N=$(python3 -c 'import json;print(json.load(open("data/build.json"))["n"])'); [ "$KIND" = whole ] || N=$((N - 1)); . dev/cloud/prev.sh; prev android $N; echo "compared with: whole $B, updates: ${PREV:-none}"
+  gh release download files -R $GITHUB_REPOSITORY -p "base-android-$B.pck" -p "cars-android-$B-$LAST.txt" -D $W; OLD="$W/base-android-$B.pck ${PREV//,/ }"
+  python3 dev/cloud/cars_base.py take $W/cars-android-$B-$LAST.txt $OLD
+fi
 godot --headless --path . res://dev/phone_cars.tscn 2>&1 | grep -E "ERROR|SCRIPT" | sort | uniq -c | head -20 || true
-if [ "$KIND" != full ]; then python3 dev/cloud/cars_base.py back $W/base-android-$B.pck; fi
+if [ "$KIND" != full ]; then python3 dev/cloud/cars_base.py back - $OLD; fi
 rm -rf dev/phone_cars.*; mkdir -p ~/.config/godot out
 printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' "$JAVA_HOME_17_X64" "$ANDROID_HOME" > ~/.config/godot/editor_settings-4.8.tres
 if [ "$KIND" = update ]; then
-  godot --headless --path . --export-patch Android out/update.pck --patches $W/base-android-$B.pck 2>&1 | grep -E "ERROR|rror:" | sort | uniq -c | head -20 || true
+  godot --headless --path . --export-patch Android out/update.pck --patches $W/base-android-$B.pck${PREV:+,$PREV} 2>&1 | grep -E "ERROR|rror:" | sort | uniq -c | head -20 || true
   ls -la out; exit 0
 fi
 if [ "$KIND" = full ]; then

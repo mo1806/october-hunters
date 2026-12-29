@@ -56,6 +56,8 @@ var news := Updates.new()
 const Notice := preload("res://ui/notice.gd")
 var notice := Notice.new(self)
 var pads: Control
+const Reports := preload("res://ui/reports.gd")
+var reports := Reports.new()
 const Light := preload("res://ui/light.gd")   # by its path: a small update cannot teach the game new class names
 func _ready() -> void:
 	if get_parent() == get_tree().root and Light.again(get_tree()): set_process(false); return
@@ -63,13 +65,13 @@ func _ready() -> void:
 	_pads()
 	club.m=self
 	add_child(club)
-	add_child(news); add_child(notice)
+	add_child(reports); add_child(news); add_child(notice)
 	var da := OS.get_cmdline_user_args(); var di := da.find("--dev")
 	if di >= 0 and get_parent() == get_tree().root: get_tree().change_scene_to_file.call_deferred("res://dev/%s.tscn" % da[di + 1]); return   # checks inside the exported game
 	Prefs.read(); get_tree().auto_accept_quit = false; get_tree().paused = false; process_mode = PROCESS_MODE_ALWAYS
 	for b in ["Cars", "Music"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
 	font = FontVariation.new(); font.base_font = load("res://assets/fonts/Cairo.ttf"); font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}; heavy = FontVariation.new(); heavy.base_font = font.base_font; heavy.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 900}
-	net.name = "Net"; add_child(net); net.changed.connect(func(): if lobby and not race and page_name == "lobby": _lobby()); net.launch.connect(_launch); net.lost.connect(func(w): _lost(w)); add_child(acc); acc.swapped.connect(func(): if page_name == "main": _menu()); add_child(ui); ui.layer = 5; _loading(); Prefs.sound()
+	net.name = "Net"; add_child(net); net.changed.connect(func(): if lobby and not race and page_name == "lobby": _lobby()); net.launch.connect(_launch); net.lost.connect(func(w): _lost(w)); add_child(acc); acc.swapped.connect(func(): if page_name == "main": _menu()); add_child(ui); ui.layer = 5; Prefs.sound(); await _died(); _loading()
 	var opening: bool = get_parent() == get_tree().root and (OS.get_cmdline_user_args().has("--film") or (not net.testing() and not Prefs.d.film and OS.get_cmdline_user_args().is_empty()))
 	await get_tree().process_frame; await get_tree().process_frame
 	world = load("res://world/corridor.tscn").instantiate(); world.game = true; world.built.connect(func(x): if is_instance_valid(bar): bar.value = x); world.process_mode = PROCESS_MODE_PAUSABLE; add_child(world)
@@ -96,6 +98,18 @@ const FRESH := [["17 عربية جديدة", "الجديد فيهم لانوس �
 	["أخف وأحلى", "5 مستويات جرافيك، من أضعف جهاز لأقوى جهاز"],
 	["اتصلّح", "العربيات والعمارات اللي بتظهر فجأة قدامك، وجسم العربية على الموبايل، والفوانيس"],
 	["الأسعار اتغيرت", "العربية الأقوى أغلى. كل اللي اشتريته لسه بتاعك"]]
+func _died() -> void:   # the game closed by itself the last time. Before the road is built: a phone that dies while building it never gets any further
+	if not Reports.died(): return
+	if Prefs.d.reports == 0:
+		var said := [false]; var pick := func(i: int) -> void: Prefs.d.reports = i; Prefs.save(); said[0] = true
+		_page(0.0, "report"); var c := ColorRect.new(); c.color = Color(0.03, 0.036, 0.05); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.add_child(c); var v := _mid(980)
+		v.add_theme_constant_override("separation", int(18 * _k())); _text(v, "اللعبة قفلت لوحدها آخر مرة", 40, YELLOW, false, true)
+		for s in ["ابعتلنا تقرير صغير علشان نعرف السبب ونصلّحه.", "فيه نوع جهازك، وإعدادات اللعبة، وآخر خطواتها قبل ما تقفل. مفيهوش اسمك ولا حسابك.", "لو وافقت، التقرير هيتبعت لوحده لو ده حصل تاني. وتقدر توقفه من الإعدادات، من قسم اللعب."]: _text(v, s, 25, PALE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_go_btn(v, "ابعت التقرير", pick.bind(1), true); _btn(v, "لأ، كمّل من غيره", pick.bind(2)); on_back = pick.bind(2)
+		while not said[0]: await get_tree().process_frame
+		on_back = Callable()
+	if Prefs.d.reports == 1: reports.sent.connect(func(): notice.tell("تقرير المشكلة وصلنا، شكرًا • رقمه %s" % reports.code), CONNECT_ONE_SHOT); reports.send()
+	else: Reports.forget()
 func _fresh() -> void:   # what an update brought, shown once after it
 	Prefs.d.told = int(Updates.mine().get("n", 0)); Prefs.save(); _page(0.55, "fresh"); _head("إيه الجديد", _menu); var v := _box(64, 128, 1060); v.add_theme_constant_override("separation", int((0 if Prefs.phone_like() else 1) * _k()))
 	for q in FRESH:
@@ -212,7 +226,7 @@ func _theme() -> Theme:
 func _page(dim := 0.0, name_ := "") -> Control:
 	_studio(name_ in ["garage","mods","plate","service","workshop"]); if name_ != "workshop": Prefs.kit_trying = null
 	if world: world.showcase=name_ in ["visits","meet"]
-	page_name = name_; _clear(); kk = _now_k(); page = Control.new(); page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.theme = _theme(); page.layout_direction = Control.LAYOUT_DIRECTION_LTR; ui.add_child(page)
+	page_name = name_; reports.step("page " + name_); _clear(); kk = _now_k(); page = Control.new(); page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.theme = _theme(); page.layout_direction = Control.LAYOUT_DIRECTION_LTR; ui.add_child(page)
 	if POSES.has(name_): pose = name_
 	var g := TextureRect.new(); var gt := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0, Color(0.043, 0.055, 0.082, dim if name_ != "main" and name_ != "solo" and name_ != "garage" and name_ != "friends" else 0.0)); gr.set_color(1, Color(0.043, 0.055, 0.082, maxf(dim, 0.80))); gr.set_offset(0, 0.42)
 	if name_ in ["", "lobby", "set"]: gr.set_color(1, gr.get_color(0))
@@ -672,7 +686,7 @@ func _settings(tab := 0) -> void:
 	elif tab == 2:
 		var n := HBoxContainer.new(); v.add_child(n); _text(n, "  اسمك", 27); _name_field(n)
 		_row(v, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i, true); _text(v, "أركيد: العربية تروح مكان ما توجّهها وتظبط نفسها ومبتبوظش. واقعية: وزن وانزلاق بجد، والخبط بيبوّظ", 22, SOFT)
-		_row(v, "الكاميرا", Prefs.VIEWS, Prefs.d.view, func(i): Prefs.d.view = i); _row(v, "التعليمات وإنت سايق", ["شغالة", "مقفولة"], Prefs.d.tips - 1 if Prefs.d.tips > 0 else 0, func(i): Prefs.d.tips = i + 1; Prefs.d.learned = []); _yes(v, "اسم المكان وإنت معدّي عليه", "names")
+		_row(v, "الكاميرا", Prefs.VIEWS, Prefs.d.view, func(i): Prefs.d.view = i); _row(v, "التعليمات وإنت سايق", ["شغالة", "مقفولة"], Prefs.d.tips - 1 if Prefs.d.tips > 0 else 0, func(i): Prefs.d.tips = i + 1; Prefs.d.learned = []); _yes(v, "اسم المكان وإنت معدّي عليه", "names"); _row(v, "ابعت تقرير لو اللعبة قفلت لوحدها", ["أيوه", "لأ"], 0 if Prefs.d.reports == 1 else 1, func(i): Prefs.d.reports = i + 1)
 	else:
 		if Prefs.phone_like(): _touch_rows(v, true)
 		v.add_theme_constant_override("separation", int((8 if Prefs.phone_like() else 1) * _k()))
@@ -785,7 +799,7 @@ func _launch(cfg: Dictionary, list: Array) -> void:
 		cfg.cinema = Prefs.d.cinema and Prefs.d.quality > 0 and RenderingServer.get_current_rendering_method() == "forward_plus" and not Prefs.phone_like()
 		list[0].custom = club.config_for(cfg.get("career", false), list[0].car)
 		if cfg.get("career", false): list[0].condition = club.profile.cars[list[0].car]; list[0].trim.kit = club.Custom.small(list[0].custom)
-	Weather.apply(world, Weather.first(cfg.get("seed", 1)) if cfg.get("sky", 0) == Weather.TURNS else cfg.get("sky", 0)); race = Race.new(); race.process_mode = PROCESS_MODE_PAUSABLE; add_child(race); cfg.fps = Prefs.d.fps or cfg.auto; race.setup(world, cfg, list, net if cfg.mode == "net" else null); race.over.connect(_results); music.volume_db = -16
+	Weather.apply(world, Weather.first(cfg.get("seed", 1)) if cfg.get("sky", 0) == Weather.TURNS else cfg.get("sky", 0)); race = Race.new(); race.process_mode = PROCESS_MODE_PAUSABLE; add_child(race); cfg.fps = Prefs.d.fps or cfg.auto; reports.step("load %s %d %s cars %d" % [cfg.mode, int(cfg.get("stage", 0)), list[0].car, list.size()]); race.setup(world, cfg, list, net if cfg.mode == "net" else null); race.over.connect(_results); music.volume_db = -16
 	if cfg.get("roam",false):
 		fuel=preload("res://visual/fuel.gd").new()
 		race.add_child(fuel)
@@ -795,6 +809,7 @@ func _launch(cfg: Dictionary, list: Array) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	for i in 6: await get_tree().process_frame
 	if not race: return
+	reports.step("race %s %d %s cars %d" % [cfg.mode, int(cfg.get("stage", 0)), list[0].car, list.size()])
 	if cfg.mode == "net": net.loaded(race)
 	else: race.start()
 func _travel(n: int, on := 0.0) -> void:   # the road of another stretch has to be built first
@@ -804,6 +819,7 @@ func _end_race() -> void:
 	if pads: pads.queue_free(); pads = null
 	get_tree().paused = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; music.volume_db = 0; Radio.now.stop(); net.race = null
 	if race and race.drive: race.drive.stop()
+	reports.step("race closed")
 	if race: var old := race; race = null; remove_child(old); old.queue_free(); Npc.eyes.clear()   # out at once: on its way out it puts the picture settings back
 func _pause() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; get_tree().paused = not net.on; _page(0.45); page_name = ""; var v := _mid(560); _text(v, "وقفة", 48, PALE, true, true); _sign(v, "كمل", _resume, true, 78)
