@@ -51,7 +51,10 @@ def piece(i):
     water = untri([(x + o_[0], z + o_[1]) for x, z in W.get('water') or []]); lots = untri([(x + o_[0], z + o_[1]) for x, z in W['lots'] + W['fore']])
     places = json.load(open(G + 'data/places.json'))['places'] if first else W['places']; plots = []
     for q in places: f = abs(q['off']); sg = 1 if q['off'] > 0 else -1; plots.append(plot(q['s'] + a, q['off'], q['w'] + 5, q['d'] + 3).union(plot(q['s'] + a, max(10, f - 14) * sg, q['w'], min(14, max(1, f - 10)))))
-    if first: plots += [band(a + s0, a + s1, o0, o1, 5) for s0, s1, o0, o1 in ((95, 505, 108, 330), (830, 902, -18, -68), (5735, 5858, 148, 292), (3284, 3370, 116, 242), (3785, 3975, 108, 300), (4105, 4160, 116, 140))]   # landmarks built by hand in world/corridor.gd and visual/
+    if first: plots += [band(a + s0, a + s1, o0, o1, 5) for s0, s1, o0, o1 in ((830, 902, -18, -68), (5735, 5858, 148, 292), (3284, 3370, 116, 242), (3725, 3975, 108, 432), (4105, 4160, 116, 140))]   # landmarks built by hand in world/corridor.gd and visual/
+    if first:   # Mall of Arabia keeps its own ground (data/mall.json, in the frame of world.face(300, 122))
+        m0, m1 = frame([a + 298, a + 302], [0, 0])[0]; X_ = (m1 - m0) / np.hypot(*(m1 - m0)); Y_ = np.array([-X_[1], X_[0]]); O_ = frame([a + 300], [122])[0][0]
+        plots += [Polygon([O_ + X_ * x + Y_ * z for x, z in q]).buffer(0) for q in json.load(open(G + 'data/mall.json'))['zone']]
     taken = U(plots); hard = U(fixed + [water.buffer(3), lots.buffer(1)] + [q.buffer(1.5) for q in own]).union(taken); shapely.prepare(hard); walls = U([LineString(P(q['p'])).buffer(.7) for q in ((json.load(open(G + 'data/estates.json'))['walls'] if first else W.get('estate_walls')) or [])]); shapely.prepare(walls)
     # ---- houses: every outline seen from above, on its own spot ----
     me = (SV >= a) & (SV < b) if 0 < i < N - 1 else (SV >= a) if i else (SV < b); k = np.nonzero(me & (np.abs(OF) < NEAR) & (AREA > 38) & (CONF > .62))[0]; k = k[np.argsort(-AREA[k])]
