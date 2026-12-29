@@ -13,7 +13,7 @@ func setup(n: String, small: bool) -> void:
 	elif ResourceLoader.exists(path): ResourceLoader.load_threaded_request(path)
 	else: path = ""
 static func warm(small: bool) -> void:   # the pictures of the next pages come in the background while the first one is read
-	for n in ["split", "crew", "career", "meet"]: if not kept.has(file(n, small)) and ResourceLoader.exists(file(n, small)): ResourceLoader.load_threaded_request(file(n, small))
+	for n in ["arcade", "real", "split", "crew", "career", "meet"]: if not kept.has(file(n, small)) and ResourceLoader.exists(file(n, small)): ResourceLoader.load_threaded_request(file(n, small))
 func light(on: bool) -> void: lit = on; queue_redraw()
 func _process(d: float) -> void:
 	if glyph != "":   # the small signs only move while they are chosen
