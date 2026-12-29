@@ -16,7 +16,8 @@ var from := FROM
 static func mine() -> Dictionary: return Boot.read("res://data/build.json")
 static func label() -> String: var m := mine(); return str(m.get("base", "")) + (".%d" % int(m.n) if int(m.get("n", 0)) > 0 else "")
 func _ready() -> void:
-	add_child(http); http.use_threads = true; http.download_chunk_size = 262144; set_process(false)
+	add_child(http); http.use_threads = false;   # with a thread, giving up on a line that has gone silent waits for that line, and the whole game with it
+	http.download_chunk_size = 262144; set_process(false)
 	for a in OS.get_cmdline_user_args(): if OS.is_debug_build() and a.begins_with("--updates="): from = a.substr(10)
 func good() -> void:   # the menu is up: the update that is in works
 	var s := Boot.read(Boot.DIR + "/state.json")
@@ -69,7 +70,7 @@ func _load() -> void:
 	for q in todo:
 		var name_ := str(q.get("file", "")).get_file(); http.download_file = part
 		ok = name_.get_extension() == "pck" and http.request(from + name_) == OK
-		if ok: var r: Array = await http.request_completed; ok = r[0] == HTTPRequest.RESULT_SUCCESS and r[1] == 200
+		if ok: ok = await _come()
 		http.download_file = ""
 		if ok: ok = FileAccess.get_sha256(part) == str(q.get("sha256", "-"))
 		if ok: ok = DirAccess.rename_absolute(part, Boot.DIR + "/" + name_) == OK   # every pack has a name of its own; the ones in use are not touched
@@ -79,6 +80,16 @@ func _load() -> void:
 	set_process(false); var list := Boot.packs(info).filter(func(q): return int(q.n) > Boot.own)   # all of them, also those that were here before
 	if ok: Boot.write(Boot.DIR + "/state.json", {"base": info.base, "n": int(info.n), "packs": list, "tries": 0})
 	state = "ready" if ok else "bad"; changed.emit()
+const PATIENCE := 40.0          # seconds without one new byte: the line is dead
+func _come() -> bool:   # waits for the file, but not for ever
+	var got := []; var hear := func(result: int, answer: int, _h: PackedStringArray, _b: PackedByteArray) -> void: got.append(result == HTTPRequest.RESULT_SUCCESS and answer == 200)
+	http.request_completed.connect(hear); var had := -1; var quiet := 0.0
+	while got.is_empty() and quiet < PATIENCE:
+		await get_tree().process_frame
+		var now := http.get_downloaded_bytes(); quiet = quiet + minf(get_process_delta_time(), 0.25) if now == had else 0.0; had = now
+	http.request_completed.disconnect(hear)
+	if got.is_empty(): http.cancel_request(); return false
+	return got[0]
 var tick := 0.0
 func _process(d: float) -> void:
 	tick += d

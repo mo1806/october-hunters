@@ -14,15 +14,25 @@ func begin(r: Race, i: int) -> void: race = r; main = i
 func mark(r: Racer, kind: String, worth: float, text: String) -> void: marks.append({"t": race.clock, "i": race.racers.find(r), "kind": kind, "worth": worth, "text": text})
 func tick() -> void:
 	beat += 1
-	if beat % RATE or times.size() > 14000: return
-	var a := PackedFloat32Array(); var me: Vector3 = race.racers[main].car.global_position
+	if beat % RATE: return
+	if times.size() > 14000: _thin()
+	var a := PackedFloat32Array(); var eyes := race.racers.filter(func(r): return r.human and r.local).map(func(r): return r.car.global_position)   # two players: the traffic around both
+	if eyes.is_empty(): eyes = [race.racers[main].car.global_position]
 	for r in race.racers:
 		var c := r.car; var q := c.global_basis.get_rotation_quaternion(); var p := c.global_position; a.append_array([p.x, p.y, p.z, q.x, q.y, q.z, q.w, c.speed, c.steer_now, float(c.braking) + 2.0 * float(c.nitro_on) + 4.0 * c.blink])
 	for i in race.traffic.cars.size():
 		var n: Npc = race.traffic.cars[i]
-		if not n.live or n.global_position.distance_squared_to(me) > NEAR * NEAR: continue
+		if not n.live or not eyes.any(func(e): return n.global_position.distance_squared_to(e) < NEAR * NEAR): continue
 		var q := n.global_basis.get_rotation_quaternion(); var p := n.global_position; a.append_array([float(i), p.x, p.y, p.z, q.x, q.y, q.z, q.w])
 	frames.append(a); times.append(race.clock)
+func _thin() -> void:   # a long road: what is far back and belongs to none of the best moments so far goes
+	var keep := []; var last: float = times[-1] - 120.0; var f := []; var ts := times.duplicate(); ts.clear()
+	for k in ["pass", "hit", "item", "end"]:
+		var m := best(k)
+		if m: keep.append(m.t)
+	for i in times.size():
+		if times[i] > last or keep.any(func(x): return times[i] > x - 4.5 and times[i] < x + 3.0): f.append(frames[i]); ts.append(times[i])
+	frames.assign(f); times = ts
 # ---------- showing ----------
 var cam: Camera3D
 var clips: Array = []           # {from, to, mid, i, kind, text}
@@ -43,7 +53,9 @@ func play(font: Font) -> void:
 	for k in ["pass", "hit", "item"]:
 		var m := best(k)
 		if m: clips.append({"from": maxf(times[0], m.t - 3.2), "mid": m.t, "to": minf(times[-1], m.t + 2.2), "i": m.i, "kind": k, "text": m.text})
-	clips.sort_custom(func(a, b): return a.mid < b.mid); var me := race.racers[main]; var fin := best("end")
+	clips.sort_custom(func(a, b): return a.mid < b.mid); var fin := best("end")
+	if fin: main = fin.i   # two players: whoever arrived first
+	var me := race.racers[main]
 	var e: float = fin.t if fin else times[-1]; clips.append({"from": maxf(times[0], e - 4.0), "mid": e, "to": minf(times[-1], e + 0.22), "i": main, "kind": "end", "text": "المركز %d" % me.place if fin else "آخر لقطة"})
 	get_viewport().disable_3d = false; race.views.visible = false; race.set_process(false); race.set_physics_process(false); race.traffic.set_physics_process(false); race.items.set_physics_process(false); race.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF
 	if Rear.now: Rear.now.wanted = false
@@ -98,7 +110,9 @@ func _put(d: float) -> void:
 	for j in range(n * 10, b.size(), 8): there[int(b[j])] = j
 	var seen := {}
 	for j in range(n * 10, a.size(), 8):
-		var i := int(a[j]); var o := j + 1; var q: Transform3D = _mix(a, o, b, there[i] + 1, k) if there.has(i) else _mix(a, o, a, o, 0.0); var npc: Npc = race.traffic.cars[i]; npc.visible = true; npc.global_transform = q; seen[i] = true
+		var i := int(a[j]); var o := j + 1
+		if i >= race.traffic.cars.size(): continue   # the player asked for fewer cars since then
+		var q: Transform3D = _mix(a, o, b, there[i] + 1, k) if there.has(i) else _mix(a, o, a, o, 0.0); var npc: Npc = race.traffic.cars[i]; npc.visible = true; npc.global_transform = q; seen[i] = true
 	for i in race.traffic.cars.size(): if not seen.has(i): race.traffic.cars[i].visible = false
 func _shoot(c: Dictionary, d: float) -> void:
 	var r: Racer = race.racers[c.i]; var x := r.car.global_transform; var p := x.origin + Vector3.UP * 0.7; var L := race.lane; var s := L.find(x.origin).x; back_ += d; var look := p
@@ -115,7 +129,7 @@ func _shoot(c: Dictionary, d: float) -> void:
 	var o := cam.global_position; var into := maxf(0.0, (-cam.global_basis.z).dot(to_sun)); lens.exposure_multiplier = lerpf(1.0, 0.42, smoothstep(0.0, 0.8, into))   # looking into the sun the road would burn out
 	for i in race.racers.size():
 		var c2 := race.racers[i].car
-		if i != c.i: c2.visible = _clear(o, look, c2.global_position, c2.size, p)
+		if i != c.i: c2.visible = not race.racers[i].gone and _clear(o, look, c2.global_position, c2.size, p)
 	for n: Npc in race.traffic.cars: if n.visible: n.visible = _clear(o, look, n.global_position, n.size, p)
 func _clear(o: Vector3, look: Vector3, q: Vector3, z: Vector3, p: Vector3) -> bool:   # nothing between the eye and the star of the shot
 	var m := q + Vector3.UP * z.y * 0.5

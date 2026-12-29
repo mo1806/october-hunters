@@ -61,6 +61,9 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	if net and shown.is_empty():   # a passenger in somebody else's car
 		for r in racers:
 			if r.human and r.peer == net.ride: shown = [r]; mate_seat = r
+		if shown.is_empty():   # our driver left while the road was loading: watch somebody who is still here
+			for r in racers: if r.human and net.people.has(r.peer): shown = [r]; break
+			if shown.is_empty(): shown = [racers[0]]
 	if cfg.get("mode") == "crew": mate_seat = shown[0]
 	if cfg.get("auto", false):
 		for r in shown:
@@ -86,6 +89,7 @@ func _radars() -> void:
 	elif not cfg.get("radar", true) and rad: rad.queue_free(); rad = null
 func _pits() -> void:
 	if not pit and cfg.get("damage", true) and not cfg.get("fare", false) and not cfg.get("roam", false) and not cfg.has("route") and not cfg.get("preview", false): pit = Pit.new(); pit.race = self; add_child(pit)
+	elif pit and not cfg.get("damage", true): pit.queue_free(); pit = null   # cars do not break any more: the barrier closes again
 func _shine(r: Racer) -> void:   # lamps by night
 	var c := r.car
 	if Weather.night > 0 and not c.has_meta("beams"):
@@ -145,9 +149,10 @@ func _views(shown: Array) -> void:
 			var box := SubViewportContainer.new(); box.stretch = true; box.anchor_right = 1; box.anchor_top = i * 0.5; box.anchor_bottom = i * 0.5 + 0.5; box.offset_top = 1 if i else 0; box.offset_bottom = 0 if i else -1; views.add_child(box); var sv := SubViewport.new(); box.add_child(sv); sv.world_3d = root.world_3d; sv.scaling_3d_mode = root.scaling_3d_mode; sv.scaling_3d_scale = root.scaling_3d_scale; sv.use_taa = root.use_taa; sv.positional_shadow_atlas_size = 0; sv.audio_listener_enable_3d = i == 0; sv.mesh_lod_threshold = root.mesh_lod_threshold * 2.0
 			sv.add_child(cam); cam.make_current(); sv.add_child(hud); hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); hud.small = true
 	if shown.size() == 1 and not cfg.get("auto", false): add_child(Steady.new())
-	if shown.size() > 1: root.disable_3d = true; Prefs.halve(world)
+	if shown.size() > 1: root.disable_3d = true; halved = true; Prefs.halve(world)
+var halved := false             # two pictures: the settings of the world were cut down for this race
 func _exit_tree() -> void:
-	if get_viewport().disable_3d: get_viewport().disable_3d = false; Prefs.apply(world, get_viewport())
+	if halved: get_viewport().disable_3d = false; Prefs.apply(world, get_viewport())
 func start() -> void: state = "count"; count = 4.0
 
 func of(c: Object) -> Racer:
@@ -181,7 +186,7 @@ func _physics_process(d: float) -> void:
 		if over_ < -0.45 and over_ > -4.0:   # slipped under the road: back on top, same speed
 			var up := c.global_transform; up.origin.y = floor_y + 0.16; var v0 := c.linear_velocity; var w0 := c.angular_velocity
 			if up.basis.y.y < 0.7: up.basis = lane.frame(r.s, r.off).basis
-			c.put(up); c.linear_velocity = Vector3(v0.x, 0, v0.z); c.angular_velocity = w0 * 0.3; sunk += 1
+			c.put(up, c.speed); c.linear_velocity = Vector3(v0.x, 0, v0.z); c.angular_velocity = w0 * 0.3; sunk += 1
 		for k in r.fx.keys():
 			r.fx[k] -= d
 			if r.fx[k] <= 0:
@@ -246,7 +251,7 @@ func _order() -> void:
 	for i in a.size(): a[i].place = i + 1
 func _finish(r: Racer, t: float) -> void:
 	r.time = t; _order()
-	if film and r.human and r == racers[film.main]: film.mark(r, "end", 1.0, "النهاية")
+	if film and r.human and r.local or film and r == racers[film.main]: film.mark(r, "end", 1.0, "النهاية")
 	if fare: fare.arrive()
 	for p: Person in [r.car.pilot, r.car.mate]:
 		if p and (p.rides or r.place == 1): p.cheer = 3.5
@@ -323,6 +328,20 @@ func seats(r: Racer, now: int, st := {}) -> void:   # from this moment `now` dri
 	for p: Person in [c.pilot, c.mate]:
 		if p: p.headless(false)
 	say(r, "إنت اللي سايق!" if mine else "بقيت الراكب. ارمي بالماوس", Color(0.6, 1, 0.7), 2.5)
+func leave(r: Racer) -> void:   # whoever drove it left the room: the car goes, and nobody brakes for it, aims at it or hears it
+	var c := r.car; r.gone = true; r.item = ""; c.set_physics_process(false); c.freeze = true; c.linear_velocity = Vector3.ZERO; c.speed = 0.0; c.visible = false; c.collision_layer = 0; c.collision_mask = 0
+	traffic.humans.erase(c); traffic.racers.erase(c); traffic.place.erase(c)
+	if voices.has(r): voices[r].hush()
+	if cams.has(r) and not r.local: _watch_other(r)
+func _watch_other(r: Racer) -> void:   # we sat in that car: look on from somebody else's
+	var to: Racer = null
+	for q in racers: if q != r and not q.gone and not q.cop and (to == null or q.human and not to.human): to = q
+	if mate_seat == r: mate_seat = null
+	if to == null or cams.has(to): return
+	for p: Person in [r.car.pilot, r.car.mate, to.car.pilot, to.car.mate]: if p: p.headless(false)
+	var cam: Chase = cams[r]; var hud: Hud = huds[r]; cams.erase(r); huds.erase(r); cam.watch(to.car); hud.r = to; cams[to] = cam; huds[to] = hud
+	if Rear.now: Rear.now.car = to.car
+	say(to, "السواق خرج. بتتفرج على " + to.name, Color(1, 0.8, 0.3), 5.0)
 # ---------- tyre marks ----------
 var marks: MultiMesh
 var mark_i := 0
@@ -350,10 +369,18 @@ func _crash(strength: float, at: Vector3, other: Object, dv: Vector3, r: Racer) 
 		if not Npc.mild: other.net_hold = 0.5
 		if net and not net.host: net.bump(other.index, (-dv * r.car.mass / other.info.mass).limit_length(22.0), at)
 	if film and strength > 3.0 and r.human: film.mark(r, "hit", strength, "أكبر خبطة")
+	if net and r.local and strength > 1.2 and not r.car.tough:   # the others see the damage too
+		var c := r.car; var into := c.global_basis.inverse() * dv; var l := c.to_local(at)
+		if absf(into.y) < strength * 0.7: l = Car.skin(l, into, c.size)
+		net.stain(racers.find(r), "dent %.2f %.2f %.2f %.2f %.2f %.2f" % [l.x, l.y, l.z, into.x, into.y, into.z], 0.0)
 	if strength > 2.5:
 		r.crashes += 1
 		if r.combo > 1 and r.human: say(r, "الغرزة اتكسرت", Color(1, 0.4, 0.3))
 		r.combo = 0
+func dented(r: Racer, a: PackedFloat64Array) -> void:   # a blow another computer's car took: only how it looks
+	if a.size() != 6 or r.car.tough: return
+	for x in a: if not is_finite(x): return
+	var z := r.car.size; r.car.add_dent(Vector3(a[0], a[1], a[2]).clamp(Vector3(-z.x, 0, -z.z) * 0.5, Vector3(z.x * 0.5, z.y, z.z * 0.5)), Vector3(a[3], a[4], a[5]).limit_length(40.0)); Car.Loss.judge(r.car)
 func _near(car: Car, _n: Npc, gap: float, fast: float) -> void:
 	var r := of(car)
 	if not r or not r.local or state != "go" or r.time > 0: return

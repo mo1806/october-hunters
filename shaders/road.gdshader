@@ -58,8 +58,8 @@ void fragment() {
 	float lw = 2.0 * half_width / float(lanes);
 	float lx = fract((m.x + half_width) / lw) * lw - lw * 0.5;
 	float inside = step(abs(m.x), half_width);
-	float track = exp(-pow((abs(lx) - 0.78) / 0.30, 2.0)) * inside * (0.55 + 0.6 * n2);
-	float oil = exp(-pow(lx / 0.34, 2.0)) * inside * smoothstep(0.35, 0.75, n2);
+	float tk = (abs(lx) - 0.78) / 0.30; float track = exp(-tk * tk) * inside * (0.55 + 0.6 * n2);
+	float oil = exp(-(lx / 0.34) * (lx / 0.34)) * inside * smoothstep(0.35, 0.75, n2);
 	c *= 1.0 - 0.20 * track - 0.30 * oil;
 	float rough = clamp(a.g * 1.02 - 0.17 * track - 0.12 * oil, 0.32, 1.0);
 	// repair patches
@@ -73,7 +73,7 @@ void fragment() {
 		float r1 = abs(textureGrad(noise, m / vec2(4.3, 7.1), dx / vec2(4.3, 7.1), dy / vec2(4.3, 7.1)).r + (n3 - 0.5) * 0.10 - 0.5); float crack = (1.0 - smoothstep(0.010, 0.026, r1)) * old * fade;
 		c *= 1.0 - 0.72 * crack; rough = mix(rough, 1.0, crack * 0.6);
 		vec2 sc = vec2(floor((m.x + half_width) / lw), floor(m.y / 37.0)); float sh = fract(sin(dot(sc, vec2(41.3, 17.9))) * 9631.7); float sy = fract(m.y / 37.0); float bend = (sy - 0.3) * (fract(sh * 31.0) - 0.5) * 2.4;
-		float skid = step(0.74, sh) * inside * exp(-pow((abs(lx - bend) - 0.74) / 0.10, 2.0)) * smoothstep(0.08, 0.30, sy) * (1.0 - smoothstep(0.34 + 0.4 * fract(sh * 7.0), 0.38 + 0.4 * fract(sh * 7.0), sy)); c *= 1.0 - min(0.8, 0.95 * skid * (0.6 + 0.6 * n3));
+		float sk = (abs(lx - bend) - 0.74) / 0.10; float skid = step(0.74, sh) * inside * exp(-sk * sk) * smoothstep(0.08, 0.30, sy) * (1.0 - smoothstep(0.34 + 0.4 * fract(sh * 7.0), 0.38 + 0.4 * fract(sh * 7.0), sy)); c *= 1.0 - min(0.8, 0.95 * skid * (0.6 + 0.6 * n3));
 	}
 	// paint
 	float edge = band(abs(m.x) - (half_width - 0.05), 0.075);
