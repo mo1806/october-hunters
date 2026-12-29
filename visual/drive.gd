@@ -60,15 +60,7 @@ func _process(d):
 	if race.cfg.get("roam",false) and race.clock>=next_weather:   # in a race the weather stays as chosen
 		next_weather=race.clock+28
 		index=(index+1)%cycle.size()
-		var old=[sun.light_energy,sun.light_color,env.fog_density,env.fog_light_color,Weather.wet]
-		Weather.apply(race.world,cycle[index])
-		var tween=create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
-		tween.tween_property(sun,"light_energy",sun.light_energy,5).from(old[0])
-		tween.tween_property(sun,"light_color",sun.light_color,5).from(old[1])
-		tween.tween_property(env,"fog_density",env.fog_density,5).from(old[2])
-		tween.tween_property(env,"fog_light_color",env.fog_light_color,5).from(old[3])
-		tween.tween_property(env,"volumetric_fog_density",.006 if Weather.kind==2 else .0012,5)
-		tween.tween_method(func(v): RenderingServer.global_shader_parameter_set("wet",v),old[4],Weather.wet,5)
+		Weather.shift(self,race.world,cycle[index],5.0)
 func stop():
 	if not previous: return
 	env.ssr_enabled=previous[0]

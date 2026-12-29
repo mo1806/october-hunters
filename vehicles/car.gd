@@ -4,6 +4,7 @@ class_name Car extends RigidBody3D
 # Input: throttle, brake, steer (-1 left .. 1 right), handbrake, nitro. Nose is -z.
 
 class Wheel extends RefCounted:
+	var jolt := 0.0             # a pothole or a bump under it now, metres (game/rough.gd)
 	var at: Vector3
 	var r := 0.31
 	var front := false
@@ -293,7 +294,7 @@ func _physics_process(d: float) -> void:
 		var h := space.intersect_ray(ray); var was: float = w.press; w.ground = not h.is_empty() and h.normal.dot(up) > 0.3
 		if not w.ground: w.press = move_toward(was, -0.10, d * 1.5); w.load = 0.0; continue
 		touching += 1
-		w.press = clampf(0.22 + w.r - top.distance_to(h.position), -0.10, 0.20); w.pos = h.position; w.nrm = h.normal; w.surf = h.collider.get_meta("grip", 1.0) if h.collider else 1.0
+		w.press = clampf(0.22 + w.r - top.distance_to(h.position) + w.jolt, -0.10, 0.20); w.pos = h.position; w.nrm = h.normal; w.surf = h.collider.get_meta("grip", 1.0) if h.collider else 1.0
 		var rate := clampf((w.press - was) / d, -3.0, 3.0)
 		var damp: float = w.c * (0.34 if rate > 0 else 0.50) * damp_k
 		var f: float = w.k * (w.press + w.rest - (0.105 if flat >= 0 and wheels[flat] == w else 0.0)) + damp * rate

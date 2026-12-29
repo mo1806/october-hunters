@@ -27,6 +27,7 @@ var tough := false               # the host chose that cars do not break
 var ending := false
 var film: Replay                # what happened, to show it again
 var fare: Fare                  # the microbus job
+var rough                       # potholes and speed bumps, game/rough.gd
 var pit: Pit                    # the petrol stations to drive through, realistic races only
 
 func from() -> float: return START - 135.0 + cfg.get("from", 135.0)   # the checks may begin further along
@@ -76,6 +77,7 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	if cfg.get("fare", false): fare = Fare.new(); add_child(fare); fare.begin(self, racers[0])
 	if cfg.get("radar", true): var rad := Radar.new(); rad.race = self; add_child(rad)
 	if cfg.get("damage", true) and not cfg.get("fare", false) and not cfg.get("roam", false) and not cfg.has("route") and not cfg.get("preview", false): pit = Pit.new(); pit.race = self; add_child(pit)
+	if cfg.get("rough", true) and not cfg.get("fare", false): rough = preload("res://game/rough.gd").new(); add_child(rough); rough.setup(self)
 	traffic.passed.connect(_near); traffic.begin()
 	if cfg.get("cinema",false) and shown.size()==1:
 		drive=preload("res://visual/drive.gd").new()
@@ -98,8 +100,8 @@ func _arch(s: float, big: String, small: String) -> void:   # inflatable-looking
 func _dress(r: Racer) -> void:   # smoke and flames
 	var c := r.car; var out := {}
 	for i in [2, 3]:
-		for k in ["smoke", "dust"]:
-			var p: GPUParticles3D = Fx.tyre_smoke() if k == "smoke" else Fx.mist() if Weather.wet > 0 else Fx.dust(); c.add_child(p); p.position = c.wheels[i].at - Vector3(0, c.wheels[i].r * 0.8, 0); out[k + str(i)] = p
+		for k in ["smoke", "dust", "mist"]:
+			var p: GPUParticles3D = Fx.tyre_smoke() if k == "smoke" else Fx.mist() if k == "mist" else Fx.dust(); c.add_child(p); p.position = c.wheels[i].at - Vector3(0, c.wheels[i].r * 0.8, 0); out[k + str(i)] = p
 	var f := Fx.flame(); c.add_child(f); f.position = Vector3(c.size.x * 0.28, 0.32, c.size.z * 0.5); out.fire = f; var e := Fx.engine_smoke(); c.add_child(e); e.position = Vector3(0, 0.95, -c.size.z * 0.34); out.hot = e; c.set_meta("fx", out)
 	if not (r.human and r.local):
 		var l := Label3D.new(); l.text = r.name; l.font = world.font; l.font_size = 48; l.pixel_size = 0.006; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.position = Vector3(0, c.size.y + 0.55, 0); l.modulate = Color(1, 0.9, 0.6) if r.human else Color(1, 1, 1, 0.8); l.outline_size = 10; l.visibility_range_begin = 9.0; l.visibility_range_end = 130; c.add_child(l)
@@ -135,10 +137,14 @@ func _physics_process(d: float) -> void:
 		if ceili(count) != a and count > 0 and a <= 4: snd("beep", null)
 		if count <= 0: state = "go"; snd("go", null)
 	if state == "go": clock += d
+	if cfg.get("sky", 0) == Weather.TURNS and state == "go":
+		var k := Weather.at_time(cfg.get("seed", 1), clock)
+		if k != Weather.kind: Weather.shift(self, world, k)
 	for r in racers:
 		var f := lane.find(r.car.global_position, r.s); r.s = f.x; r.off = f.y; var c := r.car
 		_astray(r, d); _hold(r, d)
 		if not r.local: continue
+		if rough: rough.feel(r)
 		if c.easy: var rd := lane.dir(r.s); c.road_yaw = atan2(-rd.x, -rd.z)
 		if c.trip: c.trip.edge = signf(r.off) if absf(r.off) > 3.6 else 0.0
 		var floor_y := lane.rise(r.s) if absf(r.off) < 9.0 else 0.0; var over_ := c.global_position.y - floor_y
@@ -237,7 +243,7 @@ func _process(_d: float) -> void:
 	for r in racers:
 		var c := r.car; var fx: Dictionary = c.get_meta("fx"); var red: Node3D = c.get_meta("red"); red.visible = c.braking
 		for i in [2, 3]:
-			var w: Car.Wheel = c.wheels[i]; var soft: bool = w.surf < 0.8; Fx.run(fx["smoke%d" % i], w.ground and not soft and w.loud > 0.35); Fx.run(fx["dust%d" % i], w.ground and (soft and absf(c.speed) > 5 or Weather.wet > 0 and absf(c.speed) > 11))
+			var w: Car.Wheel = c.wheels[i]; var soft: bool = w.surf < 0.8; Fx.run(fx["smoke%d" % i], w.ground and not soft and w.loud > 0.35); Fx.run(fx["dust%d" % i], w.ground and soft and absf(c.speed) > 5 and Weather.soak < 0.4); Fx.run(fx["mist%d" % i], w.ground and Weather.soak > 0.4 and absf(c.speed) > (5.0 if soft else 11.0))
 		_folk(r); Fx.run(fx.fire, c.nitro_on); Fx.run(fx.hot, c.health < 0.45)
 		if r.local and r.human or r == mate_seat: _skids(r)
 func _folk(r: Racer) -> void:   # what the people in the car do

@@ -12,10 +12,11 @@ static var day := {}            # how the world looks by day, read once
 # The mirror has a dedicated sun on layer 20. Fill light stays on both cameras.
 static func is_sun(n: DirectionalLight3D) -> bool:
 	return n.layers != 1 << 19 and n.name != &"DawnFill"
-static func grip() -> float: return 0.86 if wet > 0.0 else 1.0
+static var soak := 0.0          # how wet the road is by now: follows `wet` slowly while the weather turns
+static func grip() -> float: return lerpf(1.0, 0.86, soak)
 # called for every level change and every race: the world, and which weather
 static func apply(w: Node3D, k: int) -> void:
-	kind = clampi(k, 0, NAMES.size()-1); night = float(kind in [1, 4]); wet = float(kind in [3, 4]); RenderingServer.global_shader_parameter_set("night", night); RenderingServer.global_shader_parameter_set("wet", wet)
+	kind = clampi(k, 0, NAMES.size()-1); night = float(kind in [1, 4]); wet = float(kind in [3, 4]); RenderingServer.global_shader_parameter_set("night", night); RenderingServer.global_shader_parameter_set("wet", wet); soak = wet
 	var e: Environment; var sun: DirectionalLight3D; var probe: ReflectionProbe
 	for n in w.get_children():
 		if n is WorldEnvironment: e = n.environment
@@ -54,6 +55,24 @@ static func apply(w: Node3D, k: int) -> void:
 	if probe and day.get("probe", 0) != kind: day["probe"] = kind; probe.position.y += 0.05 if probe.position.y < 2.3 else -0.05   # a moved probe takes its picture again
 	_letters(w); if now and now.of != kind: now.free(); now = null
 	if kind and not now and not (night == 0.0 and wet == 0.0): now = Weather.new(); now.of = kind; w.add_child(now)
+# from the weather there is to another one, slowly. `by`: who owns the change (it ends with the race)
+static func shift(by: Node, w: Node3D, k: int, secs := 6.0) -> void:
+	var e: Environment; var sun: DirectionalLight3D
+	for n in w.get_children():
+		if n is WorldEnvironment: e = n.environment
+		elif n is DirectionalLight3D and is_sun(n): sun = n
+	if not e or not sun: apply(w, k); return
+	var was_ := [sun.light_energy, sun.light_color, e.fog_density, e.fog_light_color, soak, e.fog_sky_affect]
+	apply(w, k); var t := by.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	t.tween_property(sun, "light_energy", sun.light_energy, secs).from(was_[0]); t.tween_property(sun, "light_color", sun.light_color, secs).from(was_[1])
+	t.tween_property(e, "fog_density", e.fog_density, secs).from(was_[2]); t.tween_property(e, "fog_light_color", e.fog_light_color, secs).from(was_[3]); t.tween_property(e, "fog_sky_affect", e.fog_sky_affect, secs).from(was_[5])
+	if e.volumetric_fog_enabled: t.tween_property(e, "volumetric_fog_density", 0.006 if k == 2 else 0.0012, secs)
+	t.tween_method(func(v: float): soak = v; RenderingServer.global_shader_parameter_set("wet", v), was_[4], wet, secs * (1.0 if wet > was_[4] else 2.5))   # drying takes longer
+# a race in which the weather turns: the same for everybody, because it only hangs on the number of the race and its clock
+const TURNS := 6                 # the choice after the last of NAMES
+const COURSE := [[5, 0, 2, 3, 0], [0, 3, 2, 0, 5], [2, 0, 3, 0, 5], [3, 2, 0, 3, 5]]
+static func first(seed_: int) -> int: return COURSE[posmod(seed_, 4)][0]
+static func at_time(seed_: int, t: float) -> int: return COURSE[posmod(seed_, 4)][int(t / (38.0 + posmod(seed_, 7) * 2.0)) % 5]
 static func _letters(w: Node3D) -> void:   # by night the signs shine
 	if day.get("letters", 0.0) == night: return
 	day["letters"] = night

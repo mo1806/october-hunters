@@ -406,7 +406,7 @@ func _rules(v: Node, first := false, mate := true) -> void:
 	_row(v, "الطريق", world.STAGES.map(func(q): return "%s   %.1f كم" % [q.name, (q.b - q.a) / 1000.0]), clampi(Prefs.d.stage, 0, world.STAGES.size() - 1), func(i): Prefs.d.stage = i, first, true)
 	_row(v, "النوع", ["سباق", "بطولة 3", "بطولة 5", "مطاردة"] + (["ميكروباص"] if rules_for == "solo" else []), Prefs.d.kind if Prefs.d.kind < 4 or rules_for == "solo" else 0, func(i): Prefs.d.kind = i); _row(v, "المنافسين", range(8), Prefs.d.rivals, func(i): Prefs.d.rivals = i, false, v is GridContainer); _row(v, "مستواهم", ["سهل", "متوسط", "صعب"], Prefs.d.level, func(i): Prefs.d.level = i); _row(v, "الزحمة", ["خفيفة", "عادية", "ساعة ذروة"], Prefs.d.traffic, func(i): Prefs.d.traffic = i)
 	if not v is GridContainer: _row(v, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i)
-	_row(v, "الجو", Weather.NAMES, Prefs.d.sky, func(i): Prefs.d.sky = i; Weather.apply(world, i); _shine())
+	_row(v, "الجو", Weather.NAMES + ["متغير"], Prefs.d.sky, func(i): Prefs.d.sky = i; Weather.apply(world, i); _shine())
 	_yes(v, "تكسير العربيات (في الواقعية بس)", "damage", ["شغال", "مقفول"]); _yes(v, "رادارات السرعة", "radar", ["شغالة", "مقفولة"])
 	_yes(v, "رمي الحاجات", "throws", ["شغال", "مقفول"])
 	if mate: _yes(v, "راكب كمبيوتر بيرمي معاك", "mate", ["أيوه", "لأ"], func(): _preview())
@@ -674,7 +674,7 @@ func _launch(cfg: Dictionary, list: Array) -> void:
 		cfg.cinema = Prefs.d.cinema and Prefs.d.quality == 2 and not Prefs.phone_like()
 		list[0].tuning = club.parts(cfg.get("career", false), list[0].car)
 		if cfg.get("career", false): list[0].condition = club.profile.cars[list[0].car]
-	Weather.apply(world, cfg.get("sky", 0)); race = Race.new(); race.process_mode = PROCESS_MODE_PAUSABLE; add_child(race); cfg.fps = Prefs.d.fps or cfg.auto; race.setup(world, cfg, list, net if cfg.mode == "net" else null); race.over.connect(_results); music.volume_db = -16
+	Weather.apply(world, Weather.first(cfg.get("seed", 1)) if cfg.get("sky", 0) == Weather.TURNS else cfg.get("sky", 0)); race = Race.new(); race.process_mode = PROCESS_MODE_PAUSABLE; add_child(race); cfg.fps = Prefs.d.fps or cfg.auto; race.setup(world, cfg, list, net if cfg.mode == "net" else null); race.over.connect(_results); music.volume_db = -16
 	if cfg.get("roam",false):
 		fuel=preload("res://visual/fuel.gd").new()
 		race.add_child(fuel)
