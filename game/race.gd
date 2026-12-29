@@ -1,5 +1,6 @@
 class_name Race extends Node3D
 const LAMPS := preload("res://visual/lamps.gd")
+const MIRROR := preload("res://visual/mirror.gd")
 # One race on the corridor: grid, countdown, rules, scoring, results. `setup` gives the world and who takes part.
 signal over
 var drive
@@ -77,6 +78,7 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	_radars(); _pits()
 	if cfg.get("rough", true) and not cfg.get("fare", false): rough = preload("res://game/rough.gd").new(); add_child(rough); rough.setup(self)
 	traffic.passed.connect(_near); traffic.begin()
+	if shown.size() == 1 and not cfg.get("preview", false) and MIRROR.can(): var mi := MIRROR.new(); mi.hero = shown[0].car; add_child(mi)
 	if cfg.get("cinema",false) and shown.size()==1:
 		drive=preload("res://visual/drive.gd").new()
 		add_child(drive)
