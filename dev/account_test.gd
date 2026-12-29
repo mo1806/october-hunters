@@ -22,15 +22,16 @@ func _ready() -> void:
 	# without internet
 	await on(2); Account.me.first = false; var a := OS.get_cmdline_user_args(); Wallet.gift(40); var keep := Account.token; Account.token = "0".repeat(64); await settle(); ok("old login: asked for the secret again, nothing lost", Account.token == "" and Account.title == name_ and Wallet.coins == left + 540, [Wallet.coins, a])
 	ok("in again", await Account.me.enter(false, name_, "secret1") == "" and Wallet.coins == left + 675, Wallet.coins); await settle()
-	# the weekly present: once a week for the account, whichever computer; more for weeks in a row
-	var got := Wallet.coins; ok("server tells the time", absf(Account.clock + Time.get_ticks_msec() / 1000.0 - Time.get_unix_time_from_system()) < 60.0, Account.clock); ok("present waits", Account.gift_ready() and Account.gift_size() == 1500)
-	ok("taken", Account.take_gift() == 1500 and Wallet.coins == got + 1500 and not Account.gift_ready() and Account.take_gift() == 0); await settle()
-	await on(1); ok("not before the server answered", not Account.gift_ready()); await settle(); ok("not again on the first computer", Wallet.coins == got + 1500 and not Account.gift_ready(), Wallet.coins)
-	Account.clock += 7 * 86400.0; ok("next week more", Account.gift_ready() and Account.take_gift() == 2000); await settle()
-	Account.clock += 14 * 86400.0; Account.take_gift(); Wallet.gift(7); var r2: int = Account.week    # third week taken here, and at the same time on the other one
-	await on(2); await settle(); Account.clock += 14 * 86400.0; ok("third there too", Account.take_gift() == 2500, [Account.week, Account.run]); await settle()
-	await on(1); await settle(); ok("one present for both", Wallet.coins == got + 1500 + 2000 + 2500 + 7 and Account.week == r2 and Account.run == 3, [Wallet.coins - got, Account.week - r2, Account.run]); await settle()
-	Account.clock += 28 * 86400.0; ok("missed a week: from the start", Account.gift_size() == 1500); Wallet.gift(-Wallet.coins + left + 675); await settle(); await on(2); await settle()
+	# the welcome week: a present a day for the account, whichever computer; a missed day is gone, and after seven days it is over
+	var got := Wallet.coins; ok("server tells the time", absf(Account.clock + Time.get_ticks_msec() / 1000.0 - Time.get_unix_time_from_system()) < 60.0, Account.clock); var real := Account.clock; var G := Account.GIFTS
+	ok("first day", Account.gift_ready() and Account.take_gift() == G[0] and Wallet.coins == got + G[0] and not Account.gift_ready() and Account.take_gift() == 0, [Account.start, Account.today()]); got = Wallet.coins; await settle()
+	await on(1); ok("not before the server answered", not Account.gift_ready()); await settle(); ok("not again on the first computer", Wallet.coins == got and not Account.gift_ready(), Wallet.coins)
+	Account.clock = real + 2 * 86400.0; ok("second day missed, third has its own", Account.take_gift() == G[2] and Account.mask == 5); Wallet.gift(7); got += G[2] + 7   # not sent yet, and the other one takes the same day
+	await on(2); await settle(); Account.clock = real + 2 * 86400.0; ok("third day there too", Account.take_gift() == G[2]); await settle()
+	await on(1); await settle(); ok("one present for both", Wallet.coins == got and Account.mask == 5, [Wallet.coins - got, Account.mask])
+	Account.clock = real + 6 * 86400.0; ok("seventh is the big one", Account.take_gift() == 1000 and Account.mask == 69); await settle()
+	for d in [7, 8, 14, 400]: Account.clock = real + d * 86400.0; ok("over after %d days" % d, not Account.welcome() and Account.take_gift() == 0)
+	Wallet.gift(-Wallet.coins + left + 675); await settle(); await on(2); await settle()
 	await Account.me.leave(); ok("guest has own coins back", Wallet.coins == 70 and not Wallet.has(car) and Prefs.d.car == "aveo" and Account.title == "", [Wallet.coins, Prefs.d.car]); ok("logged out", keep != "" and Account.token == "")
 	await on(1); await settle(); ok("first computer hears of it", Wallet.coins == left + 675, Wallet.coins)
 	print("ACC bad ", bad); get_tree().quit()

@@ -365,7 +365,7 @@ func _menu() -> void:
 	for q in [[Prefs.d.name, 32], [Garage.SPECS[Prefs.d.car].title, 25], [_n(Wallet.coins) + " كوينز", 28]]: var l := _text(w, q[0], q[1], PALE); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5)); l.add_theme_constant_override("outline_size", int(6 * _k()))
 	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["F11", "ملء الشاشة"]]); _news()
 	var pres := _go_btn(w, "", _gift); pres.add_theme_font_size_override("font_size", int(25 * _k()))
-	var here := func(): pres.visible = Account.title == "" or Account.gift_ready(); pres.text = "اعمل حساب وخد هدية كل أسبوع" if Account.title == "" else "هدية الأسبوع: %s كوينز" % _n(Account.gift_size())
+	var here := func(): pres.visible = Account.title == "" or Account.gift_ready(); pres.text = "اعمل حساب وخد 7 هدايا ترحيب" if Account.title == "" else "هدية الترحيب: %s كوينز" % _n(Account.gift_size())
 	acc.changed.connect(here); pres.tree_exiting.connect(func(): acc.changed.disconnect(here)); here.call()
 	news.good(); news.ask()   # a small update is offered under the name and the coins
 	var up := _go_btn(w, "", news.press); up.add_theme_font_size_override("font_size", int(25 * _k())); var show_ := func(): up.text = news.words(); up.visible = up.text != ""
@@ -387,25 +387,29 @@ func _film(again: bool) -> void:   # again: from the menu, with everything ready
 func _gift() -> void:   # from the main menu or the account page
 	if Account.title == "": _account(); return
 	var n := Account.take_gift(); var where := page_name
-	if n > 0 and where != "account": Account.news = "أخدت هدية الأسبوع: %s كوينز. الجاية %s" % [_n(n), _n(Account.GIFTS[mini(Account.run, Account.GIFTS.size() - 1)])]
+	if n > 0 and where != "account": Account.news = "أخدت %s كوينز. " % _n(n) + ("بكرة هدية %s" % _n(Account.GIFTS[Account.step() + 1]) if Account.step() < 6 else "دي آخر هدية ترحيب")
 	if where == "account": _account()
 	else: _menu()
 func _account() -> void:   # name and secret, or what is kept in the account
-	_page(0.0, "friends"); page_name = "account"; _preview(); _head("حسابي", _menu); var v := _box(64, 150, 760); v.add_theme_constant_override("separation", int(12 * _k()))
+	_page(0.0, "friends"); page_name = "account"; _preview(); _head("حسابي", _menu); var v := _box(64, 144, 760); v.add_theme_constant_override("separation", int(8 * _k()))
 	if Account.title != "" and Account.token != "":
 		_text(v, Account.title, 44, PALE, false, true); var st := _text(v, acc.say, 25, YELLOW)
 		for q in [["الكوينز", _n(Wallet.coins)], ["العربيات", "%d من %d" % [Wallet.owned.size(), Garage.SPECS.size()]], ["السباقات", _n(Wallet.races)], ["المركز الأول", _n(Wallet.wins)]]: var g := HBoxContainer.new(); v.add_child(g); _text(g, q[0], 28); _text(g, q[1], 28, PALE, false, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var pr := _go_btn(v, "", _gift); var pt := _text(v, "", 24, SOFT); pt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var week := HBoxContainer.new(); week.layout_direction = Control.LAYOUT_DIRECTION_RTL; week.add_theme_constant_override("separation", int(8 * _k())); v.add_child(week); var pt := _text(v, "أسبوع الترحيب: هدية كل يوم، واللي يفوتك راحت.", 22, SOFT); var pr := _go_btn(v, "", _gift)
 		var up := func() -> void:
-			st.text = acc.say; pr.visible = Account.gift_ready(); pr.text = "خد هدية الأسبوع: %s كوينز" % _n(Account.gift_size())
-			var d := Account.days_left(); pt.text = "" if Account.this_week() == 0 or pr.visible else "أخدت هدية الأسبوع. الجاية %s كوينز %s." % [_n(Account.GIFTS[mini(Account.run, Account.GIFTS.size() - 1)]), "بكرة" if d == 1 else "بعد يومين" if d == 2 else "بعد %d %s" % [d, "أيام" if d < 11 else "يوم"]]
-			pt.visible = pt.text != ""
+			st.text = acc.say; pr.visible = Account.gift_ready(); week.visible = Account.welcome(); pt.visible = week.visible
+			if not week.visible: return
+			var t := Account.step(); pr.text = "خد هدية النهارده: %s كوينز" % _n(Account.gift_size())
+			for c in week.get_children(): week.remove_child(c); c.queue_free()
+			for i in 7:
+				var had: bool = Account.mask >> i & 1; var now := i == t and not had; var l := _text(week, "يوم %d\n%s" % [i + 1, "خدتها" if had else "فاتت" if i < t else _n(Account.GIFTS[i])], 21, INK if now else YELLOW if had else Color(1, 1, 1, 0.35) if i < t else PALE, true, true)
+				l.add_theme_stylebox_override("normal", _flat(YELLOW if now else Color(1, 1, 1, 0.10 if i >= t or had else 0.04), 8, 0, PALE, 2, 4))
 		up.call()
 		acc.changed.connect(up); st.tree_exiting.connect(func(): acc.changed.disconnect(up))
-		_text(v, "ادخل بنفس الاسم والرقم السري على أي جهاز، وهتلاقي كل ده معاك.", 24, SOFT).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_text(v, "ادخل بنفس الاسم والرقم السري، وكل ده معاك على أي جهاز.", 22, SOFT).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_sign(v, "تمام", _menu, true, 76); _btn(v, "اخرج من الحساب", func(): st.text = "بنخرج..."; await acc.leave(); if page_name == "account": _account())
 		_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]]); return
-	var again := Account.title != ""; _text(v, "احفظ الكوينز والعربيات والتعديلات، وترجعلك على أي جهاز. وليك هدية كوينز كل أسبوع." if not again else "اكتب الرقم السري تاني عشان نكمل حفظ على السيرفر.", 26, PALE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var again := Account.title != ""; _text(v, "احفظ الكوينز والعربيات والتعديلات، وترجعلك على أي جهاز. وليك هدية كوينز كل يوم لأول 7 أيام." if not again else "اكتب الرقم السري تاني عشان نكمل حفظ على السيرفر.", 26, PALE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var f: Array = []
 	for q in [["الاسم", Account.title if again else Prefs.d.name, 16], ["الرقم السري", "", 40]]:
 		var h := HBoxContainer.new(); v.add_child(h); _text(h, q[0], 28).size_flags_stretch_ratio = 0.6; var e := LineEdit.new(); e.text = q[1]; e.max_length = q[2]; e.secret = f.size() == 1; e.placeholder_text = "6 حروف أو أرقام على الأقل" if e.secret else ""; e.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(e); f.append(e)

@@ -8,13 +8,13 @@ static var wins := 0
 static var loaded := false
 static var bought: Array = []   # bought here and not yet known to the server: {id, what: "car:x" or "plate:x", cost}
 static var look := {}            # paint, rims and so on as they were with this wallet
-static func forget() -> void: coins = 0; races = 0; wins = 0; owned = FIRST.duplicate(); look = {}; bought = []; Account.rev = 0; Account.base = {}; Account.sent = {}; Account.synced = ""; Account.ids = []; Account.week = 0; Account.run = 0
+static func forget() -> void: coins = 0; races = 0; wins = 0; owned = FIRST.duplicate(); look = {}; bought = []; Account.rev = 0; Account.base = {}; Account.sent = {}; Account.synced = ""; Account.ids = []; Account.start = 0; Account.mask = 0
 static func read() -> void: loaded = true; Account.read(); read_file()
 static func read_file() -> void:
 	forget(); var c := ConfigFile.new()
 	if c.load(Account.file()) != OK: return
 	coins = maxi(0, int(c.get_value("w", "coins", 0))); races = c.get_value("w", "races", 0); wins = c.get_value("w", "wins", 0); look = c.get_value("w", "look", {}); own(c.get_value("w", "owned", []), true); bought = c.get_value("w", "bought", [])
-	Account.rev = c.get_value("a", "rev", 0); Account.base = c.get_value("a", "base", {}); Account.sent = c.get_value("a", "sent", {}); Account.synced = c.get_value("a", "synced", ""); Account.ids = c.get_value("a", "ids", []); Account.week = c.get_value("a", "week", 0); Account.run = c.get_value("a", "run", 0)
+	Account.rev = c.get_value("a", "rev", 0); Account.base = c.get_value("a", "base", {}); Account.sent = c.get_value("a", "sent", {}); Account.synced = c.get_value("a", "synced", ""); Account.ids = c.get_value("a", "ids", []); Account.start = c.get_value("a", "start", 0); Account.mask = c.get_value("a", "mask", 0)
 static func own(list: Array, only: bool) -> void:
 	if only: owned = FIRST.duplicate()
 	for id_ in list:
@@ -23,7 +23,7 @@ static func own(list: Array, only: bool) -> void:
 static func save() -> void:
 	if Account.quiet(): return
 	var c := ConfigFile.new(); c.set_value("w", "coins", coins); c.set_value("w", "owned", owned); c.set_value("w", "races", races); c.set_value("w", "wins", wins); c.set_value("w", "look", Account.look()); c.set_value("w", "bought", bought)
-	if Account.title != "": c.set_value("a", "rev", Account.rev); c.set_value("a", "base", Account.base); c.set_value("a", "sent", Account.sent); c.set_value("a", "synced", Account.synced); c.set_value("a", "ids", Account.ids); c.set_value("a", "week", Account.week); c.set_value("a", "run", Account.run)
+	if Account.title != "": c.set_value("a", "rev", Account.rev); c.set_value("a", "base", Account.base); c.set_value("a", "sent", Account.sent); c.set_value("a", "synced", Account.synced); c.set_value("a", "ids", Account.ids); c.set_value("a", "start", Account.start); c.set_value("a", "mask", Account.mask)
 	c.save(Account.file()); Account.touch()
 static func has(id: String) -> bool: return owned.has(id)
 # strength out of the car's own numbers: top speed, pull, grip, brakes
