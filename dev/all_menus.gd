@@ -29,7 +29,7 @@ func audit(n: String) -> void:
 		var q: Rect2 = tops[i].get_global_rect().intersection(tops[j].get_global_rect())
 		if q.size.x > 3 and q.size.y > 10: say(n, "over each other: %s %s and %s %s" % [words(tops[i]), tops[i].get_global_rect(), words(tops[j]), tops[j].get_global_rect()])
 	if not Prefs.phone_like() and get_viewport().gui_get_focus_owner() == null and not n in ["set3", "photo"]: say(n, "nothing is selected")
-func here(w: int) -> void: Account.title = "صقر 42"; Account.token = "x"; Account.week = w; Account.run = w; Account.clock = Time.get_unix_time_from_system(); m.acc.first = false; m.acc.say = "كل حاجة محفوظة"
+func here(w: int) -> void: Account.title = "صقر 42"; Account.token = "x"; Account.clock = 0.0; Account.clock = Time.get_unix_time_from_system(); Account.start = Account.today() - 3; Account.mask = 3; m.acc.first = false; m.acc.say = "كل حاجة محفوظة"
 func want(n: String) -> bool: return a.is_empty() or a.has(n)
 func _ready() -> void:
 	get_tree().create_timer(75.0).timeout.connect(func(): print("ALL MENUS out of time bad=", bad); get_tree().quit()); process_mode = PROCESS_MODE_ALWAYS; OS.set_environment("OH_CHECK", "1"); a = OS.get_cmdline_user_args(); var z := Vector2i(1920, 1080)
