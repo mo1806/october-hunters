@@ -308,7 +308,8 @@ func refresh(d):
 	roster.text=room.status+"    •    "+"  /  ".join(a.map(func(q):return q.name))
 	if a==displayed: return
 	displayed=a.duplicate(true)
-	for n in lineup.get_children(): n.queue_free()
+	for n in lineup.get_children(): if n.name!="Crowd": n.queue_free()
+	if not lineup.has_node("Crowd"): crowd()
 	var t=lineup.global_transform
 	for i in a.size():
 		var q=a[i]
@@ -320,6 +321,41 @@ func refresh(d):
 	Build.box(lineup,Vector3(26,.15,18),Vector3(0,-.083,0),Build.flat(Color("494a4e"),.64))
 	m.cam.fov=43
 	m.cam.look_at_from_position(t*Vector3(-3,1.55+a.size()*.33,5.4+a.size()*1.78),t*Vector3(.7,.7,-.7))
+func crowd():   # who else came: parked cars with an open space in front of them, people standing about, lamps over the rows
+	var c=Node3D.new()
+	c.name="Crowd"
+	lineup.add_child(c)
+	var white=Build.flat(Color.WHITE,.75)
+	var ids=["e36","corolla80","golf4","lada2107b","mazda3","w124"]
+	var phone=Prefs.phone_like() or Prefs.d.quality==0
+	for i in 3 if phone else 6:
+		var car=Car.model(ids[i],Garage.PAINTS[(i*3+1)%Garage.PAINTS.size()],.12).node
+		c.add_child(car)
+		car.position=Vector3([-5.6,6.9,-9.2,10.5,-12.8,14.1][i],0,-7.4)
+		car.rotation.y=PI+[.10,-.16,.22,-.05,.12,-.2][i]
+	for i in 10: Build.box(c,Vector3(.09,.018,5.2),Vector3(-14.6+i*3.45,-.004,-7.4),white)
+	Build.box(c,Vector3(44,.15,11),Vector3(0,-.084,-7.4),Build.flat(Color("494a4e"),.64))
+	var rng=RandomNumberGenerator.new()
+	rng.seed=26
+	for q in [[-3.4,-4.4,3],[4.4,-3.7,3],[-7.6,-3.6,2],[8.6,-4.0,3],[.6,-6.6,2]]:   # small groups that look at each other
+		for k in q[2]:
+			var a=TAU*k/q[2]+rng.randf()
+			var man=MeshInstance3D.new()
+			man.mesh=Walkers.figure(Person.LOOKS[rng.randi()%5],1+rng.randi()%3)
+			man.position=Vector3(q[0]+sin(a)*.62,0,q[1]+cos(a)*.62)
+			man.rotation.y=a+PI
+			c.add_child(man)
+	for x in [-9.,9.]:
+		Build.box(c,Vector3(.13,6.2,.13),Vector3(x,3.1,-10.4),Build.flat(Color("2b2d31"),.5,.6))
+		Build.box(c,Vector3(1.5,.07,.24),Vector3(x,6.2,-10.0),Build.flat(Color("2b2d31"),.5,.6))
+		var lamp=SpotLight3D.new()
+		lamp.position=Vector3(x*.8,6.1,-6.5)
+		lamp.rotation.x=-PI/2
+		lamp.spot_range=11
+		lamp.spot_angle=62
+		lamp.light_color=Color(1,.86,.68)
+		lamp.light_energy=6. if Weather.night>.5 else 1.4
+		c.add_child(lamp)
 func close_meet():
 	room.close()
 	room=null
