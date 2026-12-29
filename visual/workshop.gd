@@ -32,6 +32,7 @@ var held_time:=0.
 var compare:=false
 var pointers=[]
 var last_preset:=-1
+var sure:=false
 func strip(v):
 	var row=HBoxContainer.new()
 	row.add_theme_constant_override("separation",int(6*m._k()))
@@ -45,14 +46,15 @@ func start(owner,model,career,callback):
 	back=callback
 	initial=club.config_for(paid,id)
 	draft=initial.duplicate()
-	owned=club.owned_for(id)
+	owned=club.owned_for(id,paid)
 	m._page(.0,"workshop")
 	m.page.add_child(self)
 	m._head("ورشة أكتوبر",leave)
 	m.cam.attributes=null
 	var v=m._box(53,142,728)
-	title=m._text(v,Garage.spec(id).title,31,m.PALE,true,true)
-	info=m._text(v,"",22,m.YELLOW,true,true)
+	title=m._text(v,Garage.spec(id).title,27,m.PALE,true,true)
+	info=m._text(v,"",20,m.YELLOW,true,true)
+	info.add_theme_constant_override("line_spacing",int(-7*m._k()))
 	for group in [[0,1,2,3],[4,5,6]+([7] if C.Bmw.has(id) else [])]:
 		var row=strip(v)
 		for j in group:
@@ -60,7 +62,7 @@ func start(owner,model,career,callback):
 			b.add_theme_font_size_override("font_size",int(m._k()*25))
 			tabs.append(b)
 	rows=VBoxContainer.new()
-	rows.custom_minimum_size.y=404*m._k()
+	rows.custom_minimum_size.y=392*m._k()
 	rows.add_theme_constant_override("separation",int(4*m._k()))
 	v.add_child(rows)
 	message=m._text(v,"",22,m.SOFT,true)
@@ -68,7 +70,7 @@ func start(owner,model,career,callback):
 	m._btn(bar,"رجّع المحفوظ",reset)
 	m._btn(bar,"المصنع",stock)
 	pay=m._go_btn(v,"حفظ وتركيب",confirm)
-	pay.custom_minimum_size.y=70*m._k()
+	pay.custom_minimum_size.y=60*m._k()
 	var foot=m._box(-60,800,minf(840,m._wide()-920))
 	var status=strip(foot)
 	tach=m._text(status,"",24,m.YELLOW,true,true)
@@ -133,19 +135,23 @@ func switch(index):
 			b.add_theme_font_size_override("font_size",int(m._k()*21))
 	else:
 		for q in (C.Bmw.rows(id) if page==7 else C.SETS[page]):
+			if not C.suits(id,q[0]):continue
 			var row=m._row(rows,q[1],q[2],draft[q[0]],change.bind(q[0]),false,true)
 			pointers.append(row)
-		if page==6:m._text(rows,"دوس مطوّل على R وسيبه عشان تسمع التنفيس",23,m.SOFT,true)
+		if page==6 and not pointers:pointers.append(m._btn(rows,"عربية كهربا، من غير شكمان ولا تيربو",func():pass,true))
+		elif page==6:m._text(rows,"دوس مطوّل على R وسيبه عشان تسمع التنفيس",23,m.SOFT,true)
 	pointers[maxi(0,last_preset) if page==0 else 0].grab_focus()
 func preset(i):
 	if i<pointers.size():pointers[i].grab_focus()
 	last_preset=i
-	draft=C.normalize(C.PACKS[i])
+	sure=false
+	draft=C.fitting(id,C.normalize(C.PACKS[i]))
 	compare=false
 	refresh()
 	rev()
 func change(index,key):
 	draft[key]=index
+	sure=false
 	last_preset=-1
 	compare=false
 	if key in ["tips","wing","diff","m_rear","m_wing","m_top"]:view(.58)
@@ -160,20 +166,23 @@ func refresh():
 	m._preview(id,true)
 	frame=m.show_car.global_transform
 	var spec=Garage.spec(id)
-	var factor=.76+.0024*club.profile.cars[id] if paid else 1.
-	info.text="عزم %d ← %d ن.م     •     تماسك %+d%%     •     فرامل %+d%%"%[roundi(spec.torque),roundi(spec.torque*C.torque(a)*factor),roundi((C.grip(a)-1.)*100),roundi((C.brake(a)-1.)*100)]
+	var low=int(Prefs.trim(id).low)
+	var was=C.result(id,C.normalize({}),0)
+	var now=C.result(id,a,a.low%3 if a.low else low)
+	info.text="%d ← %d حصان     عزم %d ← %d     ثبات %d ← %d%%\nآخرها %d ← %d كم/س     من ٠ لـ ١٠٠ في %.1f ← %.1f ث"%[roundi(was.hp),roundi(now.hp),roundi(was.nm),roundi(now.nm),roundi(was.calm*100),roundi(now.calm*100),roundi(was.top),roundi(now.top),was.zero,now.zero]
 	if page==0 and last_preset>=0:title.text=Garage.spec(id).title+"  •  "+C.PRESETS[last_preset]
 	else:title.text=Garage.spec(id).title
 	var price=cost()
-	pay.text="تركيب  •  %d كوينز"%price if price else "حفظ وتركيب"
-	pay.disabled=price>club.profile.cash or compare
-	message.text="بتشوف التجهيز المحفوظ  •  دوس قبل / بعد للرجوع" if compare else "رصيدك %d كوينز   •   القطع المملوكة مجانًا"%club.profile.cash if paid else "الشكل والصوت معاك في كل حتة. القوة في الجولة الحرة والسباق لوحدك بس"
+	pay.text=("تركيب  •  %s كوينز"%m._n(price) if price<=cash() else "ناقصك %s كوينز"%m._n(price-cash())) if price else "حفظ وتركيب"
+	pay.disabled=price>cash() or compare
+	message.text="بتشوف التجهيز المحفوظ  •  دوس قبل / بعد للرجوع" if compare else "معاك %s كوينز   •   اللي اشتريته قبل كده ببلاش"%m._n(cash())
 	if page==0:
 		for i in pointers.size():
 			pointers[i].add_theme_stylebox_override("normal",m._flat(Color("304560") if last_preset==i else Color("272e3b"),9,2 if last_preset==i else 0,m.YELLOW))
 	bench(a,spec)
 	orbit()
-func cost():return C.price(draft,owned) if paid else 0
+func cost():return C.price(draft,owned,id,paid)
+func cash():return club.profile.cash if paid else Wallet.coins
 func slot(n,store):
 	var f=ConfigFile.new()
 	var file="user://tune_slots_test.cfg" if OS.get_environment("OH_CHECK")=="1" else "user://tune_slots.cfg"
@@ -189,7 +198,11 @@ func slot(n,store):
 		refresh()
 	else:message.text="التصميم ده فاضي"
 func confirm():
-	if compare or cost()>club.profile.cash:return
+	if compare or cost()>cash():return
+	if cost()>0 and not sure:
+		sure=true
+		pay.text="متأكد؟ دوس تاني  •  %s كوينز"%m._n(cost())
+		return
 	club.commit(paid,id,draft,cost())
 	leave()
 func bench(a,spec):
@@ -235,6 +248,6 @@ func _process(d):
 	rev_left=maxf(0.,rev_left-d)
 	var red=Garage.spec(id).redline
 	var gas=1. if Input.is_physical_key_pressed(KEY_R) or rev_down or rev_left>0 else .0
-	rpm=lerpf(rpm,red*.977 if gas else 930.,1.-exp(-d*(3.9 if gas else 2.38)))
+	rpm=lerpf(rpm,red*.977 if gas else (0. if Garage.spec(id).get("kind","")=="e" else 930.),1.-exp(-d*(3.9 if gas else 2.38)))
 	mix.process(eng,rpm,red,gas,d)
 	tach.text="RPM   %04d   /   %d"%[roundi(rpm),red]

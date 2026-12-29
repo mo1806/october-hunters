@@ -14,12 +14,14 @@ var bank=[]
 var vehicle
 var setup:Dictionary
 var bank_id:int
+var ev:=false
 var lift:=0.
 var cool:=0.
 func connect_to(host,eng,settings,spec):
 	setup=settings
+	ev=spec.get("kind","")=="e"
 	if host is Voice:vehicle=host.car
-	bank_id=setup.get("engine",0)
+	bank_id=0 if ev else setup.get("engine",0)
 	for j in 2:
 		if bank_id>0: eng[j].stream=clip("motor%d_%d"%[bank_id,j],true)
 		else: eng[j].stream=Voice.sound("eng_"+spec.get("sound","four")+["_low","_high"][j])
@@ -28,12 +30,12 @@ func connect_to(host,eng,settings,spec):
 		host.add_child(a)
 		a.bus="Cars"
 		bank.append(a)
-		if k=="spool" and setup.get("whistle",0)>0:
+		if k=="spool" and not ev and setup.get("whistle",0)>0:
 			a.stream=clip(k,true)
 			a.volume_db=-70
 			a.play()
 func release(x:float):
-	if cool>0 or x<.36: return
+	if ev or cool>0 or x<.36: return
 	cool=.48
 	if vehicle and setup.burble and x>.64:vehicle.set_meta("backfire",Time.get_ticks_msec()+65+30*setup.burble)
 	for j in [1,2]:
@@ -46,6 +48,9 @@ func release(x:float):
 		p.play()
 func process(eng,rpm,redline,gas,d):
 	var x=clampf(rpm/redline,0,1)
+	if ev:
+		Voice.whirr(eng,x,gas)
+		return
 	var pipe=setup.get("tone",0)
 	if not pipe and setup.get("pipe",0):pipe=1 if setup.pipe==1 else 4
 	var mix=smoothstep(.33,.70,x)

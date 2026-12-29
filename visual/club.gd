@@ -72,7 +72,7 @@ func repair():
 	profile.cars[profile.id]=100
 	save()
 	career()
-func quote(id,condition): return roundi(maxi(1800,Wallet.price(id)/Wallet.RISE)*(.24+.006*condition))
+func quote(id,condition): return roundi(maxi(1800,int(Wallet.value(id)/Wallet.RISE*1.2))*(.24+.006*condition))
 func sell_price(): return int(.72*quote(profile.id,profile.cars[profile.id]))
 func confirm_sale():
 	var v=panel("بيع العربية",career,profile.id)
@@ -118,7 +118,8 @@ func config_for(paid,id):   # everything in the workshop for this car. The own g
 	if not saved.is_empty(): return Custom.normalize(saved)
 	var old=parts(true,id)
 	return Custom.normalize({"turbo":int(old[0]),"gear":int(old[1]),"spring":int(old[2]),"pipe":int(old[3])})
-func owned_for(id):
+func owned_for(id,paid=true):
+	if not paid:return Wallet.parts(id)
 	var owned=profile.get("purchased",{}).get(id,[]).duplicate()
 	var a=config_for(true,id)
 	for k in a:
@@ -126,6 +127,7 @@ func owned_for(id):
 	return owned
 func commit(paid,id,a,price):
 	if not paid:
+		if not Wallet.buy_parts(id,Custom.missing(a,Wallet.parts(id)),id):return
 		var t=Garage.trim(Prefs.d.trims.get(id,{}))
 		if t.kit.get("low",0)>0 and not a.low: t.low=0
 		t.kit=Custom.small(a)
@@ -134,7 +136,7 @@ func commit(paid,id,a,price):
 		m.net.update()
 		return
 	var owned=owned_for(id)
-	if price!=Custom.price(a,owned) or price>profile.cash: return
+	if price!=Custom.price(a,owned,id,true) or price>profile.cash: return
 	for k in a:
 		if a[k] and not owned.has(k+str(a[k])): owned.append(k+str(a[k]))
 	profile.cash-=price

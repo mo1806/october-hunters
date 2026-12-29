@@ -89,4 +89,8 @@ save('horn_tune', band(x, 250, 5500), peak=.7)
 n = R * 5; tt = np.arange(n) / R; x = band(noise(5)[:n], 700, 9000, .7) * 1.0 + band(noise(5)[:n], 120, 700, .4) * .5
 for i in rg.integers(0, n - 900, 900): x[i:i + 300] += np.sin(2 * np.pi * rg.uniform(1500, 4500) * np.arange(300) / R) * np.exp(-np.arange(300) / 50) * rg.uniform(.2, 1.4) * x.std()
 save('rain', x, True, .5)
+t = np.arange(R * 2) / R   # last, so that the random numbers of all the others stay as they were
+def motor(name, fs):   # electric drive: a few clean orders that beat softly, a little gear hiss, no pulses
+    x = sum(k * np.sin(2 * np.pi * f * t + .6 * np.sin(2 * np.pi * 3 * t + i)) for i, (f, k) in enumerate(fs)); save(name, x * (1 + .06 * np.sin(2 * np.pi * 5 * t)) + .10 * band(noise(2), 500, 4000), True, .7)
+motor('eng_ev_low', ((180, 1.0), (360, .55), (540, .3), (900, .12))); motor('eng_ev_high', ((640, 1.0), (960, .5), (1920, .22)))
 open(f'{O}/loops.txt', 'w').write('\n'.join(loops))
