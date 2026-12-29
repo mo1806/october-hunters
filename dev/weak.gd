@@ -37,6 +37,12 @@ func _ready() -> void:
 			var on := []; var off := []
 			for i in 4: T[k].call(false); off.append((await look(20))[0]); T[k].call(true); on.append((await look(20))[0])
 			on.sort(); off.sort(); print("WEAK_AB %-16s with %.2f without %.2f" % [k, (on[1] + on[2]) / 2, (off[1] + off[2]) / 2])
+	if a.has("--lamps"):   # every light that is on right now
+		var c3 := v.get_camera_3d(); var by := {}
+		for x in m.find_children("*", "Light3D", true, false):
+			if not x.is_visible_in_tree() or x is DirectionalLight3D: continue
+			var k := "%s %s energy %.2f mask %d shadow %s" % [x.get_class(), str(m.get_path_to(x)).left(70) if x.global_position.distance_to(c3.global_position) < 60 else "far " + str(x.name).rstrip("0123456789").left(20), x.light_energy, x.light_cull_mask, x.shadow_enabled]; by[k] = by.get(k, 0) + 1
+		for k in by: print("LAMP x", by[k], " ", k)
 	if not a.has("--parts"): get_tree().quit(); return
 	var say := func(what: String) -> void: var z := await look(30); print("  without %-22s card %+.2f  processor %+.2f  draws %+d  triangles %+dk" % [what, z[0] - b[0], z[1] - b[1], z[2] - b[2], (z[3] - b[3]) / 1000])
 	if a.has("--air"):   # what the air costs: sky, haze, glow, soft edges

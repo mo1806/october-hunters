@@ -131,7 +131,7 @@ static func lighten(n: Node3D, near: float = [30.0, 38.0, NEAR][Prefs.d.quality]
 		if m.name == "Far": m.visibility_range_begin = near; m.visibility_range_begin_margin = 2.0
 		elif m.name == "Shade": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.visibility_range_end = near; m.visibility_range_end_margin = 2.0
 		else: m.visibility_range_end = near; m.visibility_range_end_margin = 2.0; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.lod_bias = [0.35, 0.8, 1.0][Prefs.d.quality] * (1.5 if Prefs.most() else 1.0)
+		m.lod_bias = ([0.35, 0.4, 0.7] if m.name == "Far" else [0.35, 0.8, 1.0])[Prefs.d.quality] * (1.5 if Prefs.most() else 1.0)   # Far has simple steps made for it (tools/far_fix.gd --steps)
 # Some imported wheels are off-centre. Correct the geometry once for both the
 # garage and the spinning wheel, without changing the suspension hard points.
 static var aligned := {}

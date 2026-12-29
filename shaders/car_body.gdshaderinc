@@ -119,6 +119,9 @@ void fragment() {
 	if (cc > 0.01) {   // the lacquer: what stands around the car hides the sky in it
 		float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); float f = mix(0.07, 1.0, pow(1.0 - nv, 5.0)); vec4 w = around(cp, home * reflect(-VIEW, NORMAL));
 		c *= mix(1.0, mix(0.34, 0.66, nv) * mix(1.5, 1.0, smoothstep(0.02, 0.35, dot(c, vec3(0.3, 0.6, 0.1)))), step(0.5, paint_on)); me = max(me, 0.45 * step(0.5, paint_on) * (1.0 - matt)); r = mix(r, mix(0.195, 0.55, matt), step(0.5, paint_on));   // metallic paint: deep where it turns away
+#ifndef PLAIN
+		r = mix(r, 0.13, step(0.5, paint_on) * (1.0 - matt) * (1.0 - du) * (1.0 - k) * step(r, 0.2));   // clean lacquer: the sky is seen in it
+#endif
 		c *= mix(vec3(1.),mix(vec3(.8),vec3(1.14),smoothstep(vec3(.025),vec3(.34),c)),pm);
 		float flake = fract(sin(dot(floor((cp.xy+cp.z*vec2(.47,.85))*710.),vec2(38.1,74.4)))*412.42);
 		c *= 1.+.052*(flake-.5)*pm*(1.-smoothstep(1.5,6.,-VERTEX.z));
