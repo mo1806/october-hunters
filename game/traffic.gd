@@ -46,13 +46,13 @@ func _sees(p: Vector3) -> float:
 	var d := 1e9
 	for h in humans: d = minf(d, h.global_position.distance_to(p))
 	return d
+const CLEAR := 350.0             # a new car never appears closer to any player than this
 func _enter(n: Npc, first := false) -> void:
 	if humans.is_empty(): return
-	var h: Car = humans[rng.randi() % humans.size()]
-	var flat := Vector2(h.global_position.x, h.global_position.z); var pick: Array[int] = []; var sum := 0.0
-	for k in streams.size(): if boxes[k].has_point(flat): pick.append(k); sum += share[k]
-	if pick.is_empty(): return
 	for go in 6:
+		var h: Car = humans[rng.randi() % humans.size()]; var flat := Vector2(h.global_position.x, h.global_position.z); var pick: Array[int] = []; var sum := 0.0
+		for k in streams.size(): if boxes[k].has_point(flat): pick.append(k); sum += share[k]
+		if pick.is_empty(): continue
 		var x := rng.randf() * sum; var i := 0
 		while i < pick.size() - 1 and x > share[pick[i]]: x -= share[pick[i]]; i += 1
 		var k := pick[i]; var L := streams[k]; var here := Vector2(place[h][0], place[h][1]) if k == 0 and place.has(h) else L.find(h.global_position); var with := L.dir(clampf(here.x, 0, L.length)).dot(streams[0].dir(clampf(place.get(h, [130.0])[0], 0, streams[0].length))) > 0
@@ -60,6 +60,7 @@ func _enter(n: Npc, first := false) -> void:
 		var far := rng.randf_range(65, 640) if first else rng.randf_range(420, 680); var s := here.x + (far if with else -far)
 		if first and not with and rng.randf() < 0.3: s = here.x - far * 0.4
 		if s < 6 or s > L.length - 30: continue
+		if not first and _sees(L.at(s)) < CLEAR: continue   # far ahead of one player may be right in front of another
 		var l := rng.randi() % L.lanes
 		if n.size.y > 2.3 or n.kind == "hiace" and rng.randf() < 0.6: l = rng.randi() % mini(2, L.lanes)
 		var ok := true
@@ -75,7 +76,7 @@ func _physics_process(_d: float) -> void:
 			if not is_instance_valid(r): continue
 			var f := streams[0].find(r.global_position, place[r][0] if place.has(r) else -1.0); place[r] = [f.x, f.y]
 	if remote:
-		if tick % 2 == 0: _follow(d)
+		_follow(d, tick % 2)
 		return
 	var half := tick % 2   # one half of the cars at each step
 	if half == 0:
@@ -206,7 +207,7 @@ func pack(part: int) -> PackedByteArray:   # a share of the cars each time, so t
 		var p := n.global_position; b.put_u8(n.stream << 3 | n.lane); b.put_u16(clampi(int(n.s * 2.0), 0, 65535)); b.put_float(p.x); b.put_half(p.y); b.put_float(p.z); var q := n.global_basis.get_rotation_quaternion(); var v := n.linear_velocity
 		for x in [q.x, q.y, q.z, q.w, v.x, v.y, v.z]: b.put_half(x)
 	return b.data_array
-func unpack(a: PackedByteArray) -> void:
+func unpack(a: PackedByteArray, late := 0.05) -> void:   # late = age of the news in seconds
 	var b := StreamPeerBuffer.new(); b.data_array = a
 	while b.get_available_bytes() >= 2:
 		var n := cars[b.get_u8()]; var f := b.get_u8()
@@ -214,18 +215,36 @@ func unpack(a: PackedByteArray) -> void:
 			if n.live: n.rest()
 			continue
 		var way := b.get_u8(); var st := mini(way >> 3, streams.size() - 1); var ln := mini(way & 7, streams[st].lanes - 1); var s := b.get_u16() * 0.5 + 0.25; var p := Vector3(b.get_float(), b.get_half(), b.get_float()); var q := Quaternion(b.get_half(), b.get_half(), b.get_half(), b.get_half()).normalized(); var v := Vector3(b.get_half(), b.get_half(), b.get_half())
-		if not n.live: n.enter(streams[st], st, ln, s); n.global_transform = Transform3D(Basis(q), p); n.v = v.length(); n.reset_physics_interpolation()
-		n.path = streams[st]; n.stream = st; n.lane = ln; n.s = s; n.off = n.path.lane_off(ln)   # near misses, speed cameras and horns ask for these
-		n.net = [0, p, q, v, f & 2 != 0, f & 4 != 0]; n.blink = -1 if f & 8 else 1 if f & 16 else 0
-func _follow(d: float) -> void:
-	for n in cars:
+		var fresh := not n.live or n.global_position.distance_to(p) > 90.0   # that far away it is another car under the same number: no dents, no smoke
+		if fresh: n.rest(); n.enter(streams[st], st, ln, s); n.global_transform = Transform3D(Basis(q), p); n.reset_physics_interpolation()
+		var L := streams[st]; var at := L.find(p, s); n.path = L; n.stream = st; n.lane = ln; n.s = at.x; n.off = at.y; n.v = v.length()   # near misses, speed cameras and horns ask for these
+		var turn := (L.frame(at.x).basis.inverse() * Basis(q)).get_rotation_quaternion()   # how it stands in its lane
+		n.net = [turn, p + v * late, q, v, f & 2 != 0, f & 4 != 0, 0.0]; n.blink = -1 if f & 8 else 1 if f & 16 else 0
+		if not n.net[4]: _along(n, late)
+func _along(n: Npc, d: float) -> void:   # it keeps to its lane between two messages, also in a bend and up and down the bridge
+	n.s = minf(n.s + n.v * d, n.path.length - 1.0); n.net[6] += d
+	if n.net[6] < 0.6: n.off -= ((n.net[0] as Quaternion) * Vector3.FORWARD).x * n.v * d   # changing lanes
+	var t := n.path.frame(n.s, n.off); n.net[1] = t.origin; n.net[2] = t.basis.get_rotation_quaternion() * n.net[0]
+func _follow(step: float, half: int) -> void:   # one half of the cars at each step, those far from everybody half as often
+	for i in range(half, cars.size(), 2):
+		var n: Npc = cars[i]; var d := step
 		if not n.live or n.net.is_empty(): continue
+		if tick / 2 % 8 == i / 2 % 8: n.away = _away(n)
+		if n.away:
+			if tick / 2 % 2 != i / 2 % 2: continue
+			d *= 2.0
 		n.net_hold -= d
 		if n.net_hold > 0: continue
-		var q: Array = n.net; q[1] += q[3] * d; n.red.visible = q[5]; n.v = q[3].length(); n.s += n.v * d
+		var q: Array = n.net; n.red.visible = q[5]
 		if q[4] != n.loose: n.loose = q[4]; n._rail(not n.loose)
-		if n.global_position.distance_to(q[1]) > 10: n.global_transform = Transform3D(Basis(q[2]), q[1]); n.reset_physics_interpolation()
-		n.linear_velocity = q[3] + (q[1] - n.global_position) * 7.0; var e := ((q[2] as Quaternion) * n.global_basis.get_rotation_quaternion().inverse()).normalized()
+		if n.loose: q[1] += q[3] * d; n.v = q[3].length(); n.s += n.v * d
+		else:
+			_along(n, d); var up := absf(q[1].y - n.path.y) > 0.004 or absf(n.global_position.y - n.path.y) > 0.004 or n.global_basis.y.y < 0.9999
+			if up != n.hilly: n._hill(up)
+		var go: Vector3 = q[3] if n.loose else (q[2] as Quaternion) * Vector3.FORWARD * n.v; var gap: Vector3 = q[1] - n.global_position; var miss := gap.length()
+		if miss > 30.0 or miss > 10.0 and _sees(n.global_position) > 150.0: n.global_transform = Transform3D(Basis(q[2]), q[1]); n.reset_physics_interpolation(); gap = Vector3.ZERO
+		n.linear_velocity = go + (gap * 7.0).limit_length(14.0)   # after a hole in the line it slides back into place instead of jumping
+		var e := ((q[2] as Quaternion) * n.global_basis.get_rotation_quaternion().inverse()).normalized()
 		if e.w < 0: e = -e
 		n.angular_velocity = Vector3(e.x, e.y, e.z) * 2.0 * 7.0
 		_watch(n)

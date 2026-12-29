@@ -5,7 +5,7 @@ func _ready() -> void:
 	if i >= 0: Net.lag = float(a[i + 1]); Net.loss = float(a[i + 2])
 	Prefs.read(); Prefs.d.name = me + str(OS.get_process_id() % 100); Prefs.d.rivals = 2; Prefs.d.traffic = 0; Prefs.d.full = false; Prefs.save_off = true; Wallet.loaded = true
 	var m: Node = load("res://ui/main.tscn").instantiate(); add_child(m)
-	for k in ["kind", "sky", "traffic", "rivals", "bump"]: if a.has("--" + k): Prefs.d[k] = int(a[a.find("--" + k) + 1])
+	for k in ["kind", "stage", "sky", "traffic", "rivals", "bump"]: if a.has("--" + k): Prefs.d[k] = int(a[a.find("--" + k) + 1])
 	if a.has("--nothrow"): Prefs.d.throws = false
 	if a.has("--tough"): Prefs.d.damage = false
 	if a.has("--real"): Prefs.d.handling = 1; Prefs.d.damage = true
@@ -33,6 +33,19 @@ func _ready() -> void:
 				for q in r.racers:
 					if q.local and q.human:
 						for n in r.traffic.cars: if n.live and n.stream == 0 and n.s > q.s + 20: q.car.put(r.lane.frame(n.s - 9.0, n.off), n.v + 16.0); break)
+	if a.has("--heights"):   # does the traffic stand on the road here, on the bridge too, and does a new car appear close to us
+		var h := {"seen": 0, "off": 0, "worst": 0.0, "born": 0, "near": 1e9, "highest": 0.0}; var live := {}
+		get_tree().physics_frame.connect(func():
+			if not is_instance_valid(r) or r.clock < 2.0: return
+			var own: Array = r.racers.filter(func(q): return q.human).map(func(q): return q.car.global_position)
+			for n in r.traffic.cars:
+				if n.live and not live.get(n.index, true):
+					h.born += 1
+					for q in own: h.near = minf(h.near, n.global_position.distance_to(q))
+				live[n.index] = n.live
+				if not n.live or n.loose: continue
+				var y := n.path.rise(n.path.find(n.global_position, n.s).x); var e := absf(n.global_position.y - n.path.y - y); h.seen += 1; h.off += int(e > 0.25); h.worst = maxf(h.worst, e); h.highest = maxf(h.highest, y))
+		get_tree().create_timer(34.0).timeout.connect(func(): print(me, " HEIGHTS ", h))
 	if a.has("--ride"): ride(m, r)
 	if a.has("--mend"):   # the host's car, broken, goes through a petrol station: the other computer must see it whole again
 		print(me, " MEND stations open ", r.pit.open.size() if r.pit else -1)

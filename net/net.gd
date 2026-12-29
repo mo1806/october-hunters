@@ -219,7 +219,7 @@ func _owns(r: Racer) -> bool: var p := multiplayer.get_remote_sender_id(); retur
 @rpc("authority", "unreliable_ordered", "call_remote", 2) func crowd(b: PackedByteArray) -> void:
 	if randf() < loss: return
 	if lag > 0: await get_tree().create_timer(lag).timeout
-	if race and not host: race.traffic.unpack(b)
+	if race and not host: race.traffic.unpack(b, late(1))
 @rpc("any_peer", "reliable") func bumped(i: int, dv: Vector3, at: Vector3) -> void:
 	if host and race and i < race.traffic.cars.size(): race.traffic.cars[i].knock(dv.limit_length(22), at)
 func bump(i: int, dv: Vector3, at: Vector3) -> void: bumped.rpc_id(1, i, dv, at)
