@@ -53,6 +53,8 @@ var bar: ProgressBar
 var lobby := false
 var acc := Account.new()
 var news := Updates.new()
+const Notice := preload("res://ui/notice.gd")
+var notice := Notice.new(self)
 var pads: Control
 const Light := preload("res://ui/light.gd")   # by its path: a small update cannot teach the game new class names
 func _ready() -> void:
@@ -61,7 +63,7 @@ func _ready() -> void:
 	_pads()
 	club.m=self
 	add_child(club)
-	add_child(news)
+	add_child(news); add_child(notice)
 	var da := OS.get_cmdline_user_args(); var di := da.find("--dev")
 	if di >= 0 and get_parent() == get_tree().root: get_tree().change_scene_to_file.call_deferred("res://dev/%s.tscn" % da[di + 1]); return   # checks inside the exported game
 	Prefs.read(); get_tree().auto_accept_quit = false; get_tree().paused = false; process_mode = PROCESS_MODE_ALWAYS
@@ -374,8 +376,9 @@ func _n(x: int) -> String:   # 12500 -> 12,500
 	var s := str(absi(x)); var o := ""
 	while s.length() > 3: o = "," + s.right(3) + o; s = s.left(-3)
 	return ("-" if x < 0 else "") + s + o
+var purse: Label
 func _coins() -> void:
-	var l := _text(page, _n(Wallet.coins) + " كوينز", 28, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW, 10)); _put(l, -260, 52, 260, 58)
+	var l := _text(page, _n(Wallet.coins) + " كوينز", 28, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW, 10)); _put(l, -260, 52, 260, 58); purse = l
 var film: Intro
 func _intro() -> void: _film(true)
 func _film(again: bool) -> void:   # again: from the menu, with everything ready behind it
@@ -703,8 +706,7 @@ func _ip() -> String:
 		if a.begins_with("192.168.") or a.begins_with("10.") or (a.begins_with("172.") and not a.begins_with("172.17")): return a
 	return "؟"
 func _news() -> void:   # what the account has to say, once
-	if Account.news == "" or not page: return
-	var l := _text(page, Account.news, 26, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW)); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _put(l, -410, 44, _wide() - 410 - 660, 64); Account.news = ""
+	if Account.news != "": notice.tell(Account.news); Account.news = ""
 func _lost(w: String) -> void:
 	if race: _end_race()
 	lobby = true; _lobby(); var l := _text(page, w, 32, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW)); _put(l, -260, 46, _wide() - 260 - 64 - 480, 68)
