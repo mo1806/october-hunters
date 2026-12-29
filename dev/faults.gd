@@ -56,7 +56,7 @@ func _ready() -> void:
 				for j in range(i + 1, ks.size()): if g[0].distance_to(sp[ks[j]][0]) < g[1] + sp[ks[j]][1]: over += 1
 		ok("16 buttons apart on %d x %d" % [z.x, z.y], over == 0, over)
 		if z.y == 1080 and z.x == 1920:   # 8: a passenger's fingers; 7: no sensor
-			Prefs.d.touch_way = 0; Prefs.d.touch_flip = false; Touch.rider = true; var e2 := InputEventScreenTouch.new(); e2.index = 0; e2.pressed = true; e2.position = pad.spots().swap[0]; pad._input(e2); ok("8 passenger: change places", Driver.touch.has("swap")); pad.clear(); e2.position = pad.spots().fwd[0]; pad._input(e2); ok("8 passenger: throw", Driver.touch.has("fwd")); pad.clear(); e2.position = Vector2(700, 500); pad._input(e2); ok("8 passenger: aims with a finger", Driver.touch.get("aim") == Vector2(700, 500)); pad.clear()
+			Prefs.d.touch_way = 0; Prefs.d.touch_flip = false; Touch.rider = true; var e2 := InputEventScreenTouch.new(); e2.index = 0; e2.pressed = true; e2.position = pad.spots().swap[0]; pad._input(e2); ok("8 passenger: change places", Driver.touch.has("swap")); pad.clear(); e2.position = pad.spots().fwd[0]; pad._input(e2); ok("8 passenger: throw", Driver.touch.has("fwd")); pad.clear(); e2.position = Vector2(700, 500); pad._input(e2); var e3 := InputEventScreenDrag.new(); e3.index = 0; e3.position = Vector2(760, 480); Touch.swipe = Vector2.ZERO; pad._input(e3); ok("8 passenger: looks around with a finger", Touch.swipe == Vector2(60, -20)); Touch.swipe = Vector2.ZERO; pad.clear()
 			Touch.rider = false; Prefs.d.touch_way = 3; pad.blind = 2.0; ok("7 no sensor: the stick", pad.way_() == 0)
 		box.free()
 	for k in was: Prefs.d[k] = was[k]

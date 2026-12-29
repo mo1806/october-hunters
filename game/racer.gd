@@ -21,8 +21,38 @@ var combo := 0
 var combo_t := 0.0
 var best := 0
 var score := 0
-var item := ""
+var item := ""                  # the tool in the hand
 var left := 0                   # how many are left
+var bag: Array = []             # the tools behind it, in order: [kind, how many]
+const HOLDS := 4                # tools a player can carry, the same one twice counts twice; a computer rival carries one
+func held_n() -> int: return int(item != "") + bag.size()
+func room() -> bool: return held_n() < (HOLDS if human else 1)
+func add(kind: String, n: int) -> void:
+	if item == "": item = kind; left = n
+	else: bag.append([kind, n])
+func next(way := 1) -> bool:    # another tool into the hand
+	if item == "" or bag.is_empty(): return false
+	if way > 0: bag.append([item, left]); var q: Array = bag.pop_front(); item = q[0]; left = q[1]
+	else: bag.push_front([item, left]); var q: Array = bag.pop_back(); item = q[0]; left = q[1]
+	return true
+func spent() -> void:           # the last one is gone: the next tool moves up
+	item = ""; left = 0
+	if bag.size(): var q: Array = bag.pop_front(); item = q[0]; left = q[1]
+func empty() -> void: item = ""; left = 0; bag.clear()
+func pack_bag() -> Array:       # for the network: kind, number, kind, number...
+	var a := []
+	if item != "": a.append_array([item, left])
+	for q in bag: a.append_array(q)
+	return a
+func load_bag(a: Variant) -> void:
+	empty()
+	if not a is Array: return
+	for i in range(0, mini(a.size() - 1, HOLDS * 2), 2):
+		if a[i] is String and Items.ALL.has(a[i]) and a[i + 1] is int and a[i + 1] > 0: add(a[i], mini(a[i + 1], Items.ALL[a[i]].n))
+# what a passenger on another computer does with the body
+var lean := false               # out of the window
+var gaze := Vector2.ZERO        # where the eyes look, from straight ahead: to the left, up
+var gaze_t := 0.0               # seconds this stays true without news
 var wait := 0.0                 # until the next throw
 var immune := 0.0
 var fx := {}                    # effect -> seconds left
