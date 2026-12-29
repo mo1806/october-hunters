@@ -1,0 +1,12 @@
+name: iPhone to the download page
+on: { workflow_dispatch: { inputs: { run: { description: 'number of the iPhone run that made the file', required: true }, tag: { description: 'the release it goes to', required: true } } } }
+permissions: { contents: write, actions: read }
+env: { GH_TOKEN: "${{ github.token }}", RUN: "${{ inputs.run }}", TAG: "${{ inputs.tag }}" }
+jobs:
+  put:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          gh run download "$RUN" -R $GITHUB_REPOSITORY -n ipa -D ipa; f=OctoberHunters-iPhone-${TAG#v}-test.ipa; mv ipa/*.ipa $f
+          unzip -l $f | grep -E "Info.plist|\.pck|OctoberHunters$" | head; unzip -p $f 'Payload/*.app/Info.plist' > i.plist; python3 -c "import plistlib;d=plistlib.load(open('i.plist','rb'));print({k:d.get(k) for k in ('CFBundleIdentifier','MinimumOSVersion','CFBundleShortVersionString','UIRequiredDeviceCapabilities')})"
+          gh release upload "$TAG" $f -R $GITHUB_REPOSITORY --clobber; ls -la $f
