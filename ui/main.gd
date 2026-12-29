@@ -87,17 +87,14 @@ func _ready() -> void:
 	if Prefs.d.name == "": Prefs.d.name = ["نمس", "صقر", "فهد", "ديب", "غزال"].pick_random() + " " + str(randi_range(10, 99))
 	net.listen()
 	_menu()
-	if film: film.ready_ = true
-	elif int(Updates.mine().get("n", 0)) > int(Prefs.d.told) and not net.testing() and OS.get_cmdline_user_args().is_empty(): _fresh()
+	if film: film.ready_ = true; Prefs.d.told_v = Updates.label()   # somebody new: everything is new to them
+	elif Prefs.d.told_v != Updates.label() and not net.testing() and OS.get_cmdline_user_args().is_empty(): _fresh()
 	_args()
-const FRESH := [["17 عربية جديدة", "الجديد فيهم لانوس وأكسنت وكيا K4 وبيجو 508 GT"],
-	["ورشة أكتوبر في الجراج", "بودي كيت وجنوط ودهان وصوت وقوة، وقطع BMW الأصلية للـ F30 والـ M3"],
-	["هدية كل يوم لمدة أسبوع", "اعمل حساب وخد كوينز. اليوم اللي يفوتك بيروح"],
-	["إشارات", "1 شمال • 2 تقليب • 3 يمين، وكل اللي معاك شايفها"],
-	["قواعد الجيم في إيدك", "غيّر الزحمة والجو والسواقة والخبط من غير ما تخرج من السباق"],
-	["أخف وأحلى", "5 مستويات جرافيك، من أضعف جهاز لأقوى جهاز"],
-	["اتصلّح", "العربيات والعمارات اللي بتظهر فجأة قدامك، وجسم العربية على الموبايل، والفوانيس"],
-	["الأسعار اتغيرت", "العربية الأقوى أغلى. كل اللي اشتريته لسه بتاعك"]]
+const FRESH := [["منيو جديدة", "صور متحركة من اللعبة نفسها، وكل حاجة قدامك على طول"],
+	["التحديثات بقت صغيرة", "بينزل الجديد بس، مش اللعبة كلها من الأول"],
+	["لو اللعبة قفلت لوحدها", "هتسألك تبعت تقرير، علشان نعرف السبب ونصلّحه"],
+	["الأونلاين", "الخبط بيبان عند كل اللي معاك، واللي نته يقطع عربيته بتقف بدل ما تكمّل لوحدها"],
+	["اتصلّح", "أخطاء في المشوار والكوينز والإعادة والدراع، وفي التحديث لما النت يفصل"]]
 func _died() -> void:   # the game closed by itself the last time. Before the road is built: a phone that dies while building it never gets any further
 	if not Reports.died(): return
 	if Prefs.d.reports == 0:
@@ -111,7 +108,7 @@ func _died() -> void:   # the game closed by itself the last time. Before the ro
 	if Prefs.d.reports == 1: reports.sent.connect(func(): notice.tell("تقرير المشكلة وصلنا، شكرًا • رقمه %s" % reports.code), CONNECT_ONE_SHOT); reports.send()
 	else: Reports.forget()
 func _fresh() -> void:   # what an update brought, shown once after it
-	Prefs.d.told = int(Updates.mine().get("n", 0)); Prefs.save(); _page(0.55, "fresh"); _head("إيه الجديد", _menu); var v := _box(64, 128, 1060); v.add_theme_constant_override("separation", int((0 if Prefs.phone_like() else 1) * _k()))
+	Prefs.d.told_v = Updates.label(); Prefs.save(); _page(0.55, "fresh"); _head("إيه الجديد", _menu); var v := _box(64, 128, 1060); v.add_theme_constant_override("separation", int((0 if Prefs.phone_like() else 1) * _k()))
 	for q in FRESH:
 		_text(v, q[0], 24, YELLOW, false, true); var l := _text(v, q[1], 21, PALE); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text(v, "عشان تلعبوا أونلاين مع بعض لازم كلكم تنزّلوا التحديث", 23, SOFT, true); _go_btn(v, "يلا نلعب", _menu, true).custom_minimum_size.y = 64 * _k(); _hints([["Enter", "تمام"], ["Esc", "رجوع"]])

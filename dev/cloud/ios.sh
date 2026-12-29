@@ -24,7 +24,7 @@ platform="iOS"
 runnable=true
 export_filter="all_resources"
 include_filter="data/*.json"
-exclude_filter="tools/*,dev/*,build/*,out/*,assets/icon/art.png"
+exclude_filter="tools/*,dev/*,build/*,out/*,assets/icon/art.png,assets/ui/menu/career.webp,assets/ui/menu/crew.webp,assets/ui/menu/friends.webp,assets/ui/menu/garage.webp,assets/ui/menu/meet.webp,assets/ui/menu/roam.webp,assets/ui/menu/solo.webp,assets/ui/menu/split.webp,assets/ui/menu/visits.webp"
 export_path="out/ios/OctoberHunters.xcodeproj"
 script_export_mode=2
 
