@@ -2,11 +2,9 @@ extends Node
 var m
 var path := "user://career.cfg"
 var profile := {"cash":1600,"xp":0,"wins":0,"events":0,"id":"aveo","cars":{"aveo":84},"parts":{}}
-var sandbox := {}
 var market_id := "logan"
 var status := ""
-const COST := [1100,750,550,350]
-const PARTS := ["تيربو  •  عزم أعلى ٢٠٪","فتيس  •  نقل أسرع ونسب أقصر","عفشة  •  سوست ومساعدين رياضية","شكمان  •  صوت أعمق وعزم أعلى ٣٪"]
+const Custom=preload("res://visual/custom.gd")
 const SPOTS := [["مول العرب",300,122,0.0,Vector3(43,3,46),Vector3(64,8,5)],["أركان بلازا",3800,136,0.0,Vector3(-2,3,42),Vector3(28,10.7,0)],["هايبر وان",5796,184,0.0,Vector3(-14,4.9,68),Vector3(0,9,0)],["المحطة",866,-44,PI,Vector3(-8,2,20),Vector3(1,2,4)]]
 func _ready():
 	process_mode=PROCESS_MODE_ALWAYS
@@ -23,6 +21,7 @@ func save():
 	status="" if f.save(path)==OK else "تعذّر حفظ التقدم"
 func panel(title,back,id="",width=690):
 	m._page(0.05,"club")
+	if id!="" and title.begins_with("المشوار"): Prefs.kit_trying=Custom.small(config_for(true,id))
 	m._preview(id)
 	m.show_car.show()
 	m._head(title,back)
@@ -40,7 +39,7 @@ func home():
 	m._sign(v,"جولة حرة",roam,true,90)
 	m._sign(v,"المشوار",career,false,90)
 	m._btn(v,"تجمّع صحابك في مول العرب",meet)
-	m._btn(v,"تعديل ميكانيكي  •  جولة وسباق سريع",tune)
+	m._btn(v,"ورشة أكتوبر  •  الأداء والشكل والصوت",tune)
 	m._btn(v,"افتح العربية  •  Evo IX",service)
 	m._btn(v,"معالم المدينة",visit)
 	m._row(v,"التصوير السينمائي",["شغال","مقفول"],0 if Prefs.d.cinema else 1,func(i): Prefs.d.cinema=i==0; Prefs.save())
@@ -56,7 +55,7 @@ func career():
 	if rank_id()<4: m._text(v,"فاضل %d سمعة للمستوى اللي بعده"%(100-p.xp%100),23,m.SOFT,true)
 	var cars=p.cars.keys()
 	m._row(v,"عربيتك",cars.map(func(id): return Garage.spec(id).title),cars.find(p.id),choose,false,true)
-	m._text(v,"الحالة %d%%   •   %d تعديل"%[p.cars[p.id],parts(true,p.id).count(true)],26,m.PALE,true)
+	m._text(v,"الحالة %d%%   •   %d تعديل"%[p.cars[p.id],Custom.small(config_for(true,p.id)).size()],26,m.PALE,true)
 	m._sign(v,"سباق رقم %d   •   %d متر"%[p.events+1,how_far()],start_event,true,92)
 	m._btn(v,"ورشة التعديل",tune.bind(true))
 	m._btn(v,"سوق المستعمل",market)
@@ -86,6 +85,8 @@ func sell():
 	profile.cash+=sell_price()
 	profile.cars.erase(profile.id)
 	profile.parts.erase(profile.id)
+	profile.get("setups",{}).erase(profile.id)
+	profile.get("purchased",{}).erase(profile.id)
 	choose(0)
 func condition(): return 48+posmod(hash(market_id)+profile.events*17,51)
 func listings(): return Wallet.ranked().filter(func(id): return not profile.cars.has(id))
@@ -110,26 +111,41 @@ func buy():
 	profile.id=market_id
 	save()
 	career()
-func parts(paid,id): return (profile.parts if paid else sandbox).get(id,[false,false,false,false])
-func tune(paid:=false):
-	var id=profile.id if paid else Prefs.d.car
-	var v=panel("ورشة التعديل",career if paid else home,id,760)
-	if paid: funds(v)
-	m._text(v,Garage.spec(id).title,34,m.PALE,true,true)
-	for i in 4:
-		var fitted=parts(paid,id)[i]
-		var label="مركّب" if fitted else m._n(COST[i]) if paid else "ركّب"
-		m._btn(v,PARTS[i]+"   /   "+label,upgrade.bind(paid,id,i),i==0).disabled=paid and (fitted or profile.cash<COST[i])
-	if not paid: m._text(v,"تعديلات التجربة مجانية لحد ما تقفل اللعبة",24,m.SOFT,true)
-func upgrade(paid,id,i):
-	var a=parts(paid,id)
-	if paid:
-		if a[i] or profile.cash<COST[i]: return
-		profile.cash-=COST[i]
-	a[i]=not a[i]
-	if paid: profile.parts[id]=a; save()
-	else: sandbox[id]=a
-	tune(paid)
+func parts(_paid,id): return profile.parts.get(id,[false,false,false,false])
+func config_for(paid,id):   # everything in the workshop for this car. The own garage keeps it with the other changes, the career by itself
+	if not paid: return Custom.normalize(Garage.trim(Prefs.d.trims.get(id,{})).kit)
+	var saved=profile.get("setups",{}).get(id,{})
+	if not saved.is_empty(): return Custom.normalize(saved)
+	var old=parts(true,id)
+	return Custom.normalize({"turbo":int(old[0]),"gear":int(old[1]),"spring":int(old[2]),"pipe":int(old[3])})
+func owned_for(id):
+	var owned=profile.get("purchased",{}).get(id,[]).duplicate()
+	var a=config_for(true,id)
+	for k in a:
+		if a[k] and not owned.has(k+str(a[k])): owned.append(k+str(a[k]))
+	return owned
+func commit(paid,id,a,price):
+	if not paid:
+		var t=Garage.trim(Prefs.d.trims.get(id,{}))
+		if t.kit.get("low",0)>0 and not a.low: t.low=0
+		t.kit=Custom.small(a)
+		Prefs.d.trims[id]=t
+		Prefs.save()
+		m.net.update()
+		return
+	var owned=owned_for(id)
+	if price!=Custom.price(a,owned) or price>profile.cash: return
+	for k in a:
+		if a[k] and not owned.has(k+str(a[k])): owned.append(k+str(a[k]))
+	profile.cash-=price
+	if not profile.has("setups"): profile.setups={}
+	if not profile.has("purchased"): profile.purchased={}
+	profile.setups[id]=a.duplicate()
+	profile.purchased[id]=owned
+	profile.parts[id]=[a.turbo>0,a.gear>0,a.spring>0,a.pipe>0]
+	save()
+func open_workshop(id,paid,back): preload("res://visual/workshop.gd").new().start(self,id,paid,back)
+func tune(paid:=false): open_workshop(profile.id if paid else Prefs.d.car,paid,career if paid else home)
 func length_m(): return [550,1150,1900,3400,4650][rank_id()]
 func roam(): m._ready_to("roam")
 func start_event(): m._ready_to("career")

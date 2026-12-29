@@ -40,14 +40,7 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	for i in list.size():
 		var q: Dictionary = list[i]; var r := Racer.new(); racers.append(r); r.name = q.name; r.human = q.human; r.peer = q.get("peer", 1); r.local = net == null or (r.peer == net.id if r.human else net.host); r.bot_mate = q.get("mate", false); r.info = q; r.cop = q.get("cop", false); var looks := Person.LOOKS; var mine: String = q.get("look", looks[(i * 2 + cfg.get("seed", 1)) % 5]); var his: String = q.get("mate_look", looks[(i * 2 + 1 + cfg.get("seed", 1)) % 5]) if r.bot_mate or q.has("mate_look") else ""
 		var c := Car.make(q.car, Garage.PAINTS[q.paint], 0.12 if r.human else 0.3); c.name = "racer%d" % i; c.tough = tough; c.easy = r.human and Prefs.d.handling == 0 and not cfg.get("auto", false); r.car = c; add_child(c); c.suit(Garage.trim(q.get("trim"))); c.crew(mine if looks.has(mine) else looks[0], his if looks.has(his) or his == "" else looks[1]); c.remote = not r.local; r.off = lane.lane_off(1 + i % 2) if list.size() > 1 else -1.8; r.s = from() - (i / 2) * 7.5 - (i % 2) * 3.0; r.place = i + 1
-		if q.has("tuning"):
-			var a=q.tuning
-			c.spec=c.spec.duplicate(true)
-			c.spec.torque*= (1.20 if a[0] else 1.)*(1.03 if a[3] else 1.)*(.76+.0024*q.get("condition",100))
-			if a[1]: c.spec.final*=1.085; c.spec.shift=.115
-			if a[2]:
-				for wheel in c.wheels: wheel.k*=1.24; wheel.rest/=1.24; wheel.c*=1.16
-			if a[3]: c.set_meta("sports_pipe",true)
+		if q.has("custom"): preload("res://visual/custom.gd").apply(c, q.custom, q.get("condition", 100))   # power, brakes and so on: only alone
 		if r.cop: r.s = from() - 78.0 - 9.0 * cops; r.off = lane.lane_off(cops % 4); cops += 1
 		c.put(lane.frame(r.s, r.off)); c.position.y += 0.02; c.crashed.connect(_crash.bind(r)); traffic.racers.append(c); traffic.place[c] = [r.s, r.off]
 		if r.human: traffic.humans.append(c)
@@ -139,7 +132,7 @@ func _dress(r: Racer) -> void:   # smoke and flames
 	for i in [2, 3]:
 		for k in ["smoke", "dust", "mist"]:
 			var p: GPUParticles3D = Fx.tyre_smoke() if k == "smoke" else Fx.mist() if k == "mist" else Fx.dust(); c.add_child(p); p.position = c.wheels[i].at - Vector3(0, c.wheels[i].r * 0.8, 0); out[k + str(i)] = p
-	var f := Fx.flame(); c.add_child(f); f.position = Vector3(c.size.x * 0.28, 0.32, c.size.z * 0.5); out.fire = f; var e := Fx.engine_smoke(); c.add_child(e); e.position = Vector3(0, 0.95, -c.size.z * 0.34); out.hot = e; c.set_meta("fx", out)
+	var f := Fx.flame(); c.add_child(f); f.position = c.body.get_meta("exhaust_tip", Vector3(c.size.x * 0.28, 0.32, c.size.z * 0.5)); out.fire = f; var e := Fx.engine_smoke(); c.add_child(e); e.position = Vector3(0, 0.95, -c.size.z * 0.34); out.hot = e; c.set_meta("fx", out)
 	if not (r.human and r.local):
 		var l := Label3D.new(); l.text = r.name; l.font = world.font; l.font_size = 48; l.pixel_size = 0.006; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.position = Vector3(0, c.size.y + 0.55, 0); l.modulate = Color(1, 0.9, 0.6) if r.human else Color(1, 1, 1, 0.8); l.outline_size = 10; l.visibility_range_begin = 9.0; l.visibility_range_end = 130; c.add_child(l)
 func _views(shown: Array) -> void:
@@ -281,7 +274,7 @@ func _process(_d: float) -> void:
 		var c := r.car; var fx: Dictionary = c.get_meta("fx"); var red: Node3D = c.get_meta("red"); red.visible = c.braking; c.blinkers(_d)
 		for i in [2, 3]:
 			var w: Car.Wheel = c.wheels[i]; var soft: bool = w.surf < 0.8; Fx.run(fx["smoke%d" % i], w.ground and not soft and w.loud > 0.35); Fx.run(fx["dust%d" % i], w.ground and soft and absf(c.speed) > 5 and Weather.soak < 0.4); Fx.run(fx["mist%d" % i], w.ground and Weather.soak > 0.4 and absf(c.speed) > (5.0 if soft else 11.0))
-		_folk(r); Fx.run(fx.fire, c.nitro_on); Fx.run(fx.hot, c.health < 0.45)
+		_folk(r); Fx.run(fx.fire, c.nitro_on or c.get_meta("backfire", 0) > Time.get_ticks_msec()); Fx.run(fx.hot, c.health < 0.45)
 		if r.local and r.human or r == mate_seat: _skids(r)
 func _folk(r: Racer) -> void:   # what the people in the car do
 	var c := r.car

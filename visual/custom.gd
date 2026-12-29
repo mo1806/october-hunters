@@ -1,0 +1,92 @@
+extends RefCounted
+const Bmw=preload("res://visual/bmw_kit.gd")
+const TABS=["باكدجات","الموتور","الثبات","البودي","الدهان","العجل والنور","الصوت","قطع BMW"]
+const COLORS=["أصلي","أسود","أبيض","أزرق","برتقالي","أحمر","نعناعي","بنفسجي","دهبي","سماوي","فوشيا","زيتي","ليموني","فضي","نبيتي","بترولي","نحاسي"]
+const HEX=["ffffff","11141b","f1f2f5","1742d3","f86414","d71931","12d5af","6124c4","e4b44b","17c7ff","ef318a","495b33","cefc38","aebaca","680d27","00606c","ba5934"]
+const SETS=[
+	[],
+	[["turbo","التيربو",["أصلي","شارع","سباق","ضغط عالي"],1100],["ecu","برمجة الموتور",["أصلية","مرحلة ١","مرحلة ٢","مرحلة ٣"],430],["intake","سحب الهوا",["عادي","فلتر سبور","سحب بارد"],260],["pipe","تدفق الشكمان",["أصلي","سبور","مفتوح"],350],["gear","الفتيس",["أصلي","سريع","قصير","سرعة قصوى"],750],["nitro","شحنة النيترو",["أصلية","نص تانك","ممتلئة"],300]],
+	[["spring","العفشة",["أصلية","رياضية","حلبة","مريحة"],550],["rubber","الكاوتش",["عادي","رياضي","شبه أملس","دريفت"],440],["brakes","الفرامل",["عادية","أداء عالي","سيراميك"],380],["assist","مانع الانزلاق",["المصنع","خفيف","قوي","مقفول"],140],["low","ارتفاع العربية",["الجراج","منخفض","عالي","أصلي"],0],["damper","المساعدين",["أصلي","ناعم","ناشف"],240]],
+	[["wing","الجناح",["أصلي","صغير","سبور","GT","دورين"],0],["lip","الكسّاحة",["أصلية","شارع","حلبة","زعانف"],0],["sill","العتب",["أصلي","كاربون","خط لون","سباق"],0],["diff","الديفيوزر",["أصلي","٣ ريش","٥ ريش","٧ ريش"],0],["tips","مخارج الشكمان",["أصلية","مفرد","مزدوج","رباعي","وسطي"],0],["edge","لون التطعيم",COLORS,0]],
+	[["paint","لون البودي",COLORS,0],["finish","الخامة",["الجراج","لامع","مط","ساتان","معدني","متغيّر","كاربون"],0],["wrap","الرسمة",["الجراج","سادة","خطين","خط جانبي","لونين","مربعات","لهب","رالي","برق","شطرنج","تمويه","موجة","سباق","هندسي"],0],["ink","لون الرسمة",COLORS,0],["roof","السقف",["أصلي","أسود","كاربون","لون الرسمة"],0],["glass","الفاميه",["أصلي","خفيف","غامق","أزرق","برونزي"],0]],
+	[["rim","لون الجنط",COLORS,0],["spokes","تصميم الجنط",["أصلي","٥ أذرع","٧ أذرع","مزدوج","توربين"],0],["ring","حافة الجنط",COLORS,0],["caliper","الكاليبر",COLORS,0],["neon","نيون أرضي",COLORS,0],["power","قوة النيون",["متوسط","خافت","قوي"],0]],
+	[["engine","صوت الموتور",["الأصلي","٤ سلندر","٦ سلندر","V8","٥ سلندر","بوكسر"],0],["tone","نغمة الشكمان",["تلقائي","سبور","عميق","حاد","مفتوح"],0],["whistle","صفارة التيربو",["مقفولة","خفيفة","متوسطة","قوية"],0],["valve","تنفيس التيربو",["أصلي","هسيس","متقطّع","رفرفة"],0],["burble","فرقعة الشكمان",["مقفولة","مفردة","مزدوجة","متتالية"],0]],
+	Bmw.ROWS]
+const PRESETS=["شارع أكتوبر","نص الليل","حلبة","دريفت","رالي","دهب وأسود","ثلج","الصاروخ"]
+const PACKS=[
+	{"paint":5,"wrap":2,"ink":1,"turbo":1,"gear":1,"spring":1,"pipe":1,"wing":2,"tips":2,"spokes":1,"lip":1,"sill":1,"rim":1,"valve":1,"whistle":1,"caliper":5},
+	{"paint":7,"finish":5,"ink":9,"wrap":9,"wing":3,"glass":3,"tips":4,"diff":2,"spokes":3,"rim":1,"ring":9,"edge":9,"sill":2,"low":1,"neon":9,"engine":2,"tone":2,"burble":2,"turbo":2,"valve":3,"whistle":2},
+	{"paint":2,"roof":2,"wrap":12,"ink":5,"edge":5,"lip":3,"wing":3,"gear":2,"turbo":2,"ecu":2,"brakes":2,"spring":2,"rubber":2,"damper":2,"sill":3,"diff":3,"tips":3,"rim":1,"spokes":2,"caliper":5,"engine":4,"tone":3,"valve":1,"burble":1},
+	{"paint":4,"wrap":8,"ink":1,"turbo":2,"rubber":3,"assist":3,"valve":3,"whistle":3,"burble":3,"tone":4,"engine":2,"wing":4,"sill":2,"edge":2,"lip":2,"diff":2,"tips":1,"rim":2,"spokes":4,"neon":4,"pipe":2},
+	{"paint":3,"wrap":7,"ink":12,"low":2,"spring":3,"rubber":1,"brakes":1,"turbo":1,"valve":2,"whistle":2,"wing":2,"rim":8,"spokes":3,"diff":1,"engine":5,"burble":2,"tips":1,"roof":3},
+	{"paint":1,"edge":8,"ink":8,"wrap":3,"finish":4,"glass":4,"sill":2,"rim":8,"spokes":3,"neon":8,"power":1,"engine":3,"tone":2,"tips":3,"lip":2,"diff":2,"wing":1},
+	{"paint":13,"finish":3,"ink":9,"wrap":11,"edge":9,"wing":1,"tips":2,"lip":1,"ring":9,"sill":2,"neon":9,"glass":3,"spokes":2,"caliper":9,"engine":4,"tone":1,"valve":1},
+	{"paint":10,"finish":5,"roof":2,"wrap":13,"ink":12,"edge":12,"turbo":3,"ecu":3,"intake":2,"pipe":2,"gear":3,"nitro":2,"brakes":2,"rubber":2,"spring":2,"wing":4,"diff":3,"tips":3,"sill":3,"lip":3,"rim":1,"spokes":4,"caliper":12,"neon":12,"engine":3,"tone":4,"valve":3,"whistle":3,"burble":3}]
+static func normalize(raw):
+	var a={}
+	for tab in SETS:
+		for q in tab: a[q[0]]=clampi(int(raw.get(q[0],0)),0,q[2].size()-1)
+	return a
+static func small(raw):   # as kept and sent: the changed parts alone
+	var a={}
+	if raw is Dictionary:
+		for k in raw:
+			if not (raw[k] is int or raw[k] is float):return a
+		var full=normalize(raw)
+		for k in full:
+			if full[k]:a[k]=full[k]
+	return a
+static func price(a,owned):
+	var total=0
+	for tab in SETS:
+		for q in tab:
+			var level=a[q[0]]
+			if level and q[3] and not owned.has(q[0]+str(level)):
+				total+=roundi(q[3]*(1.+.55*(level-1)))
+	return total
+static func rgb(i):return Color(HEX[i])
+static func torque(a):return (1.+[0.,.20,.30,.40][a.turbo])*(1.+.043*a.ecu)*(1.+.022*a.intake)*(1.+.03*a.pipe)
+static func grip(a):return [1.,1.055,1.11,.87][a.rubber]
+static func brake(a):return [1.,1.13,1.25][a.brakes]
+static func trim(t,a):
+	var tr=t.duplicate()
+	if a.low:tr.low=a.low%3
+	return tr
+static func apply(c,a,condition):
+	c.spec=c.spec.duplicate(true)
+	c.spec.torque*=torque(a)*(.76+.0024*condition)
+	c.spec.final*=[1.,1.085,1.18,.91][a.gear]
+	if a.gear:c.spec.shift=[.22,.115,.102,.135][a.gear]
+	c.spec.mu*=grip(a)
+	c.mu_=c.spec.mu
+	c.spec.brake*=brake(a)
+	c.tc_=[c.tc_,.25,.92,0.][a.assist]
+	c.spec.damp=c.spec.get("damp",1.)*[1.,.82,1.19][a.damper]
+	if a.nitro:c.nitro=[.35,.5,1.][a.nitro]
+	for wheel in c.wheels:
+		var k=[1.,1.24,1.46,.87][a.spring]
+		wheel.k*=k
+		wheel.rest/=k
+		wheel.c*=sqrt(k)
+static func dress(n,ms,id,a):
+	if a.is_empty():return
+	var old=n.get_node_or_null("Custom")
+	if old:old.free()
+	for mat in ms:
+		var kind=mat.get_meta("kind","")
+		if kind in ["paint","far"] and a.paint:mat.set_shader_parameter("paint",rgb(a.paint))
+		if kind=="paint":
+			if a.wrap:mat.set_shader_parameter("art",float(a.wrap-1))
+			if a.finish:mat.set_shader_parameter("matt",float(a.finish==2))
+			mat.set_shader_parameter("finish",a.finish)
+			mat.set_shader_parameter("top_style",a.roof)
+			mat.set_shader_parameter("roof_y",n.get_meta("size").y*.83)
+			mat.set_shader_parameter("ink_custom",rgb(a.ink) if a.ink else Color(0,0,0,0))
+		if kind=="glass" and a.glass:
+			mat.set_shader_parameter("alpha",[.5,.56,.78,.61,.62][a.glass])
+			mat.set_shader_parameter("tint",Color(["151719","29333a","06070b","164264","603821"][a.glass]))
+		if a.rim and mat.shader.resource_path.ends_with("car_wheel.gdshader"):
+			var col=rgb(a.rim)
+			mat.set_shader_parameter("rim",Vector4(col.r,col.g,col.b,1.))
+	a=Bmw.fit(n,ms,id,a)
+	preload("res://visual/aero.gd").new().build(n,id,a,HEX)

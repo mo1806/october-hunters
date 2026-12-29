@@ -10,6 +10,7 @@ func _ready() -> void:
 	if a.has("--tough"): Prefs.d.damage = false
 	if a.has("--real"): Prefs.d.handling = 1; Prefs.d.damage = true
 	if a.has("--fit"): Prefs.d.car = "aveo" if me == "HOST" else "swift"; Prefs.d.trims = {"aveo": {"rim": 3, "low": 1, "art": 2, "horn": 1, "matt": 1}, "swift": {"rim": 2, "low": 2, "art": 1, "horn": 3, "matt": 0}}; Prefs.d.plate = "OCT " + me[0]; m.net.update()
+	if a.has("--car"): Prefs.d.car = a[a.find("--car") + 1]; Prefs.d.trims = {"f30": {"kit": {"m_front": 1, "m_wing": 3, "m_hood": 1, "wing": 2}}}; m.net.update()
 	if a.has("--by"): Link.only = a[a.find("--by") + 1]
 	if a.has("--code"):   # over the room server: the host writes its code to a file, the other one reads it
 		var fl := OS.get_cache_dir().path_join("oh_code_%d.txt" % Net.PORT)

@@ -42,6 +42,8 @@ elantra=c(brand='hyundai',up=(40,40,43),low=(150,138,120),ins=(136,139,144),insk
 elantrahd=c(brand='hyundai',up=(58,58,60),low=(166,154,134),ins=(112,80,50),insk=6,seat=(160,148,128),seat2=(142,130,110),seatk=2,roof=(192,186,172),hood='arch',dial='twin',radio='din2',lit=(110,200,130),clim='knob3',vent='rect',spokes=4,gear='man',toy=['tissue','beads']),
 jact5=c(brand='jac',up=(34,34,37),low=(40,40,44),ins=(140,143,148),insk=8,seat=(38,38,42),seat2=(120,50,18),seatk=1,roof=(168,165,158),hood='twin',dial='twin',radio='tablet',lit=(235,240,250),clim='digital',vent='rect',gear='auto',stack='slope',toy=['fresh']),
 xlv=c(brand='ssangyong',up=(32,32,35),low=(38,38,42),ins=(18,18,20),insk=5,seat=(38,38,42),seat2=(96,24,26),seatk=1,roof=(170,166,158),hood='twin',dial='twin',radio='nav',lit=(255,70,50),clim='digital',vent='rect',r=.184,gear='auto',stack='slope'),
+p508=c(brand='peugeot',up=(30,30,33),low=(36,36,40),ins=(120,124,130),insk=8,seat=(34,34,38),seat2=(74,78,84),seatk=1,roof=(150,148,146),hood='low',dial='tft',radio='tablet',lit=(80,200,255),clim='keys',vent='slim',spokes=3,r=.162,gear='sport',stack='slope',hb='button'),
+w204=c(brand='mercedes',up=(34,33,33),low=(40,38,38),ins=(120,122,126),insk=8,seat=(38,37,38),seat2=(60,58,58),seatk=1,roof=(186,182,172),hood='twin',dial='three',radio='nav',lit=(225,232,245),clim='digital',vent='rect',r=.186,gear='auto',stack='slope',toy=['tissue']),
 )
 for k in ('cerato','carens'): C[k]['pillar']=.055
 C['cerato']['glass']=[.74,.98,-.86,.57,1.35,-.28]; C['corolla22']['glass']=[.75,.94,-.86,.57,1.36,-.27]; C['tucson']['glass']=[.76,1.12,-.94,.62,1.50,-.33]; C['evo9']['glass']=[.74,.94,-.90,.58,1.36,-.33]; C['aveo']['glass']=[.75,.97,-.86,.62,1.31,-.28]; C['swift']['pillar']=.035

@@ -35,7 +35,7 @@ func _ready() -> void:
 	for q: Traffic in tr: add_child(q); q.remote = true; q.setup(m.world, 12, 3); q.begin()
 	var a: Npc = tr[0].cars[0]; a.enter(tr[0].streams[0], 0, 2, 980.0); a.global_transform = a.path.frame(980.0, a.off); var c: Npc = tr[0].cars[1]; c.enter(tr[0].streams[1], 1, 1, 400.0); c.global_transform = c.path.frame(400.0, c.off)
 	for i in tr[0].parts(): tr[1].unpack(tr[0].pack(i))
-	var b: Npc = tr[1].cars[0]; var e: Npc = tr[1].cars[1]; ok("6 same place, lane and road for a guest", absf(b.s - 980.0) < 0.6 and b.lane == 2 and b.stream == 0 and e.stream == 1 and absf(e.s - 400.0) < 0.6 and b.global_position.distance_to(a.global_position) < 0.1, [b.s, b.lane, e.stream, e.s])
+	var b: Npc = tr[1].cars[0]; var e: Npc = tr[1].cars[1]; ok("6 same place, lane and road for a guest", absf(b.s - 980.0) < 2.5 and b.lane == 2 and b.stream == 0 and e.stream == 1 and absf(e.s - 400.0) < 2.5 and b.global_position.distance_to(a.global_position) < 2.5, [b.s, b.lane, e.stream, e.s])   # the guest moves them on by the age of the message: a metre or so
 	for q in tr: q.queue_free()
 	# 14: start again with two pictures
 	Prefs.d.traffic = 0; Prefs.d.rivals = 0; Prefs.d.stage = 0; Prefs.d.kind = 0; m._go("split"); while not m.race or m.race.state == "wait": await get_tree().process_frame

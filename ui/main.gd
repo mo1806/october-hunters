@@ -86,7 +86,21 @@ func _ready() -> void:
 	net.listen()
 	_menu()
 	if film: film.ready_ = true
+	elif int(Updates.mine().get("n", 0)) > int(Prefs.d.told) and not net.testing() and OS.get_cmdline_user_args().is_empty(): _fresh()
 	_args()
+const FRESH := [["13 عربية جديدة", "BMW F30 و M3 F80، أوكتافيا ×3، كوبرا ليون وفورمنتور، بيجو 508، مرسيدس C300، أوبترا ×2، تيجو، ID.6"],
+	["ورشة أكتوبر في الجراج", "بودي كيت وجنوط ودهان وصوت وقوة، وقطع BMW الأصلية للـ F30 والـ M3"],
+	["هدية كل يوم لمدة أسبوع", "اعمل حساب وخد كوينز. اليوم اللي يفوتك بيروح"],
+	["إشارات", "1 شمال • 2 تقليب • 3 يمين، وكل اللي معاك شايفها"],
+	["قواعد الجيم في إيدك", "غيّر الزحمة والجو والسواقة والخبط من غير ما تخرج من السباق"],
+	["أخف وأحلى", "5 مستويات جرافيك، من أضعف جهاز لأقوى جهاز"],
+	["اتصلّح", "العربيات اللي فوق الكوبري وتحته واللي بتظهر في وشك، والفوانيس، والقوايم، وأوضة الأونلاين"],
+	["الأسعار اتغيرت", "العربية الأقوى أغلى. كل اللي اشتريته لسه بتاعك"]]
+func _fresh() -> void:   # what an update brought, shown once after it
+	Prefs.d.told = int(Updates.mine().get("n", 0)); Prefs.save(); _page(0.55, "fresh"); _head("إيه الجديد", _menu); var v := _box(64, 128, 1060); v.add_theme_constant_override("separation", int((0 if Prefs.phone_like() else 1) * _k()))
+	for q in FRESH:
+		_text(v, q[0], 24, YELLOW, false, true); var l := _text(v, q[1], 21, PALE); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_text(v, "عشان تلعبوا أونلاين مع بعض لازم كلكم تنزّلوا التحديث", 23, SOFT, true); _go_btn(v, "يلا نلعب", _menu, true).custom_minimum_size.y = 64 * _k(); _hints([["Enter", "تمام"], ["Esc", "رجوع"]])
 func _args() -> void:   # used by the automatic checks: --go solo|split|crew  --auto  --host  --join
 	var a := OS.get_cmdline_user_args(); var auto := a.has("--auto")
 	if a.has("--host"): net.open(); lobby = true; _lobby()
@@ -116,7 +130,7 @@ func _process(d: float) -> void:
 	var fine := show_car != null and not race and not film and not (page_name == "set" and tab_now == 0)   # the graphics page shows what was chosen
 	if fine != best and world: best = fine; Prefs.apply(world, get_viewport(), best); _lens(); slow = Vector2.ZERO
 	if best: _keep_up(d)
-	if race or film or not show_car or page_name in ["walk","meet","service","visits"]: return
+	if race or film or not show_car or page_name in ["walk","meet","service","visits","workshop"]: return
 	spin += d; var q: Array = POSES[pose]; var f := 1.0 - exp(-d * 4.0)
 	if eye[2] == 0.0: f = 1.0
 	eye[0] = (eye[0] as Vector3).lerp(q[0], f); eye[1] = (eye[1] as Vector3).lerp(q[1], f); eye[2] = lerpf(eye[2], q[2], f); var b: Transform3D = world.lane_frame(world.spot(), -1.8); b.origin.y += 0.10 + (Bay.HEIGHT if inside else 0.0)
@@ -177,7 +191,7 @@ func _resized() -> void:   # F11, or the window was pulled: the open page grows 
 	var f := _now_k() / kk; page.set_anchors_preset(Control.PRESET_TOP_LEFT); page.position = Vector2.ZERO; page.scale = Vector2.ONE * f; page.size = get_viewport().get_visible_rect().size / f
 	turn += 1; var mine := turn; await get_tree().create_timer(0.35).timeout
 	if mine != turn or not page or race or film or not show_car: return
-	var again: Callable = {"main": _menu, "friends": _friends, "solo": func(): _ready_to(rules_for), "set": func(): _settings(tab_now)}.get(page_name, _lobby if page_name == "lobby" and net.on else Callable())
+	var again: Callable = {"main": _menu, "friends": _friends, "solo": func(): _ready_to(rules_for), "set": func(): _settings(tab_now), "fresh": _fresh}.get(page_name, _lobby if page_name == "lobby" and net.on else Callable())
 	if not again.is_valid(): return
 	var at := _stops().find(get_viewport().gui_get_focus_owner()); again.call(); await get_tree().process_frame
 	if page and at >= 0 and at < _stops().size(): _stops()[at].grab_focus()
@@ -196,7 +210,7 @@ func _theme() -> Theme:
 	t.set_stylebox("background", "ProgressBar", _flat(Color(1, 1, 1, 0.13), 3)); t.set_stylebox("fill", "ProgressBar", _flat(YELLOW, 3)); t.set_stylebox("panel", "PanelContainer", _flat(Color(0.055, 0.067, 0.094, 0.90), 14, 0, PALE, 32, 22))
 	t.set_constant("separation", "VBoxContainer", int(8 * _k())); t.set_constant("separation", "HBoxContainer", int(14 * _k())); return t
 func _page(dim := 0.0, name_ := "") -> Control:
-	_studio(name_ in ["garage","mods","plate","service"])
+	_studio(name_ in ["garage","mods","plate","service","workshop"]); if name_ != "workshop": Prefs.kit_trying = null
 	if world: world.showcase=name_ in ["visits","meet"]
 	page_name = name_; _clear(); kk = _now_k(); page = Control.new(); page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.theme = _theme(); page.layout_direction = Control.LAYOUT_DIRECTION_LTR; ui.add_child(page)
 	if POSES.has(name_): pose = name_
@@ -301,7 +315,7 @@ func _loading() -> void:   # the key art, which already carries the name, and ho
 var seen := ["", -1, "", "", false]
 func _preview(id := "", force := false) -> void:
 	if id == "": id = Prefs.d["car" if who == 0 else "car2"]
-	var paint: int = Prefs.d["paint" if who == 0 else "paint2"]; var now := [id, paint, Prefs.d.look, Prefs.d.mate_look, Prefs.d.mate, inside]
+	var paint: int = Prefs.d["paint" if who == 0 else "paint2"]; var now := [id, paint, Prefs.d.look, Prefs.d.mate_look, Prefs.d.mate, inside, hash(Prefs.trim(id).kit)]
 	if show_car and now == seen and not force: return
 	seen = now
 	if show_car: show_car.queue_free()
@@ -435,7 +449,7 @@ func _friends() -> void:
 	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _ready_to(mode: String) -> void:   # the rules, then go
 	var job := mode == "career"; var free := mode == "roam"
-	who = 0; rules_for = mode; _page(0.0, "solo"); _preview(club.profile.id if job else ""); _head({"solo": "العب لوحدك", "split": "شاشة مقسومة", "crew": "سواق وراكب", "roam": "جولة حرة", "career": "المشوار  /  القواعد"}[mode], _menu if mode == "solo" else club.home if free else club.career if job else _friends); var w := _box(64, 134, 820, true); w.add_theme_constant_override("separation", int(12 * _k())); _rules(_panel(w), true, mode != "crew")
+	who = 0; rules_for = mode; _page(0.0, "solo"); Prefs.kit_trying = club.Custom.small(club.config_for(true, club.profile.id)) if job else null; _preview(club.profile.id if job else ""); _head({"solo": "العب لوحدك", "split": "شاشة مقسومة", "crew": "سواق وراكب", "roam": "جولة حرة", "career": "المشوار  /  القواعد"}[mode], _menu if mode == "solo" else club.home if free else club.career if job else _friends); var w := _box(64, 134, 820, true); w.add_theme_constant_override("separation", int(12 * _k())); _rules(_panel(w), true, mode != "crew")
 	if mode == "split":
 		var two := HBoxContainer.new(); two.layout_direction = Control.LAYOUT_DIRECTION_RTL; two.add_theme_constant_override("separation", int(12 * _k())); w.add_child(two)
 		for i in 2: _btn(two, "لاعب %d: %s" % [i + 1, Garage.SPECS[Prefs.d["car" if i == 0 else "car2"]].title], func(): who = i; _garage(func(): _ready_to(mode)))
@@ -502,7 +516,7 @@ func _paints(v: Node, pk: String, view: Array) -> void:   # the row of colours
 	var tint := func() -> void:
 		cr.add_theme_stylebox_override("panel", _flat(YELLOW if cr.has_focus() else Color(1, 1, 1, 0), 8, 0, PALE, 16, 5)); cl.add_theme_color_override("font_color", INK if cr.has_focus() else PALE)
 		for i in sw.size(): sw[i].add_theme_stylebox_override("normal", _flat(Garage.PAINTS[i].linear_to_srgb(), 7, 4, (INK if cr.has_focus() else YELLOW) if i == Prefs.d[pk] else Color(1, 1, 1, 0.22), 4, 4))
-	var dye := func(i: int) -> void: Prefs.d[pk] = posmod(i, Garage.PAINTS.size()); _click(); _preview(view[0]); tint.call(); net.update(); Prefs.save()
+	var dye := func(i: int) -> void: Prefs.d[pk] = posmod(i, Garage.PAINTS.size()); _click(); Prefs.d.trims.get(view[0], {}).get("kit", {}).erase("paint"); _preview(view[0]); tint.call(); net.update(); Prefs.save()
 	for i in Garage.PAINTS.size(): var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(34, 34) * _k(); b.pressed.connect(func(): cr.grab_focus(); dye.call(i)); ch.add_child(b); sw.append(b)
 	cr.gui_input.connect(func(e: InputEvent):
 		if e.is_action_pressed("ui_left", true): dye.call(Prefs.d[pk] + 1); cr.accept_event()
@@ -511,9 +525,10 @@ func _paints(v: Node, pk: String, view: Array) -> void:   # the row of colours
 func _mods(id: String, back: Callable) -> void:   # shine, rims, height, drawing, horn, own number plate
 	_page(0.0, "mods"); var home := func() -> void: Prefs.save(); net.update(); _garage(back)
 	_head("تعديل العربية", home); _preview(id, true); var v := _box(64, 134, 890); _text(v, Garage.SPECS[id].title, 32, PALE, false, true); var pk := "paint" if who == 0 else "paint2"; var t: Dictionary = Garage.trim(Prefs.d.trims.get(id, {})); var first := true
+	_go_btn(v, "ورشة أكتوبر  •  بودي كيت وأداء وصوت", func(): club.open_workshop(id, false, func(): _mods(id, back)), true); first = false
 	for q in [["اللمعة", "matt", ["لامع", "مط"]], ["الجنوط", "rim", Garage.RIM_NAMES], ["الارتفاع", "low", ["الأصلي", "واطي", "عالي"]], ["الرسمة", "art", Garage.ART_NAMES], ["الكلاكس", "horn", Garage.HORN_NAMES]]:
 		_row(v, q[0], q[2], t[q[1]], func(i):
-			t[q[1]] = i; Prefs.d.trims[id] = t.duplicate(); _preview(id, true)
+			t[q[1]] = i; t.kit.erase({"matt": "finish", "art": "wrap"}.get(q[1], q[1])); Prefs.d.trims[id] = t.duplicate(true); _preview(id, true)   # the newest choice counts, here or in the workshop
 			if q[1] == "horn": _once(Garage.HORNS[i]), first); first = false
 	_paints(v, pk, [id]); _btn(v, "النمرة: " + (Prefs.d.plate if Prefs.d.plate != "" else "عادية"), func(): _plate(id, back))
 	_hints([["← →", "غيّر"], ["↑ ↓", "اختار"], ["Esc", "رجوع"]])
@@ -768,8 +783,8 @@ func _launch(cfg: Dictionary, list: Array) -> void:
 	if not is_same(last.get("cfg"), cfg): return   # something else was started or stopped meanwhile
 	if cfg.mode == "solo" and not cfg.get("fare", false) and not cfg.get("chase", false):
 		cfg.cinema = Prefs.d.cinema and Prefs.d.quality > 0 and RenderingServer.get_current_rendering_method() == "forward_plus" and not Prefs.phone_like()
-		list[0].tuning = club.parts(cfg.get("career", false), list[0].car)
-		if cfg.get("career", false): list[0].condition = club.profile.cars[list[0].car]
+		list[0].custom = club.config_for(cfg.get("career", false), list[0].car)
+		if cfg.get("career", false): list[0].condition = club.profile.cars[list[0].car]; list[0].trim.kit = club.Custom.small(list[0].custom)
 	Weather.apply(world, Weather.first(cfg.get("seed", 1)) if cfg.get("sky", 0) == Weather.TURNS else cfg.get("sky", 0)); race = Race.new(); race.process_mode = PROCESS_MODE_PAUSABLE; add_child(race); cfg.fps = Prefs.d.fps or cfg.auto; race.setup(world, cfg, list, net if cfg.mode == "net" else null); race.over.connect(_results); music.volume_db = -16
 	if cfg.get("roam",false):
 		fuel=preload("res://visual/fuel.gd").new()

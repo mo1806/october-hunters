@@ -1,13 +1,13 @@
 extends Node
-# The menu picture of every car (assets/ui/cars), or with an id: that car from six sides, one from the driver's seat.
+# The menu picture of every car (assets/ui/cars), or of some (menu=id,id), or with an id: that car from six sides, one from the driver's seat.
 func _ready() -> void:
-	var a := OS.get_cmdline_user_args(); var one := a.size() > 0; get_window().size = Vector2i(960, 540); var v := SubViewport.new(); v.size = Vector2i(960, 540) if one else Vector2i(640, 360); v.own_world_3d = true; v.render_target_update_mode = SubViewport.UPDATE_ALWAYS; v.transparent_bg = not one; v.msaa_3d = Viewport.MSAA_4X; add_child(v)
+	var a := OS.get_cmdline_user_args(); var some := Array(a[0].substr(5).split(",")) if a.size() and a[0].begins_with("menu=") else []; var one := a.size() > 0 and some.is_empty(); get_window().size = Vector2i(960, 540); var v := SubViewport.new(); v.size = Vector2i(960, 540) if one else Vector2i(640, 360); v.own_world_3d = true; v.render_target_update_mode = SubViewport.UPDATE_ALWAYS; v.transparent_bg = not one; v.msaa_3d = Viewport.MSAA_4X; add_child(v)
 	var e := Environment.new(); e.sky = Sky.new(); var m := PanoramaSkyMaterial.new(); m.panorama = load("res://assets/sky/qwantani_late_afternoon_puresky.hdr"); e.sky.sky_material = m; e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.background_mode = Environment.BG_SKY if one else Environment.BG_CLEAR_COLOR; e.sky_rotation = Vector3(0, 2.2, 0)
 	var w := WorldEnvironment.new(); w.environment = e; v.add_child(w); var s := DirectionalLight3D.new(); s.rotation_degrees = Vector3(-38, 150, 0); s.light_energy = 3.4 if not one else 2.2; e.tonemap_exposure = 1.45 if not one else 1.0; s.shadow_enabled = true; v.add_child(s)
 	if one: var p := PlaneMesh.new(); p.size = Vector2(60, 60); var f := MeshInstance3D.new(); f.mesh = p; f.material_override = Build.flat(Color(0.12, 0.12, 0.12), 0.9); v.add_child(f)
 	var c := Camera3D.new(); v.add_child(c); c.fov = 15 if not one else 32; c.near = 0.05
 	DirAccess.make_dir_recursive_absolute("res://assets/ui/cars")
-	for id: String in ([a[0]] if one else Garage.SPECS.keys()):
+	for id: String in ([a[0]] if one else some if some.size() else Garage.SPECS.keys()):
 		var mo := Car.model(id, Garage.PAINTS[int(a[1]) if a.size() > 1 else [0, 1, 3, 1, 5, 2, 1, 5][Garage.SPECS.keys().find(id) % 8]], 0.03); var n: Node3D = mo.node; v.add_child(n)
 		if one: Car.people(n, id, "sport", "hoodie")
 		var big: Vector3 = n.get_meta("size"); var shots: Dictionary = {"": Vector3(-5.6, 1.7, -6.6)} if not one else {"f34": Vector3(-4.6, 1.5, -5.4), "r34": Vector3(4.6, 1.7, 5.4), "side": Vector3(-7.4, 0.9, 0), "front": Vector3(0, 0.9, -7), "back": Vector3(0, 1.0, 7), "far": Vector3(-20, 3, -24)}

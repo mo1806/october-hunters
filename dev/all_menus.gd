@@ -49,6 +49,9 @@ func _ready() -> void:
 	m.net.stop(); m.lobby = false; m.who = 0
 	if want("club"): await m.club.home(); await shot("club")
 	if want("career"): m.club.career(); await shot("career"); m.club.market(); await shot("market"); m.club.profile.cars["logan"] = 60; m.club.confirm_sale(); await shot("sale"); m.club.tune(true); await shot("tune_paid"); m.club.tune(false); await shot("tune")
+	if want("fresh"): m._fresh(); await shot("fresh")
+	if want("tune_bmw"): var was: String = Prefs.d.car; Prefs.d.car = "f30"; var w = preload("res://visual/workshop.gd").new(); w.start(m.club, "f30", false, m.club.home); w.switch(7); await shot("tune_bmw", 60); Prefs.d.car = was
+	if want("garage_new"): Prefs.d.car = "corolla22"; m.who = 0; m._garage(m._menu); for id: String in ["f80", "octpro", "p508", "w204"]: Wallet.owned.append(id); Prefs.d.car = id; m._garage(m._menu); await shot("garage_" + id, 60)
 	if want("service"): await m.club.home(); m.club.service(); await shot("service", 80)
 	if want("meet"): await m.club.home(); m.club.meet(); await shot("meet"); m.club.close_meet()
 	if want("visits"): await m.club.home(); m.club.visit(0); await shot("visits"); m._walk(5); await shot("walk"); m._menu()

@@ -7,6 +7,7 @@ var skid := AudioStreamPlayer3D.new()
 var wind := AudioStreamPlayer3D.new()
 var gas := AudioStreamPlayer3D.new()
 var load_ := 0.0
+var mixer                       # the engine and exhaust from the workshop (visual/motor.gd)
 const LOOPS := ["eng_four_low", "eng_four_high", "eng_six_low", "eng_six_high", "eng_turbo_low", "eng_turbo_high", "skid", "wind", "nitro", "city", "music", "siren", "rain"]
 static func sound(n: String) -> AudioStream:
 	var f := "res://assets/sound/%s.wav" % n
@@ -23,9 +24,12 @@ func _ready() -> void:
 	for p in eng + [skid, wind, gas]:
 		if p.stream: p.play(randf() * 0.5)
 	car.shifted.connect(func(): load_ *= 0.2)
+	if mine and car.has_meta("custom"):
+		mixer = preload("res://visual/motor.gd").new(); mixer.connect_to(self, eng, car.get_meta("custom"), car.spec); car.shifted.connect(func(): mixer.release(car.rpm / car.spec.redline))
+		for p in eng: p.play()
 func db(x: float) -> float: return linear_to_db(clampf(x, 0.0008, 2.0))
 func _process(d: float) -> void:
 	var x: float = car.rpm / car.spec.redline; load_ = lerpf(load_, car.throttle if not car.remote else 0.8, 1.0 - exp(-d * 10.0)); var g := (0.50 + 0.50 * load_) * (0.45 + 0.55 * x) * (0.75 if mine else 0.7); var m := smoothstep(0.35, 0.68, x)
 	eng[0].volume_db = db(g * sqrt(1.0 - m)); eng[1].volume_db = db(g * sqrt(m)); eng[0].pitch_scale = clampf(car.rpm / 2200.0, 0.35, 3.5); eng[1].pitch_scale = clampf(car.rpm / 5200.0, 0.3, 2.0)
-	if car.get_meta("sports_pipe",false): eng[0].pitch_scale*=.83; eng[1].pitch_scale*=.88
+	if mixer: mixer.process(eng, car.rpm, car.spec.redline, load_, d)
 	skid.volume_db = db(car.skid * 0.5); skid.pitch_scale = lerpf(0.85, 1.15, clampf(absf(car.speed) / 50, 0, 1)); wind.volume_db = db(pow(clampf(absf(car.speed) / 65.0, 0, 1), 1.8) * 0.55 if mine else 0.0); gas.volume_db = db(0.4 if car.nitro_on else 0.0)

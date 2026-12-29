@@ -3,6 +3,19 @@ extends Node
 # one mesh per part with our own materials and automatic levels of detail. Saves assets/cars/<name>.scn
 # turn: degrees; len: real length; paint: material(s) that carry the body colour; tex 2 = colour lives in the texture
 const CARS := {
+	"id6": {"axles": [-1.533, 0.371, 1.432, 0.371, 0.79, 0.15], "own": "^inner_", "steer": [Vector3(-0.365, 1.113, -0.538), 0.31, 0.18], "thin": 170000, "turn": 180, "len": 4.876, "paint": "^carpaint$", "mode": 1, "glass": "^glass$", "brake": "zzz"},
+	"octpro": {"rims": true, "own": "^inner_|^chair", "turn": 180, "len": 4.753, "paint": "^carpaint$", "mode": 1, "glass": "default.007|black_glass", "brake": "zzz"},
+	"tiggo8": {"rims": true, "erase": ["texture_map", AABB(Vector3(-0.24, 0.94, 2.2), Vector3(0.48, 0.20, 0.3)), AABB(Vector3(-0.24, 0.46, -2.5), Vector3(0.48, 0.20, 0.4))], "own": "", "turn": 180, "len": 4.722, "paint": "^carpaint$", "mode": 1, "glass": "^windows$|^d_glass$", "brake": "^material$"},
+	"octrs": {"axles": [-1.44, 0.33, 1.24, 0.33, 0.77, 0.15], "srgb": true, "own": "^interior$", "thin": 190000, "turn": 180, "len": 4.702, "paint": "^body$", "mode": 1, "glass": "^glass$|^d_glass$", "brake": "r_glass|^material$|r_lights"},
+	"oct24": {"rims": true, "own": "^i_|stitch|leather|text_ui|texts_tex|screen|carpet", "drop": "^stitch", "thin": 170000, "thin_in": 110000, "cols_in": {"screen|ambient": [Color(0.25, 0.25, 0.25), 0.3, 0.0]}, "turn": -90, "len": 4.698, "paint": "carpaint", "mode": 1, "glass": "^e_glass.004$|e_glass_darken", "brake": "e_glass_red|e_light_rear"},
+	"leon": {"rims": true, "srgb": true, "own": "", "thin": 200000, "thin_in": 110000, "turn": 180, "len": 4.398, "paint": "^body$", "mode": 1, "glass": "^glasss$|glass_black", "brake": "glassred|red_light"},
+	"formentor": {"axles": [-1.339, 0.342, 1.321, 0.342, 0.779, 0.15], "weld": true, "sew": 0.9, "own": "", "thin": 200000, "thin_in": 110000, "turn": 180, "len": 4.450, "paint": "^material.010$", "mode": 1, "glass": "^material.001$|^material.028$", "brake": "^material.011$|^material.013$"},
+	"gentra": {"rims": true, "wind": true, "outward": "^primary$", "own": "salon", "thin": 180000, "steer_r": 0.17, "steer_min": 10.0, "cols_in": {"^chassis|^salon|^door|^boot|^glass|unnamed|povo": [Color(0.10, 0.10, 0.105), 0.7, 0.0]}, "turn": 0, "len": 4.515, "paint": "^primary$", "mode": 1, "glass": "^glass.003$|^glass.004$|chassis.0$", "brake": "right_rear_light|^glass$|arxa_stop"},
+	"lacetti": {"rims": true, "drop": "^aerials$", "own": "", "steer_r": 0.16, "steer_min": 8.5, "turn": 180, "len": 4.50, "paint": "material.006", "mode": 1, "glass": "^material14$|^material4$", "brake": "^material8$"},
+	"p508": {"rims": true, "weld": true, "sew": 0.88, "doubled": true, "wind": true, "drop": "calipers_|rims_[0-9]|^material$", "thin": 200000, "turn": 180, "len": 4.75, "hollow": 0.99, "paint": "carpaint", "mode": 1, "glass": "pse_windows$", "brake": "brakelightsglass|brakelightsmain"},
+	"w204": {"weld": true, "axles": [-1.535, 0.32, 1.245, 0.32, 0.76, 0.15], "crop": "^.11$", "thin": 190000, "turn": 180, "len": 4.591, "hollow": 0.99, "paint": "^.11$", "mode": 1, "glass": "window glass|^.8$", "brake": "^.14$|tail lights"},
+	"f30": {"rims": true, "weld": true, "drop": "^lens$", "own": "^seat$|^trim$|^mirror_in$", "thin": 230000, "thin_in": 110000, "turn": 0, "len": 4.67, "paint": "^paint", "mode": 1, "glass": "^glass$", "brake": "^redlens$"},
+	"f80": {"rims": true, "weld": true, "drop": "^lens$", "own": "^seat$|^trim$|^mirror_in$", "thin": 230000, "thin_in": 110000, "turn": 0, "len": 4.67, "paint": "^paint", "mode": 1, "glass": "^glass$", "brake": "^redlens$"},
 	"evo9": {"hollow": 0.99, "turn": 180, "len": 4.49, "paint": "Body_Paint", "mode": 1, "lamp": "Lights"},
 	"lancermid": {"hollow": 1.11, "turn": 180, "len": 4.62, "paint": "^Material.001$", "mode": 1},
 	"e36": {"hollow": 0.99, "turn": 180, "len": 4.43, "paint": "CarPaint|MainColor", "mode": 1, "drop": "Scene"},
@@ -55,6 +68,7 @@ const CARS := {
 	"garbage": {"file": "civil", "turn": 0, "auto": true, "len": 8.2, "only": "garbagetruck|optics_tex_1$", "paint": "", "mode": 0},
 	"ambulance": {"file": "civil", "turn": 0, "auto": true, "len": 6.4, "only": "ambulance|decals_tex$|glass_tex$|optics_tex$", "paint": "", "mode": 0},
 }
+const OWN := preload("res://tools/own_inside.gd")
 const SOLID := preload("res://shaders/car.gdshader")
 const WHEEL := preload("res://shaders/car_wheel.gdshader")
 const GLASS := preload("res://shaders/car_glass.gdshader")
@@ -62,6 +76,10 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); var names := a if a.size() else PackedStringArray(CARS.keys())
 	for n in names: if CARS.has(n): build(n, CARS[n])
 	get_tree().quit()
+func area(v: PackedVector3Array, q: PackedInt32Array) -> float:
+	var t := 0.0
+	for k in range(0, q.size() - 2, 3): t += (v[q[k + 1]] - v[q[k]]).cross(v[q[k + 2]] - v[q[k]]).length() * 0.5
+	return t
 func rx(s: String) -> RegEx:
 	var r := RegEx.new(); r.compile("(?i)" + s); return r
 func build(name_: String, o: Dictionary) -> void:
@@ -75,6 +93,15 @@ func build(name_: String, o: Dictionary) -> void:
 			if not only.search(mn) or (o.has("drop") and drop.search(mn)): continue
 			if m.mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES: continue
 			var ar := m.mesh.surface_get_arrays(s); var x := Transform3D(turn, Vector3.ZERO) * m.global_transform; var v: PackedVector3Array = x * (ar[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+			if o.has("bones") and m.skin and ar[Mesh.ARRAY_BONES]:   # a file whose parts hang on bones: every corner goes where its heaviest bone holds it
+				var sk: Skeleton3D = m.get_node(m.skeleton); var hold := []; var bo: PackedInt32Array = ar[Mesh.ARRAY_BONES]; var we: PackedFloat32Array = ar[Mesh.ARRAY_WEIGHTS]; var per: int = bo.size() / v.size(); var sn: PackedVector3Array = ar[Mesh.ARRAY_NORMAL]; var sv: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+				for b_ in m.skin.get_bind_count():
+					var bn: int = m.skin.get_bind_bone(b_); bn = sk.find_bone(m.skin.get_bind_name(b_)) if bn < 0 else bn; hold.append(sk.global_transform * sk.get_bone_global_pose(bn) * m.skin.get_bind_pose(b_))
+				for i in v.size():
+					var hb := 0
+					for q in per: if we[i * per + q] > we[i * per + hb]: hb = q
+					var hx_: Transform3D = hold[bo[i * per + hb]]; v[i] = turn * (hx_ * sv[i]); sn[i] = (hx_.basis * sn[i]).normalized()
+				ar[Mesh.ARRAY_NORMAL] = sn; x = Transform3D(turn, Vector3.ZERO)
 			var nb := x.basis.inverse().transposed(); var nn := PackedVector3Array(); nn.resize(v.size()); var src: PackedVector3Array = ar[Mesh.ARRAY_NORMAL] if ar[Mesh.ARRAY_NORMAL] else PackedVector3Array()
 			for i in v.size(): nn[i] = (nb * src[i]).normalized() * (-1.0 if o.has("inward") else 1.0) if src.size() else Vector3.UP
 			var idx: PackedInt32Array = ar[Mesh.ARRAY_INDEX] if ar[Mesh.ARRAY_INDEX] else PackedInt32Array(range(v.size()))
@@ -90,6 +117,44 @@ func build(name_: String, o: Dictionary) -> void:
 				print("normals made for ", mn, " ", bad, " of ", nn.size())
 			parts.append({"v": v, "n": nn, "u": ar[Mesh.ARRAY_TEX_UV], "i": idx, "m": mt, "flip": (x.basis.determinant() < 0) != o.get("flip", false)})
 			for q in v: box = AABB(q, Vector3.ZERO) if first else box.expand(q); first = false
+	if o.has("crop"):   # loose wheels beside the car, stray specks far away: only what lies round this material stays
+		var cb := AABB(); var f1 := true
+		for p in parts:
+			if rx(o.crop).search(p.m.resource_name): for j: int in p.i: cb = AABB(p.v[j], Vector3.ZERO) if f1 else cb.expand(p.v[j]); f1 = false
+		cb = AABB(cb.position - cb.size * Vector3(0.14, 0.35, 0.03), cb.size * Vector3(1.28, 1.5, 1.06)); first = true; var gone := 0
+		for p in parts:
+			var keep := PackedInt32Array()
+			for i in range(0, p.i.size() - 2, 3):
+				if cb.has_point(p.v[p.i[i]]) and cb.has_point(p.v[p.i[i + 1]]) and cb.has_point(p.v[p.i[i + 2]]): keep.append_array([p.i[i], p.i[i + 1], p.i[i + 2]])
+				else: gone += 1
+			p.i = keep
+			for j in keep: box = AABB(p.v[j], Vector3.ZERO) if first else box.expand(p.v[j]); first = false
+		print("  cropped ", gone, " box ", box)
+	if o.has("doubled"):   # every sheet is in the file twice, back to back: the first one stays
+		var twins := 0
+		for p in parts:
+			var seen := {}; var keep := PackedInt32Array()
+			for i in range(0, p.i.size() - 2, 3):
+				var k3 := [Vector3i((p.v[p.i[i]] / box.size.z * 50000.0).round()), Vector3i((p.v[p.i[i + 1]] / box.size.z * 50000.0).round()), Vector3i((p.v[p.i[i + 2]] / box.size.z * 50000.0).round())]; k3.sort()
+				if seen.has(k3): twins += 1
+				else: seen[k3] = true; keep.append_array([p.i[i], p.i[i + 1], p.i[i + 2]])
+			p.i = keep
+		print("  twins ", twins)
+	if o.has("outward"):   # whole panels the file has inside out
+		for p in parts:
+			if not rx(o.outward).search(p.m.resource_name): continue
+			var sum := 0.0; var mid := box.get_center()
+			for i in range(0, p.i.size() - 2, 3):
+				var m_: Vector3 = (p.v[p.i[i]] + p.v[p.i[i + 1]] + p.v[p.i[i + 2]]) / 3.0; sum += (p.v[p.i[i + 1]] - p.v[p.i[i]]).cross(p.v[p.i[i + 2]] - p.v[p.i[i]]).length() * (p.n[p.i[i]] + p.n[p.i[i + 1]] + p.n[p.i[i + 2]]).normalized().dot(((m_ - mid) / box.size).normalized())
+			print("  panel ", p.i.size() / 3, " looks out ", snappedf(sum, 0.01))
+			if sum < 0.0: for i in p.n.size(): p.n[i] = -p.n[i]
+	if o.has("wind"):   # panels whose triangles run the wrong way round for their own normals show their dark back: turned
+		var turned_ := 0
+		for p in parts:
+			for i in range(0, p.i.size() - 2, 3):
+				var a_: int = p.i[i]; var b_: int = p.i[i + 1]; var c_: int = p.i[i + 2]; var up_: float = (p.v[c_] - p.v[a_]).cross(p.v[b_] - p.v[a_]).dot(p.n[a_] + p.n[b_] + p.n[c_])
+				if up_ != 0.0 and (up_ > 0.0) == p.flip: p.i[i + 1] = c_; p.i[i + 2] = b_; turned_ += 1
+		print("  turned round ", turned_)
 	for er: Array in ([o.erase] if o.has("erase") else []) + o.get("erase2", []):   # lettering that is not on the Egyptian car, second sheets under the paint: [material, boxes in metres of the finished car...]
 		var f_: float = o.len / box.size.z; var from := Vector3(box.get_center().x, box.position.y, box.get_center().z); var gone := 0
 		for p in parts:
@@ -240,6 +305,8 @@ func build(name_: String, o: Dictionary) -> void:
 		parts.append_array(made.values()); print("  new front wheels ", add.size())
 	if o.has("rims"): rims(parts, W, o)
 	if o.has("hollow"): hollow(parts, W, box.size.y * k, o.hollow, o)
+	var mine_ := {}
+	if o.has("own"): mine_ = OWN.split(parts, W, box.size.y * k, o)
 	# sort every triangle into the body or one of the wheels
 	var out := {}
 	for p in parts:
@@ -250,23 +317,24 @@ func build(name_: String, o: Dictionary) -> void:
 			for w in 4:
 				var h: Array = W[w]; var q := v[i] - (h[0] as Vector3)
 				if absf(q.x) < h[2] and q.y * q.y + q.z * q.z < pow(h[1] * 1.025, 2): hit[i] = w + 1; break
-		var g := [PackedInt32Array(), PackedInt32Array(), PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
+		var g := []; for w in 7: g.append(PackedInt32Array())
 		for i in range(0, idx.size() - 2, 3):
 			var w := hit[idx[i]]
 			if w != hit[idx[i + 1]] or w != hit[idx[i + 2]]: w = 0
 			if mine.size(): w = maxi(w, mine[idx[i]])
+			if p.has("part"): w = p.part
 			var fl: bool = p.flip
 			if o.has("by_normal"): var a := v[idx[i]]; fl = (v[idx[i + 2]] - a).cross(v[idx[i + 1]] - a).dot(p.n[idx[i]]) < 0
 			if fl: g[w].append_array([idx[i], idx[i + 2], idx[i + 1]])
 			else: g[w].append_array([idx[i], idx[i + 1], idx[i + 2]])
-		for w in 5:
+		for w in 7:
 			if g[w].is_empty(): continue
 			var key := [w, p.m]
 			if not out.has(key): out[key] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedInt32Array()]
-			var e: Array = out[key]; var map := PackedInt32Array(); map.resize(v.size()); map.fill(-1); var off: Vector3 = W[w - 1][0] if w else Vector3.ZERO; var uv: Variant = p.u
+			var e: Array = out[key]; var map := PackedInt32Array(); map.resize(v.size()); map.fill(-1); var off: Vector3 = W[w - 1][0] if w in [1, 2, 3, 4] else Vector3.ZERO; var uv: Variant = p.u; var tw: Transform3D = mine_.steer.affine_inverse() if w == 6 else Transform3D()
 			var V: PackedVector3Array = e[0]; var N: PackedVector3Array = e[1]; var U: PackedVector2Array = e[2]; var I: PackedInt32Array = e[3]
 			for j in g[w]:
-				if map[j] < 0: map[j] = V.size(); V.append(v[j] - off); N.append(p.n[j]); U.append(uv[j] if uv else Vector2.ZERO)
+				if map[j] < 0: map[j] = V.size(); V.append(tw * (v[j] - off)); N.append(tw.basis * p.n[j]); U.append(uv[j] if uv else Vector2.ZERO)
 				I.append(map[j])
 			out[key] = [V, N, U, I]
 	if o.has("copy"):   # front wheels the file has turned and twisted: straight copies of the back ones instead
@@ -275,13 +343,27 @@ func build(name_: String, o: Dictionary) -> void:
 		for w in 2: W[w][1] = W[w + 2][1]; W[w][2] = W[w + 2][2]; W[w][0] = Vector3(W[w + 2][0].x, W[w + 2][0].y, (W[0][0].z + W[1][0].z) * 0.5 if w == 0 else W[0][0].z)
 	if o.has("thin"):   # files made for pictures, not games: about this many triangles stay
 		var all := 0; var now := 0
-		for key in out: all += out[key][3].size() / 3
+		var ins := 0
+		for key in out: if key[0] < 5: all += out[key][3].size() / 3
+		for key in out: if key[0] >= 5: ins += out[key][3].size() / 3
 		for key in out:
 			var e: Array = out[key]; var n0: int = e[3].size() / 3
 			if n0 > 1200:
-				var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = e[0]; ar[Mesh.ARRAY_NORMAL] = e[1]; ar[Mesh.ARRAY_INDEX] = e[3]; var g := ImporterMesh.new(); g.add_surface(Mesh.PRIMITIVE_TRIANGLES, ar); g.generate_lods(60, 25, []); var want := n0 * float(o.thin) / all * (2.0 if key[0] else 1.0) if not rx(o.get("tread" if key[0] else "outer", "^$zz")).search(key[1].resource_name) else float(n0); var pick: PackedInt32Array = e[3]
+				if OS.get_cmdline_user_args().has("--areas"): print("  area ", key[0], " ", key[1].resource_name, " ", n0, " ", area(e[0], e[3]))
+				if o.has("weld"):   # every triangle has corners of its own: simplifying would tear them apart, so equal corners become one
+					var nk := 0.0 if o.has("sew") else 12.0; var same := {}; var to := PackedInt32Array(); to.resize(e[0].size())   # sew: corners at one place become one whatever their normals (the normals come back below)
+					for j in to.size(): var k_ := [Vector3i((e[0][j] * 5000.0).round()), Vector3i((e[1][j] * nk).round())]; to[j] = same.get_or_add(k_, j)
+					var i3 := PackedInt32Array()
+					for t in range(0, e[3].size() - 2, 3):
+						var a_ := to[e[3][t]]; var b_ := to[e[3][t + 1]]; var c_ := to[e[3][t + 2]]
+						if a_ != b_ and b_ != c_ and a_ != c_: i3.append_array([a_, b_, c_])
+					e[3] = i3
+				var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = e[0]; ar[Mesh.ARRAY_NORMAL] = e[1]; ar[Mesh.ARRAY_INDEX] = e[3]; var g := ImporterMesh.new(); g.add_surface(Mesh.PRIMITIVE_TRIANGLES, ar); g.generate_lods(60, 25, []); var want: float = n0 * minf(1.0, float(o.get("thin_in", 90000)) / maxi(1, ins)) if key[0] >= 5 else n0 * minf(1.0, float(o.thin) / all * (2.0 if key[0] else 1.0)) if not rx(o.get("tread" if key[0] else "outer", "^$zz")).search(key[1].resource_name) else float(n0); var pick: PackedInt32Array = e[3]
 				for l in g.get_surface_lod_count(0):
 					var q := g.get_surface_lod_indices(0, l)
+					if o.has("own") or o.has("weld"):   # never so simple that whole panels fall away
+						if OS.get_cmdline_user_args().has("--areas"): print("     step ", q.size() / 3, " ", area(e[0], q))
+						if q.size() / 3.0 < want * 0.6 or area(e[0], q) < area(e[0], e[3]) * float(o.get("sew", 0.93)): continue
 					if absf(log(q.size() / 3.0 / want)) < absf(log(pick.size() / 3.0 / want)): pick = q
 				var map := {}; var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var I := PackedInt32Array()
 				if rx(o.get("slim", "^$zz")).search(key[1].resource_name):   # thin chrome made simple sometimes stretches a sheet across a window: such wide pieces go
@@ -290,30 +372,47 @@ func build(name_: String, o: Dictionary) -> void:
 						var ta: Vector3 = e[0][pick[t]]; var tb: Vector3 = e[0][pick[t + 1]]; var tc: Vector3 = e[0][pick[t + 2]]; var far_ := maxf(ta.distance_to(tb), maxf(tb.distance_to(tc), tc.distance_to(ta)))
 						if far_ < 0.15 or (tb - ta).cross(tc - ta).length() / far_ < 0.05: good.append_array([pick[t], pick[t + 1], pick[t + 2]])
 					print("  wide pieces of ", key[1].resource_name, " taken out ", (pick.size() - good.size()) / 3); pick = good
+				if o.has("sew"):   # each corner takes the normal, of those the file had at that place, that suits its triangle best
+					var here := {}
+					for j in e[0].size(): here.get_or_add(Vector3i((e[0][j] * 5000.0).round()), []).append(j)
+					for t in range(0, pick.size() - 2, 3):
+						var fn: Vector3 = (e[0][pick[t + 2]] - e[0][pick[t]]).cross(e[0][pick[t + 1]] - e[0][pick[t]]).normalized()
+						for q in 3:
+							var top := -2.0; var w_ := pick[t + q]
+							for j in here[Vector3i((e[0][w_] * 5000.0).round())]:
+								var d_: float = e[1][j].dot(fn)
+								if d_ > top + 0.02: top = d_; pick[t + q] = j
 				for j in pick:
 					if not map.has(j): map[j] = V.size(); V.append(e[0][j]); N.append(e[1][j]); U.append(e[2][j])
 					I.append(map[j])
 				out[key] = [V, N, U, I]
+				if OS.get_cmdline_user_args().has("--areas"): print("     left ", I.size() / 3, " ", area(V, I), " want ", want)
 			now += out[key][3].size() / 3
 		print("  thinned ", all, " -> ", now)
 	var car := Node3D.new(); car.name = name_; var tris := 0; var mats := {}
-	for w in 5:
+	for w in 7:
 		var im := ImporterMesh.new(); var any := false; var one := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedInt32Array()]
 		for key in out:
 			if key[0] != w: continue
 			var e: Array = out[key]; var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = e[0]; ar[Mesh.ARRAY_NORMAL] = e[1]; ar[Mesh.ARRAY_TEX_UV] = e[2]; ar[Mesh.ARRAY_INDEX] = e[3]; tris += e[3].size() / 3
 			var mk := [key[1], w > 0]
-			if o.has("dark") and merge(one, key[1], e, o, W[w - 1][1] if w else 0.0): any = true; continue
+			if w >= 5:
+				mk = [key[1], "in"]
+				if not mats.has(mk): mats[mk] = OWN.stuff(key[1], o, tex)
+			elif o.has("dark") and merge(one, key[1], e, o, W[w - 1][1] if w else 0.0): any = true; continue
 			if not mats.has(mk): mats[mk] = material(key[1], o, w > 0)
 			if (key[1] is BaseMaterial3D) and key[1].normal_texture:
 				var tl := SurfaceTool.new(); tl.create_from_arrays(ar); tl.generate_tangents(); ar = tl.commit_to_arrays()
 			im.add_surface(Mesh.PRIMITIVE_TRIANGLES, ar, [], {}, mats[mk], key[1].resource_name if key[1] else ""); any = true
 		if one[4].size():
 			var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = one[0]; ar[Mesh.ARRAY_NORMAL] = one[1]; ar[Mesh.ARRAY_COLOR] = one[2]; ar[Mesh.ARRAY_TEX_UV] = one[3]; ar[Mesh.ARRAY_INDEX] = one[4]; var s1 := ShaderMaterial.new(); s1.shader = preload("res://shaders/car_one.gdshader"); s1.set_meta("kind", "paint"); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, ar, [], {}, s1, "one")
-		if not any: print("  EMPTY part ", w); continue
+		if not any:
+			if w < 5: print("  EMPTY part ", w)
+			continue
 		im.generate_lods(60, 25, [])
-		var mi := MeshInstance3D.new(); mi.mesh = im.get_mesh(); mi.name = ["Body", "FL", "FR", "RL", "RR"][w]
-		if w:
+		var mi := MeshInstance3D.new(); mi.mesh = im.get_mesh(); mi.name = ["Body", "FL", "FR", "RL", "RR", "Inside", "Steer"][w]
+		if w == 6: mi.transform = mine_.steer
+		elif w in [1, 2, 3, 4]:
 			mi.position = W[w - 1][0]; for i in mi.mesh.get_surface_count(): mi.mesh.surface_get_material(i).set_shader_parameter("radius", W[w - 1][1])
 		car.add_child(mi); mi.owner = car
 	for kind in ["Far", "Shade"]:
@@ -330,6 +429,7 @@ func build(name_: String, o: Dictionary) -> void:
 		for s in [-1.0, 1.0]:
 			if b.y * 0.25 > 0.2 and bins[b] > 0.3: hull.append(Vector3(s * bins[b] * 0.97, b.y * 0.25, b.x * 0.35))
 	car.set_meta("wheels", W); car.set_meta("size", box.size * k); car.set_meta("hull", hull)
+	for q in ["hip", "glass_at"]: if mine_.has(q): car.set_meta(q, mine_[q])
 	var ps := PackedScene.new(); ps.pack(car); var err := ResourceSaver.save(ps, "res://assets/cars/%s.scn" % name_, ResourceSaver.FLAG_COMPRESS)
 	print("%s size %.2v tris %d mats %d wheels %s save %d  %d ms" % [name_, box.size * k, tris, mats.size(), W.map(func(q): return "%.2v r%.2f w%.2f" % q), err, Time.get_ticks_msec() - t0]); root.queue_free()
 # all plain colours of a traffic car go into one surface: one draw instead of up to forty. False = has a picture, keeps its own
@@ -347,6 +447,7 @@ const S6 := [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(0.5, 
 func far(out: Dictionary, W: Array, o: Dictionary, shade: bool) -> ArrayMesh:
 	var V := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray(); var U := PackedVector2Array(); var I := PackedInt32Array()
 	for key in out:
+		if key[0] >= 5: continue
 		var m: Material = key[1]; var b := m as BaseMaterial3D; var s := material(m, o, key[0] > 0); var kind: String = s.get_meta("kind"); var e: Array = out[key]; var off: Vector3 = W[key[0] - 1][0] if key[0] else Vector3.ZERO; var at := V.size(); var im: Image
 		if kind == "glass" and shade: continue
 		if b and b.albedo_texture: im = b.albedo_texture.get_image().duplicate(); if im and im.is_compressed(): im.decompress()
@@ -365,6 +466,12 @@ func far(out: Dictionary, W: Array, o: Dictionary, shade: bool) -> ArrayMesh:
 			if Vector2(q.y, q.z).length() > tyre: c = Color(0.022, 0.022, 0.024, 0)
 			C.append(c.srgb_to_linear() if kind != "glass" else c); V.append(q + off); N.append(e[1][i]); U.append(Vector2(0.3 if kind == "paint" else 0.1 if kind == "glass" else clampf(b.roughness if b else 0.6, 0.25, 1.0), minf(b.metallic, 0.6) if b and kind != "paint" else 0.2 if kind == "paint" else 0.0))
 		for j in e[3]: I.append(j + at)
+	if o.has("weld"):
+		var same := {}; var to := PackedInt32Array(); to.resize(V.size()); var i3 := PackedInt32Array()
+		for j in V.size(): to[j] = same.get_or_add([Vector3i((V[j] * 1500.0).round()), C[j].to_rgba32()], j)
+		for t in range(0, I.size() - 2, 3):
+			if to[I[t]] != to[I[t + 1]] and to[I[t + 1]] != to[I[t + 2]] and to[I[t]] != to[I[t + 2]]: i3.append_array([to[I[t]], to[I[t + 1]], to[I[t + 2]]])
+		I = i3
 	var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = V; ar[Mesh.ARRAY_NORMAL] = N; ar[Mesh.ARRAY_COLOR] = C; ar[Mesh.ARRAY_TEX_UV] = U; ar[Mesh.ARRAY_INDEX] = I; var g := ImporterMesh.new(); g.add_surface(Mesh.PRIMITIVE_TRIANGLES, ar); g.generate_lods(60, 25, []); var goal: int = 4500 if shade else o.get("goal", 9000); var pick := I
 	for l in g.get_surface_lod_count(0):
 		pick = g.get_surface_lod_indices(0, l)

@@ -141,7 +141,20 @@ func _crest(x: float, t: float, sx: float, top: float, z0: float) -> Vector3:   
 func _on_dash(x: float, z: float, sx: float, top: float, z0: float) -> Vector2:   # height there, and how steep it climbs
 	var f := _foot(x); var t := clampf((z - z0 + 0.66) / minf(-0.02, f.z - z0 + 0.66), 0.0, 1.0); var a := _crest(x, maxf(0.0, t - 0.1), sx, top, z0); var b := _crest(x, minf(1.0, t + 0.1), sx, top, z0)
 	return Vector2(_crest(x, t, sx, top, z0).y, atan2(b.y - a.y, maxf(0.01, a.z - b.z)))
+var own_in: MeshInstance3D       # the inside the model itself came with (tools/own_inside.gd): only its wheel and its mirror are ours to move
+var rim: MeshInstance3D
+var rim_at: Basis
+func _own_build(n: Node3D, id: String) -> void:
+	own_in = n.get_node("Inside"); rim = n.get_node_or_null("Steer"); var S := Car.seat_of(n, id)
+	if rim: rim_at = rim.transform.basis
+	for m in [own_in, rim]:
+		if m: m.visibility_range_end = 30.0; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not n.has_meta("glass_at"): return
+	var g: AABB = n.get_meta("glass_at"); var c := g.get_center(); var mq := QuadMesh.new(); mq.size = Vector2(g.size.x, g.size.y); var mir := stuff(Color(0.75, 0.78, 0.80), 0.03, 0.0, 1.0); mir.metallic = 1.0; var eye := S + Vector3(-2.0 * S.x, 0.62, -0.10)
+	glass = MeshInstance3D.new(); glass.mesh = mq; glass.material_override = mir; glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; glass.visibility_range_end = 12.0; add_child(glass); glass.position = Vector3(c.x, c.y, g.end.z + 0.004)
+	glass.rotation.y = -atan2(g.size.z, g.size.x) * (1.0 if eye.x > c.x else -1.0) * -1.0
 func build(n: Node3D, id: String) -> void:
+	if n.has_node("Inside"): _own_build(n, id); return
 	v = about(id); var S := Car.seat_of(n, id); var W: Array = n.get_meta("wheels"); var w := minf(absf(W[0][0].x), absf(W[2][0].x)) - 0.03; var fl := 0.17; var sx := S.x; var top := S.y + 0.415; var z0 := S.z
 	var up := tone(v.up); var low := tone(v.low); var ins := tone(v.ins) * (0.62 if v.insk == 8 else 1.0); var ik := int(v.insk); var seat := tone(v.seat); var seat2 := tone(v.seat2) * (0.62 if v.brand in ["mitsubishi", "mazda", "suzuki"] else 1.0); var sk := int(v.seatk); var roof := tone(v.roof); var lit := tone(v.lit)
 	var black := Color(0.012, 0.012, 0.013); var dark := Color(0.022, 0.022, 0.024); var steel := Color(0.60, 0.60, 0.62); var rug := low.lerp(black, 0.6) * 0.8; var old: bool = v.thin == 1; var uk := 1 if not old and v.brand in ["bmw", "mercedes", "mazda", "peugeot"] else 0
@@ -402,16 +415,18 @@ func _hide(on: bool, car: Car) -> void:   # this one car leaves out what its mod
 	for m in car.mats:
 		if m.shader == (a if on else b): m.shader = b if on else a
 		if on and m.shader == b: m.set_shader_parameter("hol_a", hollow[0]); m.set_shader_parameter("hol_b", hollow[1]); m.set_shader_parameter("hol_c", hollow[2]); m.set_shader_parameter("hol_more", 0.17 if car.id == "carens" else 0.06)
+var seen_now := false
 func live(on: bool, car: Car) -> void:   # the dials are drawn only for the person looking at them
-	if on == (dials != null): return
-	_hide(on, car)
+	if on == seen_now: return
+	seen_now = on; _hide(on, car)
 	if not on:
-		dials.queue_free(); dials = null; gauge = null; dial_mat.emission_enabled = false; glass.material_override = plain
+		if dials: dials.queue_free(); dials = null; gauge = null; dial_mat.emission_enabled = false
+		if glass: glass.material_override = plain
 		for q in sides: q.queue_free()
 		sides.clear(); return
-	plain = glass.material_override
+	if glass: plain = glass.material_override
 	if true:   # the live picture of the road behind, or a still one (phones, split screen, weak level)
-		glass.material_override = _show(-1.0, 1.0, car)
+		if glass: glass.material_override = _show(-1.0, 1.0, car)
 		for z in [-1.0, 1.0]:   # each shows its own side of the road behind, on the mirror the car already has
 			var g := door_mirror(car.body, car.id, car.size, z)
 			if not g: continue
@@ -420,8 +435,9 @@ func live(on: bool, car: Car) -> void:   # the dials are drawn only for the pers
 			if rim_of.has(rk): var ri := MeshInstance3D.new(); ri.mesh = rim_of[rk]; var rm := StandardMaterial3D.new(); rm.albedo_color = Color(0.03, 0.03, 0.032); rm.roughness = 0.45; rm.cull_mode = BaseMaterial3D.CULL_DISABLED; ri.material_override = rm; add_child(ri); sides.append(ri)
 	if Weather.night > 0.5:   # what the dials and the street give at night: without it the cabin is a black hole
 		var seat := Car.seat_of(car.body, car.id)
-		for q in [[Vector3(-seat.x * 0.5, seat.y + 0.40, seat.z - 0.42), Cabin.tone(v.lit).lerp(Color.WHITE, 0.45), 0.10], [Vector3(0, seat.y + 0.72, seat.z - 0.10), Color(1.0, 0.86, 0.70), 0.085]]:
+		for q in [[Vector3(-seat.x * 0.5, seat.y + 0.40, seat.z - 0.42), (Cabin.tone(v.lit) if v else Color(0.8, 0.9, 1.0)).lerp(Color.WHITE, 0.45), 0.10], [Vector3(0, seat.y + 0.72, seat.z - 0.10), Color(1.0, 0.86, 0.70), 0.085]]:
 			var o := OmniLight3D.new(); o.position = q[0]; o.light_color = q[1]; o.light_energy = q[2]; o.omni_range = 1.9; o.omni_attenuation = 0.7; o.light_specular = 0.2; o.light_cull_mask = Weather.IN; add_child(o); sides.append(o)
+	if own_in: return
 	dials = SubViewport.new(); dials.size = Vector2i(1024, 398); dials.disable_3d = true; dials.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(dials); gauge = Gauge.new(); gauge.car = car; gauge.v = v; gauge.lit = Cabin.tone(v.lit).linear_to_srgb(); gauge.hand = Cabin.tone(v.needle).linear_to_srgb(); gauge.size = Vector2(1024, 398); dials.add_child(gauge)
 	dial_mat.emission_enabled = true; dial_mat.emission_texture = dials.get_texture(); dial_mat.emission_energy_multiplier = 2.6; dial_mat.emission_operator = BaseMaterial3D.EMISSION_OP_ADD; dial_mat.emission = Color.BLACK
 var plain: Material
@@ -512,7 +528,9 @@ func _still() -> Texture2D:   # sky, haze and road, blurred
 	var t := GradientTexture2D.new(); t.gradient = g; t.width = 4; t.height = 64; t.fill_to = Vector2(0, 1); return t
 func _show(k: float, o: float, car: Car) -> StandardMaterial3D:
 	var mm := StandardMaterial3D.new(); mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mm.albedo_color = Color(0.80, 0.82, 0.84); mm.albedo_texture = Rear.now.get_texture() if Rear.now and Rear.now.car == car else _still(); mm.uv1_scale.x = k; mm.uv1_offset.x = o; mm.cull_mode = BaseMaterial3D.CULL_DISABLED; return mm
-func turn(a: float) -> void: if wheel: wheel.get_child(0).rotation.z = a
+func turn(a: float) -> void:
+	if wheel: wheel.get_child(0).rotation.z = a
+	elif rim: rim.transform.basis = rim_at * Basis(Vector3.BACK, a)
 class Gauge extends Control:   # the dials, drawn the way each car has them
 	var car: Car
 	var v := {}
