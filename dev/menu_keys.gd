@@ -23,20 +23,20 @@ func _ready() -> void:
 	while not m.show_car: await get_tree().process_frame
 	await key(KEY_F24); Prefs.d.rivals = 3; Wallet.owned = Garage.SPECS.keys(); Prefs.d.car = "e36"
 	ok("starts on play alone", m.page_name == "main" and f() == find("العب لوحدك"))
-	await key(KEY_LEFT); ok("left", f() == find("العب مع صحابك")); await key(KEY_DOWN); ok("down", f() == find("عالم أكتوبر")); await key(KEY_DOWN); ok("down to the row", f() != null and f().get_parent() is HBoxContainer); await key(KEY_UP); await key(KEY_UP); m._menu(); await key(KEY_F24); await key(KEY_ENTER); ok("enter opens rules", m.page_name == "solo")
+	await key(KEY_LEFT); ok("left", f() == find("العب مع صحابك")); await key(KEY_DOWN); ok("down", f() == find("عالم أكتوبر")); await key(KEY_DOWN); ok("down to the row", f() != null and f().get_parent() is HBoxContainer); await key(KEY_UP); await key(KEY_UP); m._menu(); await key(KEY_F24); await key(KEY_ENTER); ok("enter asks how to drive", m.page_name == "way" and f() == m._tiles()[Prefs.d.handling]); await key(KEY_ENTER); ok("enter opens rules", m.page_name == "solo")
 	await key(KEY_DOWN); await key(KEY_DOWN); await key(KEY_LEFT); ok("left raises rivals", Prefs.d.rivals == 4); await key(KEY_RIGHT); await key(KEY_RIGHT); ok("right lowers", Prefs.d.rivals == 2)
 	for i in 12: if f() != find("ابدأ السباق"): await key(KEY_DOWN)
-	ok("reaches start", f() == find("ابدأ السباق")); await key(KEY_ESCAPE); ok("esc back", m.page_name == "main")
+	ok("reaches start", f() == find("ابدأ السباق")); await key(KEY_ESCAPE); await key(KEY_ESCAPE); ok("esc back", m.page_name == "main")
 	await click(find("الجراج")); ok("mouse opens garage", m.page_name == "garage"); await key(KEY_LEFT); await get_tree().process_frame; ok("next car shown, not taken", Prefs.d.car == "e36" and m.seen[0] != "e36"); var want: String = m.seen[0]; await key(KEY_UP); ok("up leaves the strip", f() is PanelContainer)
 	await key(KEY_UP); await key(KEY_UP); await key(KEY_UP); var pt: int = Prefs.d.paint; await key(KEY_LEFT); ok("colour changes", Prefs.d.paint != pt); await key(KEY_ESCAPE); ok("esc keeps old car", Prefs.d.car == "e36" and m.page_name == "main" and m.seen[0] == "e36")
 	m._garage(m._menu); await key(KEY_F24); await key(KEY_LEFT); await key(KEY_ENTER); ok("enter takes the car", Prefs.d.car == want and m.page_name == "main")
 	await click(find("الإعدادات")); ok("settings", m.page_name == "set" and m.tab_now == 0); await key(KEY_TAB); ok("tab", m.tab_now == 1); await pad(JOY_BUTTON_RIGHT_SHOULDER); ok("pad shoulder", m.tab_now == 2); await pad(JOY_BUTTON_LEFT_SHOULDER); ok("pad other shoulder", m.tab_now == 1); await pad(JOY_BUTTON_B); ok("pad B back", m.page_name == "main")
-	await pad(JOY_BUTTON_DPAD_LEFT); await pad(JOY_BUTTON_A); ok("pad A friends", m.page_name == "friends"); await pad(JOY_BUTTON_A); ok("pad A online", m.page_name == "lobby" and not m.net.on); await key(KEY_ESCAPE); ok("back to friends", m.page_name == "friends")
-	for t in ["شاشة مقسومة", "إنتوا الاتنين في عربية"]: await click(find(t)); ok("rules " + t, m.page_name == "solo"); await click(find("رجوع")); ok("back", m.page_name == "friends")
+	await pad(JOY_BUTTON_DPAD_LEFT); await pad(JOY_BUTTON_A); ok("pad A friends", m.page_name == "friends"); await pad(JOY_BUTTON_A); await pad(JOY_BUTTON_A); ok("pad A online", m.page_name == "lobby" and not m.net.on); await key(KEY_ESCAPE); ok("back to friends", m.page_name == "friends")
+	for t in ["شاشة مقسومة", "إنتوا الاتنين في عربية"]: await click(find(t)); await click(find("واقعية")); ok("rules " + t, m.page_name == "solo" and Prefs.d.handling == 1); await click(find("رجوع")); await click(find("رجوع")); ok("back", m.page_name == "friends")
 	m.lobby = true; m.net.open(); m._lobby(); for i in 5: await get_tree().process_frame
 	ok("room open", m.net.on and find("ابدأ") != null); var fo := f(); for i in 3: await key(KEY_UP)
 	m._lobby(); await get_tree().process_frame; await get_tree().process_frame; ok("focus kept when the room redraws", f() != null and f().get_meta("id", "") != "go"); await key(KEY_ESCAPE); ok("leaving closes it", not m.net.on)
-	m._menu(); await key(KEY_ENTER); await click(find("ابدأ السباق"))
+	m._menu(); await key(KEY_ENTER); await key(KEY_ENTER); await click(find("ابدأ السباق"))
 	for i in 40: await get_tree().process_frame
 	ok("race starts", m.race != null); await key(KEY_ESCAPE); ok("pause", get_tree().paused and find("كمل") != null)
 	if DisplayServer.get_name() != "headless": get_viewport().get_texture().get_image().save_png("user://mp_90_pause.png")

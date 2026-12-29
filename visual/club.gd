@@ -174,8 +174,8 @@ func commit(paid,id,a,price):
 func open_workshop(id,paid,back): preload("res://visual/workshop.gd").new().start(self,id,paid,back)
 func tune(paid:=false): open_workshop(profile.id if paid else Prefs.d.car,paid,career if paid else home)
 func length_m(): return [550,1150,1900,3400,4650][rank_id()]
-func roam(): m._ready_to("roam")
-func start_event(): m._ready_to("career")
+func roam(): m._choose("roam")
+func start_event(): m._choose("career")
 func how_far(): return [length_m(),1000,2000,3500,4650][clampi(Prefs.d.job_far,0,4)]
 func launch(paid,auto:=false):
 	var id=profile.id if paid else Prefs.d.car

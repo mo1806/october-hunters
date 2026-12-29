@@ -6,7 +6,7 @@ func _ready() -> void:
 	var bad := 0
 	for z in [Vector2i(1920, 1080), Vector2i(1728, 1080), Vector2i(2400, 1080), Vector2i(1280, 720), Vector2i(1024, 768)]:
 		get_window().size = z
-		for go: Callable in [m._menu, m._friends, m.club.home]:
+		for go: Callable in [m._menu, m._friends, m._choose.bind("solo"), m.club.home]:
 			await go.call(); for i in 40: await get_tree().process_frame
 			var full := get_viewport().get_visible_rect(); var l: Array = m.page.find_children("*", "Button", true, false).filter(func(c): return c.is_visible_in_tree())
 			print(z, " ", full.size, " ", m.page_name, " buttons ", l.size(), " focus ", get_viewport().gui_get_focus_owner())

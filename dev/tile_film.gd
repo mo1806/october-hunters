@@ -54,6 +54,12 @@ func _ready() -> void:
 	print("READY ", Time.get_ticks_msec())
 	get_window().size = CELL * 2; await wait(30)
 	if want.call("solo"): await drive(m._go.bind("solo", true), 14.0, [Vector3(1.1, 1.9, -6.4), Vector3(0.0, 0.8, 9.0), 46.0]); await pack([[0, 0], [7, 3.0], [9, -3.2], [17, 0.6], [24, -3.0], [26, 3.0]]); await film("solo"); await over()
+	if want.call("arcade"):   # low beside the tail, close traffic and nitro
+		Prefs.d.car = "evo9"; Prefs.d.sky = 0; await drive(m._go.bind("solo", true), 9.0, [Vector3(2.7, 0.75, -4.6), Vector3(-0.4, 0.75, 4.0), 58.0]); await pack([[0, 0], [8, -3.0], [13, 2.8], [20, -0.4]], 36.0)
+		var see := hold; hold = func(): see.call(); if m.race: m.race.racers[0].car.nitro = 1.0; m.race.racers[0].car.nitro_on = true
+		await film("arcade"); Prefs.d.car = "carens"; Prefs.d.sky = 5; await over()
+	if want.call("real"):   # from the driver's own seat
+		Prefs.d.car = "e36"; Prefs.d.handling = 1; Prefs.d.view = 3; await drive(m._go.bind("solo", true), 9.0); await pack([[0, 0], [14, 0.4], [22, -3.0], [27, 3.0]]); await film("real"); Prefs.d.car = "carens"; Prefs.d.handling = 0; Prefs.d.view = 0; await over()
 	if want.call("friends"): Prefs.d.traffic = 3; Prefs.d.car = "evo9"; await drive(m._go.bind("solo", true), 7.0, [Vector3(-2.0, 1.35, 8.2), Vector3(0.0, 0.75, -3.0), 40.0]); await pack([[0, 0], [-4.5, 3.1], [-5.5, -3.1], [-11, 0.8], [-14, 3.6], [-15, -3.4]]); await film("friends"); Prefs.d.traffic = 1; Prefs.d.car = "carens"; await over()
 	if want.call("split"): await drive(m._go.bind("split", true), 12.0); await film("split"); await over()
 	if want.call("crew"): Prefs.d.traffic = 3; await drive(m._go.bind("crew", true), 10.0, [Vector3(3.7, 1.45, 2.3), Vector3(0.3, 0.95, 0.0), 46.0]); await film("crew", 6, func(i: int):
