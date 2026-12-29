@@ -34,16 +34,17 @@ func home():
 	m.eye[2]=0.0
 	m.pose="main"
 	Weather.apply(m.world,5)
-	var v=panel("نادي أكتوبر",m._menu)
+	m._page(0.0,"club")
+	m._preview()
+	m.show_car.show()
+	m._head("نادي أكتوبر",m._menu)
 	m._lens()
-	m._sign(v,"جولة حرة",roam,true,90)
-	m._sign(v,"المشوار",career,false,90)
-	m._btn(v,"تجمّع صحابك في مول العرب",meet)
-	m._btn(v,"ورشة أكتوبر  •  الأداء والشكل والصوت",tune)
-	m._btn(v,"افتح العربية  •  Evo IX",service)
-	m._btn(v,"معالم المدينة",visit)
-	m._row(v,"التصوير السينمائي",["شغال","مقفول"],0 if Prefs.d.cinema else 1,func(i): Prefs.d.cinema=i==0; Prefs.save())
-	m._text(v,"التصوير من قايمة الوقفة" if Prefs.phone_like() else "اضغط P أثناء السواقة للتصوير",24,m.SOFT,true)
+	var all=[["club","جولة حرة","سوق على مزاجك في المحور كله",roam],["career","المشوار","ابدأ من الصفر واكسب فلوس وسمعة",career],["tune","ورشة أكتوبر","الأداء والشكل والصوت",tune],["service","افتح العربية","الأبواب والكبوت والمحرك",service],["meet","تجمّع صحابك","في ساحة مول العرب",meet],["visits","معالم المدينة","لفّ على الأماكن المشهورة",visit]]
+	for i in all.size(): m._tile(64 if i%2==0 else 501,140+i/2*262,423,250,all[i][0],all[i][1],all[i][2],all[i][3],i,all.size(),i==0)
+	var v=m._box(64,926,860)
+	v.get_parent().add_theme_stylebox_override("panel",m._flat(Color("101d2deb"),10,1.5,Color("c2dae750"),12,8))
+	m._row(v,"التصوير السينمائي"+("  (من قايمة الوقفة)" if Prefs.phone_like() else ""),["شغال","مقفول"],0 if Prefs.d.cinema else 1,func(i): Prefs.d.cinema=i==0; Prefs.save())
+	m._hints([["الأسهم","اختار"],["Enter","تمام"],["Esc","رجوع"],["P","صوّر وإنت سايق"]])
 func funds(v):
 	m._text(v,"فلوس المشوار %s    •    %d سمعة    •    %d فوز"%[m._n(profile.cash),profile.xp,profile.wins],29,m.YELLOW,true,true)
 	if status: m._text(v,status,24,m.YELLOW,true)

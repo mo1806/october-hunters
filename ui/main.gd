@@ -127,6 +127,7 @@ func _keep_up(d: float) -> void:   # a card that cannot draw the menu at full si
 var best := false               # the menu is drawn at the highest level, a race at the chosen one
 func _process(d: float) -> void:
 	if film: return
+	if Prefs.phone_like(): Engine.max_fps = 30 if not race and page_name in ["main", "friends", "club"] else 60   # nothing here moves fast: half the pictures, half the heat
 	var fine := show_car != null and not race and not film and not (page_name == "set" and tab_now == 0)   # the graphics page shows what was chosen
 	if fine != best and world: best = fine; Prefs.apply(world, get_viewport(), best); _lens(); slow = Vector2.ZERO
 	if best: _keep_up(d)
@@ -212,6 +213,7 @@ func _theme() -> Theme:
 func _page(dim := 0.0, name_ := "") -> Control:
 	_studio(name_ in ["garage","mods","plate","service","workshop"]); if name_ != "workshop": Prefs.kit_trying = null
 	if world: world.showcase=name_ in ["visits","meet"]
+	if name_ != risen: risen = ""
 	page_name = name_; _clear(); kk = _now_k(); page = Control.new(); page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.theme = _theme(); page.layout_direction = Control.LAYOUT_DIRECTION_LTR; ui.add_child(page)
 	if POSES.has(name_): pose = name_
 	var g := TextureRect.new(); var gt := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0, Color(0.043, 0.055, 0.082, dim if name_ != "main" and name_ != "solo" and name_ != "garage" and name_ != "friends" else 0.0)); gr.set_color(1, Color(0.043, 0.055, 0.082, maxf(dim, 0.80))); gr.set_offset(0, 0.42)
@@ -246,6 +248,35 @@ func _sign(v: Node, s: String, f: Callable, first := false, high := 92.0, about 
 		b.focus_entered.connect(func(): h.show(); b.add_theme_font_size_override("font_size", int(29 * _k())); b.add_theme_stylebox_override("normal", fs); b.add_theme_stylebox_override("hover", fs)); b.focus_exited.connect(func(): h.hide(); b.add_theme_font_size_override("font_size", int(high * 0.40 * _k())); b.add_theme_stylebox_override("normal", rest[0]); b.add_theme_stylebox_override("hover", rest[1]))
 	var a := Label.new(); a.text = "←"; b.add_child(a); a.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE); a.offset_left = 28 * _k(); a.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; a.add_theme_font_size_override("font_size", int(high * 0.44 * _k())); a.add_theme_color_override("font_color", PALE)
 	b.focus_entered.connect(func(): a.add_theme_color_override("font_color", INK)); b.focus_exited.connect(func(): a.add_theme_color_override("font_color", PALE)); return b
+const Tiles := preload("res://ui/tiles.gd")
+func _tile(x: float, y: float, w: float, h: float, pic: String, s: String, about: String, f: Callable, place: int, many: int, first := false) -> Button:   # a moving picture from the game, and under it what it is and what it does
+	var b := _btn(page, s, f, first); page.remove_child(b); _put(b, x, y, w, h); var k := _k(); var low := 104.0 if h > 270 else 92.0; var big := 35 if h > 270 else 31
+	b.alignment = HORIZONTAL_ALIGNMENT_RIGHT; b.text_direction = Control.TEXT_DIRECTION_RTL; b.add_theme_font_override("font", heavy); b.add_theme_font_size_override("font_size", int(big * k))
+	for q in [["normal", Color("c2dae750"), 1.5], ["hover", YELLOW, 3.0], ["pressed", YELLOW, 4.0], ["focus", YELLOW, 4.0]]:
+		var st := _flat(Color.TRANSPARENT, 10, q[2], q[1], 22, 0); st.content_margin_top = (h - low) * k; st.content_margin_bottom = 38 * k; b.add_theme_stylebox_override(q[0], st)
+	b.add_theme_color_override("font_pressed_color", PALE)
+	var l := Label.new(); l.text = about; l.text_direction = Control.TEXT_DIRECTION_RTL; l.layout_direction = Control.LAYOUT_DIRECTION_LTR; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; l.clip_text = true; l.mouse_filter = Control.MOUSE_FILTER_IGNORE; l.add_theme_font_size_override("font_size", int(22 * k)); b.add_child(l)
+	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); l.offset_left = 14 * k; l.offset_right = -22 * k; l.offset_top = -47 * k; l.offset_bottom = -7 * k
+	var t := Tiles.new(); t.plate = low * k; t.round_ = 10 * k; t.place = place; t.many = many; b.add_child(t); t.setup(pic, Prefs.phone_like()); _lit(b, t, l); _rise(b, place); return b
+func _small(h: Node, sign_: String, s: String, f: Callable) -> Button:   # the row under the tiles: a drawn sign over one word
+	var b := _btn(h, s, f); var k := _k(); b.custom_minimum_size.y = 104 * k; b.size_flags_stretch_ratio = 1.0; b.add_theme_font_size_override("font_size", int(25 * k))
+	for q in [["normal", Color("101d2deb"), Color("c2dae750")], ["hover", Color("24374d"), YELLOW], ["pressed", YELLOW, YELLOW], ["focus", YELLOW, YELLOW]]:
+		var st := _flat(q[1] if q[0] != "focus" else Color.TRANSPARENT, 10, 1.5, q[2], 6, 0); st.content_margin_top = 56 * k; b.add_theme_stylebox_override(q[0], st)
+	var plain := b.get_theme_stylebox("normal"); var on := b.get_theme_stylebox("pressed")
+	var t := Tiles.new(); t.glyph = sign_; t.ink = PALE; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(t); t.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _lit(b, t, null)
+	b.focus_entered.connect(func(): b.add_theme_stylebox_override("normal", on); b.add_theme_stylebox_override("hover", on)); b.focus_exited.connect(func(): b.add_theme_stylebox_override("normal", plain); b.remove_theme_stylebox_override("hover")); return b
+func _lit(b: Button, t: Control, l: Label) -> void:
+	var to := func(on: bool) -> void:
+		t.light(on); b.add_theme_color_override("font_hover_color", INK if on else PALE)
+		if l: l.add_theme_color_override("font_color", INK if on else SOFT)
+	to.call(false); b.focus_entered.connect(to.bind(true)); b.focus_exited.connect(to.bind(false))
+var risen := ""
+func _rise(b: Button, i: int) -> void:   # the tiles come in one after the other, once for each visit of a page
+	if i == 0: Tiles.turn_from = Time.get_ticks_msec()
+	if risen == page_name: return
+	b.modulate.a = 0.0; b.pivot_offset = b.size / 2.0; b.scale = Vector2.ONE * 0.94; var w := b.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	w.tween_property(b, "modulate:a", 1.0, 0.22).set_delay(i * 0.05); w.tween_property(b, "scale", Vector2.ONE, 0.26).set_delay(i * 0.05)
+	w.chain().tween_callback(func(): risen = page_name)
 func _go_btn(v: Node, s: String, f: Callable, first := false) -> Button:   # the one yellow button that starts things
 	var b := _btn(v, s, f, first); b.custom_minimum_size.y = 88 * _k(); b.add_theme_font_override("font", heavy); b.add_theme_font_size_override("font_size", int(36 * _k()))
 	b.add_theme_stylebox_override("normal", _flat(YELLOW.darkened(0.12))); b.add_theme_stylebox_override("hover", _flat(YELLOW)); b.add_theme_stylebox_override("focus", _flat(YELLOW, 12, 6, PALE)); b.add_theme_color_override("font_color", INK); b.add_theme_color_override("font_hover_color", INK); return b
@@ -369,17 +400,17 @@ func _menu() -> void:
 		_lens()
 		eye[2]=0.0
 	if world and Weather.kind != 5: Weather.apply(world, 5); _shine()
-	Items.on = true; lobby = false; who = 0; on_back = Callable(); get_tree().paused = false; _page(0.0, "main"); _preview(); var t := _box(64, 60, 640, true); t.add_theme_constant_override("separation", 0); _logo(t, 96); _text(t, "صيادين أكتوبر", 30, PALE)
-	var v := _box(64, 330, 600, true); v.add_theme_constant_override("separation", int(14 * _k()))
-	_sign(v, "العب لوحدك", func(): _ready_to("solo"), true, 92, "%d طرق على المحور، وبطولات ومطاردة" % world.STAGES.size())
-	_sign(v, "العب مع صحابك", _friends, false, 92, "أونلاين، أو على نفس الجهاز"); _sign(v, "نادي أكتوبر", club.home, false, 92, "المشوار، والجولة الحرة، والورشة")
-	_sign(v, "الجراج", func(): _garage(_menu), false, 92, "%d عربية، واللون واللبس" % Garage.SPECS.size()); _sign(v, "الإعدادات", func(): _settings(), false, 92, "الجرافيك والصوت واللعب")
-	var h := HBoxContainer.new(); h.layout_direction = Control.LAYOUT_DIRECTION_RTL; v.add_child(h); _btn(h, "حسابي", _account); _btn(h, "المفاتيح", func(): _settings(3))
-	_btn(h, "الإنترو", _intro)
-	if not Prefs.phone_like(): _btn(h, "خروج", _close)
+	Items.on = true; lobby = false; who = 0; on_back = Callable(); get_tree().paused = false; _page(0.0, "main"); _preview(); var t := _box(64, 34, 860, true); t.add_theme_constant_override("separation", 0); _logo(t, 82)
+	_tile(64, 212, 423, 312, "solo", "العب لوحدك", "سباق وبطولة ومطاردة، على %d طرق" % world.STAGES.size(), func(): _ready_to("solo"), 0, 4, true)
+	_tile(501, 212, 423, 312, "friends", "العب مع صحابك", "أونلاين، أو على نفس الجهاز", _friends, 1, 4)
+	_tile(64, 538, 423, 312, "club", "نادي أكتوبر", "جولة حرة، والمشوار، والورشة", club.home, 2, 4)
+	_tile(501, 538, 423, 312, "garage", "الجراج", "%d عربية: اختار واشتري ولوّن" % Garage.SPECS.size(), func(): _garage(_menu), 3, 4)
+	var h := HBoxContainer.new(); h.layout_direction = Control.LAYOUT_DIRECTION_RTL; _put(h, 64, 864, 860, 104); h.offset_left = h.offset_right - 860 * _k()
+	_small(h, "set", "الإعدادات", func(): _settings()); _small(h, "me", "حسابي", _account); _small(h, "film", "الإنترو", _intro)
+	if not Prefs.phone_like(): _small(h, "out", "خروج", _close)
 	var w := VBoxContainer.new(); w.layout_direction = Control.LAYOUT_DIRECTION_LTR; _put(w, -64, 60, 560)
 	for q in [[Prefs.d.name, 32], [Garage.SPECS[Prefs.d.car].title, 25], [_n(Wallet.coins) + " كوينز", 28]]: var l := _text(w, q[0], q[1], PALE); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5)); l.add_theme_constant_override("outline_size", int(6 * _k()))
-	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["F11", "ملء الشاشة"]]); _news()
+	_hints([["الأسهم", "اختار"], ["Enter", "تمام"], ["F11", "ملء الشاشة"]]); _news()
 	var pres := _go_btn(w, "", _gift); pres.add_theme_font_size_override("font_size", int(25 * _k()))
 	var here := func(): pres.visible = Account.title == "" or Account.gift_ready(); pres.text = "اعمل حساب وخد 7 هدايا ترحيب" if Account.title == "" else "هدية الترحيب: %s كوينز" % _n(Account.gift_size())
 	acc.changed.connect(here); pres.tree_exiting.connect(func(): acc.changed.disconnect(here)); here.call()
@@ -443,10 +474,10 @@ func _account() -> void:   # name and secret, or what is kept in the account
 	else: _sign(v, "اعمل حساب جديد", func(): go.call(true), false, 80); _text(v, "الحساب الجديد بياخد اللي كسبته لحد دلوقتي.", 23, SOFT)
 	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _friends() -> void:
-	_page(0.0, "friends"); _preview(); _head("العب مع صحابك", _menu); var v := _box(64, 170, 660, true); v.add_theme_constant_override("separation", int(14 * _k()))
-	_sign(v, "أونلاين أو واي فاي", func(): lobby = true; _lobby(), true, 104, "كل واحد على جهازه، بكود الأوضة")
-	_sign(v, "شاشة مقسومة", func(): _ready_to("split"), false, 104, "لاعبين على نفس الجهاز، كل واحد بعربيته"); _sign(v, "سواق وراكب", func(): _ready_to("crew"), false, 104, "نفس العربية: واحد يسوق والتاني يرمي")
-	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
+	_page(0.0, "friends"); _preview(); _head("العب مع صحابك", _menu)
+	_tile(64, 160, 860, 420, "friends", "أونلاين أو واي فاي", "كل واحد على جهازه، بكود الأوضة", func(): lobby = true; _lobby(), 0, 3, true)
+	_tile(64, 594, 423, 330, "split", "شاشة مقسومة", "لاعبين على نفس الجهاز", func(): _ready_to("split"), 1, 3); _tile(501, 594, 423, 330, "crew", "سواق وراكب", "واحد يسوق والتاني يرمي", func(): _ready_to("crew"), 2, 3)
+	_hints([["الأسهم", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _ready_to(mode: String) -> void:   # the rules, then go
 	var job := mode == "career"; var free := mode == "roam"
 	who = 0; rules_for = mode; _page(0.0, "solo"); Prefs.kit_trying = club.Custom.small(club.config_for(true, club.profile.id)) if job else null; _preview(club.profile.id if job else ""); _head({"solo": "العب لوحدك", "split": "شاشة مقسومة", "crew": "سواق وراكب", "roam": "جولة حرة", "career": "المشوار  /  القواعد"}[mode], _menu if mode == "solo" else club.home if free else club.career if job else _friends); var w := _box(64, 134, 820, true); w.add_theme_constant_override("separation", int(12 * _k())); _rules(_panel(w), true, mode != "crew")
@@ -776,7 +807,7 @@ func _go(mode: String, auto := false) -> void:
 func _launch(cfg: Dictionary, list: Array) -> void:
 	if list.is_empty(): _end_race(); lobby = true; _lobby(); return
 	_studio(false)
-	_end_race(); last = {"cfg": cfg, "list": list}; _clear()
+	_end_race(); last = {"cfg": cfg, "list": list}; _clear(); Tiles.kept.clear(); risen = ""
 	if show_car: show_car.queue_free(); show_car = null
 	var on: float = cfg.get("from", 135.0) - 135.0   # the checks may begin further along
 	if not world.at_start(cfg.get("stage", 0), on): await _travel(cfg.get("stage", 0), on)

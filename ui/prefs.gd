@@ -135,7 +135,7 @@ static func lean(on: bool) -> void:   # the lightest level draws road, soil and 
 		s.code = c
 static var kept := {}            # so that the changed programs are not read again from the disk
 static func apply(w: Node3D, vp: Viewport, stage := false) -> void:   # stage: the menu, where one car stands still, gets the best this machine has
-	var phone := phone_like(); var q: int = d.quality if not stage else (mini(d.quality + 1, 2) if phone else 2); var desk := RenderingServer.get_current_rendering_method() == "forward_plus"; var gen: bool = d.frames and can_make_frames(vp); var lo := least() and not stage; var hi := most()
+	var phone := phone_like(); var q: int = d.quality if not stage else (d.quality if phone else 2); var desk := RenderingServer.get_current_rendering_method() == "forward_plus"; var gen: bool = d.frames and can_make_frames(vp); var lo := least() and not stage; var hi := most()
 	if not phone and DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if d.vsync or gen else DisplayServer.VSYNC_DISABLED); var want := DisplayServer.WINDOW_MODE_FULLSCREEN if d.full else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want: DisplayServer.window_set_mode(want)
