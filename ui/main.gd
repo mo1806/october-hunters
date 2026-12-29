@@ -90,7 +90,7 @@ func _ready() -> void:
 	if film: film.ready_ = true; Prefs.d.told_v = Updates.label()   # somebody new: everything is new to them
 	elif Prefs.d.told_v != Updates.label() and not net.testing() and OS.get_cmdline_user_args().is_empty(): _fresh()
 	_args()
-const FRESH := [["منيو جديدة", "صور متحركة من اللعبة نفسها، وكل حاجة قدامك على طول"],
+const FRESH := [["منيو جديدة", "صور متحركة من اللعبة، وبتختار أركيد ولا واقعية أول ما تختار الجيم"],
 	["مول العرب وأركان وهايبر", "اتبنوا من جديد على شكلهم الحقيقي"],
 	["فوانيس وانعكاسات", "تفاصيل الليد باينة جوه الفانوس، وعلى الكمبيوتر الشارع نفسه بيبان في لمعة عربيتك"],
 	["التحديثات بقت صغيرة", "بينزل الجديد بس، مش اللعبة كلها من الأول"],
@@ -128,7 +128,7 @@ func _args() -> void:   # used by the automatic checks: --go solo|split|crew  --
 	if a.has("--go"): _go(a[a.find("--go") + 1], auto)
 # where the camera stands for each page: [from the car: right, up, forward], [looks at], angle of view
 const POSES := {"plate": [Vector3(-1.9, 0.95, 4.9), Vector3(-0.72, 0.50, 1.7), 30.0], "mods": [Vector3(-5.6, 1.15, 5.6), Vector3(-1.75, 0.70, -1.9), 41.0], "main": [Vector3(-3.7, 0.85, 6.3), Vector3(-1.45, 0.78, -0.75), 40.0], "solo": [Vector3(-5.2, 0.7, 4.6), Vector3(-1.3, 0.70, -1.5), 42.0], "garage": [Vector3(-4.7, 1.15, 4.6), Vector3(-0.9, 0.22, -0.9), 41.0],
-	"friends": [Vector3(-3.0, 1.5, 6.2), Vector3(-1.2, 0.8, -0.55), 42.0], "lobby": [Vector3(3.0, 1.1, 6.4), Vector3(-0.8, 0.8, 0), 44.0], "set": [Vector3(-5.0, 1.0, -3.6), Vector3(1.1, 0.7, -1.5), 42.0]}
+	"friends": [Vector3(-3.0, 1.5, 6.2), Vector3(-1.2, 0.8, -0.55), 42.0], "way": [Vector3(-3.0, 1.5, 6.2), Vector3(-1.2, 0.8, -0.55), 42.0], "lobby": [Vector3(3.0, 1.1, 6.4), Vector3(-0.8, 0.8, 0), 44.0], "set": [Vector3(-5.0, 1.0, -3.6), Vector3(1.1, 0.7, -1.5), 42.0]}
 var pose := "main"
 var eye := [Vector3.ZERO, Vector3.ZERO, 0.0]
 var slow := Vector2.ZERO           # seconds and frames counted since the last look at the speed
@@ -207,7 +207,7 @@ func _resized() -> void:   # F11, or the window was pulled: the open page grows 
 	var f := _now_k() / kk; page.set_anchors_preset(Control.PRESET_TOP_LEFT); page.position = Vector2.ZERO; page.scale = Vector2.ONE * f; page.size = get_viewport().get_visible_rect().size / f
 	turn += 1; var mine := turn; await get_tree().create_timer(0.35).timeout
 	if mine != turn or not page or race or film or not show_car: return
-	var again: Callable = {"main": _menu, "friends": _friends, "solo": func(): _ready_to(rules_for), "set": func(): _settings(tab_now), "fresh": _fresh}.get(page_name, _lobby if page_name == "lobby" and net.on else Callable())
+	var again: Callable = {"main": _menu, "friends": _friends, "solo": func(): _ready_to(rules_for), "way": func(): _choose(rules_for), "set": func(): _settings(tab_now), "fresh": _fresh}.get(page_name, _lobby if page_name == "lobby" and net.on else Callable())
 	if not again.is_valid(): return
 	var at := _stops().find(get_viewport().gui_get_focus_owner()); again.call(); await get_tree().process_frame
 	if page and at >= 0 and at < _stops().size(): _stops()[at].grab_focus()
@@ -231,7 +231,7 @@ func _page(dim := 0.0, name_ := "") -> Control:
 	if name_ != risen: risen = ""
 	page_name = name_; reports.step("page " + name_); _clear(); kk = _now_k(); page = Control.new(); page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.theme = _theme(); page.layout_direction = Control.LAYOUT_DIRECTION_LTR; ui.add_child(page)
 	if POSES.has(name_): pose = name_
-	var g := TextureRect.new(); var gt := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0, Color(0.043, 0.055, 0.082, dim if name_ != "main" and name_ != "solo" and name_ != "garage" and name_ != "friends" else 0.0)); gr.set_color(1, Color(0.043, 0.055, 0.082, maxf(dim, 0.80))); gr.set_offset(0, 0.42)
+	var g := TextureRect.new(); var gt := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0, Color(0.043, 0.055, 0.082, dim if name_ != "main" and name_ != "solo" and name_ != "garage" and name_ != "friends" and name_ != "way" else 0.0)); gr.set_color(1, Color(0.043, 0.055, 0.082, maxf(dim, 0.80))); gr.set_offset(0, 0.42)
 	if name_ in ["", "lobby", "set"]: gr.set_color(1, gr.get_color(0))
 	gt.gradient = gr; gt.width = 256; gt.height = 4; g.texture = gt; g.stretch_mode = TextureRect.STRETCH_SCALE; g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; g.mouse_filter = Control.MOUSE_FILTER_IGNORE; g.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.add_child(g); return page
 func _put(c: Control, x: float, y: float, w: float, h := 0.0) -> Control:   # x from the right edge when positive, from the left when negative
@@ -427,9 +427,9 @@ func _menu() -> void:
 		eye[2]=0.0
 	if world and Weather.kind != 5: Weather.apply(world, 5); _shine()
 	Items.on = true; lobby = false; who = 0; on_back = Callable(); get_tree().paused = false; _page(0.0, "main"); _preview(); var t := _box(64, 34, 860, true); t.add_theme_constant_override("separation", 0); _logo(t, 82)
-	_tile(64, 212, 423, 340, "solo", "العب لوحدك", "سباق وبطولة ومطاردة، على %d طرق" % world.STAGES.size(), func(): _ready_to("solo"), 0, 5, true)
+	_tile(64, 212, 423, 340, "solo", "العب لوحدك", "سباق وبطولة ومطاردة، على %d طرق" % world.STAGES.size(), _choose.bind("solo"), 0, 5, true)
 	_tile(501, 212, 423, 340, "friends", "العب مع صحابك", "أونلاين، أو على نفس الجهاز", _friends, 1, 5)
-	_tile(64, 566, 277, 284, "roam", "جولة حرة", "سوق على مزاجك", func(): _ready_to("roam"), 2, 5)
+	_tile(64, 566, 277, 284, "roam", "جولة حرة", "سوق على مزاجك", _choose.bind("roam"), 2, 5)
 	_tile(355, 566, 278, 284, "garage", "الجراج", "%d عربية، والورشة" % Garage.SPECS.size(), func(): _garage(_menu), 3, 5)
 	_tile(647, 566, 277, 284, "visits", "عالم أكتوبر", "طريق البطل والمعالم", club.home, 4, 5)
 	var h := HBoxContainer.new(); h.layout_direction = Control.LAYOUT_DIRECTION_RTL; _put(h, 64, 864, 860, 104); h.offset_left = h.offset_right - 860 * _k()
@@ -503,12 +503,24 @@ func _account() -> void:   # name and secret, or what is kept in the account
 	_hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _friends() -> void:
 	_page(0.0, "friends"); _preview(); _head("العب مع صحابك", _menu)
-	_tile(64, 160, 860, 420, "friends", "أونلاين أو واي فاي", "كل واحد على جهازه، بكود الأوضة", func(): lobby = true; _lobby(), 0, 3, true)
-	_tile(64, 594, 423, 330, "split", "شاشة مقسومة", "لاعبين على نفس الجهاز", func(): _ready_to("split"), 1, 3); _tile(501, 594, 423, 330, "crew", "إنتوا الاتنين في عربية", "واحد يسوق، والتاني يرمي عليهم", func(): _ready_to("crew"), 2, 3); var ti := _tiles(); _grid([[ti[0]], ti.slice(1)])
+	_tile(64, 160, 860, 420, "friends", "أونلاين أو واي فاي", "كل واحد على جهازه، بكود الأوضة", _choose.bind("net"), 0, 3, true)
+	_tile(64, 594, 423, 330, "split", "شاشة مقسومة", "لاعبين على نفس الجهاز", _choose.bind("split"), 1, 3); _tile(501, 594, 423, 330, "crew", "إنتوا الاتنين في عربية", "واحد يسوق، والتاني يرمي عليهم", _choose.bind("crew"), 2, 3); var ti := _tiles(); _grid([[ti[0]], ti.slice(1)])
 	_hints([["الأسهم", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
+const WAYS := ["أركيد", "واقعية"]   # Prefs.d.handling
+const GAMES := {"solo": "العب لوحدك", "split": "شاشة مقسومة", "crew": "إنتوا الاتنين في عربية", "roam": "جولة حرة", "career": "طريق البطل", "net": "أونلاين أو واي فاي"}
+func _choose(mode: String) -> void:   # a game was picked: first how the car drives, then its rules or the online room
+	var job := mode == "career"; who = 0; rules_for = mode; _page(0.0, "way"); Prefs.kit_trying = club.Custom.small(club.config_for(true, club.profile.id)) if job else null; _preview(club.profile.id if job else "")
+	_head(GAMES[mode], _menu if mode in ["solo", "roam"] else club.career if job else _friends)
+	var take := func(i: int) -> void:
+		Prefs.d.handling = i; Prefs.save()
+		if mode == "net": lobby = true; _lobby()
+		else: _ready_to(mode)
+	_tile(64, 160, 860, 375, "arcade", WAYS[0], "سهلة: العربية بتظبط نفسها ومبتبوظش", take.bind(0), 0, 2, Prefs.d.handling == 0)
+	_tile(64, 549, 860, 375, "real", WAYS[1], "وزن وانزلاق بجد، والخبط بيبوّظ العربية", take.bind(1), 1, 2, Prefs.d.handling == 1)
+	var ti := _tiles(); _grid([[ti[0]], [ti[1]]]); _hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _ready_to(mode: String) -> void:   # the rules, then go
 	var job := mode == "career"; var free := mode == "roam"
-	who = 0; rules_for = mode; _page(0.0, "solo"); Prefs.kit_trying = club.Custom.small(club.config_for(true, club.profile.id)) if job else null; _preview(club.profile.id if job else ""); _head({"solo": "العب لوحدك", "split": "شاشة مقسومة", "crew": "إنتوا الاتنين في عربية", "roam": "جولة حرة", "career": "طريق البطل  /  القواعد"}[mode], _menu if mode == "solo" or free else club.career if job else _friends); var w := _box(64, 134, 820, true); w.add_theme_constant_override("separation", int(12 * _k())); _rules(_panel(w), true, mode != "crew")
+	who = 0; rules_for = mode; _page(0.0, "solo"); Prefs.kit_trying = club.Custom.small(club.config_for(true, club.profile.id)) if job else null; _preview(club.profile.id if job else ""); _head(GAMES[mode] + "  /  " + WAYS[Prefs.d.handling], _choose.bind(mode)); var w := _box(64, 134, 820, true); w.add_theme_constant_override("separation", int(12 * _k())); _rules(_panel(w), true, mode != "crew")
 	if mode == "split":
 		var two := HBoxContainer.new(); two.layout_direction = Control.LAYOUT_DIRECTION_RTL; two.add_theme_constant_override("separation", int(12 * _k())); w.add_child(two)
 		for i in 2: _btn(two, "لاعب %d: %s" % [i + 1, Garage.SPECS[Prefs.d["car" if i == 0 else "car2"]].title], func(): who = i; _garage(func(): _ready_to(mode)))
@@ -540,13 +552,14 @@ func _rules(v: Node, first := false, mate := true) -> void:
 func _live_rules(g: Node, room := false, now := Callable()) -> void:   # what can also be changed while driving: then `now` tells the race
 	var tell := func(k: String, to: Variant) -> void: if now.is_valid(): now.call(k, to)
 	_row(g, "الزحمة", CROWDS, clampi(Prefs.d.traffic, 0, 3), func(i): Prefs.d.traffic = i; tell.call("traffic", Prefs.CROWD[i]), now.is_valid(), room)
-	if not room: _row(g, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i; tell.call("easy", i == 0); tell.call("damage", Prefs.breaks()))
+	if now.is_valid(): _row(g, "السواقة", WAYS, Prefs.d.handling, func(i): Prefs.d.handling = i; tell.call("easy", i == 0); tell.call("damage", Prefs.breaks()))
 	var sky := func(i: int) -> void:
 		Prefs.d.sky = i
 		if now.is_valid(): now.call("sky", i)
 		else: Weather.apply(world, i); _shine()
 	_row(g, "الجو", SKIES, Prefs.d.sky, sky, false, room)
-	_yes(g, "التكسير (واقعية بس)" if room else "تكسير العربيات (في الواقعية بس)", "damage", ["شغال", "مقفول"], func(): tell.call("damage", Prefs.breaks())); _yes(g, "رادارات السرعة", "radar", ["شغالة", "مقفولة"], func(): tell.call("radar", Prefs.d.radar))
+	if room or now.is_valid() or Prefs.d.handling == 1: _yes(g, "التكسير (واقعية بس)" if room else "تكسير العربيات" if not now.is_valid() else "تكسير العربيات (في الواقعية بس)", "damage", ["شغال", "مقفول"], func(): tell.call("damage", Prefs.breaks()))
+	_yes(g, "رادارات السرعة", "radar", ["شغالة", "مقفولة"], func(): tell.call("radar", Prefs.d.radar))
 	_yes(g, "رمي الحاجات", "throws", ["شغال", "مقفول"], func(): tell.call("throws", Prefs.d.throws)); _row(g, "العربية اللي تتخبط", BUMPS, Prefs.d.bump, func(i): Prefs.d.bump = i; tell.call("bump", i), false, room)
 func _pause_rules() -> void:   # the same rules in the middle of the game
 	_page(0.45); page_name = ""; var v := _mid(960); _text(v, "قواعد الجيم", 40, PALE, true, true); tight = true; v.add_theme_constant_override("separation", int(7 * _k())); _live_rules(v, false, func(k: String, to: Variant): race.rule(k, to)); tight = false
@@ -732,8 +745,7 @@ func _settings(tab := 0) -> void:
 		_row(v, "الصوت", ten, roundi(Prefs.d.volume * 10), func(i): Prefs.d.volume = i / 10.0; Prefs.sound(), true); _row(v, "المزيكا", ten, roundi(Prefs.d.music * 10), func(i): Prefs.d.music = i / 10.0; Prefs.sound())
 	elif tab == 2:
 		var n := HBoxContainer.new(); v.add_child(n); _text(n, "  اسمك", 27); _name_field(n)
-		_row(v, "السواقة", ["أركيد", "واقعية"], Prefs.d.handling, func(i): Prefs.d.handling = i, true); _text(v, "أركيد: العربية تروح مكان ما توجّهها وتظبط نفسها ومبتبوظش. واقعية: وزن وانزلاق بجد، والخبط بيبوّظ", 22, SOFT)
-		_row(v, "الكاميرا", Prefs.VIEWS, Prefs.d.view, func(i): Prefs.d.view = i); _row(v, "التعليمات وإنت سايق", ["شغالة", "مقفولة"], Prefs.d.tips - 1 if Prefs.d.tips > 0 else 0, func(i): Prefs.d.tips = i + 1; Prefs.d.learned = []); _yes(v, "اسم المكان وإنت معدّي عليه", "names"); _row(v, "ابعت تقرير لو اللعبة قفلت لوحدها", ["أيوه", "لأ"], 0 if Prefs.d.reports == 1 else 1, func(i): Prefs.d.reports = i + 1)
+		_row(v, "الكاميرا", Prefs.VIEWS, Prefs.d.view, func(i): Prefs.d.view = i, true); _row(v, "التعليمات وإنت سايق", ["شغالة", "مقفولة"], Prefs.d.tips - 1 if Prefs.d.tips > 0 else 0, func(i): Prefs.d.tips = i + 1; Prefs.d.learned = []); _yes(v, "اسم المكان وإنت معدّي عليه", "names"); _row(v, "ابعت تقرير لو اللعبة قفلت لوحدها", ["أيوه", "لأ"], 0 if Prefs.d.reports == 1 else 1, func(i): Prefs.d.reports = i + 1)
 	else:
 		if Prefs.phone_like(): _touch_rows(v, true)
 		v.add_theme_constant_override("separation", int((8 if Prefs.phone_like() else 1) * _k()))
@@ -768,6 +780,7 @@ func _lobby() -> void:
 		var say := _panel(c); _text(say, net.code_note, 23, PALE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_text(say, "على نفس الواي فاي هيلاقوا الأوضة لوحدهم. عنوانك \u2066%s\u2069" % _ip(), 22, SOFT).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var g := _sign(c, "غيّر العربية", func(): _garage(_lobby), false, 76); mark.call(g, "car")
+	var drives := _sign(c, "سواقتك: " + WAYS[Prefs.d.handling], func(): Prefs.d.handling = 1 - Prefs.d.handling; Prefs.save(); _lobby(), false, 76); mark.call(drives, "way")   # everybody has their own
 	# left: who is here, the rules, and the button that starts
 	var col := _box(-64, 140, left, true); col.add_theme_constant_override("separation", int(12 * _k())); var many: int = net.people.size(); var ok := 0; var driving := 0
 	for p in net.people: ok += int(net.people[p].get("ok", false)); driving += int(net.people[p].ride == 0)

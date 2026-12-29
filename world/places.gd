@@ -18,6 +18,7 @@ static func names() -> Array:
 static func room(world: Node3D) -> void:   # before anything is built: filler houses and plants leave the plots, show cars move in
 	var W: Dictionary = world.W
 	for k: String in world.P.cut:
+		if k == "infill" and W.has("sat"): continue   # the plots were kept free when the houses were placed
 		var skip := {}; var keep := []
 		for i in world.P.cut[k] + W.get("cut", {}).get(k, []): skip[int(i)] = true
 		for i in W[k].size():

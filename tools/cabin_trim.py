@@ -111,7 +111,7 @@ def one(i):
         if k: V[a, NR] = V[a - k, NR] + (V[a - k + 3, NR] - V[a - k, NR]) * k / 3
     P = V[..., [2, 1]]; F = np.full(P.shape[:2], 1.); holes = []
     for w in wins:
-        rr = .034; h = None
+        rr = .034 if i != 'jacs3' or np.ptp(w[:, 0]) > .45 else .012; h = None   # its little corner window: narrow frame
         while h is None and rr > .004: h = inset(w, .010 + rr); rr -= .006
         if h is None: continue
         rr += .006; F = np.minimum(F, dist(P, h) - rr); holes.append(h)

@@ -56,11 +56,11 @@ static func dye(m: Mesh, kind: int, c: Color) -> Mesh:
 	for x in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_INDEX]: o[x] = a[x]
 	var cc := PackedColorArray(); cc.resize(n); cc.fill(c); var u := PackedVector2Array(); u.resize(n); u.fill(Vector2(kind, 0)); o[Mesh.ARRAY_COLOR] = cc; o[Mesh.ARRAY_TEX_UV2] = u
 	var r := ArrayMesh.new(); r.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o); dyed[k] = r; return r
-const AT := {"radio": Rect2(0, 0, 640, 360), "slot": Rect2(0, 56, 640, 236), "clim": Rect2(0, 360, 640, 240), "row": Rect2(0, 600, 640, 120), "door": Rect2(0, 720, 384, 280), "gate": Rect2(640, 0, 256, 384), "badge": Rect2(640, 384, 256, 256), "left": Rect2(640, 640, 128, 256), "right": Rect2(768, 640, 128, 256), "word": Rect2(384, 720, 256, 64)}
+const AT := {"radio": Rect2(0, 0, 640, 360), "slot": Rect2(0, 56, 640, 236), "clim": Rect2(0, 360, 640, 240), "row": Rect2(0, 600, 640, 120), "door": Rect2(0, 720, 384, 280), "gate": Rect2(640, 0, 256, 384), "badge": Rect2(640, 384, 256, 256), "left": Rect2(640, 640, 128, 256), "right": Rect2(768, 640, 128, 256), "word": Rect2(384, 720, 256, 64), "air": Rect2(384, 800, 256, 128), "sign": Rect2(896, 0, 128, 128)}
 static func sheet(what: String, w: float, glow: float) -> ArrayMesh:   # a piece of the drawn panels, w metres wide, facing +z
 	var k := ["art", what, w, glow]
 	if soft_cache.has(k): return soft_cache[k]
-	var r: Rect2 = AT[what]; var h := w * r.size.y / r.size.x; var u := r.position / 1024.0; var e := r.end / 1024.0; var o := []; o.resize(Mesh.ARRAY_MAX); var c := Color(glow, 1.0 if what == "badge" else 0.0, 0)
+	var r: Rect2 = AT[what]; var h := w * r.size.y / r.size.x; var u := r.position / 1024.0; var e := r.end / 1024.0; var o := []; o.resize(Mesh.ARRAY_MAX); var c := Color(glow, 1.0 if what in ["badge", "sign"] else 0.0, 0)
 	o[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-w, h, 0) * 0.5, Vector3(w, h, 0) * 0.5, Vector3(w, -h, 0) * 0.5, Vector3(-w, -h, 0) * 0.5]); o[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK])
 	o[Mesh.ARRAY_TEX_UV] = PackedVector2Array([u, Vector2(e.x, u.y), e, Vector2(u.x, e.y)]); o[Mesh.ARRAY_COLOR] = PackedColorArray([c, c, c, c]); o[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o); soft_cache[k] = m; return m
@@ -199,9 +199,11 @@ func build(n: Node3D, id: String) -> void:
 	if not wide:
 		for e in [-1.0, 1.0]: box(Vector3(-sx + e * 0.170, top - 0.030 + lift, z0 - 0.590), Vector3(0.006, 0.062, 0.014), 0.005, 5, black, Vector3(-0.24, 0, 0), 2)
 	# ---- middle: vents, radio or screen, switches, climate ----
+	var s3: bool = v.has("s3")   # JAC S3: drawn after photographs of the real one
 	fine = false; box(Vector3(0, top - 0.165, f - 0.018), Vector3(0.119, 0.140, 0.014), 0.012, ik if ik in [5, 6, 7, 8] else 0, ins if ik in [5, 6, 7, 8] else low); fine = true
 	var y := top - 0.034; var tablet: bool = v.radio in ["tablet", "wide"]
-	if v.vent == "slim": box(Vector3(0, y - 0.014, f - 0.004), Vector3(0.106, 0.014, 0.006), 0.005, 0, black, Vector3.ZERO, 2); _slats(Vector3(0, y - 0.014, f + 0.003), 0.102, 0.012, 2, ins); y -= 0.034
+	if s3: _s3_vents(y - 0.026, f, steel); y -= 0.056
+	elif v.vent == "slim": box(Vector3(0, y - 0.014, f - 0.004), Vector3(0.106, 0.014, 0.006), 0.005, 0, black, Vector3.ZERO, 2); _slats(Vector3(0, y - 0.014, f + 0.003), 0.102, 0.012, 2, ins); y -= 0.034
 	elif v.vent == "round":
 		for x in [-0.060, 0.060]: _round(Vector3(x, y - 0.024, f), 0.040, ins)
 		y -= 0.070
@@ -216,10 +218,13 @@ func build(n: Node3D, id: String) -> void:
 	elif wide:
 		var c := Vector3(-0.052, top + 0.036, z0 - 0.606); box(c + Vector3(0, 0, -0.010), Vector3(0.160, 0.066, 0.008), 0.007, 5, black, Vector3(-0.24, -0.10, 0)); pic("radio", 0.216, c + Vector3(0.0, 0.0, 0.002), 1.3, Vector3(-0.24, -0.10, 0))
 	else:
-		var c := Vector3(0, top + 0.048, z0 - 0.632); fine = false; box(c + Vector3(0, 0, -0.008), Vector3(0.114, 0.065, 0.008), 0.007, 5, black, Vector3(-0.16, -0.10, 0)); box(c + Vector3(0, -0.06, -0.03), Vector3(0.05, 0.03, 0.02), 0.01, 0, dark); fine = true; pic("radio", 0.212, c + Vector3(0, 0, 0.0025), 1.3, Vector3(-0.16, -0.10, 0))
+		var c := Vector3(0, top + 0.048, z0 - 0.632); fine = false; box(c + Vector3(0, 0, -0.008), Vector3(0.114, 0.065, 0.008), 0.007, 5, black, Vector3(-0.16, -0.10, 0)); if s3: box(c + Vector3(0, 0, -0.0125), Vector3(0.1185, 0.069, 0.008), 0.008, 8, steel, Vector3(-0.16, -0.10, 0)); box(c + Vector3(0, -0.06, -0.03), Vector3(0.05, 0.03, 0.02), 0.01, 0, dark); fine = true; pic("radio", 0.212, c + Vector3(0, 0, 0.0025), 1.3, Vector3(-0.16, -0.10, 0))
 	pic("row", 0.180, Vector3(0, y - 0.017, f + 0.001), 0.3); y -= 0.038; var ch := tall("clim", 0.192); pic("clim", 0.192, Vector3(0, y - ch * 0.5, f + 0.001), 0.35); var cy := y - ch * 112.0 / 240.0
 	if v.clim == "knob3":
 		for x in [-0.0624, 0.0, 0.0624]: _knob(Vector3(x, cy, f + 0.008), 0.0175, dark, steel)
+	elif s3:
+		for x in [-0.0702, 0.0702]: _knob(Vector3(x, y - ch * 0.46, f + 0.006), 0.0150, dark, steel)
+		_s3_trim(y, y - ch, f, top, w, sx, steel, black)
 	elif v.clim == "digital":
 		for x in [-0.0702, 0.0702]: _knob(Vector3(x, y - ch * 0.30, f + 0.006), 0.0120, dark, steel)
 	y -= ch
@@ -229,9 +234,12 @@ func build(n: Node3D, id: String) -> void:
 		if v.vent == "round": _round(p, 0.040, ins)
 		elif v.vent == "slim": box(p, Vector3(0.062, 0.015, 0.006), 0.005, 0, black, Vector3.ZERO, 2); _slats(p + Vector3(0, 0, 0.007), 0.058, 0.012, 2, ins)
 		else: _vent(p, 0.048, 0.024, ins)
+		if s3:
+			for o: float in [-1.0, 1.0]: box(p + Vector3(0, o * 0.029, 0.004), Vector3(0.056, 0.0018, 0.004), 0.0015, 4, steel, Vector3.ZERO, 1); box(p + Vector3(o * 0.055, 0, 0.004), Vector3(0.0018, 0.029, 0.004), 0.0015, 4, steel, Vector3.ZERO, 1)
 	fine = false; var xa := 0.135; var xb := w - 0.150
-	if not old or v.insk == 6: box(Vector3((xa + xb) * 0.5, top - 0.088, f - 0.034), Vector3((xb - xa) * 0.5, 0.013, 0.006), 0.005, ik, ins); box(Vector3(-w + 0.068, top - 0.114, f - 0.034), Vector3(0.060, 0.010, 0.005), 0.004, ik, ins)
-	fine = true; box(Vector3(sx, top - 0.172, f - 0.047), Vector3(0.175, 0.052, 0.008), 0.008, 0, low); box(Vector3(sx, top - 0.130, f - 0.036), Vector3(0.030, 0.007, 0.004), 0.003, 4 if v.metal == 1 else 0, steel if v.metal == 1 else dark, Vector3.ZERO, 2); pic("word", 0.055, Vector3(sx + 0.10, top - 0.100 + (0.045 if v.insk != 0 else 0.0), f - 0.0265), 0.05)
+	if s3: pass
+	elif not old or v.insk == 6: box(Vector3((xa + xb) * 0.5, top - 0.088, f - 0.034), Vector3((xb - xa) * 0.5, 0.013, 0.006), 0.005, ik, ins); box(Vector3(-w + 0.068, top - 0.114, f - 0.034), Vector3(0.060, 0.010, 0.005), 0.004, ik, ins)
+	fine = true; box(Vector3(sx, top - (0.172 if not s3 else 0.215), f - 0.047), Vector3(0.175, 0.052 if not s3 else 0.034, 0.008), 0.008, 0, low); if not s3: box(Vector3(sx, top - 0.130, f - 0.036), Vector3(0.030, 0.007, 0.004), 0.003, 4 if v.metal == 1 else 0, steel if v.metal == 1 else dark, Vector3.ZERO, 2); pic("word", 0.055, Vector3(sx + 0.10, top - 0.100 + (0.045 if v.insk != 0 else 0.0), f - 0.0265), 0.05)
 	if old: box(Vector3(sx, top - 0.055, f - 0.034), Vector3(0.20, 0.0025, 0.003), 0.002, 4, steel, Vector3.ZERO, 1)
 	box(Vector3(-sx + 0.205, top - 0.150, f - 0.040), Vector3(0.016, 0.016, 0.006), 0.006, 4, steel, Vector3.ZERO, 2)   # key or start button
 	box(Vector3(-sx - 0.21, top - 0.165, f - 0.045), Vector3(0.050, 0.022, 0.005), 0.004, 0, dark, Vector3.ZERO, 2); put(tube(0.014, 0.016, 0.014), 0, dark, Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(-sx - 0.225, top - 0.165, f - 0.036)))   # light switch
@@ -246,13 +254,19 @@ func build(n: Node3D, id: String) -> void:
 		put(tube(0.014, 0.040, 0.055, 16), 1, dark, Transform3D(Basis(), lever.position + Vector3(0, 0.026, 0))); own(lever, tube(0.006, 0.007, 0.13), 4, steel, Transform3D(Basis(), Vector3(0, 0.10, 0))); own(lever, soft(Vector3(0.022, 0.028, 0.022), 0.020), 1, dark, Transform3D(Basis(), Vector3(0, 0.175, 0))); own(lever, sheet("gate", 0.022, 0.1), -1, dark, Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3(0, 0.2045, 0)))
 	else:
 		pic("gate", 0.088, lever.position + Vector3(0.018, 0.007, 0), 0.6, Vector3(-PI / 2, 0, 0))
-		if v.gear == "sport": own(lever, soft(Vector3(0.021, 0.036, 0.026), 0.018), 5, black, Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0.012, 0.045, 0.01))); own(lever, soft(Vector3(0.022, 0.003, 0.027), 0.003, 2), 4, steel, Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0.012, 0.020, 0.005)))
+		if s3:   # a leather boot and a drop shaped knob, black glass in a bright frame
+			for k in 3: put(ring(0.023 - k * 0.0045, 0.0065, 20, 6), 1, dark, Transform3D(Basis(), lever.position + Vector3(0.032, 0.010 + k * 0.012, 0)))
+			put(tube(0.012, 0.024, 0.042, 16), 1, dark, Transform3D(Basis(), lever.position + Vector3(0.032, 0.022, 0)))
+			var kb := Basis(Vector3.RIGHT, -0.50); own(lever, tube(0.007, 0.009, 0.07), 0, dark, Transform3D(Basis(), Vector3(0.032, 0.055, 0))); own(lever, soft(Vector3(0.021, 0.034, 0.025), 0.019), 1, dark, Transform3D(kb, Vector3(0.032, 0.105, 0.004))); own(lever, soft(Vector3(0.0165, 0.027, 0.004), 0.004, 3), 8, steel, Transform3D(kb, Vector3(0.032, 0.117, 0.0220))); own(lever, soft(Vector3(0.0135, 0.0235, 0.004), 0.004, 3), 5, black, Transform3D(kb, Vector3(0.032, 0.118, 0.0238)))
+		elif v.gear == "sport": own(lever, soft(Vector3(0.021, 0.036, 0.026), 0.018), 5, black, Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0.012, 0.045, 0.01))); own(lever, soft(Vector3(0.022, 0.003, 0.027), 0.003, 2), 4, steel, Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0.012, 0.020, 0.005)))
 		else: own(lever, tube(0.007, 0.008, 0.10), 4, steel, Transform3D(Basis(), Vector3(0.012, 0.05, 0.0))); own(lever, soft(Vector3(0.019, 0.024, 0.034), 0.017), 1, dark, Transform3D(Basis(), Vector3(0.012, 0.115, 0.004))); own(lever, soft(Vector3(0.0195, 0.006, 0.006), 0.004, 2), 4, steel, Transform3D(Basis(), Vector3(-0.004, 0.118, 0.012)))
 	for z in [-0.17, -0.085]: put(ring(0.038, 0.004, 24, 6), 4 if v.metal == 1 else 0, steel if v.metal == 1 else dark, Transform3D(Basis(), Vector3(-0.030 if v.hb == "lever" else 0.0, con + 0.008, z0 + z))); put(tube(0.036, 0.034, 0.002, 24), 11, black, Transform3D(Basis(), Vector3(-0.030 if v.hb == "lever" else 0.0, con + 0.0075, z0 + z)))
 	if v.hb == "lever": rod(Vector3(0.062, con + 0.015, z0 + 0.10), Vector3(0.062, con + 0.062, z0 - 0.12), 0.013, 1, dark, 12); put(tube(0.007, 0.007, 0.014), 4, steel, Transform3D(Basis(Vector3.RIGHT, PI / 2 - 0.2), Vector3(0.062, con + 0.064, z0 - 0.130)))
 	else: box(Vector3(0.055, con + 0.008, z0 - 0.21), Vector3(0.016, 0.006, 0.020), 0.005, 0, black, Vector3(0.2, 0, 0), 2)
 	fine = false
-	if v.arm == 1: box(Vector3(0, con + 0.055, z0 + 0.17), Vector3(0.080, 0.045, 0.17), 0.030, sk if sk != 10 else 1, seat); fine = true; box(Vector3(0, con + 0.050, z0 + 0.0), Vector3(0.020, 0.008, 0.006), 0.004, 0, dark, Vector3.ZERO, 2); fine = false
+	if v.arm == 1: box(Vector3(0, con + 0.055, z0 + 0.17), Vector3(0.080, 0.045, 0.17), 0.030, sk if sk != 10 else 1, seat); fine = true; box(Vector3(0, con + 0.050, z0 + 0.0), Vector3(0.020, 0.008, 0.006), 0.004, 0, dark, Vector3.ZERO, 2)
+	if s3: pic("air", 0.074, Vector3(0, con + 0.1010, z0 + 0.075), 0.9, Vector3(-PI / 2, 0, 0))   # the air cleaner in the arm rest
+	fine = false
 	# ---- floor, foot room, pedals ----
 	box(Vector3(0, fl - 0.020, z0 + 0.10), Vector3(w + 0.034, 0.008, 1.22), 0.004, 2, black, Vector3.ZERO, 1)   # seen from outside, under the sills: black, not the carpet
 	for e in [-1.0, 1.0]: box(Vector3(e * (w + 0.030), fl + 0.06, z0 + 0.10), Vector3(0.004, 0.085, 1.22), 0.002, 2, black, Vector3.ZERO, 1)
@@ -315,6 +329,24 @@ func _plain_roof(M: Vector3, T: Vector3, B: Vector3, w: float, ry: float, edge: 
 		beam(pt, Vector3(e * (T.x + 0.01), T.y - 0.02, back), 0.014, 0.018, 9, roof * 0.55)   # along the doors
 		rod(Vector3(e * (w - 0.02), S.y + 0.60, z0 + 0.32), Vector3(e * (w - 0.02), fl + 0.1, z0 + 0.36), 0.012, 2, black, 4)   # belt
 		box(Vector3(e * sx, ry - 0.022, M.z + 0.125), Vector3(0.150, 0.006, 0.066), 0.005, 9, roof, Vector3(0.05, 0, 0))
+func _s3_vents(y: float, f: float, steel: Color) -> void:   # two vents in one bright frame, the red hazard switch between them
+	for x in [-0.066, 0.066]: _vent(Vector3(x, y, f), 0.046, 0.021, steel)
+	for e in [-1.0, 1.0]: box(Vector3(0, y + e * 0.0285, f + 0.001), Vector3(0.118, 0.0020, 0.007), 0.0015, 4, steel, Vector3.ZERO, 1); beam(Vector3(e * 0.118, y + 0.029, f + 0.001), Vector3(e * 0.112, y - 0.029, f + 0.001), 0.0020, 0.006, 4, steel)
+	box(Vector3(0, y, f + 0.004), Vector3(0.0125, 0.017, 0.007), 0.004, 0, Color(0.30, 0.006, 0.008), Vector3.ZERO, 3)
+	for q in [[Vector3(-0.007, -0.006, 0), Vector3(0.007, -0.006, 0)], [Vector3(0.007, -0.006, 0), Vector3(0, 0.007, 0)], [Vector3(0, 0.007, 0), Vector3(-0.007, -0.006, 0)]]: rod(Vector3(0, y, f + 0.0112) + q[0], Vector3(0, y, f + 0.0112) + q[1], 0.0007, 0, Color(0.75, 0.75, 0.75), 6)
+func _s3_trim(yt: float, yb: float, f: float, top: float, w: float, sx: float, steel: Color, black: Color) -> void:   # the bright bowl round the climate panel, running out to the passenger door
+	var b := yb - 0.004; var line := [Vector3(-0.172, yt - 0.002, f - 0.036), Vector3(-0.128, yt - 0.020, f - 0.012), Vector3(-0.092, b, f + 0.001), Vector3(0.092, b, f + 0.001), Vector3(0.128, yt - 0.020, f - 0.012), Vector3(0.172, yt - 0.002, f - 0.036), Vector3(0.36, yt + 0.010, f - 0.040), Vector3(w - 0.05, yt + 0.022, f - 0.036)]
+	fine = false; var cv := Curve3D.new()
+	for i in line.size():
+		var t: Vector3 = (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]) * 0.16 if i not in [2, 3] else Vector3(0.022, 0, 0)
+		cv.add_point(line[i], -t, t)
+	var last: Vector3 = line[0]
+	for i in line.size() - 1:
+		for k in 5: var pt := cv.sample(i, (k + 1) / 5.0); beam(last, pt, 0.007, 0.0062 if i < 5 else 0.0030, 8, steel); last = pt
+	for i in [5, 6]: beam(line[i] + Vector3(0, -0.016, -0.002), line[i + 1] + Vector3(0, -0.016, -0.002), 0.006, 0.013, 7, Color(0.045, 0.045, 0.050))
+	fine = true; var red := Color(0.22, 0.010, 0.012)
+	for q in 2:   # the double seam along the padded band
+		for i in 34: var x := lerpf(0.150, w - 0.06, (i + 0.5) / 34); box(Vector3(x, yt + 0.030 + q * 0.007 + (x - 0.150) * 0.03, f - 0.0295), Vector3((w - 0.21) / 34 * 0.33, 0.0007, 0.0007), 0.0005, 2, red, Vector3.ZERO, 1)
 func _slats(p: Vector3, hw: float, hh: float, n: int, c: Color) -> void:
 	for k in n: box(p + Vector3(0, lerpf(-hh, hh, (k + 0.5) / n), 0), Vector3(hw, 0.0018, 0.005), 0.0015, 0, Color(0.05, 0.05, 0.052), Vector3(0.5, 0, 0), 1)
 	box(p + Vector3(0, 0, 0.004), Vector3(0.004, hh * 0.9, 0.003), 0.002, 0, c, Vector3.ZERO, 1)
@@ -333,6 +365,7 @@ func _seats(S: Vector3, w: float, c: Color, c2: Color, k: int, low: Color, steel
 		for e in [-1.0, 1.0]:
 			box(Vector3(x + e * 0.205, S.y - 0.095, z0 - 0.11), Vector3(bol, 0.065, 0.25), 0.042, plain, c, Vector3(0.10, 0, 0)); box(Vector3(x + e * 0.205, S.y + 0.20, z0 + 0.205), Vector3(bol, 0.26, 0.080 if not race else 0.115), 0.042, plain, c, Vector3(0.30, 0, 0))
 			if race: box(Vector3(x + e * 0.170, S.y + 0.455, z0 + 0.300), Vector3(0.055, 0.085, 0.075), 0.045, plain, c, Vector3(0.30, 0, e * 0.35))
+		if v.has("s3"): pic("sign", 0.075, Vector3(x, S.y + 0.400, z0 + 0.232), 0.0, Vector3(-0.30, PI, 0))
 		if race: box(Vector3(x, S.y + 0.640, z0 + 0.375), Vector3(0.130, 0.120, 0.050), 0.045, plain, c, Vector3(0.24, 0, 0))
 		else:
 			box(Vector3(x, S.y + 0.645, z0 + 0.365), Vector3(0.125, 0.085 if not old else 0.065, 0.045 if not old else 0.030), 0.04, plain, c, Vector3(0.22, 0, 0)); fine = true
@@ -343,7 +376,7 @@ func _seats(S: Vector3, w: float, c: Color, c2: Color, k: int, low: Color, steel
 	box(Vector3(0, S.y - 0.12, z0 + 0.86), Vector3(w - 0.06, 0.09, 0.26), 0.07, plain, c); box(Vector3(0, S.y + 0.17, z0 + 1.13), Vector3(w - 0.06, 0.28, 0.07), 0.06, plain, c, Vector3(0.30, 0, 0))
 	for e in [-1.0, 1.0]: box(Vector3(e * w * 0.5, S.y - 0.112, z0 + 0.86), Vector3(w * 0.36, 0.088, 0.24), 0.05, k, c2); box(Vector3(e * w * 0.5, S.y + 0.17, z0 + 1.120), Vector3(w * 0.36, 0.25, 0.07), 0.05, k, c2, Vector3(0.30, 0, 0)); box(Vector3(e * w * 0.5, S.y + 0.50, z0 + 1.225), Vector3(0.120, 0.065, 0.040), 0.035, plain, c, Vector3(0.25, 0, 0))
 func _doors(S: Vector3, w: float, fl: float, up: Color, low: Color, ins: Color, ik: int, c: Color, c2: Color, k: int, steel: Color, dark: Color, old: bool) -> void:
-	var z0 := S.z; var plain := 1 if k == 10 else k; var yb := S.y + 0.385; var ym := maxf(S.y - 0.08, fl + 0.125)
+	var z0 := S.z; var plain := 1 if k == 10 else k; var yb := S.y + (0.385 if not v.has("s3") else 0.455); var ym := maxf(S.y - 0.08, fl + 0.125)
 	for e in [-1.0, 1.0]:
 		var x: float = e * (w + 0.010); fine = false
 		box(Vector3(x, (fl + yb) * 0.5, z0 + 0.10), Vector3(0.022, (yb - fl) * 0.5, 1.02), 0.018, 0, low); box(Vector3(x - e * 0.014, yb - 0.035, z0 + 0.10), Vector3(0.022, 0.040, 1.00), 0.020, 1 if not old else 0, up)
@@ -364,21 +397,33 @@ func _wheel(at: Vector3, low: Color, dark: Color, black: Color, steel: Color, in
 	own(ws, ring(r, th, 56, 14), 1 if not old else 11, dark if not old else pad, Transform3D(flat, Vector3.ZERO))
 	if v.metal == 1 and not old:
 		for a in [0.45, PI - 0.45]: own(ws, soft(Vector3(0.020, 0.030, 0.019), 0.017), 1, dark, Transform3D(Basis(Vector3.BACK, a), Vector3(cos(a) * (r - 0.001), sin(a) * (r - 0.001), 0.001)))   # thumb rests
+	var vee: bool = v.has("s3")
+	if vee: own(ws, ring(r - 0.0150, 0.0010, 48, 5), 2, Color(0.20, 0.008, 0.010), Transform3D(flat, Vector3(0, 0, 0.0065)))
 	match v.hub:
+		"shield":
+			for q in [[0.078, 0.046, 0.002], [0.064, 0.034, -0.044], [0.044, 0.022, -0.082]]: own(ws, soft(Vector3(q[0], q[1], 0.022), 0.020), 1, dark, Transform3D(Basis(), Vector3(0, q[2], -0.008)))
+			lift = 0.0155
 		"round": own(ws, tube(0.052, 0.060, 0.030, 32), 1, dark, Transform3D(flat, Vector3(0, 0, -0.004))); own(ws, ring(0.053, 0.0025, 36, 6), 8, steel, Transform3D(flat, Vector3(0, 0, 0.011))); lift = 0.0125
 		"bar": own(ws, soft(Vector3(0.105, 0.034, 0.016), 0.012), 0, pad, Transform3D(Basis(), Vector3(0, -0.006, -0.004))); lift = 0.0135
 		"pad": own(ws, soft(Vector3(0.088, 0.066, 0.022), 0.018), 1, pad, Transform3D(Basis(), Vector3(0, -0.008, -0.006))); lift = 0.0175
 		_: own(ws, soft(Vector3(0.068, 0.054, 0.022), 0.020), 1, dark, Transform3D(Basis(), Vector3(0, -0.006, -0.008))); own(ws, soft(Vector3(0.050, 0.030, 0.012), 0.012), 1, dark, Transform3D(Basis(), Vector3(0, -0.050, -0.006))); lift = 0.0155
 	var angs: Array = {2: [PI + 0.10, -0.10], 3: [0.10, PI - 0.10, -PI / 2], 4: [0.16, PI - 0.16, -0.95, PI + 0.95]}[sp]
+	if vee: angs = [0.06, PI - 0.06]
 	for a: float in angs:
 		var side := absf(cos(a)) > 0.7; var l := (r - 0.045) * 0.5; var m := 0.045 + l; var b := Basis(Vector3.BACK, a); var hw := (0.026 if old else 0.022) if side else (0.018 if sp == 3 else 0.013)
 		if side and v.btn == 1: hw = 0.027
 		own(ws, soft(Vector3(l, hw, 0.008), 0.007, 3), 0 if not old or v.hub == "bar" else 1, pad, Transform3D(b, Vector3(cos(a) * m, sin(a) * m, -0.012)))
-		if v.metal == 1 and not (side and v.btn == 1 and v.brand == "mazda"): own(ws, soft(Vector3(l * 0.62, hw * (0.30 if side else 0.62), 0.004), 0.003, 2), 8, steel if ik != 5 else ins.lerp(steel, 0.6), Transform3D(b, Vector3(cos(a) * (m + 0.018), sin(a) * (m + 0.018) - (0.018 if side and v.btn == 1 else 0.0), -0.003)))
+		if v.metal == 1 and not vee and not (side and v.btn == 1 and v.brand == "mazda"): own(ws, soft(Vector3(l * 0.62, hw * (0.30 if side else 0.62), 0.004), 0.003, 2), 8, steel if ik != 5 else ins.lerp(steel, 0.6), Transform3D(b, Vector3(cos(a) * (m + 0.018), sin(a) * (m + 0.018) - (0.018 if side and v.btn == 1 else 0.0), -0.003)))
 		elif old and v.hub == "bar": own(ws, soft(Vector3(l, 0.004, 0.003), 0.002, 1), 4, steel, Transform3D(b, Vector3(cos(a) * m, sin(a) * m, -0.003)))
-	if v.btn == 1:
+	if vee:   # the bright V below the horn pad
+		for e in [-1.0, 1.0]:
+			var pt := [Vector3(e * 0.166, -0.014, -0.004), Vector3(e * 0.112, -0.030, -0.002), Vector3(e * 0.066, -0.078, -0.003), Vector3(e * 0.034, -0.166, -0.004)]
+			for q in 3: var a: Vector3 = pt[q]; var b: Vector3 = pt[q + 1]; var d := b - a; own(ws, soft(Vector3(d.length() * 0.5 + 0.008, [0.010, 0.013, 0.013][q], 0.007), 0.006, 4), 8, steel, Transform3D(Basis(Vector3.BACK, atan2(d.y, d.x)), (a + b) * 0.5))
+			own(ws, soft(Vector3(0.036, 0.0195, 0.004), 0.004, 3), 4, steel, Transform3D(Basis(), Vector3(e * 0.108, 0.010, -0.0050))); own(ws, sheet("left" if e < 0 else "right", 0.034, 0.4), -1, dark, Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(e * 0.108, 0.010, -0.0004)))
+		own(ws, soft(Vector3(0.046, 0.012, 0.007), 0.006, 4), 8, steel, Transform3D(Basis(), Vector3(0, -0.163, -0.004)))
+	elif v.btn == 1:
 		own(ws, sheet("left", 0.026, 0.4), -1, dark, Transform3D(Basis(), Vector3(-0.089, 0.012, -0.0022))); own(ws, sheet("right", 0.026, 0.4), -1, dark, Transform3D(Basis(), Vector3(0.089, 0.012, -0.0022)))
-	var bw := 0.052 if v.hub != "bar" else 0.034; own(ws, sheet("badge", bw, 0.05), -1, dark, Transform3D(Basis(), Vector3(0, -0.004, lift)))
+	var bw := (0.052 if v.hub != "bar" else 0.034) if not vee else 0.070; own(ws, sheet("badge", bw, 0.05), -1, dark, Transform3D(Basis(), Vector3(0, -0.004, lift)))
 	if v.hub == "bag": own(ws, sheet("word", 0.034, 0.02), -1, dark, Transform3D(Basis(), Vector3(0, -0.044, lift - 0.001)))
 	own(wheel, tube(0.034, 0.046, 0.20), 0, dark, Transform3D(flat, Vector3(0, 0, -0.125)))
 	for e in [-1.0, 1.0]:   # stalks, and the paddles of the fast ones

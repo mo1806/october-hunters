@@ -12,6 +12,7 @@ func _ready() -> void:
 	for p in a:
 		if p.begins_with("--"): break
 		if p in ["solo", "split", "crew"]: m._ready_to(p)
+		elif p == "way": m._choose("solo")
 		elif p == "garage": m._garage(m._menu)
 		elif p in Garage.SPECS: Prefs.d.car = p; m._garage(m._menu)
 		elif p.begins_with("car:"): Prefs.d.car = p.substr(4); p = "car_" + p.substr(4); m._garage(m._menu)

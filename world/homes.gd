@@ -15,6 +15,7 @@ var t: Transform3D; var W: float; var D: float; var H: float; var fl: int; var l
 
 static func room(world: Node3D) -> void:   # writes the look on every filler house; before Places.room, whose cuts count from the start of the lists
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/estates.json")); var L: Array = world.W.infill
+	if world.W.has("sat"): world.W.estate_walls = d.walls; return   # real houses from the satellite (tools/sat/2_land.py) carry their look themselves
 	if d.look.size() != L.size(): push_error("estates.json does not fit world.json: run dev/bake_estates.py"); return
 	for i in L.size(): L[i].look = d.look[i]
 	for i in d.drop: L[int(i)].gone = true

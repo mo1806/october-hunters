@@ -1,5 +1,7 @@
 # Credits
 - Map data: © OpenStreetMap contributors, ODbL.
+- Houses beside the road: Google Open Buildings v3 and Open Buildings 2.5D Temporal (heights), CC BY 4.0; Microsoft Global ML Building Footprints, ODbL.
+- Fields, groves and desert: contains modified Copernicus Sentinel data 2026; ESA WorldCover 2021 (© ESA WorldCover project, contains modified Copernicus Sentinel data processed by the ESA WorldCover consortium), CC BY 4.0.
 - Materials, sky and road barrier: Poly Haven, CC0 (asphalt_pit_lane, aerial_asphalt_01, dense_sand, concrete_wall_008, concrete_wall_009, concrete_pavement, grass_ground, qwantani_late_afternoon_puresky, concrete_road_barrier).
 - Car Concept: © 2024 Darmstadt Graphics Group GmbH, model and textures by Eric Chadwick, CC BY 4.0, https://github.com/KhronosGroup/glTF-Sample-Assets (glass and paint changed). Khronos logos are trademarks of the Khronos Group. Temporary car.
 - Cairo font: The Cairo Project Authors, SIL OFL 1.1.
@@ -35,6 +37,7 @@
 | Nissan Sunny N16 (reduced and coloured by us) | Hayder_Evo (CC BY 4.0), https://sketchfab.com/3d-models/nissan-sunny-2000-469c07c898b34acf9349a3d59f052f92 |
 | Nissan Versa 2015, sold in Egypt as the Sunny N17 (reduced and changed by us; this car file is shared under the same licence) | Ddiaz Design (CC BY-NC-SA 4.0: only in a free game), https://sketchfab.com/3d-models/2015-nissan-versa-sedan-16-18af87c9490e4acb80a46b70ca8d86ed |
 | JAC T5 (reduced, doubled sheets taken out by us) | GARAGISTA (CC BY 4.0), https://sketchfab.com/3d-models/jac-t5-ecc41b087d754e7191d0e36bb62e8943 |
+| JAC S3 (cut into parts, reduced, lamps, badges and wheels finished by us) | made with Tripo AI, file supplied by the owner of the game |
 | Fiat Punto GT 1995 | Lionsharp Studios (CC BY) |
 | Volkswagen Golf R32 | Nick Broad (CC BY) |
 | Opel Astra GTC 2012 | Comrade1280 (CC BY) |

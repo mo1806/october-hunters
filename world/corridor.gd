@@ -160,7 +160,8 @@ func _ground() -> void:
 	var lot := Build.shader("res://shaders/road.gdshader", {"alb": Build.tex("asphalt_pit_lane_diff"), "nor": Build.tex("asphalt_pit_lane_nor"), "arm": Build.tex("asphalt_pit_lane_arm"), "macro": Build.tex("aerial_asphalt_01_diff"), "noise": noise, "half_width": 90000.0, "lanes": 90000, "painted": 0.0})
 	tri.call(W.lots, 0.035, lot); tri.call(W.fore, 0.045, Build.pbr("concrete_pavement", 2.0, Color(0.92, 0.86, 0.78)))
 	_parked()
-	if W.has("soil"): tri.call(W.soil, 0.015, _sand(Color(0.50, 0.36, 0.25)))   # ploughed fields
+	if W.has("soil"): tri.call(W.soil, 0.015, _sand(Color(0.36, 0.33, 0.30)))   # ploughed fields
+	if W.has("crop"): tri.call(W.crop, 0.03, Build.shader("res://shaders/field.gdshader", {"noise": noise, "alb": Build.tex("grass_ground_diff"), "nor": Build.tex("grass_ground_nor")}))   # green fields
 	if W.has("water"):
 		var wt := Build.shader("res://shaders/canal.gdshader", {"noise": noise}); tri.call(W.water, 0.02, wt)
 	for g: Array in W.get("iron", []):   # railway: ballast, sleepers, two rails
