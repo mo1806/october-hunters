@@ -16,14 +16,23 @@ func tick() -> void:
 	beat += 1
 	if beat % RATE: return
 	if times.size() > 14000: _thin()
-	var a := PackedFloat32Array(); var eyes := race.racers.filter(func(r): return r.human and r.local).map(func(r): return r.car.global_position)   # two players: the traffic around both
-	if eyes.is_empty(): eyes = [race.racers[main].car.global_position]
+	var a := PackedFloat32Array(); var eyes := PackedVector3Array()
+	for r in race.racers:
+		if r.human and r.local: eyes.append(r.car.global_position)
+	if eyes.is_empty(): eyes.append(race.racers[main].car.global_position)
 	for r in race.racers:
 		var c := r.car; var q := c.global_basis.get_rotation_quaternion(); var p := c.global_position; a.append_array([p.x, p.y, p.z, q.x, q.y, q.z, q.w, c.speed, c.steer_now, float(c.braking) + 2.0 * float(c.nitro_on) + 4.0 * c.blink])
 	for i in race.traffic.cars.size():
 		var n: Npc = race.traffic.cars[i]
-		if not n.live or not eyes.any(func(e): return n.global_position.distance_squared_to(e) < NEAR * NEAR): continue
-		var q := n.global_basis.get_rotation_quaternion(); var p := n.global_position; a.append_array([float(i), p.x, p.y, p.z, q.x, q.y, q.z, q.w])
+		if not n.live: continue
+		var p := n.global_position
+		var nearby := false
+		for eye in eyes:
+			if p.distance_squared_to(eye) < NEAR * NEAR:
+				nearby = true
+				break
+		if not nearby: continue
+		var q := n.global_basis.get_rotation_quaternion(); a.append_array([float(i), p.x, p.y, p.z, q.x, q.y, q.z, q.w])
 	frames.append(a); times.append(race.clock)
 func _thin() -> void:   # a long road: what is far back and belongs to none of the best moments so far goes
 	var keep := []; var last: float = times[-1] - 120.0; var f := []; var ts := times.duplicate(); ts.clear()

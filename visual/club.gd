@@ -63,11 +63,11 @@ func home():
 	m._head("عالم أكتوبر",m._menu)
 	m._lens()
 	m._tile(64,140,860,400,"career","طريق البطل","ابدأ من الصفر، واكسب فلوس وسمعة",career,0,3,true)
-	m._tile(64,554,423,330,"meet","تجمّع صحابك","في ساحة مول العرب",meet,1,3)
+	m._tile(64,554,423,330,"meet","تجمّع صحابك","لفوا وانزلوا وصوّروا، بكود",m._gather,1,3)
 	m._tile(501,554,423,330,"visits","معالم المدينة","لفّ على الأماكن المشهورة",visit,2,3)
 	var v=m._box(64,900,860)
-	v.get_parent().add_theme_stylebox_override("panel",m._flat(Color("101d2deb"),10,1.5,Color("c2dae750"),12,8))
-	var cine=m._row(v,"التصوير السينمائي"+("  (من قايمة الوقفة)" if Prefs.phone_like() else ""),["شغال","مقفول"],0 if Prefs.d.cinema else 1,func(i): Prefs.d.cinema=i==0; Prefs.save())
+	v.get_parent().add_theme_stylebox_override("panel",m._plate_(m.Signs.TOP,16,3,m.PALE,18,12))
+	var cine=m._row(v,"التصوير السينمائي"+("  (لما تركن على جنب)" if Prefs.phone_like() else ""),["شغال","مقفول"],0 if Prefs.d.cinema else 1,func(i): Prefs.d.cinema=i==0; Prefs.save())
 	var ti=m._tiles()
 	m._grid([[ti[0]],ti.slice(1),[cine]])
 	m._hints([["الأسهم","اختار"],["Enter","تمام"],["Esc","رجوع"],["P","صوّر وإنت سايق"]])
@@ -313,103 +313,7 @@ func _process(d):
 		m.cam.fov=clampf(m.cam.fov+32*d*(float(Input.is_physical_key_pressed(KEY_E))-float(Input.is_physical_key_pressed(KEY_Q))),14,87)
 		lens.exposure_multiplier=clampf(lens.exposure_multiplier+d*(float(Input.is_key_pressed(KEY_UP))-float(Input.is_key_pressed(KEY_DOWN))),.25,3)
 		orbit()
-	if room: refresh(d)
 
-var room
-var lineup:Node3D
-var roster:Label
-var displayed:=[]
-func meet():
-	m._page(0,"meet")
-	m.show_car.hide()
-	m._head("تجمّع مول العرب",close_meet)
-	m.cam.attributes=null
-	lineup=Node3D.new()
-	m.world.add_child(lineup)
-	lineup.global_transform=frame(0).translated_local(Vector3(60,.24,23))
-	room=preload("res://visual/meet.gd").new()
-	room.mine={"car":Prefs.d.car,"paint":Prefs.d.paint,"name":Prefs.d.name}
-	var v=m._box(62,754,925)
-	roster=m._text(v,"",24,m.PALE,true)
-	var row=HBoxContainer.new()
-	v.add_child(row)
-	var nickname=LineEdit.new()
-	nickname.text=Prefs.d.name
-	nickname.max_length=12
-	nickname.custom_minimum_size.x=173*m._k()
-	nickname.text_changed.connect(func(s): room.mine.name=s if s.strip_edges()!="" else Prefs.d.name)
-	row.add_child(nickname)
-	var ip=LineEdit.new()
-	ip.placeholder_text="192.168.1.20"
-	ip.custom_minimum_size.x=249*m._k()
-	ip.max_length=15
-	row.add_child(ip)
-	m._btn(row,"استضافة",func(): room.open(""),true)
-	m._btn(row,"انضمام",func():
-		if ip.text.strip_edges()!="": room.open(ip.text.strip_edges())
-		else: room.status="اكتب عنوان صاحبك الأول")
-	m._text(v,"على نفس الواي فاي  •  عنوانك "+m._ip()+"   •   لحد ٥ عربيات",23,m.SOFT,true)
-	refresh(0)
-func refresh(d):
-	room.tick(d)
-	var a=room.cars()
-	roster.text=room.status+"    •    "+"  /  ".join(a.map(func(q):return q.name))
-	if a==displayed: return
-	displayed=a.duplicate(true)
-	for n in lineup.get_children(): if n.name!="Crowd": n.queue_free()
-	if not lineup.has_node("Crowd"): crowd()
-	var t=lineup.global_transform
-	for i in a.size():
-		var q=a[i]
-		var car=Car.model(q.car,Garage.PAINTS[q.paint],.04).node
-		lineup.add_child(car)
-		car.position.x=(i-(a.size()-1)*.5)*3.45
-		car.rotation.y=PI-.34
-		Build.box(lineup,Vector3(.09,.018,5.5),Vector3(car.position.x-1.73,-.004,0),Build.flat(Color.WHITE,.75))
-	Build.box(lineup,Vector3(26,.15,18),Vector3(0,-.083,0),Build.flat(Color("494a4e"),.64))
-	m.cam.fov=43
-	m.cam.look_at_from_position(t*Vector3(-3,1.55+a.size()*.33,5.4+a.size()*1.78),t*Vector3(.7,.7,-.7))
-func crowd():   # who else came: parked cars with an open space in front of them, people standing about, lamps over the rows
-	var c=Node3D.new()
-	c.name="Crowd"
-	lineup.add_child(c)
-	var white=Build.flat(Color.WHITE,.75)
-	var ids=["e36","corolla80","golf4","lada2107b","mazda3","w124"]
-	var phone=Prefs.phone_like() or Prefs.d.quality==0
-	for i in 3 if phone else 6:
-		var car=Car.model(ids[i],Garage.PAINTS[(i*3+1)%Garage.PAINTS.size()],.12).node
-		c.add_child(car)
-		car.position=Vector3([-5.6,6.9,-9.2,10.5,-12.8,14.1][i],0,-7.4)
-		car.rotation.y=PI+[.10,-.16,.22,-.05,.12,-.2][i]
-	for i in 10: Build.box(c,Vector3(.09,.018,5.2),Vector3(-14.6+i*3.45,-.004,-7.4),white)
-	Build.box(c,Vector3(44,.15,11),Vector3(0,-.084,-7.4),Build.flat(Color("494a4e"),.64))
-	var rng=RandomNumberGenerator.new()
-	rng.seed=26
-	for q in [[-3.4,-4.4,3],[4.4,-3.7,3],[-7.6,-3.6,2],[8.6,-4.0,3],[.6,-6.6,2]]:   # small groups that look at each other
-		for k in q[2]:
-			var a=TAU*k/q[2]+rng.randf()
-			var man=MeshInstance3D.new()
-			man.mesh=Walkers.figure(Person.LOOKS[rng.randi()%5],1+rng.randi()%3)
-			man.position=Vector3(q[0]+sin(a)*.62,0,q[1]+cos(a)*.62)
-			man.rotation.y=a+PI
-			c.add_child(man)
-	for x in [-9.,9.]:
-		Build.box(c,Vector3(.13,6.2,.13),Vector3(x,3.1,-10.4),Build.flat(Color("2b2d31"),.5,.6))
-		Build.box(c,Vector3(1.5,.07,.24),Vector3(x,6.2,-10.0),Build.flat(Color("2b2d31"),.5,.6))
-		var lamp=SpotLight3D.new()
-		lamp.position=Vector3(x*.8,6.1,-6.5)
-		lamp.rotation.x=-PI/2
-		lamp.spot_range=11
-		lamp.spot_angle=62
-		lamp.light_color=Color(1,.86,.68)
-		lamp.light_energy=6. if Weather.night>.5 else 1.4
-		c.add_child(lamp)
-func close_meet():
-	room.close()
-	room=null
-	displayed=[]
-	lineup.queue_free()
-	home()
 const OPENS := ["evo9","carens","corolla22","cerato","elantra","sunny17","sunny16","sentra","aveo","lancermid"]
 var on_lift:=""
 func open_car(id,back): way_back=back; service(id)
@@ -437,10 +341,10 @@ const PLACES := [["مدخل أكتوبر",170.],["جامعة ماست",5050.],["
 func map_page():
 	m._page(.37,"map")
 	var v=m._mid(630)
-	m._text(v,"انتقال على المحور",43,m.YELLOW,true,true)
+	m._text(v,"على الخريطة",43,m.YELLOW,true,true)
 	for spot in PLACES:
 		m._btn(v,spot[0],jump.bind(spot[1]))
-	m._btn(v,"كمل السواقة",m._resume,true)
+	m._btn(v,"كمّل",m._resume,true)
 func jump(s):
 	var race=m.race
 	var world=m.world

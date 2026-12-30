@@ -23,6 +23,19 @@ func find() -> void:
 		if not DirAccess.dir_exists_absolute(d): continue
 		var a := Array(DirAccess.get_files_at(d)); a.sort()
 		for f: String in a: if f.get_extension().to_lower() in ["mp3", "ogg", "wav"] and not f.begins_with("."): songs.append(d.path_join(f))
+# the player's own background song, in the menu and under the race: a file in `Music` with one of these in its name. Never packed with the game
+const BACK := ["kerosene", "background", "خلفية"]
+var song := false               # the background is the player's song, not the game's own loop
+func back() -> void:
+	for f in songs:
+		var n := f.get_file().to_lower()
+		if not BACK.any(func(w): return n.contains(w)): continue
+		var s := open(f)
+		if not s or s.get_length() < 1.0: continue
+		if s is AudioStreamWAV: s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_begin = 0; s.loop_end = int(s.get_length() * s.mix_rate)
+		else: s.loop = true
+		own.stream = s; song = true; level(false); return
+func level(race: bool) -> void: own.volume_db = (-9.0 if song else -16.0) if race else (-3.0 if song else 0.0)   # a finished record is much louder than the loop, but in a race it should still be heard
 static func open(f: String) -> AudioStream:
 	match f.get_extension().to_lower():
 		"mp3": return AudioStreamMP3.load_from_file(f)

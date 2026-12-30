@@ -1,5 +1,16 @@
 class_name Garage
 const GONE := {"nexia": "sunny16", "gentra": "lacetti"}   # out of the game: who had it gets this one
+# one kind of car in several models: one card in the garage, and who has one of them pays only the difference for a dearer one. [name of the kind, {car: name of the model}]
+const KINDS := [
+	["لادا", {"vaz2104": "2104 ستيشن", "lada2107b": "2107"}],
+	["تويوتا كورولا", {"corolla80": "KE80", "corolla22": "2022"}],
+	["نيسان صني", {"sunny16": "N16 2000", "sunny13": "N16 2013", "sunny17": "N17"}],
+	["مرسيدس E كلاس", {"w124": "W124 كوبيه", "w212": "W212"}],
+	["بيجو 508", {"p508gt": "GT 2019", "p508": "PSE 2021"}],
+	["بي إم الفئة التالتة", {"e36": "E36 M3", "f30": "F30 340i", "f80": "M3 F80"}],
+	["سكودا أوكتافيا", {"octrs": "RS 2020", "octpro": "برو 2021", "oct24": "2024"}],
+	["ميتسوبيشي لانسر", {"evo9": "Evo IX", "lancermid": "Evo X وايد"}],
+]
 # Every car in the game. Names and badges live only here and in the model files, so they are easy to swap.
 # mass kg, torque Nm, gears, drive, mu = tyre grip, brake m/s2, front = weight share on the front axle.
 const SPECS := {
@@ -34,6 +45,7 @@ const SPECS := {
 	"trackhawk": {"roof": 1.10, "title": "جيب تراك هوك", "mass": 2433.0, "torque": 875.0, "redline": 6300.0, "gears": [4.71, 3.14, 2.10, 1.67, 1.29, 1.0, 0.84, 0.67], "final": 3.1, "drive": "awd", "split": 0.40, "lsd": 0.08, "mu": 1.2, "brake": 11.2, "front": 0.55, "cg": 0.62, "cda": 1.382, "down": 0.25, "hz": 1.8, "bar": 1.4, "kind": "t", "hp": 717.0, "hp_at": 6000.0, "nm_at": 4700.0, "top": 290.0, "zero": 3.7, "calm": 0.82, "damp": 1.05, "turn": 0.94, "esc": 1.0, "go": 1.2, "egp": 5200.0, "shift": 0.14, "sound": "turbo", "price": 5},
 	"amggt": {"roof": 0.95, "seat_z": 0.42, "title": "مرسيدس AMG GT", "mass": 1615.0, "torque": 650.0, "redline": 7000.0, "gears": [3.40, 2.19, 1.63, 1.29, 1.03, 0.84, 0.63], "final": 3.67, "drive": "rwd", "lsd": 0.10, "mu": 1.31, "brake": 12.3, "front": 0.47, "cg": 0.43, "cda": 0.804, "down": 0.7, "hz": 2.1, "bar": 1.35, "kind": "t", "hp": 510.0, "hp_at": 6250.0, "nm_at": 1750.0, "top": 310.0, "zero": 3.8, "calm": 0.98, "damp": 1.1, "turn": 1.2, "esc": 1.0, "go": 1.15, "egp": 9500.0, "shift": 0.1, "sound": "turbo", "price": 5},
 	"sunny16": {"title": "نيسان صني N16", "mass": 1110.0, "torque": 146.0, "redline": 6500.0, "gears": [3.33, 1.96, 1.29, 0.98, 0.78], "final": 4.3, "drive": "fwd", "mu": 0.98, "brake": 9.2, "front": 0.61, "cg": 0.50, "cda": 0.82, "hz": 1.4, "kind": "n", "hp": 116.0, "hp_at": 6000.0, "nm_at": 4000.0, "top": 185.0, "zero": 10.9, "calm": 0.26, "bar": 0.68, "damp": 0.76, "turn": 0.86, "esc": 0.15, "go": 0.94, "egp": 290.0, "shift": 0.38, "sound": "four", "price": 1},
+	"sunny13": {"title": "نيسان صني N16 2013", "mass": 1120.0, "torque": 146.0, "redline": 6500.0, "gears": [3.33, 1.96, 1.29, 0.98, 0.78], "final": 4.3, "drive": "fwd", "mu": 1.0, "brake": 9.4, "front": 0.61, "cg": 0.48, "cda": 0.819, "hz": 1.55, "kind": "n", "hp": 116.0, "hp_at": 6000.0, "nm_at": 4000.0, "top": 185.0, "zero": 10.9, "calm": 0.34, "bar": 0.8, "damp": 0.84, "turn": 0.9, "esc": 0.3, "go": 0.94, "egp": 430.0, "shift": 0.38, "sound": "four", "price": 1},
 	"sunny17": {"roof": 1.13, "title": "نيسان صني N17", "mass": 1060.0, "torque": 134.0, "redline": 6500.0, "gears": [3.73, 2.05, 1.39, 1.03, 0.82], "final": 4.2, "drive": "fwd", "mu": 0.95, "brake": 9.0, "front": 0.61, "cg": 0.51, "cda": 0.836, "hz": 1.25, "kind": "n", "hp": 99.0, "hp_at": 6000.0, "nm_at": 4000.0, "top": 174.0, "zero": 12.2, "calm": 0.08, "bar": 0.52, "damp": 0.64, "turn": 0.8, "esc": 0.3, "go": 0.92, "egp": 620.0, "shift": 0.2, "sound": "four", "price": 2},
 	"lanosh": {"title": "دايو لانوس 2009", "mass": 1050.0, "torque": 130.0, "redline": 6300.0, "gears": [3.60, 2.05, 1.36, 1.02, 0.80], "final": 4.2, "drive": "fwd", "mu": 0.96, "brake": 9.0, "front": 0.62, "cg": 0.5, "cda": 0.769, "hz": 1.45, "kind": "n", "hp": 86.0, "hp_at": 5800.0, "nm_at": 3400.0, "top": 170.0, "zero": 12.5, "calm": 0.28, "bar": 0.68, "damp": 0.8, "turn": 0.86, "esc": 0.12, "egp": 230.0, "shift": 0.38, "sound": "four", "price": 1},
 	"lacetti": {"title": "أوبترا سبور 2008", "mass": 1190.0, "torque": 150.0, "redline": 6400.0, "gears": [3.60, 2.05, 1.36, 1.02, 0.80], "final": 4.3, "drive": "fwd", "mu": 1.03, "brake": 9.7, "front": 0.61, "cg": 0.48, "cda": 0.734, "hz": 1.65, "kind": "n", "hp": 109.0, "hp_at": 5800.0, "nm_at": 4000.0, "top": 187.0, "zero": 10.7, "calm": 0.54, "bar": 0.9, "damp": 0.95, "turn": 0.98, "esc": 0.3, "egp": 340.0, "shift": 0.38, "sound": "four", "price": 2},
@@ -112,6 +124,7 @@ static func plate_rank(p: int) -> String: return "عادية" if p < 1000 else "
 const TRAFFIC := {
 	"hiace": {"mass": 1700.0, "w": 5, "v": 23.0, "paints": [Color(0.75, 0.75, 0.73)], "stops": true},
 	"sunny16": {"driver": true, "mass": 1140.0, "w": 5, "v": 22.0, "paints": [Color(0.62, 0.63, 0.64), Color(0.75, 0.75, 0.74), Color(0.02, 0.06, 0.22), Color(0.35, 0.02, 0.02)]},
+	"sunny13": {"driver": true, "mass": 1150.0, "w": 3, "v": 23.0, "paints": [Color(0.02, 0.02, 0.023), Color(0.75, 0.75, 0.74), Color(0.45, 0.46, 0.48), Color(0.10, 0.11, 0.13)]},
 	"sunny17": {"roof": 1.13, "driver": true, "mass": 1100.0, "w": 5, "v": 23.0, "paints": [Color(0.75, 0.75, 0.74), Color(0.45, 0.46, 0.48), Color(0.03, 0.03, 0.035), Color(0.33, 0.015, 0.02)]},
 	"jact5": {"roof": 1.05, "driver": true, "mass": 1360.0, "w": 2, "v": 24.0, "paints": [Color(0.75, 0.75, 0.74), Color(0.45, 0.46, 0.48), Color(0.55, 0.12, 0.01)]},
 	"logan": {"driver": true, "mass": 1080.0, "w": 5, "v": 22.0, "paints": [Color(0.75, 0.75, 0.74), Color(0.40, 0.41, 0.43), Color(0.30, 0.015, 0.02), Color(0.03, 0.03, 0.035), Color(0.55, 0.50, 0.40)]},

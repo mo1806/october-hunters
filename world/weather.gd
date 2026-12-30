@@ -97,10 +97,11 @@ func _exit_tree() -> void:
 	if now == self: now = null
 	for n in lit: if is_instance_valid(n): n.queue_free()
 var lit: Array[Node3D] = []     # the street lamps, one group in each piece of the road
-static func greet(p: Node3D) -> void:   # a piece of the road has just come
+static func greet(p: Node3D, signs: Array[Label3D]) -> void:   # a piece of the road has just come
 	if now and night > 0.0: now._lamps(p)
-	for l in p.get_children():
-		if l is Label3D and l.shaded: l.set_meta("day", true); l.shaded = night == 0.0
+	for l in signs:
+		l.set_meta("day", true)
+		l.shaded = night == 0.0
 func _lamps(p: Node3D) -> void:   # every pole: two warm lights that fade out with distance, and a glow that is seen from far
 	var W: Dictionary = p.W; var home := Node3D.new(); p.add_child(home); lit.append(home); var glow := glow_quad(Color(1.0, 0.66, 0.32), 1.5); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = glow; var at: Array[Vector3] = []
 	for pos:Vector3 in W.get("isle_lights",[]):

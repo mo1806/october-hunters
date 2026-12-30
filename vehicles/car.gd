@@ -12,6 +12,9 @@ class Wheel extends RefCounted:
 	var c := 0.0
 	var rest := 0.0
 	var node: Node3D
+	var rotor: MeshInstance3D
+	var carrier: Node3D
+	var last_heat := -1.0
 	var spin := 0.0
 	var turn := 0.0
 	var press := 0.0
@@ -192,6 +195,7 @@ static func model(id_: String, colour: Color, dirt := 0.2, own := true) -> Dicti
 		var pm := MeshInstance3D.new(); pm.mesh = load("res://assets/cabin/%s_roof.res" % id_); pm.name = "Roof"; var of: Array = pm.mesh.get_meta("of"); pm.material_override = (n.get_node(NodePath(of[0])) as MeshInstance3D).get_active_material(of[1]); pm.visibility_range_end = 60.0; pm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(pm)
 	if own: preload("res://visual/brakes.gd").fit(n, id_)
 	if id_ in ["corolla80", "lada2107b", "vaz2104", "swift", "duster", "punto", "mazda3", "logan"]: _wells(n)
+	if id_ == "x5m": preload("res://visual/logo.gd").pane(n, id_)
 	_plates(n, id_,own); return {"node": n, "mats": ms, "brake": br}
 # the files without an inner wing: from outside one looked past the wheel at the legs of the driver
 static func _wells(n: Node3D) -> void:
@@ -236,8 +240,9 @@ func crew(driver_look: String, mate_look := "") -> void:
 		for g in cabin.find_children("*", "GeometryInstance3D", true, false): g.visibility_range_end = minf(g.visibility_range_end, 3.2) if g.visibility_range_end > 0.0 else 3.2
 	for p in [pilot, mate, cabin]:
 		if p: for m in p.find_children("*", "GeometryInstance3D", true, false): m.layers = Weather.IN
-	for m in mats:
-		if m.get_meta("kind", "") == "glass": m.set_shader_parameter("alpha", 0.46)
+	if not int(get_meta("custom", {}).get("glass", 0)):   # film the owner chose keeps its own darkness
+		for m in mats:
+			if m.get_meta("kind", "") == "glass": m.set_shader_parameter("alpha", 0.46)
 static func seat_of(n: Node3D, id_: String) -> Vector3:
 	if n.has_meta("hip"): return n.get_meta("hip")   # behind the wheel the model came with
 	var W: Array = n.get_meta("wheels"); var s: Dictionary = Garage.SPECS.get(id_, Garage.TRAFFIC.get(id_, {})); return Vector3(s.get("seat_x", 0.36), (n.get_meta("size") as Vector3).y - s.get("roof", 0.99), (W[0][0].z + W[2][0].z) * 0.5 + s.get("seat_z", 0.12))
@@ -293,6 +298,9 @@ func _build(colour: Color, dirt: float) -> void:
 		var hz: float = spec.get("hz", 1.65) * (1.0 if front else 1.08); var k := pow(TAU * hz, 2) * load_ / 9.81
 		var n: Node3D = body.get_node_or_null(["FL", "FR", "RL", "RR"][i])
 		var x := Wheel.new(); x.at = Vector3(signf(w[0].x) * (absf(W[i][0].x) + absf(W[i ^ 1][0].x)) * 0.5, w[0].y, (W[i][0].z + W[i ^ 1][0].z) * 0.5); x.r = w[1]; x.front = front; x.k = k; x.c = 2.0 * sqrt(k * load_ / 9.81); x.rest = load_ / k; x.node = n; x.load = load_; wheels.append(x)
+		if n:
+			x.rotor = n.get_node_or_null("Rotor")
+			x.carrier = n.get_node_or_null("Carrier")
 	spec = spec.duplicate(); spec.final = Bench.final(spec, wheels[2].r)
 	Loss.fit(self); body_entered.connect(_touched); ray.exclude = [get_rid()]; ray.collision_mask = 1
 
@@ -484,11 +492,15 @@ func _show(d: float) -> void:
 	for w in wheels:
 		if not w.node: continue
 		w.turn = fmod(w.turn - w.spin * d, TAU)
-		if w.node.has_node("Rotor"):
-			w.node.get_node("Rotor").set_instance_shader_parameter("heat",brake_heat*(1. if w.front else .78))
-			w.node.get_node("Carrier").rotation.x=-w.turn
-		w.node.position = w.at + Vector3(0, w.press, 0)
-		w.node.basis = Basis(Vector3.UP, -steer_now if w.front else 0.0) * Basis(Vector3.BACK, w.bent) * Basis(Vector3.RIGHT, w.turn)
+		if w.rotor:
+			if w.last_heat != brake_heat:
+				w.last_heat = brake_heat
+				w.rotor.set_instance_shader_parameter("heat", brake_heat * (1.0 if w.front else 0.78))
+			w.carrier.rotation.x = -w.turn
+		var basis_ := Basis(Vector3.RIGHT, w.turn)
+		if w.front or w.bent != 0.0:
+			basis_ = Basis(Vector3.UP, -steer_now if w.front else 0.0) * Basis(Vector3.BACK, w.bent) * basis_
+		w.node.transform = Transform3D(basis_, w.at + Vector3(0, w.press, 0))
 
 # ---------- crash ----------
 func _touched(_n: Node) -> void: pass

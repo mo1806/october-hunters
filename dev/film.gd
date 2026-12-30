@@ -19,8 +19,8 @@ func _ready() -> void:
 		if Time.get_ticks_msec() - t0 > 75000: print("TOO LONG"); break
 	var gone := Time.get_ticks_msec(); print("FILM frames ", n, " in ", gone - first, " ms, fps %.0f" % (n * 1000.0 / (gone - first)), "  held: ", bad, "  farthest from the sound %.3f s" % far)
 	if out != "": await RenderingServer.frame_post_draw; root.get_texture().get_image().save_jpg(out + "/after.jpg")
-	while m.page_name != "main": await get_tree().process_frame
-	print("MENU after ", Time.get_ticks_msec() - gone, " ms"); var w := 0.0; for i in 90: await get_tree().process_frame; w = maxf(w, get_process_delta_time())
+	while not m.page_name in ["main", "fresh"]: await get_tree().process_frame
+	print("PAGE ", m.page_name); print("MENU after ", Time.get_ticks_msec() - gone, " ms"); var w := 0.0; for i in 90: await get_tree().process_frame; w = maxf(w, get_process_delta_time())
 	print("menu worst %.0f ms, 3d off: %s, music paused: %s, mouse %d" % [w * 1000, root.disable_3d, m.music.stream_paused, Input.mouse_mode])
 	if out != "": root.get_texture().get_image().save_jpg(out + "/menu.jpg")
 	if a.has("--again"):   # from the menu, and out of it with a key

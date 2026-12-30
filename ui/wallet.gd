@@ -50,9 +50,25 @@ const RISE := 3.36               # how much dearer the cars are than in 0.5 (2.8
 static func value(id: String) -> int:   # coins for the real price. The market runs from 1 to 95, the coins from 1 to 18: same order, all within reach
 	var a := egp(ranked()[0]); return int(snappedf(1500.0 * RISE * pow(18.0, log(egp(id) / a) / log(egp(ranked()[-1]) / a)), 100.0))
 static func price(id: String) -> int: return 0 if FIRST.has(id) else value(id)
+# the models of one kind stand together (Garage.KINDS)
+static func kind(id: String) -> Array:   # [name of the kind, {car: name of the model}], empty for a car that stands alone
+	for q in Garage.KINDS: if q[1].has(id): return q
+	return []
+static func models(id: String) -> Array: var q := kind(id); return [id] if q.is_empty() else ranked().filter(func(x): return q[1].has(x))   # cheapest first
+static func kinds() -> Array:   # the garage's row: each kind once, as a list of its models, where its cheapest one stands
+	var a := []
+	for id in ranked(): var q := models(id); if q[0] == id: a.append(q)
+	return a
+static func best(id: String) -> String:   # the dearest model of the same kind the player already has
+	var b := ""
+	for x in models(id): if has(x): b = x
+	return b
+static func due(id: String) -> int:   # what it costs this player: only the difference when another model of it is theirs. That one stays theirs too
+	var b := best(id); return price(id) if b == "" or price(id) == 0 else maxi(0, value(id) - value(b))
 static func buy(id: String) -> bool:
-	if has(id) or coins < price(id): return false
-	owned.append(id); spend("car:" + id, price(id)); return true
+	var cost := due(id)
+	if has(id) or coins < cost: return false
+	owned.append(id); spend("car:" + id, cost); return true
 static func spend(what: String, cost: int) -> void:
 	coins -= cost
 	if Account.title != "": bought.append({"id": "%08x" % (randi() ^ Time.get_ticks_usec() & 0xFFFFFFFF), "what": what, "cost": cost})
@@ -85,7 +101,7 @@ static func drop_part(id: String, q: String) -> void:   # it could not be paid a
 	if not t is Dictionary: return
 	if k.begins_with("s_"):   # (written out: an `elif` after two `if`s on one line belongs to the inner one)
 		if int(t.get(k.substr(2), 0)) == n: t[k.substr(2)] = 0
-	elif t.get("kit") is Dictionary and int(t.kit.get(k, 0)) == n: t.kit.erase(k)
+	elif t.get("kit") is Dictionary and (int(t.kit.get(k, 0)) == n or k == "logo"): t.kit.erase(k)
 static func settled(list: Variant) -> void:   # the server has these now
 	if list is Array: bought = bought.filter(func(q): return not list.has(q.id))
 static func gift(n: int) -> void: coins += n; save()

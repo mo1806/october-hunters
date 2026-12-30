@@ -5,7 +5,7 @@ func ok(w: String, y: bool) -> void: print("ok   " if y else "FAIL ", w); bad +=
 func tap(i: int, p: Vector2, down: bool) -> void: var e := InputEventScreenTouch.new(); e.index = i; e.position = p; e.pressed = down; Input.parse_input_event(e)
 func rest(t: float) -> void: await get_tree().create_timer(t, true).timeout
 func _ready() -> void:
-	m = load("res://ui/main.tscn").instantiate(); Prefs.save_off = true; Wallet.loaded = true; add_child(m); DisplayServer.window_set_size(Vector2i(1920, 864)); Prefs.d.full = false
+	m = load("res://ui/main.tscn").instantiate(); Prefs.save_off = true; Wallet.loaded = true; add_child(m); DisplayServer.window_set_size(Vector2i(1920, 864)); Prefs.d.full = false; Prefs.d.touch_way = 0
 	while not m.show_car and not m.race: await get_tree().process_frame
 	while not m.race or m.race.state != "go": await get_tree().process_frame
 	var s: Dictionary = m.pads.spots(); var c = m.race.racers[0].car; var z := get_viewport().get_visible_rect().size; print("TT screen ", z, " pads ", m.pads.size)
@@ -23,7 +23,7 @@ func apart() -> bool:   # no two buttons on top of each other, all on the glass
 	var s: Dictionary = m.pads.spots(); var k := s.keys(); var good := true
 	for i in k.size():
 		var a: Array = s[k[i]]; if a[0].x - a[1] < 0 or a[0].x + a[1] > m.pads.size.x or a[0].y + a[1] > m.pads.size.y: print("OFF ", k[i], " ", Prefs.d.touch_way, " size ", Prefs.d.touch_size); good = false
-		if Prefs.d.touch_way == 2 and a[0].distance_to(m.pads.hub()) < a[1] + m.pads.rim() * 1.08: print("ON WHEEL ", k[i], " size ", Prefs.d.touch_size); good = false
+		if Prefs.d.touch_way == 2 and k[i] != "horn" and a[0].distance_to(m.pads.hub()) < a[1] + m.pads.rim() * 1.08: print("ON WHEEL ", k[i], " size ", Prefs.d.touch_size); good = false
 		for j in range(i + 1, k.size()): if a[0].distance_to(s[k[j]][0]) < a[1] + s[k[j]][1]: print("OVER ", k[i], " ", k[j], " way ", Prefs.d.touch_way, " size ", Prefs.d.touch_size, " gas ", Prefs.d.touch_gas); good = false
 	return good
 func ways(c, z: Vector2) -> void:

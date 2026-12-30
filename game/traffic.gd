@@ -29,10 +29,17 @@ var round_ := {}                # player -> cars around now
 func crowd(count: int, players: int) -> void:
 	each = roundi(count * GROUP) if players > 1 else 0
 	amount(mini(MOST, roundi(count * minf(players * GROUP, 2.0 if few else 3.0))) if players > 1 else count)
+# Position along the road changes only when place is updated.
+var headings := {}
+func _heading(h: Car) -> Vector3:
+	var at: float = place[h][0] if place.has(h) else 130.0
+	if not headings.has(h) or headings[h][0] != at:
+		headings[h] = [at, streams[0].dir(clampf(at, 0, streams[0].length))]
+	return headings[h][1]
 func _by(p: Vector3, h: Car, back := 110.0, front := 780.0) -> bool:
 	var to := p - h.global_position
 	if to.length_squared() > (front + 200.0) * (front + 200.0): return false   # the road bends: far away to the side is not beside
-	var a := to.dot(streams[0].dir(clampf(place.get(h, [130.0])[0], 0, streams[0].length))); return a > -back and a < front
+	var a := to.dot(_heading(h)); return a > -back and a < front
 func _count() -> void:
 	round_.clear()
 	for h in humans: round_[h] = 0
@@ -68,17 +75,46 @@ func amount(count: int) -> void:   # also in the middle of a race, when the play
 	for i in range(cars.size(), count):
 		var k: String = bag[(i * step) % bag.size()]; var ps: Array = Garage.TRAFFIC[k].paints; var n := Npc.new(); add_child(n); n.setup(k, ps[i % ps.size()], i); cars.append(n)
 		if begun: n.rest()
+	Npc.looks.clear() # Live cars retain their own overrides.
 	Npc.opened.clear()
+	Npc.hulls.clear()
 var begun := false
 func begin() -> void:
 	begun = true
 	for n in cars: n.rest()
 	_count()
+	spawn_at.clear()
+	spawn_rows.clear()
 	for n in cars: _enter(n, true)
 func _sees(p: Vector3) -> float:
 	var d := 1e9
 	for h in humans: d = minf(d, h.global_position.distance_to(p))
 	return d
+# Each batch can retry several placements for the same driver. Only the
+# projection depends on the road, not on the random slot or its occupants.
+var spawn_at := {}
+# Build only when a spawn is attempted. The thinking pass has already
+# applied lane changes. Positions and live flags can still change as cars drive.
+var spawn_rows := {}
+func _spawn_row(stream: int, lane: int) -> Array:
+	if spawn_rows.is_empty():
+		for o in cars:
+			if o.live: spawn_rows.get_or_add(Vector2i(o.stream, o.lane), []).append(o)
+	return spawn_rows.get_or_add(Vector2i(stream, lane), [])
+
+func _roads(h: Car) -> Dictionary:
+	if not spawn_at.has(h):
+		var pos := h.global_position
+		var flat := Vector2(pos.x, pos.z)
+		var pick: Array[int] = []
+		var total := 0.0
+		for k in streams.size():
+			if boxes[k].has_point(flat):
+				pick.append(k)
+				total += share[k]
+		spawn_at[h] = {"pick": pick, "total": total, "projected": {}}
+	return spawn_at[h]
+
 const CLEAR := 440.0             # a new car never appears closer to any player than this
 func _enter(n: Npc, first := false) -> void:
 	if humans.is_empty(): return
@@ -89,12 +125,20 @@ func _enter(n: Npc, first := false) -> void:
 		if short.is_empty(): return
 		short.sort_custom(func(a, b): return round_.get(a, 0) < round_.get(b, 0))
 	for go in 6:
-		var h: Car = short[go / 2 % short.size()] if each > 0 else short[rng.randi() % short.size()]; var flat := Vector2(h.global_position.x, h.global_position.z); var pick: Array[int] = []; var sum := 0.0
-		for k in streams.size(): if boxes[k].has_point(flat): pick.append(k); sum += share[k]
+		var h: Car = short[go / 2 % short.size()] if each > 0 else short[rng.randi() % short.size()]
+		var roads := _roads(h)
+		var pick: Array[int] = roads.pick
+		var sum: float = roads.total
 		if pick.is_empty(): continue
 		var x := rng.randf() * sum; var i := 0
 		while i < pick.size() - 1 and x > share[pick[i]]: x -= share[pick[i]]; i += 1
-		var k := pick[i]; var L := streams[k]; var here := Vector2(place[h][0], place[h][1]) if k == 0 and place.has(h) else L.find(h.global_position); var with := L.dir(clampf(here.x, 0, L.length)).dot(streams[0].dir(clampf(place.get(h, [130.0])[0], 0, streams[0].length))) > 0
+		var k := pick[i]; var L := streams[k]
+		var projected: Dictionary = roads.projected
+		if not projected.has(k):
+			var pos := Vector2(place[h][0], place[h][1]) if k == 0 and place.has(h) else L.find(h.global_position)
+			projected[k] = [pos, L.dir(clampf(pos.x, 0, L.length)).dot(_heading(h)) > 0]
+		var here: Vector2 = projected[k][0]
+		var with: bool = projected[k][1]
 		if here.y > 90 or here.y < -90: continue
 		var far := rng.randf_range(65, 640) if first else rng.randf_range(500, 740); var s := here.x + (far if with else -far)
 		if first and not with and rng.randf() < 0.3: s = here.x - far * 0.4
@@ -103,13 +147,16 @@ func _enter(n: Npc, first := false) -> void:
 		var l := rng.randi() % L.lanes
 		if n.size.y > 2.3 or n.kind == "hiace" and rng.randf() < 0.6: l = rng.randi() % mini(2, L.lanes)
 		var ok := true
-		for o in cars:
-			if o.live and o.stream == k and absf(o.s - s) < 16.0 + o.size.z and o.lane == l: ok = false; break
+		var row := _spawn_row(k, l)
+		for o: Npc in row:
+			if o.live and absf(o.s - s) < 16.0 + o.size.z: ok = false; break
 		if ok:
 			n.enter(L, k, l, s)
+			row.append(n)
 			if each > 0: for q in humans: if _by(n.global_position, q): round_[q] = round_.get(q, 0) + 1
 			return
 
+func _by_distance(a: Npc, b: Npc) -> bool: return a.s < b.s
 var by := []                    # per stream, sorted by place
 func _physics_process(_d: float) -> void:
 	tick += 1; var d := 2.0 / Engine.physics_ticks_per_second
@@ -120,21 +167,23 @@ func _physics_process(_d: float) -> void:
 	if remote:
 		_follow(d, tick % 2)
 		return
+	spawn_at.clear()
+	spawn_rows.clear()
 	if each > 0 and tick % 12 == 0: _count()
 	var half := tick % 2   # one half of the cars at each step
 	if half == 0:
-		by.clear()
-		for i in streams.size(): by.append([])
+		while by.size() < streams.size(): by.append([])
+		for row: Array in by: row.clear()
 		wrecks.clear()
 		for n in cars:
 			if n.loose: wrecks.append(n)
 			if n.live and not n.loose: by[n.stream].append(n)
-		for row: Array in by: row.sort_custom(func(a, b): return a.s < b.s)
+		for row: Array in by: row.sort_custom(_by_distance)
 	for row: Array in by:
 		for i in row.size():
 			var n: Npc = row[i]
 			if n.index % 2 != half or not n.live or n.loose: continue
-			if half == n.index % 2 and tick / 2 % 2 == n.index / 2 % 2: n.away = _away(n)
+			if tick / 2 % 2 == n.index / 2 % 2: n.away = _away(n)
 			if not n.away: _think(n, row, i, d)
 			elif tick / 2 % 2 == n.index / 2 % 2: _think(n, row, i, d * 2.0)
 	for i in range(half, cars.size(), 2):
@@ -164,25 +213,27 @@ func _gone(n: Npc) -> bool:
 		for h in humans: if _by(n.global_position, h): return false
 		return true
 	for h in humans:
-		var to := n.global_position - h.global_position; var a := to.dot(streams[0].dir(clampf(place.get(h, [130.0])[0], 0, streams[0].length)))
+		var to := n.global_position - h.global_position; var a := to.dot(_heading(h))
 		if a > -110 and a < 780: return false
 	return true
 func _away(n: Npc) -> bool:
 	for r in racers:
 		if is_instance_valid(r) and r.global_position.distance_squared_to(n.global_position) < 48000.0 * reach: return false
 	return true
+const UNKNOWN := [0, 99]
 func _think(n: Npc, row: Array, i: int, d: float) -> void:
-	var gap := 200.0; var lv := n.v; var my := n.path.lane_off(n.lane)
+	var gap := 200.0; var lv := n.v
 	for j in range(i + 1, mini(i + 14, row.size())):
 		var o: Npc = row[j]
 		if o.s - n.s > 130: break
 		if o.lane == n.lane or absf(o.off - n.off) < 1.9: gap = o.s - n.s - (o.size.z + n.size.z) * 0.5; lv = o.v; break
 	if n.stream == 0:   # racers and wrecks are obstacles too
 		for r in racers:
-			var q: Array = place.get(r, [0, 99]); var g: float = q[0] - n.s
+			var q: Array = place.get(r, UNKNOWN); var g: float = q[0] - n.s
+			if g <= 0 or g - 5 >= gap: continue
 			var wide := 1.8
 			if Npc.mild: var x := absf(r.global_basis.z.dot(n.global_basis.x)); wide = maxf(1.8, (r.size.z * x + r.size.x * sqrt(maxf(0.0, 1.0 - x * x)) + n.size.x) * 0.5 + 0.1)   # it cannot be pushed aside, so it brakes for a car that stands across
-			if g > 0 and g - 5 < gap and absf(q[1] - n.off) < wide: gap = maxf(0.1, g - 5); lv = maxf(0.0, r.speed if wide < 2.4 else -r.linear_velocity.dot(n.global_basis.z))
+			if absf(q[1] - n.off) < wide: gap = maxf(0.1, g - 5); lv = maxf(0.0, r.speed if wide < 2.4 else -r.linear_velocity.dot(n.global_basis.z))
 		for o in wrecks:
 			if o.loose:
 				var to := o.global_position - n.global_position; var g := to.dot(n.ahead())
@@ -225,12 +276,12 @@ func _free(n: Npc, l: int, row: Array) -> bool:
 		if g > -(9.0 + maxf(0.0, (o.v - n.v)) * 2.5 + o.size.z * 0.5) and g < 12.0 + maxf(0.0, n.v - o.v) * 3.0 + o.size.z * 0.5: return false
 	if n.stream == 0:
 		for r in racers:   # looks in the mirror, though not very far
-			var q: Array = place.get(r, [0, 99]); var g: float = q[0] - n.s
+			var q: Array = place.get(r, UNKNOWN); var g: float = q[0] - n.s
 			if absf(q[1] - o0) < 2.0 and g > -14.0 - maxf(0.0, r.speed - n.v) * 0.7 and g < 12: return false
 	return true
 func _watch(n: Npc) -> void:
 	for r in humans:
-		if n.stream == 0 and absf(place.get(r, [n.s])[0] - n.s) > 75.0: n.was.erase(r); continue
+		if n.stream == 0 and place.has(r) and absf(place[r][0] - n.s) > 75.0: n.was.erase(r); continue
 		var to := r.global_position - n.global_position; var a := to.dot(n.ahead())
 		if absf(a) > 60: n.was.erase(r); continue
 		var b: float = n.was.get(r, a); n.was[r] = a
@@ -246,13 +297,31 @@ func parts(eye: Car = null) -> int: return maxi(2, ceili(cars.size() / 43.0)) if
 func pack(part: int, eye: Car = null) -> PackedByteArray:   # a share of the cars each time, so that a message stays about 1 KB. `eye`: only what is around this player, the rest counts as not there
 	var of := parts(eye)
 	var b := StreamPeerBuffer.new()
-	for n in cars:
-		if n.index % of != part: continue
+	if part < 0 or part >= of: return PackedByteArray()
+	for i in range(part, cars.size(), of):
+		var n := cars[i]
 		var here := n.live and (eye == null or _by(n.global_position, eye, 260.0, 930.0)); b.put_u8(n.index); b.put_u8((1 if here else 0) | (2 if n.loose else 0) | (4 if n.red.visible else 0) | (8 if n.blink < 0 else 16 if n.blink > 0 else 0))
 		if not here: continue
 		var p := n.global_position; b.put_u8(n.stream << 3 | n.lane); b.put_u16(clampi(int(n.s * 2.0), 0, 65535)); b.put_float(p.x); b.put_half(p.y); b.put_float(p.z); var q := n.global_basis.get_rotation_quaternion(); var v := n.linear_velocity
-		for x in [q.x, q.y, q.z, q.w, v.x, v.y, v.z]: b.put_half(x)
+		b.put_half(q.x); b.put_half(q.y); b.put_half(q.z); b.put_half(q.w)
+		b.put_half(v.x); b.put_half(v.y); b.put_half(v.z)
 	return b.data_array
+# Cars can bunch into a single part when players pass each other. Split only
+# oversized parts, at complete records, without delaying any car until the next tick.
+const MAX_PAYLOAD := 1255
+static func packets(data: PackedByteArray) -> Array[PackedByteArray]:
+	var result: Array[PackedByteArray] = []
+	var start := 0
+	var offset := 0
+	while data.size() - start > MAX_PAYLOAD:
+		var size := 29 if data[offset + 1] & 1 else 2
+		if offset + size - start > MAX_PAYLOAD:
+			result.append(data.slice(start, offset))
+			start = offset
+		offset += size
+	if not data.is_empty(): result.append(data if start == 0 else data.slice(start))
+	return result
+
 func unpack(a: PackedByteArray, late := 0.05) -> void:   # late = age of the news in seconds
 	var b := StreamPeerBuffer.new(); b.data_array = a
 	while b.get_available_bytes() >= 2:
@@ -263,7 +332,7 @@ func unpack(a: PackedByteArray, late := 0.05) -> void:   # late = age of the new
 			if n.live: n.rest()
 			continue
 		var way := b.get_u8(); var st := mini(way >> 3, streams.size() - 1); var ln := mini(way & 7, streams[st].lanes - 1); var s := b.get_u16() * 0.5 + 0.25; var p := Vector3(b.get_float(), b.get_half(), b.get_float()); var q := Quaternion(b.get_half(), b.get_half(), b.get_half(), b.get_half()).normalized(); var v := Vector3(b.get_half(), b.get_half(), b.get_half())
-		var fresh := not n.live or n.global_position.distance_to(p) > 90.0   # that far away it is another car under the same number: no dents, no smoke
+		var fresh := not n.live or n.global_position.distance_squared_to(p) > 8100.0   # that far away it is another car under the same number: no dents, no smoke
 		if fresh: n.rest(); n.enter(streams[st], st, ln, s); n.global_transform = Transform3D(Basis(q), p); n.reset_physics_interpolation()
 		var L := streams[st]; var at := L.find(p, s); n.path = L; n.stream = st; n.lane = ln; n.s = at.x; n.off = at.y; n.v = v.length()   # near misses, speed cameras and horns ask for these
 		var turn := (L.frame(at.x).basis.inverse() * Basis(q)).get_rotation_quaternion()   # how it stands in its lane

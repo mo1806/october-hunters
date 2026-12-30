@@ -11,7 +11,7 @@ func _ready() -> void:
 	if a.has("pages"):
 		await shot("menu"); m._garage(m._menu); await shot("garage"); await m.club.home(); await shot("club"); m.club.career(); await shot("career"); m.club.market(); await shot("market"); m.club.tune(true); await shot("tune")
 		for i in 4: m.club.visit(i); await shot("place%d" % i)
-		m.club.service(); await get_tree().create_timer(0.3).timeout; await shot("service"); m.club.meet(); await shot("meet"); m.club.close_meet(); await shot("home"); m._walk(5); await shot("walk"); m._menu(); await shot("menu2")
+		m.club.service(); await get_tree().create_timer(0.3).timeout; await shot("service"); await shot("home"); m._walk(5); await shot("walk"); m._menu(); await shot("menu2")
 	if a.has("drive"):
 		Prefs.d.quality = 1; m.club.launch(false, true)
 		while not m.race or m.race.clock < 5: await get_tree().process_frame

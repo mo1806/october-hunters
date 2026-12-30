@@ -7,7 +7,7 @@ func _ready() -> void:
 	Prefs.save_off = true; Wallet.loaded = true; Account.dir = "user://faults/"; DirAccess.make_dir_recursive_absolute(Account.dir)
 	for f in DirAccess.get_files_at(Account.dir): DirAccess.remove_absolute(Account.dir + f)
 	var m = load("res://ui/main.tscn").instantiate(); add_child(m); Account.title = "tester"; Account.token = ""; var acc: Account = m.acc
-	var x: String = Wallet.ranked()[2]; var y: String = Wallet.ranked()[3]; var px := Wallet.price(x); var py := Wallet.price(y); var there := {"coins": 0, "races": 0, "wins": 0, "owned": Wallet.FIRST + [x], "look": {"plates": [], "trims": {}}, "ids": []}
+	var lone := Wallet.ranked().filter(func(q): return Wallet.models(q).size() == 1); var x: String = lone[0]; var y: String = lone[1]; var px := Wallet.price(x); var py := Wallet.price(y); var there := {"coins": 0, "races": 0, "wins": 0, "owned": Wallet.FIRST + [x], "look": {"plates": [], "trims": {}}, "ids": []}
 	wallet(px * 2, px * 2); Wallet.buy(x); there.coins = px; acc._meet(there, 5); ok("2 same car on both sides is paid once", Wallet.coins == px and Wallet.owned.count(x) == 1, Wallet.coins)
 	wallet(py, py); Wallet.buy(y); there.coins = 0; acc._meet(there, 6); ok("2 money spent twice: second car refused and said", Wallet.coins == 0 and not Wallet.has(y) and Wallet.has(x) and Account.news != "", [Wallet.coins, Wallet.owned])
 	wallet(5000, 5000); Prefs.d.plates.append("نمس ٤٦"); Wallet.spend("plate:نمس ٤٦", 900); Wallet.gift(50); there.coins = 4000; acc._meet(there, 7); ok("2 plate and winnings both kept", Wallet.coins == 4000 + 50 - 900 and Prefs.d.plates == ["نمس ٤٦"], [Wallet.coins, Prefs.d.plates])
@@ -52,7 +52,7 @@ func _ready() -> void:
 			Prefs.d.touch_way = n_ % 4; Prefs.d.touch_gas = n_ / 4 % 2 == 1; Prefs.d.touch_flip = n_ / 8 % 2 == 1; Prefs.d.touch_size = n_ / 16 % 3; Touch.rider = n_ >= 48; var sp: Dictionary = pad.spots(); var ks := sp.keys()
 			for i in ks.size():
 				var g: Array = sp[ks[i]]; if g[0].x < g[1] or g[0].x + g[1] > z.x or g[0].y < g[1] or g[0].y + g[1] > z.y: over += 1
-				if not Touch.rider and Prefs.d.touch_way == 2 and g[0].distance_to(pad.hub()) < g[1] + pad.rim() * 1.08: over += 1
+				if not Touch.rider and Prefs.d.touch_way == 2 and ks[i] != "horn" and g[0].distance_to(pad.hub()) < g[1] + pad.rim() * 1.08: over += 1
 				for j in range(i + 1, ks.size()): if g[0].distance_to(sp[ks[j]][0]) < g[1] + sp[ks[j]][1]: over += 1
 		ok("16 buttons apart on %d x %d" % [z.x, z.y], over == 0, over)
 		if z.y == 1080 and z.x == 1920:   # 8: a passenger's fingers; 7: no sensor

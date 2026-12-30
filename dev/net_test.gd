@@ -17,7 +17,10 @@ func _ready() -> void:
 		var fl := OS.get_cache_dir().path_join("oh_code_%d.txt" % Net.PORT)
 		if me == "HOST":
 			m.net.changed.connect(func(): if m.net.code.length() == 5: FileAccess.open(fl, FileAccess.WRITE).store_string(m.net.code))
-		else: await get_tree().create_timer(2.0).timeout; m.net.join(FileAccess.get_file_as_string(fl)); m.lobby = true
+		else:
+			await get_tree().create_timer(2.0).timeout
+			while not m.show_car: await get_tree().process_frame   # a busy computer is still loading
+			m.net.join(FileAccess.get_file_as_string(fl)); m.lobby = true
 		m.net.lost.connect(func(w): print(me, " LOST ", w))
 	if a.has("--old"):   # somebody with another version knocks
 		m.net.lost.connect(func(why): print(me, " STATE sent away: ", why)); await get_tree().create_timer(4.0).timeout

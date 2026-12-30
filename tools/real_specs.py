@@ -37,6 +37,7 @@ lc200     n 381 5600 543 3600 6000 220  7.5 2585 0.97  9.2 .44 1.35 0.90 0.90 0.
 trackhawk t 717 6000 875 4700 6300 290  3.7 2433 1.20 11.2 .82 1.80 1.40 1.05 0.94 1.0 0
 amggt     t 510 6250 650 1750 7000 310  3.8 1615 1.31 12.3 .98 2.10 1.35 1.10 1.20 1.0 0
 sunny16   n 116 6000 146 4000 6500 185 10.9 1110 0.98  9.2 .26 1.40 0.68 0.76 0.86 .15 0
+sunny13   n 116 6000 146 4000 6500 185 10.9 1120 1.00  9.4 .34 1.55 0.80 0.84 0.90 .30 0
 sunny17   n  99 6000 134 4000 6500 174 12.2 1060 0.95  9.0 .08 1.25 0.52 0.64 0.80 .30 0
 lanosh    n  86 5800 130 3400 6300 170 12.5 1050 0.96  9.0 .28 1.45 0.68 0.80 0.86 .12 0
 lacetti   n 109 5800 150 4000 6400 187 10.7 1190 1.03  9.7 .54 1.65 0.90 0.95 0.98 .30 0
@@ -61,17 +62,17 @@ xlv       n 128 6000 160 4600 6300 168 12.3 1395 0.99  9.4 .44 1.50 0.85 0.85 0.
 hiace     n 151 4800 241 3800 5400 155 15.5 2150 0.92  8.8 .20 1.50 0.90 0.80 0.66 .10 0
 """
 # measured seconds to 100 over the real ones (dev/sprint): the torque low down is multiplied by this
-GO = dict(q.split(":") for q in "evo9:.86 gclass:.91 p3008:.87 duster:.89 lada2107b:.90 p930:1.25 sunny16:.94 accent:.93 p508:.88 leon:1.06 swift:.93 vaz2104:.91 w212:.94 sunny17:.92 k4:.94 octrs:.97 w204:.97 e36:1.05 tucson:.85 aveo:.96 punto:1.05 tiggo8:.94 octpro:.97 f30:1.10 hiace:.91 w124:.84 sportage:.95 golf4:.93 trackhawk:1.2 id6:.82 jacs3:.92 f80:1.1 x5m:.91 mazda3:.92 fortuner:.79 corolla80:.92 astra:.92 amggt:1.15 p508gt:.92 formentor:1.10 elantra:.95 xlv:1.01".split())
+GO = dict(q.split(":") for q in "evo9:.86 gclass:.91 p3008:.87 duster:.89 lada2107b:.90 p930:1.25 sunny16:.94 sunny13:.94 accent:.93 p508:.88 leon:1.06 swift:.93 vaz2104:.91 w212:.94 sunny17:.92 k4:.94 octrs:.97 w204:.97 e36:1.05 tucson:.85 aveo:.96 punto:1.05 tiggo8:.94 octpro:.97 f30:1.10 hiace:.91 w124:.84 sportage:.95 golf4:.93 trackhawk:1.2 id6:.82 jacs3:.92 f80:1.1 x5m:.91 mazda3:.92 fortuner:.79 corolla80:.92 astra:.92 amggt:1.15 p508gt:.92 formentor:1.10 elantra:.95 xlv:1.01".split())
 # What the car costs in Egypt, thousands of pounds, end of 2026. The garage order and the coin prices follow this (ui/wallet.gd).
 # Seen in adverts or price lists found by search: sunny17, logan, corolla22, p508gt, p3008, id6, tiggo8, leon, formentor (plain versions), lc200, gclass, f80 (newer M3s).
 # The others are estimates placed between those: change a number here and run this file again.
-EGP = dict(q.split(":") for q in """vaz2104:100 lada2107b:110 corolla80:140 punto:190 lanosh:230 sunny16:290 aveo:310 lacetti:340 logan:370 carens:450 duster:480
+EGP = dict(q.split(":") for q in """vaz2104:100 lada2107b:110 corolla80:140 punto:190 lanosh:230 sunny16:290 sunny13:430 aveo:310 lacetti:340 logan:370 carens:450 duster:480
 cerato:490 accent:510 swift:540 jacs3:560 astra:580 jact5:600 sunny17:620 w124:680 golf4:720 elantra:750 sentra:780 xlv:800 sportage:830 mazda3:880 w204:950 tucson:1000 p508gt:1050
 corolla22:1120 p3008:1200 w212:1250 tiggo8:1300 e36:1400 octrs:1500 k4:1550 octpro:1650 id6:1750 oct24:1950 f30:2000 evo9:2200 leon:2300 lancermid:2400 formentor:2500
 p508:2600 fortuner:2700 f80:4200 lc200:4800 trackhawk:5200 gclass:6000 p930:7500 x5m:9000 amggt:9500""".split())
 # seconds a gear change takes: old automatics and manuals are slow, double-clutch boxes quick
 SHIFT = {.10: "octrs octpro oct24 leon formentor f80 amggt lancermid", .14: "f30 x5m trackhawk p508 p508gt k4 tiggo8 tucson golf4", .20: "corolla22 sentra sunny17 w212 p3008 e36 evo9 astra mazda3 gclass",
-	.28: "jacs3 elantra accent w204 cerato swift xlv lc200 fortuner sportage carens p930", .38: "aveo logan lacetti lanosh sunny16 duster jact5 punto w124", .50: "lada2107b vaz2104 corolla80 hiace"}
+	.28: "jacs3 elantra accent w204 cerato swift xlv lc200 fortuner sportage carens p930", .38: "aveo logan lacetti lanosh sunny16 sunny13 duster jact5 punto w124", .50: "lada2107b vaz2104 corolla80 hiace"}
 SHIFT = {i: t for t, l in SHIFT.items() for i in l.split()}
 # limited cars: about what they reach once the limiter is gone (estimates), so that tuning does not make them fly
 FREE = {"e36": 275, "x5m": 290, "gclass": 225, "w212": 268, "p508": 268, "octrs": 254, "octpro": 254, "oct24": 260, "formentor": 268, "leon": 270, "f30": 280, "f80": 300}

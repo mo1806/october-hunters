@@ -80,6 +80,8 @@ func build(c, cam):
 	for h in range(3, 7): if q.has(PARTS[OF[h]]): rims(h)
 	var p := c.get_node_or_null("Plate1") as Node3D
 	if p and q.has("boot") and p.position.y > q.boot.side.map(func(e): return e[1]).min(): plate = p
+	var s := c.get_node_or_null("Logo") as MeshInstance3D
+	if s and q.has("boot") and Geometry2D.is_point_in_polygon(Vector2(s.get_aabb().get_center().z, s.get_aabb().get_center().y), PackedVector2Array(q.boot.side.map(func(e): return Vector2(e[0], e[1])))): sticker = s
 	bay()
 	if q.has("boot"): luggage()
 	reset()
@@ -129,8 +131,9 @@ func paint_open() -> void:
 	for m in mats: m.set_shader_parameter("seam_open", b)
 	motor.visible = hinges[1].visible; boot.visible = hinges[2].visible
 	for h in frames: frames[h].visible = hinges[h].visible
-	if plate: plate.reparent(hinges[2] if hinges[2].visible else car, true)
-var plate: Node3D = null     # the number on the boot goes up with it
+	for p in [plate, sticker]: if p: p.reparent(hinges[2] if hinges[2].visible else car, true)
+var plate: Node3D = null     # the number on the boot goes up with it, and so does the logo on a window that is part of it
+var sticker: Node3D = null
 func move(i, on):
 	opened[i] = on
 	for h: int in SETS[i]:

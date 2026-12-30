@@ -76,6 +76,14 @@ func _ready() -> void:
 			if i % 4 == 0: Prefs.d.car = cars[(i / 4) % 4]; Prefs.d.paint = [1, 3, 4, 2][(i / 4) % 4]; m._preview("", true)
 			at[0] = i); Prefs.d.car = "carens"; hold = Callable()
 	m._menu(); await m.club.home()
-	if want.call("meet"): m.club.meet(); bare(); await wait(60); var p: Vector3 = m.cam.global_position; hold = Callable(); await film("meet", 6, func(i: int): m.cam.global_position = p + m.cam.global_basis.x * sin(TAU * i / N) * 1.2); m.club.close_meet()
+	if want.call("meet"):   # friends beside their cars in front of the mall
+		m._gather(); m.net.open(); await wait(3); m.net.people[1].merge({"car": "evo9", "paint": 4, "look": "hoodie"}, true)
+		for q in [[2, "corolla22", 1, "hijab"], [3, "e36", 6, "tee"], [4, "golf4", 3, "sport"]]: m.net.people[q[0]] = {"name": "", "car": q[1], "paint": q[2], "trim": {}, "ride": 0, "look": q[3], "ok": true}
+		m.net.meet = {"at": 0, "sky": 1}; m.Gather.set_out(m); while not m.race or not m.race.glass: await wait(1)
+		var r = m.race; for p in [2, 3, 4]: if r.racers.size() < p: r.admit(p - 1, m.net.entry(p, r.guests()))
+		await wait(20); bare(); r.set_process(false); r.set_physics_process(false); r.names(false); for x in r.get_children(): if x is Sprite3D: x.set_process(false); x.hide()
+		var g: Transform3D = r.yard.global_transform; var at := [[-5.6, 0.0, 0.7], [-2.2, -1.2, 0.35], [2.0, -1.2, -0.35], [5.4, 0.0, -0.7]]
+		for i in 4: r.racers[i].car.put(g * Transform3D(Basis(Vector3.UP, PI - at[i][2]), Vector3(at[i][0], 0.05, at[i][1] - 3.0))); r._get_out(r.racers[i]).stand(g * Vector3([-1.5, -0.4, 0.6, 1.6][i], 0.03, [1.4, 0.9, 0.9, 1.5][i]), g.basis.get_euler().y + [0.7, 0.15, -0.2, -0.7][i]); r.walkers[r.racers[i]].strike([2, 3, 1, 4][i]); if r.walkers[r.racers[i]].tag: r.walkers[r.racers[i]].tag.hide()
+		r.eye.make_current(); r.eye.fov = 40; await wait(60); await film("meet", 6, func(i: int): r.eye.look_at_from_position(g * Vector3(sin(TAU * i / N) * 1.3, 1.7, 9.5), g * Vector3(0, 1.75, -2))); m._quit_race()
 	if want.call("visits"): bare(); await film("visits", 6, func(i: int): if i % 4 == 0: m.club.visit((i / 4) % 4); m.ui.visible = false)
 	print("DONE"); get_tree().quit()

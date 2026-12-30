@@ -60,10 +60,13 @@ func _queue() -> void:   # in the station only the cars on the same way count
 func ignore(_o: Racer) -> bool: return false
 func _look(v: float) -> void:
 	var tr: Traffic = race.traffic; var best := -1e9; var pick := goal; var far := 60.0 + v * 3.2; var obs := []
+	var lane: Lane = race.lane
+	var forward := lane.dir(r.s)
+	var origin := r.car.global_position
 	for n in tr.cars:
 		if not n.live: continue
 		if n.loose or n.stream == 0:
-			var to := n.global_position - r.car.global_position; var a := to.dot(race.lane.dir(r.s))
+			var to := n.global_position - origin; var a := to.dot(forward)
 			if a > -9.0 and a < far: obs.append([a - n.size.z * 0.5 - 2.2, race.lane.find(n.global_position, r.s + a).y if n.loose else n.off, 0.0 if n.loose else n.v, n.size.x, race.lane.lane_off(n.lane) if not n.loose else 99.0])
 	for o: Racer in race.racers:
 		if o != r and not o.gone and not ignore(o) and o.s > r.s - 7 and o.s < r.s + far: obs.append([o.s - r.s - 4.6, o.off, maxf(0, o.car.speed), 1.9, 99.0])
@@ -79,7 +82,7 @@ func _look(v: float) -> void:
 				elif o[0] < clear: clear = o[0]; lv = o[2]
 		var t := clear / maxf(1.0, v - lv) if v > lv else 9.0; var sc := minf(t, 9.0) * 10.0 + minf(clear, 200.0) * 0.16 - absf(off - r.off) * 1.6 - (400.0 if beside else 0.0)
 		if absf(off - goal) < 0.5: sc += 6.0
-		if race.items.near_box(r.s, off): sc += 14.0 if r.item == "" else 0.0
+		if r.item == "" and race.items.near_box(r.s, off): sc += 14.0
 		if pit: sc -= 140.0 * i
 		if sc > best: best = sc; pick = off
 	goal = pick; free = far; lead_v = 70.0

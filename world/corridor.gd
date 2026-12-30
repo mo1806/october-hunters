@@ -54,9 +54,12 @@ func build() -> void:
 	var t1 := Time.get_ticks_msec(); Merge.run(self); share_ = 0.95; log_ += "merge %d  " % (Time.get_ticks_msec() - t1); t1 = Time.get_ticks_msec(); Colliders.build(self); log_ += "colliders %d  " % (Time.get_ticks_msec() - t1); t1 = Time.get_ticks_msec(); Walkers.build(self); share_ = 1.0
 	print("piece %d: %d ms, %d nodes   %s" % [number, Time.get_ticks_msec() - t0, get_child_count(), log_])
 func hold_on(n: Node, by: Node) -> void: n.set_meta("by", by)   # shown only while `by` lets it; set once both are in the tree
-func link() -> void:
-	for n in get_children():
-		if n.has_meta("by"): n.visibility_parent = n.get_path_to(n.get_meta("by")); n.remove_meta("by")
+# This piece is still entirely off-tree. Return ownership to the main thread on join.
+func build_detached() -> Array:
+	build()
+	var nodes := get_children()
+	for i in range(nodes.size() - 1, -1, -1): remove_child(nodes[i])
+	return nodes
 func lane_frame(s: float, off: float) -> Transform3D:
 	var d := at(s + 1.5) - at(s - 1.5); return Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), at(s, off))
 func put_car(s: float, off: float) -> void:
@@ -172,6 +175,7 @@ func _ground() -> void:
 		done(st, Build.flat(Color(0.30, 0.22, 0.17), 0.4, 0.7), 600.0, false)
 	tri.call(W.paths, 0.04, Build.pbr("concrete_pavement", 1.6, Color(1.0, 0.90, 0.76)))
 func _parked() -> void:
+	var was := get_child_count()
 	if first:
 		var hyper:=face(5796,184).affine_inverse()
 		var fuel:=face(866,-44,0,PI).affine_inverse()
@@ -191,6 +195,7 @@ func _parked() -> void:
 		spread(m[1], g, all, 0, 900); spread(m[2], Build.flat(Color(0.02, 0.02, 0.02), 0.85), all, 0, 500); spread(m[3], Build.flat(Color(0.6, 0.6, 0.6), 0.25, 0.6), all, 0, 400)
 	for q: Array in W.slots: lines.append(Transform3D(Basis(Vector3.UP, q[2]), v3(q, 0.045) + Basis(Vector3.UP, q[2]) * Vector3(1.375, 0, 0)))
 	var lm := BoxMesh.new(); lm.size = Vector3(0.1, 0.01, 5.0); spread(lm, Build.flat(Color(0.55, 0.54, 0.50), 0.7), lines, 0, 350, 130, false)
+	for i in range(was, get_child_count()): get_child(i).set_meta("parked", true)   # a meeting of friends takes them away
 func _sand(c: Color) -> ShaderMaterial:
 	return Build.shader("res://shaders/ground.gdshader", {"alb": Build.tex("dense_sand_diff"), "nor": Build.tex("dense_sand_nor"), "arm": Build.tex("dense_sand_arm"), "noise": noise, "tint": c})
 

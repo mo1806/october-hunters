@@ -81,10 +81,10 @@ func _draw_landmarks(W: float, H: float, k: float) -> void:
 func _process(d: float) -> void:
 	flash = maxf(0.0, flash - d * 3.0)
 	for l in lines: l[2] -= d
-	lines = lines.filter(func(l): return l[2] > 0)
+	if not lines.is_empty(): lines = lines.filter(func(l): return l[2] > 0)
 	_cover(d)
 	for q in spots: q[3] -= d; q[0].y += d * 0.02
-	spots = spots.filter(func(q): return q[3] > 0)
+	if not spots.is_empty(): spots = spots.filter(func(q): return q[3] > 0)
 	Touch.rider = race.mate_seat == r and r.brain == null
 	if race.mate_seat == r:
 		if r.brain: _passenger(d)
@@ -254,7 +254,7 @@ func _draw() -> void:
 	if race.cfg.get("roam",false): t("جولة حرة   •   P تصوير",Vector2(46,88)*k,int(32*k),Color(1,.84,.35))
 	elif race.fare: _fare(W, H, k, drop)
 	else: t("%d" % r.place, Vector2(46, 128) * k, int(118 * k), Color(1, 0.84, 0.35) if r.place == 1 else Color.WHITE); t("/ %d" % race.runners(), Vector2(118, 128) * k, int(42 * k), Color(1, 1, 1, 0.75)); t("%d نقطة" % r.score, Vector2(50, 178) * k, int(30 * k), Color(1, 1, 1, 0.85))
-	var mm := int(race.clock) / 60; t("%d:%05.2f" % [mm, fmod(race.clock, 60)], Vector2(W - 250 * k, 66 * k), int(40 * k), Color.WHITE)
+	var mm := int(race.clock) / 60; t("%d:%05.2f" % [mm, fmod(race.clock, 60)], Vector2(W - (335 if Prefs.phone_like() else 250) * k, 66 * k), int(40 * k), Color.WHITE)   # the corner of a phone holds the button that stops the game
 	var bar := Rect2(W * 0.28, 40 * k + drop, W * 0.44, 6 * k); draw_rect(bar, Color(1, 1, 1, 0.25))
 	for q: Racer in race.racers:
 		if q.gone: continue
@@ -273,6 +273,7 @@ func _draw() -> void:
 	if near: t("▼ %s  %d م" % [near.name, ng], Vector2(W / 2 + clampf((r.off - near.off) * 70 * k, -W * 0.25, W * 0.25) - 150 * k, H - 40 * k), int(26 * k), Color(1, 0.5, 0.4), HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 	for e in r.fx: t({"flat": "الكاوتش نايم", "oil": "زيت", "wet": "العربية عايمة", "cough": "الموتور بيقطّع", "shove": "اتزقيت"}.get(e, ""), Vector2(0, H * 0.80), int(34 * k), Color(1, 0.4, 0.25), HORIZONTAL_ALIGNMENT_CENTER, W)
 	_draw_landmarks(W, H, k); _lesson(W, H, k)
+	if race.net: _voices(W, H, k)
 	if race.state in ["count", "wait"]: _ink(k)
 	if race.state == "count" and r.brain is Driver and Prefs.d.tips < 2 and not Prefs.phone_like(): _strip(W, H, k)
 	if race.state == "count":
@@ -286,6 +287,14 @@ func _draw() -> void:
 	if race.mate_seat == r:
 		var m := size / 2 + aim; draw_arc(m, 20 * k, 0, TAU, 24, Color(1, 1, 1, 0.9), 3 * k, true); draw_circle(m, 3.5 * k, Color(1, 0.3, 0.2))
 	if race.cfg.get("fps", false): t(shown(), Vector2(50 * k, H - 24 * k), int(22 * k), Color(0.7, 1, 0.7))
+const Talk := preload("res://net/talk.gd")
+func _voices(W: float, H: float, k: float) -> void:   # our microphone, whom we hear, and who is speaking
+	var v: Node = race.net.talk; var ph := Prefs.phone_like(); var at := Vector2(50 * k, 222 * k) if not ph else Vector2(W * 0.5 - 150 * k, 258 * k); var said: String = "الكل" if v.mode() == 2 else "القريبين"
+	if not ph:   # a phone has its two round buttons for this
+		draw_style_box(_panel(), Rect2(at + Vector2(-4, -26) * k, Vector2(250, 44) * k)); Talk.draw_mic(self, at + Vector2(20, -4) * k, 15 * k, Color(1, 0.84, 0.35) if v.mouth > 0.0 else Color(0.45, 1, 0.5) if v.open else Color(1, 1, 1, 0.6), not v.open)
+		t("B", at + Vector2(38, 5) * k, int(22 * k), Color(1, 1, 1, 0.55)); t("بسمع " + said, at + Vector2(66, 5) * k, int(22 * k), Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 150 * k); t("Y", at + Vector2(222, 5) * k, int(22 * k), Color(1, 1, 1, 0.55)); at.y += 50 * k
+	for n in v.names().slice(0, 4):
+		draw_style_box(_panel(), Rect2(at + Vector2(-4, -26) * k, Vector2(250, 40) * k)); Talk.draw_mic(self, at + Vector2(20, -6) * k, 14 * k, Color(0.45, 1, 0.5), false); t(n, at + Vector2(42, 4) * k, int(24 * k), Color(0.75, 1, 0.8), HORIZONTAL_ALIGNMENT_LEFT, 196 * k); at.y += 46 * k
 var flash := 0.0
 static var fb: StyleBoxFlat
 static func _frame() -> StyleBoxFlat:

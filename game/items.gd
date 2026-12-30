@@ -15,6 +15,12 @@ var race: Node
 var shots: Array = []           # flying things
 var slicks: Array = []          # things lying on the road
 var boxes: Array = []
+var box_s := PackedFloat64Array() # same order as boxes and network IDs
+var cooling: Array[int] = []
+func collected(i: int) -> void:
+	if boxes[i].wait <= 0.0: cooling.append(i)
+	boxes[i].wait = 7.0
+
 var soon: Array = []            # throws whose arm is still swinging: [racer, kind, dir, aim, seconds]
 var rng := RandomNumberGenerator.new()
 const EVERY := 215               # metres between two pairs of boxes (it was 260)
@@ -32,10 +38,13 @@ func setup(seed_: int, with_boxes := true) -> void:
 			var l := Label3D.new(); l.text = "?"; l.font = race.world.font; l.font_size = 96; l.pixel_size = 0.005; l.position = Vector3(0, 0, 0.31); n.add_child(l); var l2: Label3D = l.duplicate(); l2.rotation.y = PI; l2.position.z = -0.31; n.add_child(l2)
 			n.position = race.lane.at(q, off) + Vector3.UP * 0.85
 			if far: for i: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false): i.visibility_range_end = 420.0   # the whole corridor has more than two hundred
+			box_s.append(q)
 			boxes.append({"s": q, "off": off, "n": n, "wait": 0.0})
 func near_box(s: float, off: float) -> bool:
-	for b in boxes:
-		if b.wait <= 0 and b.s > s + 8 and b.s < s + 90 and absf(b.off - off) < 1.0: return true
+	var i := box_s.bsearch(s + 8.0, false)
+	while i < boxes.size() and box_s[i] < s + 90.0:
+		if boxes[i].wait <= 0 and absf(boxes[i].off - off) < 1.0: return true
+		i += 1
 	return false
 func give(r: Racer, what := "") -> void:
 	if not on or not r.room(): return
@@ -150,19 +159,32 @@ func _physics_process(d: float) -> void:
 		r.wait = maxf(0, r.wait - d); r.immune = maxf(0, r.immune - d)
 		if r.bot_mate and r.local and r.item != "" and r.wait == 0 and race.state == "go" and randf() < d * 0.8: bot(r)
 func _process(d: float) -> void:
-	for b in boxes:
-		b.wait -= d; var near := false
-		for r: Racer in race.racers: if absf(r.s - b.s) < 220.0: near = true; break
-		if not near: continue   # nobody can see it turn
-		b.n.rotation.y += d * 1.6
-		if b.n.visible != (on and b.wait <= 0): b.n.visible = on and b.wait <= 0
-		if b.wait > 0 or not on: continue
-		for r: Racer in race.racers:
-			if absf(r.s - b.s) < 14 and r.local and not r.cop and r.car.global_position.distance_to(b.n.position) < 2.1:
-				b.wait = 7.0; race.net_box(boxes.find(b))
-				if r.room(): give(r)
-				else: r.car.nitro = minf(1, r.car.nitro + 0.2)
-				break
+	if boxes.is_empty(): return
+	for j in range(cooling.size() - 1, -1, -1):
+		var box: Dictionary = boxes[cooling[j]]
+		box.wait -= d
+		if box.wait <= 0.0: cooling.remove_at(j)
+	# Merge nearby intervals in road order so shared pickups are processed once.
+	var positions := PackedFloat64Array()
+	for r: Racer in race.racers: positions.append(r.s)
+	positions.sort()
+	var next := 0
+	for at in positions:
+		var first := maxi(next, box_s.bsearch(at - 220.0, false))
+		next = box_s.bsearch(at + 220.0)
+		for i in range(first, next): _update_box(i, d)
+
+func _update_box(i: int, d: float) -> void:
+	var b: Dictionary = boxes[i]
+	b.n.rotation.y += d * 1.6
+	if b.n.visible != (on and b.wait <= 0): b.n.visible = on and b.wait <= 0
+	if b.wait > 0 or not on: return
+	for r: Racer in race.racers:
+		if absf(r.s - b.s) < 14 and r.local and not r.cop and r.car.global_position.distance_to(b.n.position) < 2.1:
+			collected(i); race.net_box(i)
+			if r.room(): give(r)
+			else: r.car.nitro = minf(1, r.car.nitro + 0.2)
+			break
 func _land(q: Dictionary, h: Dictionary) -> void:
 	var o: Object = h.collider; var at: Vector3 = h.position; var kind: String = q.kind
 	if kind in THROWN:

@@ -7,13 +7,34 @@ static var kept := {}             # sheets of the open menu; emptied when a race
 static var turn_from := 0         # when the page was opened
 var sheet: Texture2D; var path := ""; var plate := 104.0; var round_ := 10.0; var place := 0; var many := 1; var phone := false; var frame := 0; var lit := false; var glyph := ""; var ink := Color.WHITE; var swing := 0.0
 static func file(n: String, small: bool) -> String: return DIR + n + ("_s" if small else "") + ".webp"
+# One request and one matching get per file, even when a page closes mid-load.
+static var pending := {} # path -> retain the result for the menu
+static func request(key: String) -> void:
+	if kept.has(key): return
+	if pending.has(key):
+		pending[key] = true
+	elif ResourceLoader.exists(key) and ResourceLoader.load_threaded_request(key) == OK:
+		pending[key] = true
+
+static func collect() -> void:
+	for key in pending.keys():
+		var status := ResourceLoader.load_threaded_get_status(key)
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS: continue
+		if status != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			var result := ResourceLoader.load_threaded_get(key)
+			if pending[key] and result: kept[key] = result
+		pending.erase(key)
+
+static func release() -> void:
+	kept.clear()
+	for key in pending: pending[key] = false
+
 func setup(n: String, small: bool) -> void:
 	phone = small; path = file(n, small); show_behind_parent = true; mouse_filter = MOUSE_FILTER_IGNORE; set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	if kept.has(path): sheet = kept[path]
-	elif ResourceLoader.exists(path): ResourceLoader.load_threaded_request(path)
-	else: path = ""
-static func warm(small: bool) -> void:   # the pictures of the next pages come in the background while the first one is read
-	for n in ["arcade", "real", "split", "crew", "career", "meet"]: if not kept.has(file(n, small)) and ResourceLoader.exists(file(n, small)): ResourceLoader.load_threaded_request(file(n, small))
+	else: request(path)
+static func warm(small: bool) -> void:
+	for n in ["arcade", "real", "split", "crew", "career", "meet"]: request(file(n, small))
 func light(on: bool) -> void: lit = on; queue_redraw()
 func _process(d: float) -> void:
 	if glyph != "":   # the small signs only move while they are chosen
@@ -21,9 +42,10 @@ func _process(d: float) -> void:
 		elif swing != 0.0: swing = 0.0; queue_redraw()
 		return
 	if not sheet:
-		if path == "": set_process(false)
-		elif ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED: sheet = ResourceLoader.load_threaded_get(path); kept[path] = sheet; queue_redraw()
-		elif ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS: path = ""
+		if kept.has(path):
+			sheet = kept[path]
+			queue_redraw()
+		elif not pending.has(path): set_process(false)
 		return
 	var t := (Time.get_ticks_msec() - turn_from) / 1000.0
 	if phone and int(t / 3.2) % many != place: return
@@ -44,7 +66,7 @@ func _draw() -> void:
 		for p in pts: uv.append((from + p / top.size * cut) / sheet.get_size())
 		draw_colored_polygon(pts, Color.WHITE if lit or phone else Color(0.80, 0.82, 0.86), uv, sheet)
 	else: draw_colored_polygon(pts, Color("1b2c40"))
-	draw_colored_polygon(_round(Rect2(0, size.y - plate, size.x, plate), 0.0, round_), Color("ffc315") if lit else Color("101d2d"))
+	draw_colored_polygon(_round(Rect2(0, size.y - plate, size.x, plate), 0.0, round_), Color("ffc315") if lit else Color("0f43a6"))
 func _sign_() -> void:   # settings, account, intro, way out
 	var u := size.y * 0.19; var c := Vector2(size.x / 2.0, size.y * 0.33); var w := maxf(2.0, u * 0.24); var k := Color("121418") if lit else ink
 	match glyph:

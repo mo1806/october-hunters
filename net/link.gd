@@ -25,8 +25,16 @@ static var only := ""            # tests: "relay" or "direct"
 static var cut := false          # tests: the straight way dies
 var pack := PackedByteArray()    # packets waiting to go through the server together: it counts messages, not bytes
 var pack_at := 0
+# A line slower than what the game sends fills up unseen (router, system, our own buffer) and everybody sees the cars seconds late.
+# So the server is asked "ping" twice a second, in the same queue as the cars: when its answer comes late, a part of the packets is left out. The game's network sends again what must arrive.
+static var easy := true          # tests: off = as it was before 0.6.1
+var asked := 0                   # when the ping still under way was sent, 0 = none
+var asked_last := 0
+var best := 0                    # the quickest answer: how far the server is. 0 = it never answered, nothing is left out
+var part := 1.0                  # how much of the packets goes out
+var due := 0.0
 const FULL := 7000               # the room server throws away a message over 8192 bytes, with everybody's packets in it
-var stats := {"direct": 0, "relay": 0, "ws": 0}
+var stats := {"direct": 0, "relay": 0, "ws": 0, "left_out": 0}
 static func start(owner_: Node, as_host: bool, port: int, code_ := "") -> Link:
 	var l := Link.new(); l.host = as_host; l.game = port; l.code = code_; owner_.add_child(l); l.th = Thread.new(); l.th.start(l._run); return l
 func _exit_tree() -> void:
@@ -52,14 +60,14 @@ func _run() -> void:
 		if now - tick > 180: tick = now; _knock(now)
 		if now - keep > 20000:
 			keep = now
-			if ws and ws.get_ready_state() == WebSocketPeer.STATE_OPEN: ws.send_text("ping")
+			if ws and ws.get_ready_state() == WebSocketPeer.STATE_OPEN and asked == 0: _ask(now)
 		if not more.is_empty(): lock.lock(); mine.append_array(more); more.clear(); lock.unlock(); _tell_all()
-		if not pack.is_empty() and (now - pack_at >= 15 or pack.size() > 2500): _send_pack()
+		if not pack.is_empty() and (now - pack_at >= 15 or pack.size() > 2500): _send_pack(now)
 		if not busy: OS.delay_usec(1000)
 	if ws: ws.close(); ws.poll()
 	pub.close()
 func _dial() -> void:
-	ws = WebSocketPeer.new(); ws.inbound_buffer_size = 1 << 19; ws.outbound_buffer_size = 1 << 19; ws.max_queued_packets = 4096; told = false; epoch += 1
+	ws = WebSocketPeer.new(); ws.inbound_buffer_size = 1 << 19; ws.outbound_buffer_size = 1 << 19; ws.max_queued_packets = 4096; told = false; epoch += 1; asked = 0; best = 0; part = 1.0; due = 0.0
 	if ws.connect_to_url(server() + ("/room/new" if host else "/room/" + code)) != OK: ws = null; _fail("server")
 func _fail(why: String) -> void:
 	if not told: told = true; failed.emit.call_deferred(why)
@@ -77,7 +85,7 @@ func _socket(now: int) -> bool:
 		_fail("none" if ws.get_close_code() == 4004 else "server"); ws = null; pack.clear()
 	return any
 func _word(s: String, now: int) -> void:
-	if s == "pong": return
+	if s == "pong": _answer(now); return
 	var j = JSON.parse_string(s)
 	if not j is Dictionary: return
 	match j.get("t"):
@@ -132,8 +140,18 @@ func _from_outside(b: PackedByteArray, ip: String, prt: int, now: int) -> void:
 func _to_game(p: Dictionary, b: PackedByteArray) -> void:
 	if host: p.loop.put_packet(b)
 	elif p.enet: p.loop.set_dest_address("127.0.0.1", p.enet); p.loop.put_packet(b)
-func _send_pack() -> void:
-	if ws and ws.get_ready_state() == WebSocketPeer.STATE_OPEN: ws.send(pack); stats.relay += 1
+func _ask(now: int) -> void: asked = now; asked_last = now; ws.send_text("ping")
+func _answer(now: int) -> void:
+	if asked == 0: return
+	var took := maxi(1, now - asked); asked = 0; best = took if best == 0 else mini(best, took)
+	if took - best > 250: part = maxf(0.15, part * 0.75)
+	elif took - best < 120: part = minf(1.0, part + 0.04)
+func _send_pack(now: int) -> void:
+	if ws and ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		if asked == 0 and now - asked_last > 500: _ask(now)
+		due += part
+		if easy and best > 0 and (due < 1.0 or asked > 0 and now - asked > best + 700): stats.left_out += 1; due = minf(due, 1.0)
+		else: due = maxf(0.0, due - 1.0); ws.send(pack); stats.relay += 1
 	pack.clear()
 func _from_game(i: int, p: Dictionary, now: int) -> bool:
 	var any := false
@@ -143,7 +161,7 @@ func _from_game(i: int, p: Dictionary, now: int) -> bool:
 		if b.is_empty(): continue
 		if not p.at.is_empty(): _out(p, DATA, p.at, b)
 		elif only != "direct" and ws and ws.get_ready_state() == WebSocketPeer.STATE_OPEN and (not host or i / 32 == epoch):
-			if pack.size() + b.size() + 3 > FULL: _send_pack()
+			if pack.size() + b.size() + 3 > FULL: _send_pack(now)
 			if pack.is_empty(): pack_at = now
 			var o := PackedByteArray([i % 32, 0, 0]); o.encode_u16(1, b.size()); pack.append_array(o if host else o.slice(1)); pack.append_array(b)
 	return any

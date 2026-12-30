@@ -10,7 +10,7 @@ func _ready() -> void:
 	OS.set_environment("OH_CHECK", "1"); Prefs.read(); Prefs.save_off = true; m = load("res://ui/main.tscn").instantiate(); add_child(m)
 	while not m.show_car: await get_tree().process_frame
 	Wallet.owned = Garage.SPECS.keys(); Wallet.loaded = true; Prefs.d.car = "carens"; Prefs.d.traffic = 3; m._menu()
-	for q in [["العب لوحدك", "solo", "main"], ["جولة حرة", "roam", "main"], ["شاشة مقسومة", "split", "friends"], ["إنتوا الاتنين في عربية", "crew", "friends"], ["أونلاين أو واي فاي", "net", "friends"]]:
+	for q in [["العب لوحدك", "solo", "main"], ["جولة حرة", "roam", "main"], ["شاشة مقسومة", "split", "friends"], ["إنتوا الاتنين في عربية", "crew", "friends"], ["سباق أونلاين", "net", "friends"]]:
 		for w in 2:
 			if q[2] == "friends": await press("العب مع صحابك")
 			await press(q[0]); ok(q[1] + " asks how to drive", m.page_name == "way" and m._tiles().size() == 2); await press(["أركيد", "واقعية"][w])

@@ -28,21 +28,13 @@ float front(vec2 p, float style, float s) {
 	vec2 g = vec2(p.x * 1.5, p.y * 1.15) + vec2(1.5, 1.0); vec2 f = abs(fract(g) - 0.5); float in_ = step(0.0, g.x) * step(g.x, 3.0) * step(0.0, g.y) * step(g.y, 2.0);
 	return in_ * (1.0 - smoothstep(0.36 - s, 0.36 + s, max(f.x, f.y))) * (1.0 + 2.8 * exp(-dot(f, f) * 22.0));
 }
-// red lamps, p and h in metres. `on`: the brake. 0 bulbs behind ribs, 1 rows of LEDs, 2 bars, 3 outline
-float back(vec2 p, vec2 h, float style, float on, float s) {
-	vec2 e = h - abs(p); float edge = min(e.x, e.y); float in_ = smoothstep(0.0, 0.006, edge); vec2 g = fract(p / 0.0165) - 0.5; float w = s / 0.0165; float dots = 1.0 - smoothstep(0.26 - w, 0.30 + w, length(g)); bool tall = h.y > h.x;
-	if (style < 1.5) { vec2 u = abs(p / h); in_ = 1.0 - smoothstep(0.62, 1.0, pow(pow(u.x, 3.5) + pow(u.y, 3.5), 1.0 / 3.5)); }
-	if (style < 0.5) { vec2 c = tall ? vec2(p.x, abs(p.y) - h.y * 0.45) : vec2(abs(p.x) - h.x * 0.45, p.y); float rib = 0.78 + 0.30 * cos((tall ? p.y : p.x) * 700.0) * max(0.0, 1.0 - s * 160.0); return in_ * rib * (0.38 + 1.9 * exp(-dot(c, c) * 900.0)); }
-	if (style < 1.5) return in_ * (0.16 + dots * (0.95 + 1.1 * on));
-	if (style < 2.5) { float across = tall ? p.x : p.y; float hh = tall ? h.x : h.y; float n = hh > 0.04 ? 0.5 : 0.0; float b = hh > 0.04 ? abs(abs(across) - hh * 0.5) : abs(across); return in_ * (0.10 + 1.7 * band(b, 0.0085, 0.003 + s) + 0.45 * exp(-b * b * 3500.0) + dots * on * 0.9 * (1.0 - band(b, 0.012, 0.003))); }
-	return in_ * (0.08 + 1.9 * band(edge - 0.011, 0.0065, 0.002 + s) + (0.18 + 1.2 * on) * dots * band(tall ? p.x : p.y, 0.017, 0.002));
-}
 void fragment() {
 	float d = length(q), k = max(0.0, 1.0 - d), a;
 	if (kind == 4) {
 		a = mix(smoothstep(1.0, 0.45, d) * 3.2, front(q, half_.y, 0.02 + fwidth(q.y)) * step(d, 1.0 + 0.45 * step(1.5, half_.y)), near); ALBEDO = COLOR.rgb * a * see;
 	} else if (kind == 5) {
-		vec2 e = smoothstep(vec2(1.0), vec2(0.35), abs(q)); float far = sqrt(e.x * e.y) * (0.75 + 0.6 * k); a = mix(far, back(q * half_, half_, COLOR.r * 4.0, COLOR.g, fwidth(q.y) * half_.y), near) * COLOR.a * see;
+		// Light without a shape of its own: it dies away before its edge, so no square ever shows on a lamp that is a wedge or a curve. The shape comes from the red glass of the car itself
+		vec2 u = q * q; float m = 1.0 - smoothstep(0.0, 1.0, sqrt(sqrt(u.x * u.x + u.y * u.y))); a = m * m * mix(1.5, 1.9, COLOR.g) * COLOR.a * see;
 		ALBEDO = mix(vec3(1.0, 0.02, 0.012), vec3(1.0, 0.10, 0.05), COLOR.g) * a + vec3(0.0, 0.10, 0.06) * max(0.0, a - 1.1);   // the hottest spots turn towards orange
 	} else {
 	if (kind == 0) a = k * k * 1.6;

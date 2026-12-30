@@ -41,7 +41,7 @@ func _ready() -> void:
 	Prefs.d.kind = 1; r = await start("split"); ok("22 two eyes for the pictures", r.racers.filter(func(q): return q.human and q.local).size() == 2); m.last.cfg.cup = {"of": 3, "at": 3, "pts": {"لاعب 1": 50}}; var coins := Wallet.coins; await wait(200)
 	r.racers[1].time = 50.0; r.racers[0].time = 60.0; r.film.mark(r.racers[1], "end", 1.0, "x"); r._order(); r.state = "done"; m._results(); var line: Array = m.page.find_children("*", "Label", true, false).filter(func(l): return "جايزة البطولة" in l.text); ok("13 cup prize for the other player", line.size() == 1 and Wallet.coins >= coins + 900, Wallet.coins - coins)
 	await wait(5); r.film.play(m.font); ok("22 the end shows who came first", r.film.main == 1); await wait(5); m._quit_race(); await wait(5)
-	var sun: Array = m.world.get_children().filter(func(n): return n is DirectionalLight3D and Weather.is_sun(n)); ok("small: shadows back after two pictures", not get_viewport().disable_3d); Prefs.d.kind = 0; Prefs.d.stage = 0
+	var sun: Array = m.world.get_children().filter(func(n): return n is DirectionalLight3D and Weather.is_sun(n)); ok("small: the menu stands on its still picture", get_viewport().disable_3d == (m.page_name in m.STILL), m.page_name); m._ready_to("solo"); await wait(2); ok("small: the road is drawn again after two pictures", not get_viewport().disable_3d and m.page_name == "solo", m.page_name); m._menu(); await wait(2); Prefs.d.kind = 0; Prefs.d.stage = 0
 	await online()
 	print("FIXES bad=", bad); get_tree().quit()
 func files() -> void:   # wallet, guests, sales

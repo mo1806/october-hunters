@@ -9,7 +9,7 @@ func _ready() -> void:
 	Wallet.coins = 100; ok("no money, no part", not Wallet.buy_parts("sunny17", ["turbo1"], "sunny17") and Wallet.coins == 100 and Wallet.parts("sunny17").is_empty())
 	Account.title = "x"; Wallet.coins = 50000; Wallet.bought = []; var n: int = C.cost("turbo", 1, "sunny17", false); ok("bill", Wallet.buy_parts("sunny17", ["turbo1"], "sunny17") and Wallet.coins == 50000 - n and Wallet.bought.size() == 1, Wallet.coins)
 	for k: String in C.COST: if C.cost(k, 1, "vaz2104", false) <= 0: ok("price of " + k, false)
-	for t in C.SETS: for q in t: if not C.COST.has(q[0]): ok("free part " + q[0], false)
+	for t in C.SETS: for q in t: if not C.COST.has(q[0]) and q[0] not in ["logo_at", "logo_size"]: ok("free part " + q[0], false)
 	ok("dearer car, dearer part", C.cost("turbo", 1, "amggt", false) > C.cost("turbo", 1, "sunny17", false))
 	# the other computer spent the coins meanwhile: this purchase cannot stand
 	Prefs.d.trims["sunny17"] = {"kit": {"turbo": 1}}; Account.base = {"coins": 50000, "races": 0, "wins": 0}; Account.synced = ""; Account.sent = {}; var acc := Account.new()

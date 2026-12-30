@@ -143,6 +143,7 @@ func _meet(s: Dictionary, r: int) -> void:
 				Wallet.coins -= q.cost; kept.append(q); continue
 			var car: bool = q.what.begins_with("car:")
 			if (Wallet.owned if car else plates).has(n): continue
+			if car and Garage.SPECS.has(n): q.cost = Wallet.due(n)   # the difference counts from what is really theirs now: the cheaper model may have been refused, or bought on the other side
 			if Wallet.coins < q.cost: refused.append(Garage.SPECS[n].title if car and Garage.SPECS.has(n) else "نمرة " + n); continue
 			Wallet.coins -= q.cost; kept.append(q)
 			if car: Wallet.own([n], false)

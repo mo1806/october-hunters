@@ -23,6 +23,8 @@ var cheer := 0.0
 var want_look := 0.0
 var clock := 0.0
 var walking:=false
+var gait := NAN                  # a player on foot: where in the step the legs are. Not set: the slow walk of the crowd
+var pace := 0.0                  # and how fast, metres a second
 var stands := false             # on the pavement instead of in a seat
 var hails := false              # one arm up for a microbus
 var stance := 0                 # 0 arms down, 1 phone, 2 hands on the hips, 3 arms crossed
@@ -114,9 +116,10 @@ static func still(w: String, stand := -1) -> Mesh:   # stand: 0 to 3 = on the fe
 func hand() -> Vector3: return to_global((G[ix["R Hand" if rides else "L Hand"]] as Transform3D).origin) if not G.is_empty() else global_position
 func _process(d: float) -> void:
 	clock += d; t_throw += d
+	if not is_nan(gait): _stride(d)
 	var c := get_viewport().get_camera_3d(); var far := c.global_position.distance_to(global_position) if c else 0.0
 	if far > 90 and t_throw > 1: return
-	skip += 1; var each := 1 if no_head or t_throw < 1.0 or out > 0.6 and far < 14 else 6 if far > 28 else 3 if far > 9 else 2   # seen small and through glass: fewer poses
+	skip += 1; var each := 1 if no_head or not is_nan(gait) and far < 35.0 or t_throw < 1.0 or out > 0.6 and far < 14 else 6 if far > 28 else 3 if far > 9 else 2   # seen small and through glass: fewer poses
 	if Prefs.d.quality == 0 and each > 1: each *= 2   # slow processors
 	if skip % each: return
 	pose(d * each)
@@ -135,17 +138,22 @@ func _limb(a: String, b: String, c: String, to: Vector3, pole: Vector3, end: Vec
 	_put(a); var o: Vector3 = G[ix[a]].origin; var l1: float = L[ix[b]].origin.length(); var l2: float = L[ix[c]].origin.length(); var v := to - o; var r := clampf(v.length(), absf(l1 - l2) + 0.02, l1 + l2 - 0.004); v = v.normalized()
 	var k := (l1 * l1 + r * r - l2 * l2) / (2 * r); var h := sqrt(maxf(0, l1 * l1 - k * k)); var p := (pole - v * pole.dot(v)).normalized(); var e := o + v * k + p * h
 	_aim(a, e - o); _put(b); _aim(b, o + v * r - (G[ix[b]] as Transform3D).origin); _aim(c, end)
+var length := 0.235              # half a step
+var hop := 0.12                  # how high the foot comes up
+func _stride(d: float) -> void:  # longer steps when faster, and the feet stay where they are put down
+	var v := absf(pace); walking = v > 0.15; length = lerpf(length, lerpf(0.24, 0.45, clampf((v - 1.2) / 3.2, 0, 1)) * minf(1.0, v / 0.8), 1.0 - exp(-d * 10.0)); hop = lerpf(0.10, 0.26, clampf((v - 1.2) / 3.2, 0, 1)) * minf(1.0, v / 0.8)
+	gait = fmod(gait + d * v * PI * 0.5 / maxf(length, 0.15) * signf(pace), TAU)
 func _stand() -> void:   # weight on one leg, small movements; the origin is between the feet
-	var br := sin(clock * 1.6) * 0.006; var way := sin(clock * 0.37); var r0: int = ix[""]; var g0: Transform3D = L[r0]
+	var leg := clock * 6.4 if is_nan(gait) else gait; var br := sin(clock * 1.6) * 0.006; var way := sin(clock * 0.37) * (1.0 if is_nan(gait) or not walking else 0.0); var r0: int = ix[""]; var g0: Transform3D = L[r0]
 	g0.origin = Vector3.ZERO; G[r0] = g0; _put("Pelvis"); _put("Spine"); _put("L Thigh"); var foot := 0.09; var long: float = (L[ix["L Calf"]] as Transform3D).origin.length() + (L[ix["L Foot"]] as Transform3D).origin.length(); var top: float = (G[ix["L Thigh"]] as Transform3D).origin.y
 	g0.origin = Vector3(way * 0.035, long + foot - top - 0.012, 0); G[r0] = g0; _put("Pelvis"); _spin("Pelvis", Vector3.UP, way * 0.05)
 	for b in ["Spine", "Spine1", "Spine2"]: _aim(b, Vector3(-way * 0.02, 1.0, -0.03 + br))
 	_aim("Neck", Vector3(0, 1.0, 0.16)); var face := sin(clock * 0.23 + 1.0) * 0.5; _aim("Head", Vector3(0, 1.0, 0.10 + (0.28 if stance == 1 else 0.0))); _spin("Head", Vector3.UP, 0.0 if stance == 1 else face)
 	for s in [["L", 1.0], ["R", -1.0]]:
 		var n: String = s[0]; var m: float = s[1]
-		_limb(n + " Thigh", n + " Calf", n + " Foot", Vector3(m*.115,foot+(.12*maxf(0.,m*cos(clock*6.4)) if walking else 0.),.235*m*sin(clock*6.4) if walking else (.0 if m>0 else .05)), Vector3(m * 0.12, 0, 1), Vector3.DOWN); _put(n + " Foot"); var fi: int = ix[n + " Foot"]; var fg: Transform3D = G[fi]; fg.basis = Basis(Vector3.UP, m * 0.16) * skel.get_bone_global_rest(fi).basis; G[fi] = fg
+		_limb(n + " Thigh", n + " Calf", n + " Foot", Vector3(m*.115,foot+(hop*maxf(0.,m*cos(leg)) if walking else 0.),length*m*sin(leg) if walking else (.0 if m>0 else .05)), Vector3(m * 0.12, 0, 1), Vector3.DOWN); _put(n + " Foot"); var fi: int = ix[n + " Foot"]; var fg: Transform3D = G[fi]; fg.basis = Basis(Vector3.UP, m * 0.16) * skel.get_bone_global_rest(fi).basis; G[fi] = fg
 		_put(n + " Clavicle"); var sh: Vector3 = ((G[ix[n + " Clavicle"]] as Transform3D) * (L[ix[n + " UpperArm"]] as Transform3D)).origin; var to := sh + Vector3(m * 0.13, -0.52, 0.05); var pole := Vector3(m * 0.5, 0, -1); var end := Vector3(-m * 0.05, -1, 0.12)
-		if walking: to.z-=m*.19*sin(clock*6.4)
+		if walking: to.z-=m*(.19 if is_nan(gait) else length*.8)*sin(leg); to.y+=0.0 if is_nan(gait) else maxf(0.0,length-.3)*.9
 		if hails and m < 0: to = sh + Vector3(m * 0.30, 0.22 + 0.05 * sin(clock * 5.0), 0.34); pole = Vector3(m, -0.6, -0.2); end = Vector3(m * 0.1, 0.5 + 0.35 * sin(clock * 5.0), 0.7)
 		elif stance == 1 and m < 0: to = sh + Vector3(0.10, -0.20, 0.30); pole = Vector3(m * 0.6, -1, -0.2); end = Vector3(0.4, 0.55, 0.4)
 		elif stance == 2: to = sh + Vector3(m * 0.06, -0.44, 0.06); pole = Vector3(m, 0, -0.5); end = Vector3(-m * 0.7, -0.5, 0.4)

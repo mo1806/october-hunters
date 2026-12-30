@@ -6,7 +6,7 @@ func _ready() -> void:
 	Prefs.save_off = true; Wallet.coins = 1000; Wallet.owned = Wallet.FIRST.duplicate(); var o := Wallet.ranked(); var last := -1; var up := true
 	for id: String in o: if not Wallet.FIRST.has(id): up = up and Wallet.price(id) >= last and Wallet.price(id) > 0; last = Wallet.price(id)
 	ok("prices rise with strength", up); ok("starters free", Wallet.price("aveo") == 0 and Wallet.price("corolla22") == 0)
-	ok("too poor", not Wallet.buy(o[-1]) and Wallet.coins == 1000 and not Wallet.has(o[-1])); Wallet.coins = 90000; var p := Wallet.price(o[-1]); ok("buys", Wallet.buy(o[-1]) and Wallet.coins == 90000 - p and Wallet.has(o[-1])); ok("not twice", not Wallet.buy(o[-1]) and Wallet.coins == 90000 - p)
+	ok("too poor", not Wallet.buy(o[-1]) and Wallet.coins == 1000 and not Wallet.has(o[-1])); Wallet.coins = 100000; var p := Wallet.price(o[-1]); ok("buys", Wallet.buy(o[-1]) and Wallet.coins == 100000 - p and Wallet.has(o[-1])); ok("not twice", not Wallet.buy(o[-1]) and Wallet.coins == 100000 - p)
 	Wallet.coins = 0; var a := Wallet.pay(1, 6, 1, 2500, 2); ok("win pays %d" % Wallet.coins, Wallet.coins == 150 + 450 + 250 + 100 - 120); Wallet.coins = 0; Wallet.pay(6, 6, 0, 0, 9); ok("never below zero", Wallet.coins == 0)
 	var w: Node3D = load("res://world/corridor.tscn").instantiate(); w.game = true; add_child(w)
 	while w.ready_for != 0 or w.making: await get_tree().process_frame

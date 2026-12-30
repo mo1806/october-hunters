@@ -24,5 +24,5 @@ func _ready() -> void:
 		ok("guest: sees the host's road", await until(func(): return n.on and has("أكتوبر - مول العرب"))); ok("guest: sees the change", await until(func(): return n.people.get(1, {}).get("rules", []).any(func(q): return q[1] == "6") and has("6")))
 		for b in m.page.find_children("*", "Button", true, false): if b.text == "اركب معاه": b.pressed.emit(); break
 		ok("guest: rides, may go back", await until(func(): return n.ride == 1 and m.page.find_children("*", "Button", true, false).any(func(b): return b.text == "ارجع سواق")))
-		n.ok = true; n.update(); ok("guest: ready", await until(func(): return has("2 جاهزين"))); get_viewport().get_texture().get_image().save_webp(OS.get_environment("OUT") + "/two_guest.webp", true, 0.85)
+		n.ok = true; n.update(); ok("guest: ready", await until(func(): return has("2 جاهزين"))); if DisplayServer.get_name() != "headless": get_viewport().get_texture().get_image().save_webp(OS.get_environment("OUT") + "/two_guest.webp", true, 0.85)
 	print("DONE bad=?"); get_tree().quit()

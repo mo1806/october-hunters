@@ -1,6 +1,6 @@
 extends RefCounted
 const Bmw=preload("res://visual/bmw_kit.gd")
-const TABS=["باكدجات","الموتور","الثبات","البودي","الدهان","العجل والنور","الصوت","قطع BMW"]
+const TABS=["باكدجات","الموتور","الثبات","البودي","الدهان","العجل والنور","الصوت","قطع BMW","اللوجو"]
 const COLORS=["أصلي","أسود","أبيض","أزرق","برتقالي","أحمر","نعناعي","بنفسجي","دهبي","سماوي","فوشيا","زيتي","ليموني","فضي","نبيتي","بترولي","نحاسي"]
 const HEX=["ffffff","11141b","f1f2f5","1742d3","f86414","d71931","12d5af","6124c4","e4b44b","17c7ff","ef318a","495b33","cefc38","aebaca","680d27","00606c","ba5934"]
 const SETS=[
@@ -11,7 +11,8 @@ const SETS=[
 	[["paint","لون البودي",COLORS,0],["finish","الخامة",["الجراج","لامع","مط","ساتان","معدني","متغيّر","كاربون"],0],["wrap","الرسمة",["الجراج","سادة","خطين","خط جانبي","لونين","مربعات","لهب","رالي","برق","شطرنج","تمويه","موجة","سباق","هندسي"],0],["ink","لون الرسمة",COLORS,0],["roof","السقف",["أصلي","أسود","كاربون","لون الرسمة"],0],["glass","الفاميه",["أصلي","خفيف","غامق","أزرق","برونزي"],0]],
 	[["rim","لون الجنط",COLORS,0],["spokes","تصميم الجنط",["أصلي","٥ أذرع","٧ أذرع","مزدوج","توربين"],0],["ring","حافة الجنط",COLORS,0],["caliper","الكاليبر",COLORS,0],["neon","نيون أرضي",COLORS,0],["power","قوة النيون",["متوسط","خافت","قوي"],0]],
 	[["engine","صوت الموتور",["الأصلي","٤ سلندر","٦ سلندر","V8","٥ سلندر","بوكسر"],0],["tone","نغمة الشكمان",["تلقائي","سبور","عميق","حاد","مفتوح"],0],["whistle","صفارة التيربو",["مقفولة","خفيفة","متوسطة","قوية"],0],["valve","تنفيس التيربو",["أصلي","هسيس","متقطّع","رفرفة"],0],["burble","فرقعة الشكمان",["مقفولة","مفردة","مزدوجة","متتالية"],0]],
-	Bmw.ROWS]
+	Bmw.ROWS,
+	[["logo","لوجو الزجاج الوراني",["من غير","أبيض كامل","أبيض وأحمر"],0],["logo_at","المكان",["في النص","فوق شمال ٤٥°","فوق يمين ٤٥°"],0],["logo_size","الحجم",["٢٠٪","٣٠٪","٤٠٪","٥٠٪","٦٠٪","٧٠٪","٨٠٪","٩٠٪","١٠٠٪"],0]]]
 const PRESETS=["شارع أكتوبر","نص الليل","حلبة","دريفت","رالي","دهب وأسود","ثلج","الصاروخ"]
 const PACKS=[
 	{"paint":5,"wrap":2,"ink":1,"turbo":1,"gear":1,"spring":1,"pipe":1,"wing":2,"tips":2,"spokes":1,"lip":1,"sill":1,"rim":1,"valve":1,"whistle":1,"caliper":5},
@@ -39,18 +40,20 @@ static func small(raw):   # as kept and sent: the changed parts alone
 # ---- money: nothing that changes a car is free. Coins for the first step of a part on a small car; dearer cars take dearer parts
 const COST={"turbo":6000,"ecu":2600,"intake":1300,"pipe":1900,"gear":3600,"nitro":1600,"spring":3000,"rubber":2400,"brakes":2800,"assist":900,"low":900,"damper":1600,
 	"wing":1900,"lip":1300,"sill":1100,"diff":1200,"tips":800,"edge":600,"paint":1800,"finish":2000,"wrap":1500,"ink":600,"roof":1000,"glass":700,
-	"rim":900,"spokes":2400,"ring":500,"caliper":600,"neon":1600,"power":200,"engine":1700,"tone":700,"whistle":800,"valve":900,"burble":1000,
+	"rim":900,"spokes":2400,"ring":500,"caliper":600,"neon":1600,"power":200,"engine":1700,"tone":700,"whistle":800,"valve":900,"burble":1000,"logo":650,   # the same for every car and both colours; its place and size are free
 	"m_front":3200,"m_rear":2800,"m_wing":3600,"m_hood":4200,"m_top":2600,"m_eyes":1300,"m_col":900,
 	"s_paint":1800,"s_matt":2000,"s_rim":900,"s_low":900,"s_art":1500,"s_horn":500}
 const STEPS=["turbo","ecu","intake","pipe","gear","rubber","brakes","nitro","wing","lip"]   # a higher step is a better part; elsewhere the choices are equals
 static func cost(key,level,id,career):
 	if level<=0 or not COST.has(key):return 0
+	if key=="logo":return COST.logo
 	var worth=maxf(4000.,Wallet.value(id))
 	var k=clampf(sqrt(worth/9000.),.8,3.)*(1.+.8*(level-1) if key in STEPS else 1.)
 	return int(snappedf(COST[key]*.65*k/(Wallet.RISE if career else 1.),50.))
 static func missing(a,owned):   # the parts that are not paid yet
 	var list=[]
 	for k in a:
+		if k=="logo" and (owned.has("logo1") or owned.has("logo2")):continue   # paid once, then either colour
 		if a[k] and COST.has(k) and not owned.has(k+str(a[k])):list.append(k+str(a[k]))
 	return list
 static func price(a,owned,id,career):
@@ -121,10 +124,39 @@ static func _plain(ms,a):	# phones: the short paint program knows six drawings, 
 		if not mat.has_meta("metal0"):mat.set_meta("metal0",mat.get_shader_parameter("metal"))
 		mat.set_shader_parameter("metal",.72 if a.finish in [4,5] else mat.get_meta("metal0"))
 		if a.finish==6:mat.set_shader_parameter("paint",Color(.13,.13,.135))
+# panes the models came without, seen only once the rest is black: corners seen from outside, clockwise from the bottom left; true = on both sides
+const GAPS={
+	"logan":[[false,Vector3(.17,1.13,-.845),Vector3(.17,1.435,-.385),Vector3(-.17,1.435,-.385),Vector3(-.17,1.13,-.845)]],
+	"jact5":[[false,Vector3(.57,1.30,-.835),Vector3(.57,1.39,-.665),Vector3(.45,1.39,-.68),Vector3(.45,1.30,-.85)]],
+	"formentor":[[true,Vector3(.615,1.17,1.36),Vector3(.555,1.345,1.36),Vector3(.555,1.345,1.03),Vector3(.615,1.17,1.03)]]}
+static func _gaps(n,id,mat):
+	var st=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for g in GAPS[id]:
+		for side in ([1.,-1.] if g[0] else [1.]):
+			var p=g.slice(1).map(func(v):return v*Vector3(side,1,1))
+			var out=(p[2]-p[0]).cross(p[1]-p[0]).normalized()
+			if out.dot(p[0]-Vector3(0,.9,.2))<0:
+				out=-out
+				p.reverse()
+			for k in [0,1,2,0,2,3]:
+				st.set_normal(out)
+				st.set_uv(Vector2.ZERO)
+				st.add_vertex(p[k])
+	var m=MeshInstance3D.new()
+	m.name="Film"
+	m.mesh=st.commit()
+	m.material_override=mat
+	m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+	m.visibility_range_end=n.get_node("Body").visibility_range_end
+	n.add_child(m)
 static func dress(n,ms,id,a):
 	if a.is_empty():return
 	a=fitting(id,a)
 	var old=n.get_node_or_null("Custom")
+	if old:old.free()
+	old=n.get_node_or_null("Film")
 	if old:old.free()
 	for mat in ms:
 		var kind=mat.get_meta("kind","")
@@ -137,11 +169,16 @@ static func dress(n,ms,id,a):
 			mat.set_shader_parameter("roof_y",n.get_meta("size").y*.83)
 			mat.set_shader_parameter("ink_custom",rgb(a.ink) if a.ink else Color(0,0,0,0))
 		if kind=="glass" and a.glass:
-			mat.set_shader_parameter("alpha",[.5,.56,.78,.61,.62][a.glass])
+			mat.shader=preload("res://shaders/car_film.gdshader") if a.glass==2 else preload("res://shaders/car_glass.gdshader")
+			mat.set_shader_parameter("alpha",[.5,.56,.46,.61,.62][a.glass])
+			var q=preload("res://visual/logo.gd").of(id)
+			if a.glass==2:mat.set_shader_parameter("pane_low",0. if q.is_empty() or id in ["carens","punto","gclass"] else q.at[0]+q.up[0]*q.from-.01)   # those three: the side or rear glass goes lower, and their lamps are no glass
+			if a.glass==2 and GAPS.has(id) and not n.has_node("Film"):_gaps(n,id,mat)
 			mat.set_shader_parameter("tint",Color(["151719","29333a","06070b","164264","603821"][a.glass]))
 		if a.rim and mat.shader.resource_path.ends_with("car_wheel.gdshader"):
 			var col=rgb(a.rim)
 			mat.set_shader_parameter("rim",Vector4(col.r,col.g,col.b,1.))
 	if RenderingServer.get_current_rendering_method()=="mobile":_plain(ms,a)
+	preload("res://visual/logo.gd").fit(n,ms,id,a)
 	a=Bmw.fit(n,ms,id,a)
 	preload("res://visual/aero.gd").new().build(n,id,a,HEX)

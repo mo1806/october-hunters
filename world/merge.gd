@@ -5,7 +5,7 @@ const CELL := 420.0
 static func cell(m: Material) -> float:   # house fronts in bigger pieces, fewer draw calls where the processor is slow. Not what street lamps light: phones light one piece with at most eight of them
 	return 1100.0 if Prefs.d.quality == 0 and m is ShaderMaterial and m.shader.resource_path.get_file().get_basename() in ["facade", "homes", "home_trim", "home_rail", "poster", "panels", "glass"] else CELL
 # [key, the colour to put into the vertices or null, a material for the joined mesh]
-static func look(m: Material, coloured: bool) -> Array:
+static func look(m: Material, coloured: bool, uniforms: Dictionary) -> Array:
 	if m is StandardMaterial3D:
 		var s := m as StandardMaterial3D; var c := s.albedo_color; var bake: bool = not coloured and not s.vertex_color_use_as_albedo and s.transparency == 0 and maxf(c.r, maxf(c.g, c.b)) <= 1.0; var k := []
 		for p in s.get_property_list():
@@ -16,7 +16,8 @@ static func look(m: Material, coloured: bool) -> Array:
 		return ["s" + str(hash(k)) + ("" if bake else str(c)), c if bake else null]
 	if m is ShaderMaterial:
 		var s := m as ShaderMaterial; var k := [s.shader.get_instance_id()]; var tint: Variant = null
-		for u in s.shader.get_shader_uniform_list():
+		if not uniforms.has(s.shader): uniforms[s.shader] = s.shader.get_shader_uniform_list()
+		for u in uniforms[s.shader]:
 			var v: Variant = s.get_shader_parameter(u.name)
 			if u.name == "tint" and not coloured and s.shader.resource_path.ends_with("facade.gdshader") and v is Color and maxf(v.r, maxf(v.g, v.b)) <= 1.0: tint = v; continue
 			k.append(v.get_instance_id() if v is Object and v else v)
@@ -27,23 +28,27 @@ static func dyed(m: Material) -> Material:   # the same surface, taking its colo
 	if n is StandardMaterial3D: n.albedo_color = Color.WHITE; n.vertex_color_use_as_albedo = true; n.vertex_color_is_srgb = true
 	else: n.set_shader_parameter("tint", Color.WHITE)
 	return n
-static var shapes := {}          # corners of the ready-made shapes, by their sizes: asking the card for them is slow
-static func arrays_of(m: MeshInstance3D) -> Array:
+static func arrays_of(m: MeshInstance3D, shapes: Dictionary) -> Array:          # corners of the ready-made shapes, by their sizes: asking the card for them is slow
 	if m.has_meta("arrays"): return m.get_meta("arrays")
+	if not m.mesh is PrimitiveMesh:
+		if not shapes.has(m.mesh): shapes[m.mesh] = m.mesh.surface_get_arrays(0)
+		return (shapes[m.mesh] as Array).duplicate()
 	var k := m.mesh.get_class()
 	for p in m.mesh.get_property_list(): if p.usage & PROPERTY_USAGE_STORAGE and not p.name in ["resource_local_to_scene", "resource_name", "resource_path", "script", "material", "_surfaces", "custom_aabb"]: k += str(m.mesh.get(p.name)) + ","
-	if not m.mesh is PrimitiveMesh: k = str(m.mesh.get_instance_id())
 	if not shapes.has(k): shapes[k] = m.mesh.surface_get_arrays(0)
 	return (shapes[k] as Array).duplicate()
 static func run(w: Node3D) -> void:
+	# Per-piece caches release mesh arrays as soon as this merge ends.
+	var shapes := {}
+	var uniforms := {}
 	var g := {}; var was := 0; var now := 0; var known := {}
 	for n in w.get_children():
 		if n.get_class() != "MeshInstance3D": continue
 		var m := n as MeshInstance3D; var fresh: bool = m.has_meta("arrays")
 		if not fresh and (not m.mesh or not m.material_override or m.mesh.get_surface_count() != 1 or m.get_child_count()): continue
-		var a := arrays_of(m); if a.is_empty() or a[Mesh.ARRAY_VERTEX] == null or a[Mesh.ARRAY_VERTEX].is_empty(): w.remove_child(m); m.free(); continue
+		var a := arrays_of(m, shapes); if a.is_empty() or a[Mesh.ARRAY_VERTEX] == null or a[Mesh.ARRAY_VERTEX].is_empty(): w.remove_child(m); m.free(); continue
 		var coloured: bool = a[Mesh.ARRAY_COLOR] != null and a[Mesh.ARRAY_COLOR].size() > 0; var mk := [m.material_override, coloured]
-		if not known.has(mk): known[mk] = look(m.material_override, coloured)
+		if not known.has(mk): known[mk] = look(m.material_override, coloured, uniforms)
 		var q: Array = known[mk]; var tang: bool = a[Mesh.ARRAY_TANGENT] != null and a[Mesh.ARRAY_TANGENT].size() > 0; var uv: bool = a[Mesh.ARRAY_TEX_UV] != null and a[Mesh.ARRAY_TEX_UV].size() > 0
 		var uv2: bool = m.material_override is ShaderMaterial and m.material_override.shader.resource_path.contains("/home")   # their second UV says what each wall is
 		if m.material_override is StandardMaterial3D:   # plain colours read no picture, and pictures laid on by the place in the world need no UV
@@ -87,26 +92,51 @@ static func run(w: Node3D) -> void:
 				if uv2: o.U2.append_array(U2 if all else U2.slice(r[0], r[1]))
 				if tang: o.T.append_array(T if all else T.slice(r[0] * 4, r[1] * 4))
 		w.remove_child(m); m.free()
+	# Each job owns one cell's arrays. Keep scene objects and uploads on this
+	# thread, in the original order. Limit concurrent SurfaceTool scratch buffers.
 	var mats := {}
 	for k in g:
 		if not mats.has(k[0]): mats[k[0]] = g[k].mat
-		var o: Dictionary = g[k]; var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = Transform3D(Basis.IDENTITY, -o.o) * (o.V as PackedVector3Array); a[Mesh.ARRAY_NORMAL] = o.N
-		if o.C.size(): a[Mesh.ARRAY_COLOR] = o.C
-		if o.U.size(): a[Mesh.ARRAY_TEX_UV] = o.U
-		if o.U2.size(): a[Mesh.ARRAY_TEX_UV2] = o.U2
-		if o.T.size(): a[Mesh.ARRAY_TANGENT] = o.T
-		var am := pack(a); o.clear()
+		g[k].erase("mat")
+	var groups := g.values()
+	# Two jobs only behind the loading screen: the pool ignores this thread's low priority and would take time from the driving.
+	prepare(groups, w.world.hold and OS.get_processor_count() >= 6 and groups.size() >= 64)
+	for k in g:
+		var o: Dictionary = g[k]
+		var am := ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o.arrays, [], {}, o.flags)
+		o.clear()
 		var CL := cell(mats[k[0]]); var n := MeshInstance3D.new(); n.mesh = am; n.material_override = mats[k[0]]; n.position = Vector3(k[-1].x + 0.5, 0, k[-1].y + 0.5) * CL; n.visibility_range_end = k[1] + (CL * 0.5 if k[1] > 0 else 0.0); n.visibility_range_begin = k[2]; n.cast_shadow = k[3]; n.gi_mode = k[4]; w.add_child(n); now += 1
 	print("merged %d meshes into %d, %d kinds of surface" % [was, now, mats.size()])
-# In half the bytes where nobody can see it. 16 bits must be enough for the places on the surface: roads count metres over kilometres, so they stay exact.
-static func pack(a: Array) -> ArrayMesh:
-	var top := 0.0
-	for c in [Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
-		if a[c] == null: continue
-		var u: PackedVector2Array = a[c]; var lo := u[0]; var hi := lo
-		for i in range(0, u.size(), 3): lo = lo.min(u[i]); hi = hi.max(u[i]); lo = lo.min(u[i + 1]); hi = hi.max(u[i + 1]); lo = lo.min(u[i + 2]); hi = hi.max(u[i + 2])
-		var far := maxf(maxf(absf(lo.x), absf(lo.y)), maxf(absf(hi.x), absf(hi.y))); top = maxf(top, far)   # the second UV holds whole numbers; the shaders round them
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if top < 140.0 else 0); return m
+static func prepare(groups: Array, parallel: bool) -> void:
+	if parallel and not groups.is_empty():
+		var job := WorkerThreadPool.add_group_task(_prepare_cell.bind(groups), groups.size(), 2, false, "Road vertices")
+		WorkerThreadPool.wait_for_group_task_completion(job)
+	else:
+		for i in groups.size(): _prepare_cell(i, groups)
+
+static func _prepare_cell(i: int, groups: Array) -> void:
+	var o: Dictionary = groups[i]
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = Transform3D(Basis.IDENTITY, -o.o) * (o.V as PackedVector3Array)
+	a[Mesh.ARRAY_NORMAL] = o.N
+	if o.C.size(): a[Mesh.ARRAY_COLOR] = o.C
+	if o.U.size(): a[Mesh.ARRAY_TEX_UV] = o.U
+	if o.U2.size(): a[Mesh.ARRAY_TEX_UV2] = o.U2
+	if o.T.size(): a[Mesh.ARRAY_TANGENT] = o.T
+	o.clear()
+	o.arrays = indexed(a)
+	o.flags = compression(o.arrays)
+
+# Long road UVs need the original precision.
+static func compression(a: Array) -> int:
+	for channel in [Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
+		if a[channel] == null: continue
+		var uv: PackedVector2Array = a[channel]
+		for coord in uv:
+			if absf(coord.x) >= 140.0 or absf(coord.y) >= 140.0: return 0
+	return Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
 static func _deal(a: Variant, I: PackedInt32Array) -> Variant:
 	if a == null: return null
 	var o: Variant = a.duplicate(); o.resize(I.size())
@@ -117,3 +147,15 @@ static func _deal4(a: Variant, I: PackedInt32Array) -> Variant:
 	var o := PackedFloat32Array(); o.resize(I.size() * 4)
 	for i in I.size(): for j in 4: o[i * 4 + j] = a[I[i] * 4 + j]
 	return o
+
+# Index after splitting so visibility and triangle order stay unchanged.
+# Bound SurfaceTool scratch space and require savings even at 12 bytes/vertex.
+static func indexed(a: Array) -> Array:
+	var count: int = a[Mesh.ARRAY_VERTEX].size()
+	if count < 96 or count > 65535 or a[Mesh.ARRAY_INDEX] != null: return a
+	var tool := SurfaceTool.new()
+	tool.create_from_arrays(a)
+	tool.index()
+	var compact := tool.commit_to_arrays()
+	if compact[Mesh.ARRAY_VERTEX].size() * 6 > count * 5: return a
+	return compact

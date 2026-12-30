@@ -55,11 +55,12 @@ func start(owner,model,career,callback):
 	title=m._text(v,Garage.spec(id).title,27,m.PALE,true,true)
 	info=m._text(v,"",20,m.YELLOW,true,true)
 	info.add_theme_constant_override("line_spacing",int(-7*m._k()))
-	for group in [[0,1,2,3],[4,5,6]+([7] if C.Bmw.has(id) else [])]:
+	for group in [[0,1,2,3],[4,5,6]+([7] if C.Bmw.has(id) else [])+[8]]:
 		var row=strip(v)
 		for j in group:
 			var b=m._btn(row,C.TABS[j],switch.bind(j))
 			b.add_theme_font_size_override("font_size",int(m._k()*25))
+			b.set_meta("page",j)
 			tabs.append(b)
 			b.visible=j!=6 or not quiet()   # nothing to hear in an electric car
 	rows=VBoxContainer.new()
@@ -115,7 +116,7 @@ func stock():
 func switch(index):
 	page=index
 	for j in tabs.size():
-		var on=j==page
+		var on=tabs[j].get_meta("page")==page
 		tabs[j].add_theme_stylebox_override("normal",m._flat(m.YELLOW if on else Color("303745"),7,0,m.PALE,9,6))
 		tabs[j].add_theme_color_override("font_color",m.INK if on else m.PALE)
 	for node in rows.get_children():
@@ -146,19 +147,30 @@ func switch(index):
 		elif page==6:m._text(rows,"دوس مطوّل على R وسيبه عشان تسمع التنفيس",23,m.SOFT,true)
 	pointers[maxi(0,last_preset) if page==0 else 0].grab_focus()
 func preset(i):
+	var logo=[draft.logo,draft.logo_at,draft.logo_size]   # a package changes the car, not the club
 	if i<pointers.size():pointers[i].grab_focus()
 	last_preset=i
 	sure=false
 	draft=C.fitting(id,C.normalize(C.PACKS[i]))
+	draft.logo=logo[0]
+	draft.logo_at=logo[1]
+	draft.logo_size=logo[2]
 	compare=false
 	refresh()
 	rev()
 func change(index,key):
+	if key=="logo" and index and not draft.logo and not draft.logo_size:
+		draft.logo_size=5   # put on for the first time: a size that is seen
+		pointers[2].to.call_deferred(5)
 	draft[key]=index
 	sure=false
 	last_preset=-1
 	compare=false
 	if key in ["tips","wing","diff","m_rear","m_wing","m_top"]:view(.58)
+	if key.begins_with("logo"):
+		view(0.)
+		height=.36
+		zoom=.72
 	if key in ["m_front","m_hood","m_eyes"]:view(2.66)
 	if key in ["rim","caliper","spokes","sill","ring"]:view(1.48)
 	if key=="lip":view(2.66)

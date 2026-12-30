@@ -3,7 +3,7 @@ class_name Prefs
 static var save_off := false
 const FILE := "user://settings3.cfg"   # apart from 0.2, which would drop what it does not know
 const OLD := "user://settings.cfg"
-static var d := {"reports": 0, "told_v": "", "quality": 2, "edge": 0, "drawing": 0, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "stage": 0, "cinema": true, "kind": 0, "sky": 5, "trims": {}, "parts": {}, "plate": "", "plates": [], "touch_way": 0, "touch_gas": false, "touch_size": 1, "touch_feel": 1, "touch_flip": false, "radio": "", "traffic": 1, "level": 1, "police": 0, "roam_at": 4, "roam_with": 0, "job_far": 0, "job_with": 0, "job_level": 0, "damage": true, "names": true, "radar": true, "throws": true, "bump": 0, "steady": true, "mirror": true,  "handling": 0, "picked": false, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "dmode": 0, "dmodel": 0, "sharp": 0, "res": 0, "frames": false, "gi": false, "intro": false, "film": false, "told": 0, "v": 2}
+static var d := {"talk_vol": 0.8, "talk_hear": 0, "talk_rule": 0, "mic": "", "meet_at": 0, "meet_sky": 1, "reports": 0, "told_v": "", "quality": 2, "edge": 0, "drawing": 0, "name": "", "car": "evo9", "paint": 0, "car2": "e36", "paint2": 1, "rivals": 5, "stage": 0, "cinema": true, "kind": 0, "sky": 5, "trims": {}, "parts": {}, "plate": "", "plates": [], "touch_way": 2, "touch_gas": false, "touch_size": 1, "touch_feel": 1, "touch_flip": false, "radio": "", "traffic": 1, "level": 1, "police": 0, "roam_at": 4, "roam_with": 0, "job_far": 0, "job_with": 0, "job_level": 0, "damage": true, "names": true, "radar": true, "throws": true, "bump": 0, "steady": false, "mirror": true,  "handling": 0, "picked": false, "mate": true, "look": "sport", "mate_look": "hoodie", "volume": 0.8, "music": 0.5, "fps": false, "full": true, "vsync": true, "view": 0, "tips": 1, "learned": [], "up": 0, "dmode": 0, "dmodel": 0, "sharp": 0, "res": 0, "frames": false, "gi": false, "intro": false, "film": false, "told": 0, "v": 2}
 const LEVELS := ["ضعيف جدًا", "ضعيف", "متوسط", "قوي", "قوي جدًا"]
 # Five levels for the player, kept as the three old ones (quality) and a step past either end (edge -1 under weak, 1 over strong): saves and all the tables of three stay as they are
 static func grade() -> int: return int(d.quality) + 1 + int(d.edge)
@@ -49,6 +49,7 @@ const CROWD := [70, 120, 170, 0]     # the last one: an empty road
 static func read() -> void:
 	var c := ConfigFile.new()
 	if phone_like(): set_grade(guess_grade()); d.traffic = 0; d.rivals = 3
+	d.steady = phone_like()   # phones start with it on, computers with it off; a saved choice below wins
 	Wallet.read()
 	if Wallet.fetch(c, FILE) == OK or c.load(OLD) == OK:
 		var old: bool = c.get_value("s", "v", 1) < 2
@@ -77,6 +78,7 @@ static func sane() -> void:
 	d.plates = own; d.plate = Garage.plate(str(d.plate))
 	if not own.has(d.plate): d.plate = ""
 	for k in {"touch_way": 3, "touch_size": 2, "touch_feel": 2}: d[k] = clampi(int(d[k]), 0, {"touch_way": 3, "touch_size": 2, "touch_feel": 2}[k])
+	d.talk_hear = clampi(int(d.talk_hear), 0, 1); d.talk_rule = clampi(int(d.talk_rule), 0, 2); d.talk_vol = clampf(float(d.talk_vol), 0.0, 1.0); d.mic = str(d.mic)
 	if not Person.LOOKS.has(d.look): d.look = "sport"
 	if not Person.LOOKS.has(d.mate_look): d.mate_look = "hoodie"
 static var trying := ""           # a number plate on show that is not bought yet

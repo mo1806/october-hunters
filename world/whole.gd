@@ -114,6 +114,8 @@ var thread: Thread
 var hold := false
 var gentle := false                 # a film is on the screen: only a little work each frame
 var adding: Array = []              # nodes of a finished piece that still have to go in, a few each frame
+var linking: Array[GeometryInstance3D] = []
+var signs: Array[Label3D] = []
 var going: Array = []               # pieces being taken apart
 func _plan(s: float) -> void:
 	for k in [piece_at(s), piece_at(minf(s + (1900.0 if Prefs.tiny() else 2900.0), rs[-1])), piece_at(maxf(0.0, s - 350.0))]:
@@ -122,16 +124,36 @@ func _start() -> void:
 	if making: return
 	for k in wanted:
 		if pieces.has(k): continue
-		making = Piece.new(); making.number = k; making.world = self; making.noise = noise; making.font = font; thread = Thread.new(); thread.start(making.build, Thread.PRIORITY_LOW if not hold else Thread.PRIORITY_NORMAL); return
+		making = Piece.new(); making.number = k; making.world = self; making.noise = noise; making.font = font; thread = Thread.new(); thread.start(making.build_detached, Thread.PRIORITY_LOW if not hold else Thread.PRIORITY_NORMAL); return
 func _step(quick: bool) -> void:
 	if making and thread and not thread.is_alive():
-		thread.wait_to_finish(); thread = null; making.position = _home(making.number); adding = making.get_children()
-		for i in range(adding.size() - 1, -1, -1): making.remove_child(adding[i])   # from the end: nothing has to move up
-		Prefs.dress(adding, making); add_child(making)
+		adding = thread.wait_to_finish()
+		thread = null
+		making.position = _home(making.number)
+		add_child(making)
 	if making and not thread:
-		var t := Time.get_ticks_usec(); var room := (4000 if gentle else 60000) if quick else 1500
-		while adding.size() and Time.get_ticks_usec() - t < room: making.add_child(adding.pop_back())
-		if adding.is_empty(): making.link(); pieces[making.number] = making; Weather.greet(making); making = null; _start()
+		# Count graphics settings and visibility links against the same budget as insertion.
+		var deadline := Time.get_ticks_usec() + ((4000 if gentle else 60000) if quick else 1500)
+		while not adding.is_empty() and Time.get_ticks_usec() < deadline:
+			var batch := adding.slice(maxi(0, adding.size() - 16))
+			adding.resize(adding.size() - batch.size())
+			Prefs.dress(batch, making)
+			batch.reverse()
+			for n in batch:
+				if n.has_meta("by"): linking.append(n)
+				if n is Label3D and n.shaded: signs.append(n)
+				making.add_child(n)
+		if adding.is_empty():
+			while not linking.is_empty() and Time.get_ticks_usec() < deadline:
+				var n := linking.pop_back() as GeometryInstance3D
+				n.visibility_parent = n.get_path_to(n.get_meta("by"))
+				n.remove_meta("by")
+			if linking.is_empty():
+				pieces[making.number] = making
+				Weather.greet(making, signs)
+				signs.clear()
+				making = null
+				_start()
 	if going.size():
 		var t := Time.get_ticks_usec()
 		while going.size() and Time.get_ticks_usec() - t < 300:
@@ -146,6 +168,8 @@ func _process(_d: float) -> void:
 	if hold or rt.is_empty(): return
 	_step(false); beat += 1
 	if showcase or beat % 20: return
+	# A hidden menu camera may still be at the origin, far from the actual start.
+	if get_viewport().disable_3d and eyes.is_empty() and Npc.eyes.is_empty(): return
 	wanted.clear(); var c := get_viewport().get_camera_3d(); var see: Array = eyes.duplicate()
 	for p in Npc.eyes: see.append(p)
 	if see.is_empty() and c: see.append(c.global_position)
@@ -163,7 +187,9 @@ func _s_of(p: Vector3) -> float:
 		if d < best: best = d; o = rs[i]
 	return o
 func _exit_tree() -> void:
-	if thread and thread.is_started(): thread.wait_to_finish()
+	if thread and thread.is_started(): adding = thread.wait_to_finish()
+	for n in adding: n.free()
+	adding.clear()
 	if making and not making.is_inside_tree(): making.free()
 # ---------- crash shapes of the race road ----------
 func _crash_shapes() -> void:

@@ -1,6 +1,6 @@
 class_name Npc extends RigidBody3D
 # One ordinary car in the traffic. "On rails" it follows its lane; a real blow knocks it loose and physics takes over.
-static var looks := {}          # shared coloured materials: kind + paint -> {surface material: coloured copy}
+static var looks := {}          # shared coloured materials: kind (+ paint for tinted surfaces) -> {surface material: coloured copy}
 const LAMPS := preload("res://visual/lamps.gd")
 var kind := ""
 var info: Dictionary
@@ -46,6 +46,7 @@ var net_hold := 0.0
 var smoke: GPUParticles3D
 
 var kia_shell: MeshInstance3D
+static var hulls := {} # shared read-only shapes within one traffic batch, keyed by scene
 static var opened := {}          # file -> its scene, while the crowd is being made: otherwise each car reads it from the disk again
 static func _open(f: String) -> PackedScene:
 	if not opened.has(f): opened[f] = load(f)
@@ -61,6 +62,7 @@ func setup(kind_: String, paint: Color, i: int) -> void:
 	body = _open(file).instantiate(); body.scene_file_path = "res://assets/cars/%s.scn" % kind; add_child(body); size = body.get_meta("size"); var W: Array = body.get_meta("wheels")
 	var key := kind + str(paint)
 	if not looks.has(key): looks[key] = {}
+	if not looks.has(kind): looks[kind] = {}
 	var kia := kind in ["cerato", "carens"]
 	if kia and not small: preload("res://visual/kia.gd").body(body, kind)
 	if kia: kia_shell = body.get_node("Body")
@@ -72,27 +74,36 @@ func setup(kind_: String, paint: Color, i: int) -> void:
 		for k in m.mesh.get_surface_count():
 			var a := m.mesh.surface_get_material(k) as ShaderMaterial
 			if not a: continue
-			if not looks[key].has(a):
+			var tinted: bool = a.get_meta("kind", "") in ["paint", "far"]
+			var cache: Dictionary = looks[key if tinted else kind]
+			if not cache.has(a):
 				var c: ShaderMaterial = a.duplicate(); c.set_shader_parameter("dirt", 0.35)
-				if a.get_meta("kind", "") in ["paint", "far"]: c.set_shader_parameter("paint", paint)
+				if tinted: c.set_shader_parameter("paint", paint)
 				if kia: preload("res://visual/kia.gd").finish(kind, m.name, k, c)
-				looks[key][a] = c
-			m.set_surface_override_material(k, looks[key][a])
+				cache[a] = c
+			m.set_surface_override_material(k, cache[a])
 	Car._plates(body, kind)
 	if info.has("driver"):   # somebody at the wheel, only drawn when close
 		var h := MeshInstance3D.new(); h.mesh = Person.still(Person.LOOKS[i % 5]); h.position = Car.seat_of(body, kind) * Vector3(-1, 1, 1); h.rotation.y = PI; h.visibility_range_end = 38.0; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; h.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(h)
+	has_far = body.has_node("Far")
 	radius = W[0][1]; weigh();   # never leaves its lane: nobody can push it
 	collision_layer = 4; collision_mask = 1 | 2 | 4; can_sleep = false; max_contacts_reported = 4
 	center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM; center_of_mass = Vector3(0, size.y * 0.27, 0)
 	linear_damp_mode = DAMP_MODE_REPLACE; angular_damp_mode = DAMP_MODE_REPLACE; linear_damp = 0.0; angular_damp = 0.0
 	var pm := PhysicsMaterial.new(); pm.friction = 0.42; pm.bounce = 0.05; physics_material_override = pm
-	var hull: PackedVector3Array = body.get_meta("hull"); var belt := size.y * 0.66; var low := PackedVector3Array(); var top := PackedVector3Array()
-	for q in hull:
-		if q.y <= belt or size.y > 2.0: low.append(Vector3(q.x, maxf(q.y, 0.05) if q.y > 0.35 else 0.06, q.z))
-		if q.y >= belt - 0.3 and size.y <= 2.0: top.append(q)
-	for a: PackedVector3Array in [low, top]:
-		if a.size() < 8: continue
-		var sh := ConvexPolygonShape3D.new(); sh.points = a; sh.margin = 0.02; var cs := CollisionShape3D.new(); cs.shape = sh; add_child(cs)
+	if not hulls.has(file):
+		hulls[file] = []
+		var hull: PackedVector3Array = body.get_meta("hull"); var belt := size.y * 0.66; var low := PackedVector3Array(); var top := PackedVector3Array()
+		for q in hull:
+			if q.y <= belt or size.y > 2.0: low.append(Vector3(q.x, maxf(q.y, 0.05) if q.y > 0.35 else 0.06, q.z))
+			if q.y >= belt - 0.3 and size.y <= 2.0: top.append(q)
+		for a: PackedVector3Array in [low, top]:
+			if a.size() < 8: continue
+			var sh := ConvexPolygonShape3D.new(); sh.points = a; sh.margin = 0.02; hulls[file].append(sh)
+	for shape in hulls[file]:
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		add_child(cs)
 	for m in body.get_children():
 		if m is MeshInstance3D and m.name == "Body":
 			for k in m.mesh.get_surface_count():
@@ -129,7 +140,8 @@ func drive(d: float) -> void:   # called by Traffic about 30 times a second
 	if move_t >= 0.8 and move_t < 1.0: blink = 0
 	if move_t < 1.0: move_t = minf(1.0, move_t + d / MOVE); off = lerpf(from_off, path.lane_off(lane), smoothstep(0, 1, move_t))
 	var t := path.frame(s + v * d, off); var side := (path.lane_off(lane) - from_off) / MOVE * 6.0 * move_t * (1.0 - move_t) if move_t < 1.0 else 0.0
-	_chase(t.rotated_local(Vector3.UP, clampf(side / maxf(v, 6.0), -0.2, 0.2)), d)
+	if side != 0.0: t = t.rotated_local(Vector3.UP, clampf(side / maxf(v, 6.0), -0.2, 0.2))
+	_chase(t, d)
 func _chase(t: Transform3D, d: float) -> void:
 	var high := t.origin.y > path.y + 0.004 or global_position.y > path.y + 0.004
 	if high != hilly: _hill(high)
@@ -142,20 +154,27 @@ func _chase(t: Transform3D, d: float) -> void:
 static var eyes := PackedVector3Array()   # where the players' cameras are
 var away := false               # far from every racer: thinks half as often
 var close := 46.0              # up to here it has its full shape, beyond it the light piece
+var has_far := false
+var shown_signal := 0
 var whole := true               # false: too far for wheels and cabin, only the light piece is left
 func _process(d: float) -> void:
 	var near := 1e12
-	for e in eyes: near = minf(near, e.distance_squared_to(global_position))
+	var here := global_position
+	for e in eyes: near = minf(near, e.distance_squared_to(here))
 	if eyes.is_empty(): near = 0.0
-	if whole != (near < pow(maxf(close, 46.0) + (6.0 if whole else 3.0), 2.0)) and body.has_node("Far"):
+	var limit := maxf(close, 46.0) + (6.0 if whole else 3.0)
+	if has_far and whole != (near < limit * limit):
 		whole = not whole
 		for m in body.get_children():
 			if m.name != &"Far": m.visible = whole
 		for h in get_children():
 			if h is MeshInstance3D and h != red and h != glow and not amber.has(h): h.visible = whole
 	var lit := blink != 0 and not loose and fmod(Time.get_ticks_msec() / 1000.0 + index * 0.13, 0.72) < 0.40
-	if amber[0].visible != (lit and blink < 0): amber[0].visible = lit and blink < 0
-	if amber[1].visible != (lit and blink > 0): amber[1].visible = lit and blink > 0
+	var signal_now := blink if lit else 0
+	if signal_now != shown_signal:
+		shown_signal = signal_now
+		amber[0].visible = signal_now < 0
+		amber[1].visible = signal_now > 0
 	if loose: return
 	turn = fmod(turn - v / radius * d, TAU)
 	if near < 2500.0:

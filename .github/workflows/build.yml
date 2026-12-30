@@ -1,16 +1,18 @@
 name: Build
-on: { workflow_dispatch: { inputs: { kind: { description: 'full = whole game, update = only what changed since the last whole game, whole = the whole game with the last update already in it', type: choice, options: [full, update, whole], default: full } } } }
+on: { workflow_dispatch: { inputs: { for: { description: 'which game', type: choice, options: [windows, android], required: true }, kind: { description: 'full = whole game, update = only what changed since the last whole game, whole = the whole game with the last update already in it', type: choice, options: [full, update, whole], default: full } } } }
 permissions: { contents: write }
-concurrency: { group: build, cancel-in-progress: true }
+concurrency: { group: "build-${{ inputs.for }}-${{ inputs.kind }}", cancel-in-progress: true }
 env: { GH_TOKEN: "${{ github.token }}" }
 jobs:
   build:
-    strategy: { fail-fast: false, matrix: { for: [windows, android] } }
+    strategy: { fail-fast: false, matrix: { for: ["${{ inputs.for }}"] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - run: bash dev/cloud/setup.sh
+      - if: matrix.for == 'windows'   # computers count their small updates from an older whole version, see dev/cloud/send.sh
+        run: if [ -f dev/cloud/windows.json ]; then cp dev/cloud/windows.json data/build.json; python3 -c 'import json;d=json.load(open("data/build.json"));open("VERSION","w").write(d["base"]);open("NAME","w").write(d["name"])'; cat data/build.json; fi
       - uses: actions/cache@v4
         with: { path: .godot/imported, key: "imported-${{ matrix.for }}-${{ github.run_id }}", restore-keys: "imported-${{ matrix.for }}-" }
       - if: matrix.for == 'android'
@@ -18,6 +20,6 @@ jobs:
         run: echo "$KEY" | base64 -d > $RUNNER_TEMP/october.keystore; $JAVA_HOME_17_X64/bin/keytool -list -alias october -keystore $RUNNER_TEMP/october.keystore -storepass:env PASS   # stops here when key and password do not fit
       - env: { GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: "${{ matrix.for == 'android' && secrets.ANDROID_SIGN_PASS || '' }}" }
         run: |
-          V=$(cat VERSION); [ ${{ inputs.kind }} != whole ] || V=$V.$(python3 -c 'import json;print(json.load(open("data/build.json"))["n"])')
+          V=$(cat VERSION); [ ${{ inputs.kind }} != whole ] || V=$V.$(python3 -c 'import json;print(json.load(open("data/build.json"))["n"])'); [ ${{ inputs.kind }} != whole ] || [ ! -f NAME ] || V=$(cat NAME)
           V=$V KIND=${{ inputs.kind }} bash dev/cloud/${{ matrix.for }}.sh
       - run: bash dev/cloud/publish.sh ${{ matrix.for }} ${{ inputs.kind }}

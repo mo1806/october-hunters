@@ -22,7 +22,8 @@ func audit(n: String) -> void:
 		var r := c.get_global_rect()
 		if (c is Label or c is BaseButton or c is PanelContainer or c is LineEdit) and r.size.x > 1 and not full.grow(1).encloses(r): say(n, "past the edge %s %s of %s" % [words(c), r, full.size])
 		if c is Button and not c.text.is_empty():
-			var w: float = c.get_theme_font("font").get_string_size(c.text, 0, -1, c.get_theme_font_size("font_size")).x
+			var w := 0.0
+			for t in c.text.split("\n"): w = maxf(w, c.get_theme_font("font").get_string_size(t, 0, -1, c.get_theme_font_size("font_size")).x)
 			if w > r.size.x: say(n, "button words cut " + words(c))
 		if c.get_parent() == m.page and (c is PanelContainer or c is BoxContainer or c is Label or c is Button): tops.append(c)
 	for i in tops.size(): for j in range(i + 1, tops.size()):
@@ -52,8 +53,11 @@ func _ready() -> void:
 	if want("fresh"): m._fresh(); await shot("fresh")
 	if want("tune_bmw"): var was: String = Prefs.d.car; Prefs.d.car = "f30"; var w = preload("res://visual/workshop.gd").new(); w.start(m.club, "f30", false, m.club.home); w.switch(7); await shot("tune_bmw", 60); Prefs.d.car = was
 	if want("garage_new"): Prefs.d.car = "corolla22"; m.who = 0; m._garage(m._menu); for id: String in ["accent", "lanosh", "p508gt", "k4"]: Wallet.owned.append(id); Prefs.d.car = id; m._garage(m._menu); await shot("garage_" + id, 60)
+	if want("garage_kinds"):   # one card for each kind: a model that costs the difference, one of three, one that costs nothing
+		m.who = 0; Prefs.d.car = "evo9"; m._garage(m._menu); await shot("garage_kind_own", 60); m.other_model.call(1); await shot("garage_kind_due", 60)
+		Wallet.owned.append("f30"); Prefs.d.car = "f30"; Wallet.coins = 60000; m._garage(m._menu); await shot("garage_kind_three", 60); m.other_model.call(1); await shot("garage_kind_three_due", 60); m.other_model.call(1); await shot("garage_kind_free", 60)
 	if want("service"): await m.club.home(); m.club.service(); await shot("service", 80)
-	if want("meet"): await m.club.home(); m.club.meet(); await shot("meet"); m.club.close_meet()
+	if want("meet"): m._gather(); m.net.open(); await shot("meet"); m._leave_room()
 	if want("visits"): await m.club.home(); m.club.visit(0); await shot("visits"); m._walk(5); await shot("walk"); m._menu()
 	if want("race"): await race()
 	if want("roam"): await roam()

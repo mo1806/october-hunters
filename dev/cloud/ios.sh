@@ -13,7 +13,7 @@ def ed(p,*q):
     t=open(p).read()
     for a,b in q: t=t.replace(a,b)
     open(p,'w').write(t)
-ed('project.godot',('import_etc2_astc=false','import_etc2_astc=true'))
+ed('project.godot',('import_etc2_astc=false','import_etc2_astc=true'),('[input_devices]','[audio]\n\ndriver/enable_input=true\ngeneral/ios/session_category=2\n\n[input_devices]'))   # an iPhone prepares the microphone when the game starts, and needs to be told that it plays and listens
 for p in glob.glob('assets/tex/*.import'): ed(p,('process/size_limit=0','process/size_limit=1024'))
 for p in glob.glob('assets/tex/s/*.import'): ed(p,('process/size_limit=0','process/size_limit=512'))
 for p in glob.glob('assets/sky/*.import'): ed(p,('compress/mode=2','compress/mode=0'),('size_limit=0','size_limit=2048'))
@@ -38,6 +38,7 @@ application/version="{v}"
 application/export_project_only=true
 application/targeted_device_family=2
 application/additional_plist_content="<key>NSLocalNetworkUsageDescription</key><string>عشان تلعب مع صحابك على نفس الواي فاي</string>"
+privacy/microphone_usage_description="عشان تكلم صحابك جوه اللعبة لما تفتح المايك"
 icons/icon_1024x1024="res://assets/icon/icon.png"
 ''')
 P

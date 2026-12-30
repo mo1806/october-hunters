@@ -36,7 +36,13 @@ func road(old: bool, gap: float, many := 2) -> void:
 		await get_tree().physics_frame; n += 1
 		for i in many: s[i] += 32.0 / 60; me[i].global_transform = L.frame(s[i], 1.8); me[i].speed = 32.0
 		if n % 2 == 0:
-			var eye: Car = null if old else me[1]; var b := host.pack(n / 2 % host.parts(eye), eye); size_ = maxi(size_, b.size()); guest.unpack(b, 0.05)
+			var eye: Car = null if old else me[1]; var b := host.pack(n / 2 % host.parts(eye), eye)
+			var sent := 0
+			for packet in Traffic.packets(b):
+				size_ = maxi(size_, packet.size())
+				guest.unpack(packet, 0.05)
+				sent += packet.size()
+			if sent != b.size(): ok("all car records sent", false, sent)
 		for i in host.cars.size():
 			var h := host.cars[i]
 			if h.live and not was[i]: for c in me: near = minf(near, c.global_position.distance_to(h.global_position))
