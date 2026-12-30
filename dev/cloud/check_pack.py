@@ -10,7 +10,8 @@ def pck(p):
     if d: f.seek(d)
     o = {}
     for _ in range(struct.unpack('<I', f.read(4))[0]):
-        s = f.read(struct.unpack('<I', f.read(4))[0]).rstrip(b'\0').decode().replace('res://', ''); _, z = struct.unpack('<QQ', f.read(16)); f.read(20); o[s] = z
+        s = f.read(struct.unpack('<I', f.read(4))[0]).rstrip(b'\0').decode().replace('res://', ''); _, z = struct.unpack('<QQ', f.read(16)); f.read(16); gone = struct.unpack('<I', f.read(4))[0] & 2   # 2 = an update takes this file away
+        if not gone: o[s] = z
     return o
 def inside(p):
     if not p.endswith('.apk'): return pck(p)
