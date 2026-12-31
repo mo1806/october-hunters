@@ -470,10 +470,12 @@ func _preview(id := "", force := false) -> void:
 	if Prefs.phone_like() and id in ["cerato","carens"]: preload("res://visual/kia.gd").showroom(show_car,id)
 	if not Prefs.phone_like(): var cab := Cabin.new(); show_car.add_child(cab); cab.build(show_car, id)   # seats and dashboard behind the glass
 	for m in mo.mats:
-		if m.get_meta("kind", "") in ["paint", "glass"]: m.set_shader_parameter("studio", inside)
+		m.set_shader_parameter("studio", inside)   # every part, or some of them mirror the sky of the street
 		if m.get_meta("kind", "") == "glass" and not int(trm.get("kit", {}).get("glass", 0)): m.set_shader_parameter("alpha", .51 if inside else .44)   # tinted glass shows its own darkness
 	var down: float = club.Custom.air_drop(id) if trm.get("kit", {}).get("air", 0) else Garage.LOWS[trm.low]   # with air suspension it lies down when it stands
-	show_car.global_transform = world.lane_frame(world.spot(), -1.8); show_car.position.y += 0.10 + (Bay.HEIGHT if inside else 0.0) - down; for w in ["FL", "FR", "RL", "RR"]: if show_car.has_node(w): show_car.get_node(w).position.y += down
+	show_car.global_transform = world.lane_frame(world.spot(), -1.8); show_car.position.y += 0.10 + (Bay.HEIGHT if inside else 0.0) - down; for i in 4:
+		var w := show_car.get_node_or_null(["FL", "FR", "RL", "RR"][i]) as Node3D
+		if w: var lie := Car.settle(show_car, i, down); w.position += lie.origin + Vector3(0, down, 0); w.basis = lie.basis * w.basis
 	show_car.get_node("Under").position.y = .028 + down
 	cam.make_current(); _shine()
 func _lens() -> void:   # in the menu the far side of the road goes soft, like through a real lens
@@ -487,7 +489,7 @@ func _shine() -> void:   # by night the car on show gets its lamps and a light a
 		for q in [[Vector3(-3.4, 2.6, -5.2), Color(1.0, 0.97, 0.92), 3.0, 9.0], [Vector3(-3.8, 2.2, 3.4), Color(1.0, 0.80, 0.58), 2.2, 8.0]]:
 			var o := OmniLight3D.new(); o.position = q[0]; o.light_color = q[1]; o.light_energy = q[2]; o.omni_range = q[3]; o.light_size = 1.2; o.light_specular = 0.0; o.light_cull_mask = Weather.OUT; o.set_meta("shine", true); show_car.add_child(o)
 		return
-	var z: Vector3 = show_car.get_meta("size"); var a := [preload("res://visual/lamps.gd").beam(show_car.scene_file_path.get_file().get_basename(), z), Weather.headlights(z, true), OmniLight3D.new(), OmniLight3D.new()]
+	var z: Vector3 = show_car.get_meta("size"); var id_ := show_car.scene_file_path.get_file().get_basename(); var tint: Color = preload("res://visual/bmw_lamps.gd").of(id_, Prefs.trim(id_).get("kit", {})); var a := [preload("res://visual/lamps.gd").beam(id_, z, tint), Weather.headlights(z, true, tint), OmniLight3D.new(), OmniLight3D.new()]
 	for i in [2, 3]: a[i].light_color = Color(1.0, 0.84, 0.66) if i == 2 else Color(0.62, 0.74, 1.0); a[i].light_energy = 5.0; a[i].omni_range = 11.0; a[i].light_specular = 0.15; a[i].position = Vector3(3.2, 3.6, -2.6) if i == 2 else Vector3(-3.0, 3.2, 2.8); a[i].light_cull_mask = Weather.OUT
 	for n in a: n.set_meta("shine", true); show_car.add_child(n)
 func _walk(mode:=5) -> void:

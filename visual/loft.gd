@@ -11,8 +11,11 @@ func tri(m,a:Vector3,b:Vector3,c:Vector3):
 		surfaces[m]=st
 	var s:SurfaceTool=surfaces[m]
 	s.set_normal(v.normalized())
+	s.set_uv(Vector2(a.x+a.y*.6,a.z+a.y*.8)*3.2)
 	s.add_vertex(a)
+	s.set_uv(Vector2(b.x+b.y*.6,b.z+b.y*.8)*3.2)
 	s.add_vertex(b)
+	s.set_uv(Vector2(c.x+c.y*.6,c.z+c.y*.8)*3.2)
 	s.add_vertex(c)
 func quad(m,a,b,c,d):
 	tri(m,a,b,c)

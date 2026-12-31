@@ -1,7 +1,7 @@
 extends RefCounted
 # Where the lamps of every car really are (data/lamps.json, measured with dev/lamp_ruler) and the glow that sits on them.
-const RING := ["carens", "cerato", "evo9", "e36"]        # their lamps are drawn lit already: only a small bulb on top
-const LIT := ["carens", "cerato", "evo9"]                # and so are their red ones
+const RING := ["carens", "cerato", "evo9", "e36", "f30", "f80"]        # their lamps are drawn lit already: only a small bulb on top
+const LIT := ["carens", "cerato", "evo9", "f30", "f80"]                # and so are their red ones
 # what is inside the glass, by the year of the car: a halogen bulb in a fluted mirror when not named here
 const LENS := ["amggt", "astra", "e90", "elantra", "f30", "f80", "gclass", "jact5", "jacs3", "lancermid", "lc200", "mazda3", "p3008", "sentra", "sportage", "trackhawk", "tucson", "w204", "w212", "w222", "x5m", "xlv", "fortuner"]   # a round lens in a ring of light
 const CELLS := ["formentor", "leon", "oct24", "octpro", "octrs", "id6", "tiggo8", "k4", "corolla22", "p508", "p508gt"]   # LED blocks side by side
@@ -24,22 +24,22 @@ static func _piece(key: String, far: float, fill: Callable) -> MeshInstance3D:
 	if not mat: mat = Build.shader("res://shaders/beam.gdshader", {})
 	if not made.has(key): var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); fill.call(st); made[key] = st.commit()
 	var m := MeshInstance3D.new(); m.mesh = made[key]; m.material_override = mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; m.extra_cull_margin = 0.5; m.visibility_range_end = far; return m
-static func beam(id: String, z: Vector3) -> MeshInstance3D:   # by night: white in front, red behind, a patch on the road
-	return _piece("beam%s%s" % [id, z], 700.0, func(st: SurfaceTool) -> void:
+static func beam(id: String, z: Vector3, tint := Color.WHITE) -> MeshInstance3D:   # tint: lamps of another colour. By night: white in front, red behind, a patch on the road
+	return _piece("beam%s%s%s" % [id, z, tint], 700.0, func(st: SurfaceTool) -> void:
 		var a := at(id, z); var r: Array = a.r
 		for s in [-1.0, 1.0]:
 			for i in a.f.size():
 				var f: Array = a.f[i]; var c := Vector3(s * f[0], f[1], f[2] - 0.02)
-				if id in RING: _put(st, 1, c, Vector3.FORWARD, Vector2(f[3], f[3]), Color(1.0, 0.95, 0.86, 1.0))
+				if id in RING: _put(st, 1, c, Vector3.FORWARD, Vector2(f[3], f[3]), Color(1.0, 0.95, 0.86, 1.0) * tint)
 				else: _put(st, 4, c, Vector3.FORWARD, Vector2(f[3] * 1.12, inside(id)), Color(1.0, 0.95, 0.86, 1.0) if inside(id) == 0.0 else Color(0.90, 0.95, 1.0, 1.0))
-				if i == 0: _put(st, 3, c, Vector3.FORWARD, Vector2(0.34, 0.34), Color(1.0, 0.92, 0.78, 0.30 if id in RING else 0.55))
+				if i == 0: _put(st, 3, c, Vector3.FORWARD, Vector2(0.34, 0.34), Color(1.0, 0.92, 0.78, 0.30 if id in RING else 0.55) * tint)
 			if inside(id) > 0.0 and a.f.size() > 1:   # the row of small day lights that follows the lamp
 				var p := Vector3(s * a.f[0][0], a.f[0][1], a.f[0][2] - 0.02); var q := Vector3(s * a.f[1][0], a.f[1][1], a.f[1][2] - 0.02); var up := 0.066 if id in ["f30", "f80", "e90", "x5m", "w212", "w204", "lc200", "sportage", "tiggo8", "fortuner"] else -0.066
 				for i in 13: _put(st, 6, p.lerp(q, -0.28 + 1.56 * i / 12.0) + Vector3(0, up * (1.0 - 0.35 * absf(i / 6.0 - 1.0)), 0), Vector3.FORWARD, Vector2(0.0085, 0.0085), Color(0.88, 0.95, 1.0, 1.0))
 			var b := Vector3(r[5] + s * r[0], r[1], r[2] + 0.02)
 			if not id in LIT: _put(st, 5, b, Vector3.BACK, Vector2(r[3], r[4]), Color(behind(id) * 0.25, 0.0, 0.0, 0.35))
 			_put(st, 3, b, Vector3.BACK, Vector2(r[3] + 0.10, r[4] + 0.10), Color(1.0, 0.03, 0.015, 0.4))
-		_put(st, 0, Vector3(0, 0.07, -z.z * 0.5 - 8.0), Vector3.UP, Vector2(2.7, 8.5), Color(1.0, 0.90, 0.74, 0.085)))
+		_put(st, 0, Vector3(0, 0.07, -z.z * 0.5 - 8.0), Vector3.UP, Vector2(2.7, 8.5), Color(1.0, 0.90, 0.74, 0.085) * tint.lerp(Color.WHITE, 0.35)))
 static func brake(id: String, z: Vector3) -> MeshInstance3D:
 	return _piece("brake%s%s" % [id, z], 350.0, func(st: SurfaceTool) -> void:
 		var r: Array = at(id, z).r

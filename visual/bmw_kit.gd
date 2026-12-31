@@ -1,7 +1,7 @@
 extends RefCounted
 # The parts that came with the F30 model itself, in its own places on the 340i and the M3. Meshes: assets/cars/kit/bmw_*.res (tools/bmw_kit.gd).
 const PLACE := {"f30": [0.81191, Vector3(-0.00062, -0.14200, 0.00039)], "f80": [0.80836, Vector3(-0.00062, -0.14200, 0.02110)]}   # scale and origin the car was built with, from tools/bmw_make.py
-const ROWS := [["m_front", "كسّاحة BMW", ["أصلية", "شفرة", "M بيرفورمانس", "CSL"], 0], ["m_rear", "ديفيوزر BMW", ["أصلي", "شفرات", "GTS", "زعانف"], 0], ["m_wing", "جناح BMW", ["من غير", "رفيع", "CSL", "M بيرفورمانس", "GT عالي", "حلبة"], 0], ["m_hood", "الكبوت", ["أصلي", "بفتحة CSL"], 0], ["m_top", "فوق", ["أصلي", "شيش خلفي", "شنطة سقف", "الاتنين"], 0], ["m_eyes", "الكشافات", ["أصلية", "عيون صفرا"], 0], ["m_col", "لون القطع", ["كاربون", "أسود", "لون العربية"], 0]]
+const ROWS := [["m_front", "كسّاحة BMW", ["أصلية", "شفرة", "M بيرفورمانس", "CSL"], 0], ["m_rear", "ديفيوزر BMW", ["أصلي", "شفرات", "GTS", "زعانف"], 0], ["m_wing", "جناح BMW", ["من غير", "رفيع", "CSL", "M بيرفورمانس", "GT عالي", "حلبة"], 0], ["m_hood", "الكبوت", ["أصلي", "بفتحة CSL"], 0], ["m_top", "فوق", ["أصلي", "شيش خلفي", "شنطة سقف", "الاتنين"], 0], ["m_eyes", "لون الفوانيس", ["أبيض أصلي", "أصفر CSL", "أزرق", "أحمر", "أخضر", "بنفسجي"], 0], ["m_col", "لون القطع", ["كاربون", "أسود", "لون العربية"], 0]]
 static func has(id: String) -> bool: return PLACE.has(id)
 static func rows(id: String) -> Array:   # the 340i has the plain bumpers: one lip fits it, none of the diffusers
 	if id != "f30": return ROWS
@@ -14,13 +14,13 @@ static func list(id: String, a: Dictionary) -> Array:
 	if a.m_hood: out.append("hood")
 	if a.m_top & 1: out.append("louver")
 	if a.m_top & 2: out.append("box")
-	if a.m_eyes: out.append("eyes0" if plain else "eyes")
 	return out
 static func fit(n: Node3D, ms: Array, id: String, a: Dictionary) -> Dictionary:   # gives back the choices with our own parts left out where the original ones sit
 	var old := n.get_node_or_null("BmwKit")
 	if old: old.free()
 	if not has(id): return a
-	var l := list(id, a); var body: MeshInstance3D = n.get_node("Body")
+	for i in range(ms.size() - 1, -1, -1): if ms[i].get_meta("kind", "") == "kit": ms.remove_at(i)   # from the last look
+	preload("res://visual/bmw_lamps.gd").tint(ms, a.m_eyes); var l := list(id, a); var body: MeshInstance3D = n.get_node("Body")
 	for s in body.mesh.get_surface_count():
 		if body.mesh.surface_get_name(s) != "paint_hood": continue
 		if a.m_hood:
@@ -40,10 +40,15 @@ static func fit(n: Node3D, ms: Array, id: String, a: Dictionary) -> Dictionary: 
 
 # the colour of all that is fitted: forged carbon, piano black, or the very paint of the car, with its drawing, its dirt and its dents
 static func coat(ms: Array, a: Dictionary) -> Material:
-	if a.m_col == 2:
-		for m in ms: if m.get_meta("kind", "") == "paint": return m
-	var c := Build.flat(Color(0.003, 0.003, 0.0035), 0.06, 0.0); c.clearcoat_enabled = true; c.clearcoat_roughness = 0.03; c.cull_mode = BaseMaterial3D.CULL_DISABLED
-	if a.m_col == 0: c.albedo_color = Color.WHITE; c.albedo_texture = preload("res://assets/cars/kit/forged.png"); c.uv1_triplanar = true; c.uv1_scale = Vector3.ONE * 3.2; c.roughness = 0.3; c.clearcoat_roughness = 0.05
+	var paint: ShaderMaterial
+	for m in ms:
+		if m.get_meta("kind", "") == "kit": return m
+		if m.get_meta("kind", "") == "paint" and not paint: paint = m
+	if a.m_col == 2 and paint: return paint
+	if a.m_col == 1 and paint:   # the same lacquer as the body beside it, in black: another material would mirror another world
+		var k: ShaderMaterial = paint.duplicate(); k.set_meta("kind", "kit"); k.set_shader_parameter("paint", Color(0.004, 0.004, 0.0045)); k.set_shader_parameter("art", 0.0); k.set_shader_parameter("matt", 0.0); k.set_shader_parameter("finish", 1); k.set_shader_parameter("top_style", 0); ms.append(k); return k
+	var c: ShaderMaterial = paint.duplicate(); c.set_meta("kind", "kit"); ms.append(c)   # forged carbon under the same lacquer
+	for q in [["alb", preload("res://assets/cars/kit/forged.png")], ["col", Color(0.55, 0.55, 0.55)], ["paint_on", 0.0], ["art", 0.0], ["matt", 0.0], ["finish", 0], ["top_style", 0], ["nor_on", 0.0], ["rough", 0.28], ["metal", 0.0], ["coat", 1.0], ["orm", null]]: c.set_shader_parameter(q[0], q[1])
 	return c
 static var ready := {}
 static func placed(id: String, q: String) -> ArrayMesh:   # a part in the measures of the car, so the paint of the body knows where on the car it is
@@ -53,7 +58,9 @@ static func placed(id: String, q: String) -> ArrayMesh:   # a part in the measur
 	for s in from.get_surface_count():
 		var a := from.surface_get_arrays(s); var v: PackedVector3Array = a[0]
 		for i in v.size(): v[i] = (v[i] - PLACE[id][1]) * k
-		a[0] = v; o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); o.surface_set_name(s, from.surface_get_name(s))
+		var uv := PackedVector2Array(); uv.resize(v.size())
+		for i in v.size(): uv[i] = Vector2(v[i].x + v[i].y * 0.6, v[i].z + v[i].y * 0.8) * 3.2   # for the carbon
+		a[0] = v; a[Mesh.ARRAY_TEX_UV] = uv; o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); o.surface_set_name(s, from.surface_get_name(s))
 	ready[key] = o; return o
 # The M3 came with a carbon panel in the middle of its roof, torn at both ends: a whole roof stands there now (tools/m3_roof.gd). It follows the body, so that one choice covers the whole roof; carbon is a choice of the workshop
 static func roof(n: Node3D, ms: Array, a: Dictionary) -> void:

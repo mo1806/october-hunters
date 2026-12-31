@@ -132,6 +132,18 @@ func _stand() -> void:   # the body over its wheels
 	var points: Array = body.get_meta("wheels")
 	for i in wheels.size(): wheels[i].at.y = points[i][0].y + air_y
 	body.get_node("Under").position.y = 0.028 + air_y
+# A body that comes down passes over its tyres only when they stand inside the wings: the lower, the further in they go and the more they lean, as on real cars with air.
+static var tucks := {}
+static func tuck(n: Node3D, i: int) -> float:   # how far in this wheel must go to be covered
+	var id_ := n.scene_file_path.get_file().get_basename(); var key := "%s%d%d" % [id_, i, int(n.get_node(NodePath(["FL", "FR", "RL", "RR"][i])).has_node("WheelTyre"))]
+	if tucks.has(key): return tucks[key]
+	var c: float = absf(n.get_meta("wheels")[i][0].x); var w: Node3D = n.get_node(NodePath(["FL", "FR", "RL", "RR"][i])); var q: Vector4 = w.get_meta("rim", Vector4(0.72, 0.1, -0.1, 0.1)); var edge := 9.0; var skin: Array = skins.get(id_, [])
+	for ring in (2 if skin.size() else 0):
+		var l: Array = skin[(0 if i < 2 else 2) + ring]
+		for k in range(5, 18): if l[k] > c + 0.02: edge = minf(edge, l[k])
+	var o := clampf(c + q.w + 0.012 - edge, 0.0, 0.11) if edge < 9.0 else 0.04; tucks[key] = o; return o
+static func settle(n: Node3D, i: int, down: float) -> Transform3D:   # [lean and place] of a wheel under a body that stands so much lower
+	var k := smoothstep(0.02, 0.075, down); var s := signf(n.get_meta("wheels")[i][0].x); return Transform3D(Basis(Vector3.BACK, 0.085 * k * s), Vector3(-s * tuck(n, i) * k, 0, 0))
 func _lift(d: float) -> void:   # the bags fill and empty slowly; nobody drives fast lying on the road
 	var to: float = [maxf(air, low_y), low_y, -0.055][air_at]
 	if air_at == 0 and absf(speed) > 11.0: to = low_y
@@ -187,6 +199,7 @@ static func model(id_: String, colour: Color, dirt := 0.2, own := true) -> Dicti
 		if not id_ in part[2] or not ResourceLoader.exists("res://assets/cabin/%s_%s.res" % [id_, part[1]]): continue
 		var pm := MeshInstance3D.new(); pm.mesh = load("res://assets/cabin/%s_%s.res" % [id_, part[1]]); pm.name = part[0]; var of: Array = pm.mesh.get_meta("of"); pm.material_override = (n.get_node(NodePath(of[0])) as MeshInstance3D).get_active_material(of[1]); pm.visibility_range_end = 60.0; pm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(pm)
 	if own: preload("res://visual/brakes.gd").fit(n, id_); preload("res://visual/exhaust.gd").stock(n, id_)
+	if own and id_ in ["f30", "f80"]: preload("res://visual/bmw_lamps.gd").fit(n, ms, br)
 	if own: _house(n)
 	elif id_ in ["corolla80", "lada2107b", "vaz2104", "swift", "duster", "punto", "mazda3", "logan"]: _wells(n)
 	if id_ == "x5m": preload("res://visual/logo.gd").pane(n, id_)
@@ -520,6 +533,8 @@ func _show(d: float) -> void:
 		var basis_ := Basis(Vector3.RIGHT, w.turn)
 		if w.front or w.bent != 0.0:
 			basis_ = Basis(Vector3.UP, -steer_now if w.front else 0.0) * Basis(Vector3.BACK, w.bent) * basis_
+		if air_y > 0.02:
+			var lie := settle(body, wheels.find(w), air_y); w.node.transform = Transform3D(lie.basis * basis_, w.at + lie.origin + Vector3(0, w.press, 0)); continue
 		w.node.transform = Transform3D(basis_, w.at + Vector3(0, w.press, 0))
 
 # ---------- crash ----------

@@ -100,7 +100,7 @@ func _pits() -> void:
 func _shine(r: Racer) -> void:   # lamps by night
 	var c := r.car
 	if Weather.night > 0 and not c.has_meta("beams"):
-		var b := [LAMPS.beam(c.id, c.size), Weather.headlights(c.size, r.human and r.local)]; c.set_meta("beams", b)
+		var tint: Color = preload("res://visual/bmw_lamps.gd").of(c.id, c.get_meta("custom", {})); var b := [LAMPS.beam(c.id, c.size, tint), Weather.headlights(c.size, r.human and r.local, tint)]; c.set_meta("beams", b)
 		for n in b: c.add_child(n)
 	for n in c.get_meta("beams", []): n.visible = Weather.night > 0
 # a rule changed while driving: `cfg` is kept too, so "from the beginning" starts with it. Not in a room: there everybody has to agree first

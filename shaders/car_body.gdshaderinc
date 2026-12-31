@@ -139,8 +139,15 @@ void fragment() {
 		if (beside > 0.01) { vec3 cell = floor(cp * 1500.0); float h = fract(sin(dot(cell, vec3(12.99, 78.23, 37.72))) * 43758.55); float grain = smoothstep(0.90, 1.0, fract(h * 17.0 + dot(home * VIEW, vec3(3.1, 2.3, 2.7)))) * step(0.72, h); c += (c * 0.35 + 0.004) * grain * beside * nv; }
 #endif
 #endif
+#ifdef PLAIN
 		shine = w.rgb * w.a * f * cc; c *= 1.0 - 0.45 * f * cc; RADIANCE = vec4(w.rgb, w.a * 0.36 * cc); cc *= 1.0 - w.a;
+#else
+		shine = w.rgb * w.a * f * cc * (studio ? 0.7 : 1.0); c *= 1.0 - 0.45 * f * cc; RADIANCE = vec4(w.rgb, w.a * (studio ? 1.0 : 0.36) * cc); cc *= 1.0 - w.a;
+#endif
 	}
+#ifndef PLAIN
+	else if (studio) { vec4 w = around(cp, home * reflect(-VIEW, NORMAL)); RADIANCE = vec4(mix(w.rgb, vec3(0.05), smoothstep(0.15, 0.5, r)), 1.0); SPECULAR = 0.12; c *= mix(0.22, 1.0, smoothstep(0.03, 0.10, max(c.r, max(c.g, c.b)))); }   // black trim in the workshop: its lamps must not turn it brown
+#endif
 #ifdef PLAIN
 	ALBEDO = c; ROUGHNESS = clamp(r, 0.04, 1.0); METALLIC = me; CLEARCOAT = cc; CLEARCOAT_ROUGHNESS = 0.19; AO = m.r;
 #else

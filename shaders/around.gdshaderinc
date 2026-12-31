@@ -37,7 +37,11 @@ vec4 around(vec3 p, vec3 r) {
 		float wall = min(t.x, t.y);
 		float ceiling = (4.9-p.y)/max(.001,r.y);
 		vec3 q = p + r*min(wall,ceiling);
+#ifdef PLAIN
 		vec3 lit = mix(vec3(.022,.029,.04),vec3(.16,.2,.24),smoothstep(-.2, .6, r.y));
+#else
+		vec3 lit = mix(vec3(.022,.025,.030),vec3(.055,.060,.066),smoothstep(-.2, .6, r.y));   // black paint stays black
+#endif
 		if(ceiling < wall){
 			vec2 uv=abs(q.xz);
 			float bar = 1.-smoothstep(.13,.21,abs(uv.x-1.75));

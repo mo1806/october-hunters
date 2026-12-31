@@ -15,7 +15,11 @@ func _ready() -> void:
 		for q in m.page.get_children(): if q.get_script() == preload("res://visual/workshop.gd"): p = q
 		p.switch(2); Wallet.coins = 90000
 		for on in 2: p.draft = C.normalize({"air": on}); p.switch(2); p.refresh(); p.view(1.57); p.angle = 1.57; await shot("air%d" % on)
-		p.draft = C.normalize({"m_front": 2, "m_wing": 2, "m_rear": 3, "m_hood": 1, "m_col": 2, "paint": 3, "glass": 2, "rim": 1}); p.switch(7); p.refresh(); p.view(0.58); p.angle = 0.58; await shot("kit"); print("DONE bad=0"); get_tree().quit(); return
+		var u := {"air": 1, "paint": 1, "finish": 4, "wrap": 2, "ink": 1, "roof": 3, "glass": 2, "rim": 1, "m_front": 2, "m_rear": 3, "m_wing": 2, "m_hood": 1}
+		var j := 0
+		for q in [[1, 2.75, 1.0], [2, 2.48, 0.9], [0, 2.2, 0.9], [1, 0.58, 0.9]]:
+			u.m_col = q[0]; u.m_eyes = j % 3; p.draft = C.normalize(u); p.switch(7); p.refresh(); p.view(q[1]); p.angle = q[1]; p.zoom = q[2]; await shot("kit%d" % j); j += 1
+		print("DONE bad=0"); get_tree().quit(); return
 	for id in ["f80", "f30"]:
 		Prefs.d.car = id; Prefs.d.trims = {}; m.club.open_workshop(id, false, func(): m._mods(id, m._menu)); var w: Node
 		for q in m.page.get_children(): if q.get_script() == preload("res://visual/workshop.gd"): w = q
