@@ -301,7 +301,8 @@ func build(n: Node3D, id: String) -> void:
 			for m in n.get_children():
 				if m is MeshInstance3D and m.mesh and not gi.material_override:
 					for i in m.mesh.get_surface_count(): var a: Material = m.get_active_material(i); if a and a.get_meta("kind", "") == "glass": gi.material_override = a; break
-		for e in [-1.0, 1.0]: rod(Vector3(e * (w - 0.02), S.y + 0.60, z0 + 0.32), Vector3(e * (w - 0.02), fl + 0.1, z0 + 0.36), 0.012, 2, black, 4); box(Vector3(e * sx, _over(trim, M.z + 0.125) - 0.012, M.z + 0.125), Vector3(0.150, 0.006, 0.066), 0.005, 9, roof, Vector3(0.05, 0, 0))
+		var vis := 0.075 if id == "carens" else 0.0   # its windscreen leans further back over the visors
+		for e in [-1.0, 1.0]: rod(Vector3(e * (w - 0.02), S.y + 0.60, z0 + 0.32), Vector3(e * (w - 0.02), fl + 0.1, z0 + 0.36), 0.012, 2, black, 4); box(Vector3(e * sx, _over(trim, M.z + 0.125 + vis) - 0.012, M.z + 0.125 + vis), Vector3(0.150, 0.006, 0.066), 0.005, 9, roof, Vector3(0.05, 0, 0))
 	else: _plain_roof(M, T, B, w, ry, edge, back, sx, z0, fl, S, roof, dark, black, old)
 	fine = true; put(tube(0.018, 0.018, 0.012), 4, steel, Transform3D(Basis(), Vector3(0, ry - 0.030, M.z + 0.20))); box(Vector3(0, ry - 0.024, M.z + 0.22), Vector3(0.060, 0.008, 0.045), 0.007, 9, roof)
 	var my := minf(S.y + 0.755, M.y - 0.075); var mz := lerpf(B.z, M.z, clampf((my - B.y) / maxf(0.05, M.y - B.y), 0.0, 1.0)) + 0.085; mz = clampf(mz, z0 - 0.66, z0 - 0.42); var mb := Basis.from_euler(Vector3(0.10, -0.22, 0))

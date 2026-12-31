@@ -39,6 +39,15 @@ func _ready() -> void:
 				for s in 2: for z in [a[0], b[0], b[1], a[1]]: RV.append(Vector3(z[0], z[1], z[2]))
 				RI.append_array(PackedInt32Array([w, w + 1, w + 2, w, w + 2, w + 3, w + 4, w + 6, w + 5, w + 4, w + 7, w + 6]))
 			run = []
+		if id == "carens":   # nothing of the lining comes through its new windscreen or back window (tools/carens_glass.gd)
+			var g = preload("res://tools/carens_glass.gd").new(); g.fit = JSON.parse_string(FileAccess.get_file_as_string("res://data/carens_glass.json"))
+			for a: PackedVector3Array in [V, RV, L]:
+				for k in a.size():
+					var p := a[k]; g.kind = "wind" if p.z < 0.0 else "rear"
+					if p.y < 1.14 or absf(p.x) > (0.80 if p.z < 0.0 else 0.70) or p.y > 1.63: continue
+					var z: float = g.val(p.x, p.y); if p.z < 0.0 and p.z < z + 0.022: a[k].z = z + 0.022
+					elif p.z > 1.4 and p.z > z - 0.022: a[k].z = z - 0.022
+			g.free()
 		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh(V, I)); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh(L, LI)); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh(RV, RI)); m.set_meta("edge", q.edge); m.set_meta("hol", q.hol); m.set_meta("base", PackedVector3Array(q.base.map(func(p): return Vector3(p[0], p[1], p[2]))))
 		if q.pane.size() == 2:   # a window the model never had
 			var G := PackedVector3Array(); var GI := PackedInt32Array()

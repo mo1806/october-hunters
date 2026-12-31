@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw
 O = os.path.expanduser("~/Library/Application Support/Godot/app_userdata/October Hunters/outline/"); PX = .005; W, H = 800, 280
 CARS = json.load(open(O + "cars.json"))
 # side glass in one piece in the model: where the real car has its pillars, [front edge, back edge] at the bottom and at the top, metres behind the hip point
-SPLIT = {"carens": [[.28, .36, .20, .28], [1.12, 1.18, 1.06, 1.12]], "cerato": [[.26, .35, .18, .27], [.98, 1.02, .90, .94]]}
+SPLIT = {"cerato": [[.26, .35, .18, .27], [.98, 1.02, .90, .94]]}
 NO_BACK = {'x5m'}
 lin = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
 def load(i, k): a = np.asarray(Image.open(O + f"{i}_{k}.png").convert("RGB")).astype(float) / 255; return a[..., 0] > .5, lin(a[..., 1]), a.max(2) > .1
@@ -139,12 +139,13 @@ def one(i):
         e = V[a * 3, NR]; s_ = a / NL
         for k in range(NU + 1):
             u = -1 + 2 * k / NU; x_ = u * e[0]; ka = np.clip(1 - s_ / .22, 0, 1) ** 2; kb = np.clip(1 - (1 - s_) / .22, 0, 1) ** 2; zc = e[2] + ka * (f["z"](x_, f["top"](x_)) - f["z"](e[0], f["cy"])) + kb * (r["z"](x_, r["top"](x_)) - r["z"](e[0], r["cy"]))
+            zc += (ka - kb) * .03 if i == "carens" else 0
             h_ = np.nanmin(np.interp([zc - .04, zc, zc + .04], zs[~np.isnan(ry)], ry[~np.isnan(ry)])) - .028; h_ = max(h_, e[1] + .004); ends = max(ka, kb); edge = f["top"](x_) if ka > kb else r["top"](x_); mid = h_ + (max(e[1], edge) - .001 - h_) * ends ** .5 if ends > 0 else h_
             lv.append((x_, e[1] + (mid - e[1]) * (1 - abs(u) ** 2.6), zc))
     lx = [q for a in range(NL) for k in range(NU) for q in (a*(NU+1)+k, a*(NU+1)+k+1, (a+1)*(NU+1)+k, a*(NU+1)+k+1, (a+1)*(NU+1)+k+1, (a+1)*(NU+1)+k)]
     # black print around windscreen and back window
     band = []
-    for q, off in ((f, .012), (r, -.012)):
+    for q, off in ((f, .012 if i != 'carens' else .026), (r, -.012 if i != 'carens' else -.026)):
         h = thin(q["h"], .003); n = inset(h, .028); m = [h[k] + (h[(k+1) % len(h)] - h[k]) * j / 6 for k in range(len(h)) for j in range(6)]
         for p in m:
             if q is f and p[1] < f['lo'] + .045: continue   # the dashboard ends there
@@ -162,7 +163,7 @@ def one(i):
     for row in (0, NR): dr.line([tp(p) for p in P[:, row]], fill=(255, 255, 0))
     for co_ in (0, NC): dr.line([tp(p) for p in P[co_]], fill=(255, 255, 0))
     dr.text((8, 8), i, fill="white"); im.save(O + i + "_check.png")
-    return dict(hol=[float(a) for a in hol], base=base, pane=pane, skin=i in ('swift', 'corolla80', 'carens', 'cerato'), v=np.round(np.array(vs), 4).tolist(), i=[int(a) for a in ix], rim=[[int(a), int(b)] for a, b in rim], lv=np.round(np.array(lv), 4).tolist(), li=lx, band=band, windows=len(holes), edge=[f["half"](f["cy"]), f["cy"], zf(f["cy"]), f["hi"], f["z"](0, f["hi"])], out=float(.032))
+    return dict(hol=[float(a) for a in hol], base=base, pane=pane, skin=i in ('swift', 'corolla80', 'cerato'), v=np.round(np.array(vs), 4).tolist(), i=[int(a) for a in ix], rim=[[int(a), int(b)] for a, b in rim], lv=np.round(np.array(lv), 4).tolist(), li=lx, band=band, windows=len(holes), edge=[f["half"](f["cy"]), f["cy"], zf(f["cy"]), f["hi"], f["z"](0, f["hi"])], out=float(.012 if i == 'carens' else .032))
 if __name__ == "__main__":
     from concurrent.futures import ProcessPoolExecutor
     ids = sys.argv[1:] or list(CARS)
