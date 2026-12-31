@@ -11,6 +11,7 @@ func run() -> void:
 	var traffic := Traffic.new()
 	root.add_child(traffic)
 	traffic.setup(road, 170, 7, 1)
+	traffic.one_in = 0 if OS.get_cmdline_user_args().has("--none") else 10   # the game itself runs with none
 	var player := Car.make("evo9", Color.RED, 0.1)
 	root.add_child(player)
 	traffic.humans.append(player)
@@ -40,12 +41,12 @@ func run() -> void:
 		var opposing := 0
 		for car in traffic.cars:
 			if not car.live: continue
-			if car.stream == 1: opposing += 1
+			if car.path.dir(clampf(car.s, 0, car.path.length)).dot(traffic._heading(player)) < 0: opposing += 1
 			else: layout.append([car.index, car.stream, car.lane, car.s, car.v])
 		if trial % 4 == 0: expected = [layout, opposing]
-		if layout != expected[0] or opposing != (ceili(expected[1] / 10.0) if thin and not compare_distance else expected[1]): bad += 1
+		if layout != expected[0] or opposing != ((ceili(expected[1] / 10.0) if traffic.one_in else 0) if thin and not compare_distance else expected[1]): bad += 1
 		for car in traffic.reserved:
-			if car.live or car.visible or not car.freeze or car.stream != 1: bad += 1
+			if car.live or car.visible or not car.freeze: bad += 1
 		for i in 16: await physics_frame
 		var times := []
 		for i in 90:

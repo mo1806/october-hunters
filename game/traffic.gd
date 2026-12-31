@@ -79,10 +79,11 @@ func amount(count: int) -> void:   # also in the middle of a race, when the play
 	Npc.looks.clear() # Live cars retain their own overrides.
 	Npc.opened.clear()
 	Npc.hulls.clear()
-# Single-player only. Keep one real vehicle per ten accepted oncoming
-# placements. Reserve the other slots so they cannot crowd the race lanes.
+# Single-player only: nobody drives on the other side (asked for on 31 December 2026,
+# dev/other_side.gd has what it saves). Reserve the other slots so they cannot crowd the race lanes.
 var sparse_opposite := false
 var opposite_count := 0
+var one_in := 0                  # how many of the other side drive: 0 none, 10 every tenth, on its service road too
 var reserved := {} # parked NPC -> last simulated tick
 
 func _still_passing(n: Npc) -> bool:
@@ -173,8 +174,8 @@ func _enter(n: Npc, first := false) -> void:
 			if (o.live or reserved.has(o)) and absf(o.s - s) < 16.0 + o.size.z: ok = false; break
 		if ok:
 			n.enter(L, k, l, s)
-			if sparse_opposite and k == 1 and humans.size() == 1 and not remote:
-				if opposite_count % 10 != 0:
+			if sparse_opposite and not with and humans.size() == 1 and not remote:
+				if one_in == 0 or opposite_count % one_in != 0:
 					n.rest()
 					reserved[n] = tick
 				opposite_count += 1
