@@ -1,5 +1,6 @@
 #!/bin/zsh
 # Sends the project to GitHub; starts the builds there only when told to. Usage: dev/cloud/send.sh owner/name [build|update]
+# PARTS=2 before it: the update of the computers comes in two files (dev/cloud/split_pack.py), for more than 400 MB.
 # build = a new whole game for the phones (first raise VERSION); update = a small file with what changed since the last whole game.
 # Computers: as long as dev/cloud/windows.json is there they get a small update either way, counted from the whole version named in it ("base"),
 # and new players a zip with everything in it. When the Windows engine or ui/boot.gd changes, take that file away: then they get a whole game too.
@@ -18,7 +19,7 @@ if sys.argv[1]=="build" and d["base"]==v: sys.exit("VERSION is still "+v+", whic
 if sys.argv[1]=="update" and d["base"]!=v: sys.exit("VERSION and data/build.json do not agree: build the whole game first")
 n=d["n"]+1 if sys.argv[1]=="update" else 0; json.dump({"base":v,"n":n},open("data/build.json","w"),separators=(",",":"))
 W="dev/cloud/windows.json"
-if os.path.exists(W): w=json.load(open(W)); json.dump({"base":w["base"],"n":w["n"]+1,"name":v+(".%d"%n if n else "")},open(W,"w"),separators=(",",":"))
+if os.path.exists(W): w=json.load(open(W)); p=int(os.environ.get("PARTS","1")); json.dump({"base":w["base"],"n":w["n"]+p,"name":v+(".%d"%n if n else ""),**({"parts":p} if p>1 else {})},open(W,"w"),separators=(",",":"))
 P
 	git diff --quiet -- data/build.json dev/cloud/windows.json || git -c user.name="October Hunters" -c user.email="dev@localhost" commit -qm "Version $(cat data/build.json)" -- data/build.json dev/cloud/windows.json
 fi

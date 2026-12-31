@@ -19,7 +19,7 @@ Prioritize Android, keep desktop working. Keep graphics, features, traffic densi
 - game/npc.gd and game/traffic.gd share non-tinted overrides by model and source within the creation batch. Painted and Far materials remain paint-specific. Dents still clone per car. The temporary cache releases references after spawning.
 - ui/tiles.gd and ui/main.gd pair each threaded sheet request with one get. A menu exit marks pending results for disposal. Reopening before completion can reuse the pending request. Collection runs on the main thread after loading completes.
 - dev/render_checks.gd covers exact attribute reconstruction including tangent signs and UV2, fallback for unique vertices, two car models and paint colors, isolated damage, menu interruption and both sheet sizes. dev/road_checks.gd covers road and item queries.
-- A snapshot of code changes including the two new checks is in /Volumes/New Volume/Projects/OctoberHunters/smooth-07.patch relative to 8c2f6c7. It is already reflected in this working tree. Use git apply --check only against a separate clean base if recovering it. Review conflicts manually when reconciling with OctoberHunters-join (observed at df4a09d).
+- A snapshot of code changes including the two new checks is in smooth-07.patch relative to 8c2f6c7. It is already reflected in this working tree. Use git apply --check only against a separate clean base if recovering it. Review conflicts manually when reconciling with OctoberHunters-join (observed at df4a09d).
 
 ## Reproduce locally without packaging
 
@@ -96,7 +96,7 @@ Old `join` (df4a09d) against this, same Mac, mobile renderer, 170 cars. 9 old an
 
 ## Distant city and weather, 31 December 2026
 
-Worktree OctoberHunters-smooth at b1b79d4 plus the local edits below. Older instructions about 8c2f6c7 refer to earlier passes. A self-contained patch against b1b79d4 is in /Volumes/New Volume/Projects/OctoberHunters/distant-city.patch. It already matches this working copy and passed git apply --check in OctoberHunters-join at 9ce11cd. The join tree was left untouched. Include world/surface_noise.res with the scripts. No game builds or exports.
+Worktree OctoberHunters-smooth at b1b79d4 plus the local edits below. Older instructions about 8c2f6c7 refer to earlier passes. A self-contained patch against b1b79d4 is in distant-city.patch. It already matches this working copy and passed git apply --check in OctoberHunters-join at 9ce11cd. The join tree was left untouched. Include world/surface_noise.res with the scripts. No game builds or exports.
 
 - Kept the actual 3D geometry, original cell sizes, visibility, random sequence and day/night shader. No flat skyline, lower detail or static lighting. world/build.gd avoids per-quad array allocation. world/corridor.gd generates independent far blocks on two workers during loading with at least six logical CPUs. Streaming and smaller machines stay serial. Scene attachment remains ordered.
 - Baked the seamless noise texture shared by walls, roads and cabin materials with all 10 mip levels. The texture adds 1,277,683 bytes on disk. Continuous sand height sampling still uses the same FastNoiseLite settings. dev/bake_noise.gd verifies the texture against the generator. Use -- --write only to regenerate after an intentional change.
@@ -119,7 +119,7 @@ Final weather run GPU_weather_full.log completed with 170 traffic cars. In the e
 
 ## Five further changes, 31 December 2026
 
-These changes are in the smooth working tree. To reconstruct from clean b1b79d4, apply distant-city.patch then five.patch from /Volumes/New Volume/Projects/OctoberHunters. Both include checks. Do not apply them again on this working copy. Leave other worktrees alone. No packaging.
+These changes are in the smooth working tree. To reconstruct from clean b1b79d4, apply distant-city.patch then five.patch from the project notes. Both include checks. Do not apply them again on this working copy. Leave other worktrees alone. No packaging.
 
 1. Weather.LampBank keeps halos, the special plaza lights and the original fades. Ordinary pole spotlights are activated in 128 m cells around the camera, other player views, rear view and reflection probe. The 290 m activation radius exceeds the 135 m fade cutoff plus the 91 m cell radius and 24 m update margin. Loaded pieces keep hidden groups for future weather changes. Unloading a piece releases those groups.
 2. Rear syncs the sky, haze and duplicate sun only on mirror frames and skips unchanged values. Same resolution and cadence. The existing single-view desktop path creates the mirror. Phone mode does not instantiate it.
