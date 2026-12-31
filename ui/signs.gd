@@ -13,7 +13,7 @@ class Pics:   # a class inside sees its neighbours, not the functions around it
 static func pic(n: String) -> Texture2D: return Pics.pic(n)
 # what stands for which words: the longest beginning wins
 const WORDS := {
-	"غيّر المكان": "map-pin", "قواعد السباق": "adjustments", "ارجعوا للأوضة": "users", "شكلك": "shirt", "ابدأ سباق": "flag", "رجوع للتجمّع": "users",
+	"غيّر المكان": "map-pin", "قواعد السباق": "adjustments", "ارجعوا للأوضة": "users", "شكلك": "shirt", "ابدأ سباق": "flag", "دراج": "traffic-cone", "اقبل": "check", "المسافة": "route", "رجوع للتجمّع": "users",
 	"كمّل": "f-player-play", "كمل": "f-player-play", "من الأول": "refresh", "ظبّط السباق": "adjustments", "صوّر": "camera", "الإعدادات": "settings", "الرئيسية": "home", "المايك": "microphone", "الصوت": "volume", "على الخريطة": "map", "البنزينة": "gas-station", "طريقة التحكم": "device-gamepad-2",
 	"ابدأ": "flag", "انطلق": "flag", "سباق تاني": "refresh", "السباق الجاي": "flag", "بطولة جديدة": "trophy", "دور تاني": "refresh", "سيب البطولة": "door-exit", "اخرج": "door-exit", "رجوع للأوضة": "users", "شوف أحسن": "photo", "غيّر العربية": "car", "غيّر الباقي": "refresh", "سواقتك": "steering-wheel", "انسخ الكود": "copy", "اتنسخ": "check", "الصق": "clipboard", "ادخل": "login", "افتح أوضة": "plus", "أنا جاهز": "circle-check", "استنى": "clock", "أوضة ": "users", "الورشة": "tools", "الشكل والنمرة": "paint", "افتح الأبواب": "car-suv", "سباق رقم": "flag", "ورشة": "tools", "سوق المستعمل": "car", "صيانة": "tools", "بيع": "star", "احفظ الصورة": "photo", "عزل الخلفية": "sparkles", "إخفاء": "eye", "استضافة": "plus", "انضمام": "login", "لاعب 1": "car", "لاعب 2": "car",
 	# settings and rules

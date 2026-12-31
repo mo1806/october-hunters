@@ -6,6 +6,8 @@ const Walker := preload("res://game/walker.gd")
 const Mic := preload("res://game/mic_tag.gd")
 const Glass := preload("res://ui/meet_glass.gd")
 var main: Node                   # ui/main.gd
+const Duel := preload("res://game/duel.gd")
+var duel: Node                   # two race beside the place, the others look on
 var yard: Node3D
 var me: Racer
 var glass: Control               # words and, on a phone, the buttons
@@ -27,7 +29,7 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	var cam := Chase.new(); cam.target = me.car; cam.driver = me.brain; cams[me] = cam; add_child(cam); cam.make_current()
 	stand = Camera3D.new(); eye = Camera3D.new()
 	for c in [stand, eye]: c.near = 0.05; c.far = 5000.0; c.fov = 60; c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(c)
-	glass = Glass.new(); glass.meet = self; huds[me] = glass; views.add_child(glass); glass.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _light()
+	duel = Duel.new(); duel.meet = self; add_child(duel); glass = Glass.new(); glass.meet = self; huds[me] = glass; views.add_child(glass); glass.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _light()
 	if not cfg.get("auto", false): add_child(Steady.new())
 func _exit_tree() -> void:
 	super(); world.showcase = false
@@ -39,6 +41,7 @@ func _empty() -> void:   # nobody and nothing in our way: the crowd and the park
 	had = world.pieces.keys().hash()
 	for n in world.parts(): if (n.has_meta("folk") or n.has_meta("parked")) and n.visible: n.hide(); gone_away.append(n)
 func _place() -> void:
+	if duel: duel.stop()
 	if yard: yard.queue_free(); remove_child(yard)
 	yard = Yard.new(); add_child(yard); yard.build(world, int(cfg.meet)); world.sand.position = Vector3(yard.global_position.x, -0.03, yard.global_position.z)
 func _light() -> void:
@@ -86,6 +89,7 @@ func here() -> int: return racers.filter(func(r): return not r.gone).size()
 func foot() -> Node3D: return walkers.get(me)
 func swap(r: Racer) -> void: step(r)   # the key that changes places in a race
 func step(_r: Racer = me) -> void:
+	if duel.mine() or duel.watching: return
 	var c := me.car
 	if walkers.has(me):
 		if foot().global_position.distance_to(c.global_position) > 4.2: say(me, "قرّب من عربيتك", Color.WHITE, 1.4); return
@@ -122,6 +126,7 @@ func walks(r: Racer, a: Array) -> void:   # word from another computer
 	if fresh: w.stand(a[1], float(a[2]))
 	w.take(a[1], float(a[2]), a[3].limit_length(8.0), clampi(int(a[4]), 0, 4), net.late(r.peer))
 func reset(r: Racer) -> void:   # back to the own place, or to the own car
+	if duel.has(r): duel.give_up(); return
 	if walkers.has(r): var p: Vector3 = beside(r.car); if p != Vector3.INF: walkers[r].stand(p, walkers[r].facing); return
 	var i := racers.find(r); var c := r.car
 	for k in 12:
@@ -133,15 +138,17 @@ func busy() -> bool: return shooting or main != null and main.page != null
 func _physics_process(d: float) -> void:
 	clock += d; tick += 1; world.showcase = true
 	if tick % 30 == 0: _empty()
+	duel.follow()
 	for r in racers:
 		if not r.local: continue
-		var c := r.car; c.grip = 1.0 if yard.inside() else Weather.grip(); c.power_cut = 1.0; c.nitro = minf(1.0, c.nitro + d * 0.06); c.road_yaw = NAN; var off := walkers.has(r) or busy()
+		var c := r.car; c.grip = 1.0 if yard.inside() else Weather.grip(); c.power_cut = 1.0; c.nitro = minf(1.0, c.nitro + d * 0.06); c.road_yaw = NAN; var off: bool = walkers.has(r) or busy() or duel.watching
+		if duel.has(r): r.stuck = r.stuck + d if c.global_basis.y.y < 0.4 else 0.0; duel.drive(r, d); continue
 		if off: c.throttle = 0.0; c.brake = 0.0; c.steer = 0.0; c.nitro_on = false; c.handbrake = true
 		if not walkers.has(r): r.brain.set_physics_process(not off); r.brain.set_process(not off)
 		r.stuck = r.stuck + d if c.global_basis.y.y < 0.4 and c.linear_velocity.length() < 2.5 else 0.0
 		if r.stuck > 2.0 or not yard.holds(c.global_position): reset(r)
 		if walkers.has(r):
-			var w: Node3D = walkers[r]; w.wish = Vector3.ZERO if busy() else _way()
+			var w: Node3D = walkers[r]; w.wish = Vector3.ZERO if busy() or duel.watching else _way()
 			if not yard.holds(w.global_position): reset(r)
 	if net and net.on:
 		if tick % 2 == 0: net.send(self, tick / 2)
@@ -157,7 +164,7 @@ func _way() -> Vector3:   # the keys, the stick or the thumb, as seen from behin
 	v = v.limit_length(1.0); return Basis(Vector3.UP, turn.x) * Vector3(v.x, 0, v.y) * (Walker.RUN if run else Walker.WALK)
 func _folk(r: Racer, d: float) -> void:
 	if r.gone: return
-	if r == me and (shooting or walkers.has(me)): me.car.pilot.headless(false); me.car.cabin.live(false, me.car); return
+	if r == me and (shooting or walkers.has(me) or duel.watching): me.car.pilot.headless(false); me.car.cabin.live(false, me.car); return
 	super(r, d)
 func _process(d: float) -> void:
 	super(d); var w := foot()
@@ -177,6 +184,8 @@ func press(k: String) -> void:   # a key, a pad button or a button on the glass
 		"photo": leave_photo() if shooting else photo()
 		"home": reset(me)
 		"race": call_race()
+		"duel", "yes": duel.key()
+		"no": duel.no()
 		"pose": pose_(posmod(foot().pose() + 1, 5) if foot() else 0)
 func pose_(k: int) -> void: if foot(): foot().strike(k)
 var pressed_ := {}
@@ -189,6 +198,8 @@ func _input(e: InputEvent) -> void:
 		if k == KEY_F or k == KEY_T and foot(): press("step")
 		elif k == KEY_P: press("photo")
 		elif k == KEY_G: press("race")
+		elif k == KEY_Z: press("duel")
+		elif k == KEY_X and duel.st() == "ask": press("no")
 		elif foot() and k >= KEY_1 and k <= KEY_5: pose_(k - KEY_1)
 		elif foot() and k == KEY_R: press("home")
 	if e is InputEventJoypadButton and e.pressed:
@@ -199,7 +210,9 @@ func _input(e: InputEvent) -> void:
 			JOY_BUTTON_X: press("pose")
 			JOY_BUTTON_Y: press("home")
 # ---------- a race from here ----------
-func call_race() -> void: if net and net.on: net.race_key()   # calls for one; when one is called, in or out
+func call_race() -> void:
+	if duel.st() != "": say(me, "استنى الدراج يخلص", Color(1, 0.8, 0.3), 1.6); return
+	if net and net.on: net.race_key()   # calls for one; when one is called, in or out
 func called(_by: String) -> void: snd("go")   # the board on the glass says who
 # ---------- pictures ----------
 var on_whom := 0                 # what the picture turns around: me, my car, all of us, then each friend
@@ -211,7 +224,8 @@ var three := 0.0                 # seconds until the group picture
 var note: Label
 var booth: Control               # the buttons, ui/gather.gd
 func photo() -> void:
-	if shooting or busy(): return
+	if shooting or busy() or duel.mine(): return
+	if duel.watching: duel.watch(false)
 	shooting = true; on_whom = 0; aim = Vector3.ZERO; three = 0.0; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; views.hide(); names(false); eye.fov = 42; lens = CameraAttributesPractical.new(); lens.dof_blur_far_enabled = true; lens.dof_blur_far_transition = 6; lens.dof_blur_amount = 0.07; eye.attributes = lens
 	var f: float = turn.x if foot() else atan2(me.car.global_basis.z.x, me.car.global_basis.z.z); spin = Vector2(f + PI - 0.6, 0.12); far = 3.4 if foot() else 6.4; eye.make_current(); _photo(0.0)
 	if main: preload("res://ui/gather.gd").booth(main, self)
