@@ -103,6 +103,9 @@ static func fit(n: Node3D, ms: Array, t: Dictionary) -> void:
 		if k == "paint": a.set_shader_parameter("art", float(t.art)); a.set_shader_parameter("matt", float(t.matt))
 		elif is_rim(a): var c: Color = Garage.RIMS[t.rim]; a.set_shader_parameter("rim", Vector4(c.r, c.g, c.b, c.a))
 	tag(n, t.plate)
+	var way_: Array = preload("res://visual/custom.gd").stance(t.get("kit", {}))
+	if way_.any(func(x): return x != null): n.set_meta("stance", way_)
+	elif n.has_meta("stance"): n.remove_meta("stance")
 	if n.scene_file_path.ends_with("/f80.scn"): preload("res://visual/bmw_kit.gd").roof(n, ms, t.get("kit", {}))
 	if not t.get("kit", {}).is_empty(): preload("res://visual/custom.gd").dress(n, ms, n.scene_file_path.get_file().get_basename(), preload("res://visual/custom.gd").normalize(t.kit))
 static func is_rim(a: ShaderMaterial) -> bool: return a.shader.resource_path.get_file() in ["car_wheel.gdshader", "car_rim.gdshader"]
@@ -143,7 +146,12 @@ static func tuck(n: Node3D, i: int) -> float:   # how far in this wheel must go 
 		for k in range(5, 18): if l[k] > c + 0.02: edge = minf(edge, l[k])
 	var o := clampf(c + q.w + 0.012 - edge, 0.0, 0.11) if edge < 9.0 else 0.04; tucks[key] = o; return o
 static func settle(n: Node3D, i: int, down: float) -> Transform3D:   # [lean and place] of a wheel under a body that stands so much lower
-	var k := smoothstep(0.02, 0.075, down); var s := signf(n.get_meta("wheels")[i][0].x); return Transform3D(Basis(Vector3.BACK, 0.085 * k * s), Vector3(-s * tuck(n, i) * k, 0, 0))
+	var k := smoothstep(0.02, 0.075, down); var s := signf(n.get_meta("wheels")[i][0].x); var out := -tuck(n, i) * k; var lean := 0.085 * k
+	if n.has_meta("stance"):   # the owner says where they stand (the workshop)
+		var q: Array = n.get_meta("stance"); var a := 0 if i < 2 else 1
+		if q[a] != null: out = q[a]
+		if q[2 + a] != null: lean = q[2 + a]
+	return Transform3D(Basis(Vector3.BACK, lean * s), Vector3(s * out, sin(lean) * 0.055, 0))   # on its edge a tyre stands a little higher
 func _lift(d: float) -> void:   # the bags fill and empty slowly; nobody drives fast lying on the road
 	var to: float = [maxf(air, low_y), low_y, -0.055][air_at]
 	if air_at == 0 and absf(speed) > 11.0: to = low_y
@@ -533,7 +541,7 @@ func _show(d: float) -> void:
 		var basis_ := Basis(Vector3.RIGHT, w.turn)
 		if w.front or w.bent != 0.0:
 			basis_ = Basis(Vector3.UP, -steer_now if w.front else 0.0) * Basis(Vector3.BACK, w.bent) * basis_
-		if air_y > 0.02:
+		if air_y > 0.02 or body.has_meta("stance"):
 			var lie := settle(body, wheels.find(w), air_y); w.node.transform = Transform3D(lie.basis * basis_, w.at + lie.origin + Vector3(0, w.press, 0)); continue
 		w.node.transform = Transform3D(basis_, w.at + Vector3(0, w.press, 0))
 

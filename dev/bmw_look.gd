@@ -13,12 +13,9 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("air"):   # the page with the air suspension: without, with
 		m.club.open_workshop("f80", false, func(): m._menu()); var p: Node
 		for q in m.page.get_children(): if q.get_script() == preload("res://visual/workshop.gd"): p = q
-		p.switch(2); Wallet.coins = 90000
-		for on in 2: p.draft = C.normalize({"air": on}); p.switch(2); p.refresh(); p.view(1.57); p.angle = 1.57; await shot("air%d" % on)
-		var u := {"air": 1, "paint": 1, "finish": 4, "wrap": 2, "ink": 1, "roof": 3, "glass": 2, "rim": 1, "m_front": 2, "m_rear": 3, "m_wing": 2, "m_hood": 1}
-		var j := 0
-		for q in [[1, 2.75, 1.0], [2, 2.48, 0.9], [0, 2.2, 0.9], [1, 0.58, 0.9]]:
-			u.m_col = q[0]; u.m_eyes = j % 3; p.draft = C.normalize(u); p.switch(7); p.refresh(); p.view(q[1]); p.angle = q[1]; p.zoom = q[2]; await shot("kit%d" % j); j += 1
+		Wallet.coins = 90000; var j := 0
+		for q in [[{"air": 1, "paint": 1, "rim": 1}, 2.6], [{"air": 1, "paint": 1, "off_f": 15, "off_r": 14, "lean_f": 7, "lean_r": 9}, 2.6], [{"low": 1, "paint": 1, "off_f": 5, "off_r": 6, "lean_f": 1, "lean_r": 1}, 2.6], [{"air": 1, "paint": 1, "off_f": 15, "off_r": 15, "lean_f": 9, "lean_r": 13}, 0.1]]:
+			p.draft = C.normalize(q[0]); p.switch(9); p.refresh(); p.view(q[1]); p.angle = q[1]; p.zoom = 0.85; await shot("way%d" % j); j += 1
 		print("DONE bad=0"); get_tree().quit(); return
 	for id in ["f80", "f30"]:
 		Prefs.d.car = id; Prefs.d.trims = {}; m.club.open_workshop(id, false, func(): m._mods(id, m._menu)); var w: Node

@@ -55,7 +55,7 @@ func start(owner,model,career,callback):
 	title=m._text(v,Garage.spec(id).title,27,m.PALE,true,true)
 	info=m._text(v,"",20,m.YELLOW,true,true)
 	info.add_theme_constant_override("line_spacing",int(-7*m._k()))
-	for group in [[0,1,2,3],[4,5,6]+([7] if C.Bmw.has(id) else [])+[8]]:
+	for group in [[0,1,2,9,3],[4,5,6]+([7] if C.Bmw.has(id) else [])+[8]]:
 		var row=strip(v)
 		for j in group:
 			var b=m._btn(row,C.TABS[j],switch.bind(j))
@@ -123,7 +123,7 @@ func switch(index):
 		rows.remove_child(node)
 		node.queue_free()
 	pointers.clear()
-	message.visible=not page in [2,7]   # seven rows need its place
+	message.visible=page!=7   # seven rows need its place
 	if page==0:
 		for j in 4:
 			var h=strip(rows)
@@ -141,7 +141,12 @@ func switch(index):
 	else:
 		for q in (C.Bmw.rows(id) if page==7 else C.SETS[page]):
 			if not C.suits(id,q[0]):continue
-			var row=m._row(rows,q[1],q[2],draft[q[0]],change.bind(q[0]),false,true)
+			var row
+			if q[0].begins_with("off_"):   # shown from inside to outside, the car's own place in the middle
+				var many=q[2].size()
+				var half=many/2-1
+				row=m._row(rows,q[1],range(many).map(func(i):return q[2][posmod(i-half,many)]),posmod(draft[q[0]]+half,many),func(i):change(posmod(i-half,many),q[0]),false,true)
+			else:row=m._row(rows,q[1],q[2],draft[q[0]],change.bind(q[0]),false,true)
 			pointers.append(row)
 		if page==6 and not pointers:pointers.append(m._btn(rows,"عربية كهربا، من غير شكمان ولا تيربو",func():pass,true))
 		elif page==6:m._text(rows,"دوس مطوّل على R وسيبه عشان تسمع التنفيس",23,m.SOFT,true)
@@ -168,6 +173,8 @@ func change(index,key):
 	compare=false
 	if key in ["tips","wing","diff","m_rear","m_wing","m_top"]:view(.58)
 	if key in ["air","low"]:view(1.57)
+	if key in ["off_f","lean_f"]:view(2.75)
+	if key in ["off_r","lean_r"]:view(.45)
 	if key.begins_with("logo"):
 		view(0.)
 		height=.36
@@ -193,7 +200,7 @@ func refresh():
 	pay.text=("تركيب  •  %s كوينز"%m._n(price) if price<=cash() else "ناقصك %s كوينز"%m._n(price-cash())) if price else "حفظ وتركيب"
 	pay.disabled=price>cash() or compare
 	message.text="بتشوف التجهيز المحفوظ  •  دوس قبل / بعد للرجوع" if compare else "معاك %s كوينز   •   اللي اشتريته قبل كده ببلاش"%m._n(cash())
-	if page==2 and draft.air and not compare:title.text="إير ساسبنشن: "+("زرار ارتفاع فوق الشاشة" if Prefs.phone_like() else "زرار U وإنت سايق")
+	if page==9 and draft.air and not compare:message.text="إير ساسبنشن: "+("زرار ارتفاع فوق الشاشة" if Prefs.phone_like() else "زرار U وإنت سايق")
 	if page==0:
 		for i in pointers.size():
 			pointers[i].add_theme_stylebox_override("normal",m._flat(Color("304560") if last_preset==i else Color("272e3b"),9,2 if last_preset==i else 0,m.YELLOW))
@@ -258,7 +265,7 @@ func orbit():
 	# Turn the display platform instead of putting the camera through the back wall.
 	m.cam.fov=rad_to_deg(2.*atan(tan(deg_to_rad(18.5))*dist/minf(dist,7.45)))
 	m.cam.look_at_from_position(pos,p)
-	m.cam.translate_object_local(Vector3((.221-.026*cos(angle))*dist,-.014*dist,0))
+	m.cam.translate_object_local(Vector3((.221-.026*cos(angle))*dist,(-.12 if page==9 else -.014)*dist,0))   # on the page of the wheels the car stands above the lower board
 func _process(d):
 	if not m or m.page_name!="workshop":return
 	angle=lerp_angle(angle,target,1.-exp(-d*9.))
