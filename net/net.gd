@@ -8,7 +8,7 @@ signal race_time                # host: the time to join is over, the race may b
 static var PORT := (int(OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--port") + 1]) if OS.get_cmdline_user_args().has("--port") else 27026) if testing() else 26026    # checks use their own ports, so they can never walk into a real room on this computer
 static var SHOUT := PORT + 1
 static func testing() -> bool: return OS.get_cmdline_user_args().has("--dev") or "res://dev/" in " ".join(OS.get_cmdline_args())
-const VERSION := 14            # 14: two race beside the others. 13: friends meet in one place. 12: voices. 9 was the branch physics alone, 10 was 0.6 before it came in
+const VERSION := 16            # 16: drag race (14) and hunt (15) in one version. 13: friends meet in one place. 12: voices. 9 was the branch physics alone, 10 was 0.6 before it came in
 var on := false
 var host := false
 var id := 1
@@ -310,7 +310,8 @@ func begin(cfg: Dictionary, bots: Array) -> void:   # host only
 		for q in people:
 			if people[q].ride == p: one["mate_look"] = people[q].look
 		list.append(one)
-	list.append_array(bots); unique(list); ready_.clear(); playing = true; bound = people.keys()
+	list.append_array(bots); unique(list); if cfg.get("hunt", false): preload("res://game/hunt.gd").choose(list, false)
+	ready_.clear(); playing = true; bound = people.keys()
 	if not meet.is_empty(): cfg["from_meet"] = true; meet = meet.merged({"racing": true}, true); people[1]["meet"] = meet; roster.rpc(people)   # who comes now waits in the room
 	go_race.rpc(cfg, list); go_race(cfg, list)
 @rpc("authority", "reliable") func go_race(cfg: Dictionary, list: Array) -> void: launch.emit(cfg, list)
@@ -471,7 +472,10 @@ func finished(i: int, time: float) -> void: done.rpc(i, time)   # caught by the 
 func cross(i: int) -> void: crossed.rpc_id(1, i)
 @rpc("any_peer", "reliable") func crossed(i: int) -> void:   # to the host: this car is over the line
 	var r := _who(i)
-	if host and _owns(r) and r.human and r.time == 0 and race.state == "go": race.arrived(r, race.clock - late(multiplayer.get_remote_sender_id()))
+	if host and _owns(r) and r.human and r.time == 0 and not r.cop and race.state == "go": race.arrived(r, race.clock - late(multiplayer.get_remote_sender_id()))
+func tag(i: int, by: int, time: float) -> void: tagged.rpc(i, by, time)
+@rpc("authority", "reliable") func tagged(i: int, by: int, time: float) -> void:   # the hunt: only the host says who is caught
+	if race and race.hunt: race.hunt.tag(i, by, time)
 func placed(i: int, time: float) -> void: given.rpc(i, time)
 @rpc("authority", "reliable") func given(i: int, time: float) -> void:
 	var r := _who(i)

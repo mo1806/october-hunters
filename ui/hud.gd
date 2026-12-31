@@ -226,6 +226,27 @@ func _fare(W: float, H: float, k: float, drop: float) -> void:   # the job: who 
 	if more.is_empty(): more.append("مفيش حد، كمّل")
 	var z := int(36 * k); var tw := maxf(font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x, 260 * k) + 60 * k; var b := Rect2((W - tw) / 2, y, tw, 100 * k); draw_style_box(_panel(), b); t(s, b.position + Vector2(0, 42 * k), z, Color(1, 0.82, 0.3), HORIZONTAL_ALIGNMENT_CENTER, tw); t("، ".join(more) + ("     خليك في أقصى اليمين" if r.off > -3.3 and g > Fare.ZONE else ""), b.position + Vector2(-100 * k, 82 * k), int(26 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, tw + 200 * k)
 	if f.park > 0: draw_rect(Rect2(b.position.x + 14 * k, b.end.y - 8 * k, (tw - 28 * k) * minf(1, f.park / 0.5), 4 * k), Color(0.4, 0.9, 0.45))
+func _hunt(W: float, H: float, k: float) -> void:   # the hunt: which side we are on, how many are left, how near the other side is
+	var h: Node = race.hunt; var prey: Array = h.running(); var side := Color(0.35, 0.6, 1.0) if r.cop else Color(1, 0.84, 0.35); var n := prey.size()
+	t("صياد" if r.cop else "هارب", Vector2(46, 104) * k, int(64 * k), side); t("مفيش هاربين" if n == 0 else "فاضل %s" % ("هارب واحد" if n == 1 else "هاربين اتنين" if n == 2 else "%d هاربين" % n), Vector2(50, 146) * k, int(30 * k), Color.WHITE)
+	if r.cop and r.catches > 0: t("مسكت %d" % r.catches, Vector2(50, 184) * k, int(30 * k), Color(0.5, 1, 0.5))
+	if race.state in ["count", "wait"]:
+		var who: Array = h.hunters()
+		t("إنت الصياد" if r.cop else "اهرب!  الصياد: %s" % who[0].name if who.size() else "اهرب!", Vector2(0, H * 0.31), int(64 * k), side, HORIZONTAL_ALIGNMENT_CENTER, W)
+		t("خليك جنب أي هارب 4 ثواني عشان تمسكه" if r.cop else "اللي يتمسك يبقى شرطة. وصّل لآخر الطريق", Vector2(0, H * 0.31 + 52 * k), int(32 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, W); return
+	if r.time > 0 or race.state != "go": return
+	var o: Racer = h.nearest(r, prey if r.cop else h.hunters())
+	if o == null: return
+	var far: float = o.car.global_position.distance_to(r.car.global_position); var close := clampf(1.0 - far / h.FEAR, 0.0, 1.0)
+	if not r.cop and close > 0.0:   # the edges beat red, faster the nearer
+		var a := close * (0.35 + 0.30 * absf(sin(race.clock * (3.0 + 5.0 * close)))); var w := W * 0.11; var on_ := Color(1, 0.05, 0.03, a); var off_ := Color(1, 0.05, 0.03, 0)
+		for x in [[0.0, w], [W, W - w]]: draw_polygon(PackedVector2Array([Vector2(x[0], 0), Vector2(x[1], 0), Vector2(x[1], H), Vector2(x[0], H)]), PackedColorArray([on_, off_, off_, on_]))
+	var held: float = o.held if r.cop else r.held
+	if held > 0.05 and (not r.cop or far < h.REACH * 2.0):   # how much is missing until caught
+		var bw := 420.0 * k; var b := Rect2((W - bw) / 2, H * 0.42, bw, 20 * k); var f := clampf(held / h.GRAB, 0.0, 1.0); var c := Color(0.4, 1, 0.5) if r.cop else Color(1, 0.25, 0.15)
+		t("بتمسك %s" % o.name if r.cop else "بيمسكك! ابعد عنه", Vector2(0, b.position.y - 14 * k), int(40 * k), c, HORIZONTAL_ALIGNMENT_CENTER, W)
+		draw_rect(b.grow(4 * k), Color(0, 0, 0, 0.55)); draw_rect(Rect2(b.position, Vector2(bw * f, b.size.y)), c)
+	elif r.cop: t("%s %s  %d م" % ["▲" if o.s > r.s else "▼", o.name, int(far)], Vector2(0, H * 0.42), int(34 * k), Color(1, 0.84, 0.35), HORIZONTAL_ALIGNMENT_CENTER, W)
 func _draw() -> void:
 	var W := size.x; var H := size.y; var k := H / 1080.0 * (1.5 if small else 1.0); var c := r.car
 	for q in spots:
@@ -253,6 +274,7 @@ func _draw() -> void:
 	# place, distance, progress along the road
 	if race.cfg.get("roam",false): t("جولة حرة   •   P تصوير",Vector2(46,88)*k,int(32*k),Color(1,.84,.35))
 	elif race.fare: _fare(W, H, k, drop)
+	elif race.hunt: _hunt(W, H, k)
 	else: t("%d" % r.place, Vector2(46, 128) * k, int(118 * k), Color(1, 0.84, 0.35) if r.place == 1 else Color.WHITE); t("/ %d" % race.runners(), Vector2(118, 128) * k, int(42 * k), Color(1, 1, 1, 0.75)); t("%d نقطة" % r.score, Vector2(50, 178) * k, int(30 * k), Color(1, 1, 1, 0.85))
 	var mm := int(race.clock) / 60; t("%d:%05.2f" % [mm, fmod(race.clock, 60)], Vector2(W - (335 if Prefs.phone_like() else 250) * k, 66 * k), int(40 * k), Color.WHITE)   # the corner of a phone holds the button that stops the game
 	var bar := Rect2(W * 0.28, 40 * k + drop, W * 0.44, 6 * k); draw_rect(bar, Color(1, 1, 1, 0.25))
@@ -283,7 +305,7 @@ func _draw() -> void:
 	if r.away > 0.35:
 		t("ارجع! الاتجاه غلط" if r.why == "against" else "ارجع للطريق", Vector2(0, H * 0.40), int(64 * k), Color(1, 0.25, 0.15), HORIZONTAL_ALIGNMENT_CENTER, W)
 		t(str(maxi(1, ceili(Race.PATIENCE - r.away))), Vector2(0, H * 0.40 + 150 * k), int(150 * k), Color(1, 0.8, 0.25), HORIZONTAL_ALIGNMENT_CENTER, W)
-	if r.held > 0.2 and r.time == 0: t("الشرطة بتمسكك! اتحرك", Vector2(0, H * 0.40), int(60 * k), Color(1, 0.25, 0.15), HORIZONTAL_ALIGNMENT_CENTER, W); t(str(maxi(1, ceili(Race.CUFFS - r.held))), Vector2(0, H * 0.40 + 150 * k), int(150 * k), Color(1, 0.8, 0.25), HORIZONTAL_ALIGNMENT_CENTER, W)
+	if r.held > 0.2 and r.time == 0 and not race.hunt: t("الشرطة بتمسكك! اتحرك", Vector2(0, H * 0.40), int(60 * k), Color(1, 0.25, 0.15), HORIZONTAL_ALIGNMENT_CENTER, W); t(str(maxi(1, ceili(Race.CUFFS - r.held))), Vector2(0, H * 0.40 + 150 * k), int(150 * k), Color(1, 0.8, 0.25), HORIZONTAL_ALIGNMENT_CENTER, W)
 	if race.mate_seat == r:
 		var m := size / 2 + aim; draw_arc(m, 20 * k, 0, TAU, 24, Color(1, 1, 1, 0.9), 3 * k, true); draw_circle(m, 3.5 * k, Color(1, 0.3, 0.2))
 	if race.cfg.get("fps", false): t(shown(), Vector2(50 * k, H - 24 * k), int(22 * k), Color(0.7, 1, 0.7))

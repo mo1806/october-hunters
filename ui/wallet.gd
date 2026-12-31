@@ -105,6 +105,21 @@ static func drop_part(id: String, q: String) -> void:   # it could not be paid a
 static func settled(list: Variant) -> void:   # the server has these now
 	if list is Array: bought = bought.filter(func(q): return not list.has(q.id))
 static func gift(n: int) -> void: coins += n; save()
+# what a hunt pays. Everybody who lasted, escaped or caught somebody gets some; never more than a good race
+const HUNT_MOST := 1200
+static func hunt(lasted: float, fled: bool, top: bool, first: bool, catches: int, all_: bool, score: int, fines: int) -> Array:
+	var a := [["لعبت", 100]]
+	if not first and lasted >= 1.0: a.append(["صمدت", mini(200, int(lasted))])
+	if fled: a.append(["هربت", 300])
+	if top: a.append(["الأول", 250])
+	if catches > 0: a.append(["مسكت %d" % catches, mini(600, catches * 120)])
+	if first and all_: a.append(["مسكتوهم كلهم", 250])
+	if score > 0: a.append(["الغرز", mini(400, score / 25)])
+	if fines > 0: a.append(["مخالفات رادار", -60 * fines])
+	var sum := 0
+	for q in a: sum += q[1]
+	if sum > HUNT_MOST: a.append(["أقصى مكسب للجيم", HUNT_MOST - sum]); sum = HUNT_MOST
+	coins = maxi(0, coins + sum); races += 1; wins += int(top); save(); return a
 # what a finished race pays: [[what for, coins]...]
 static func pay(place: int, of: int, level: int, score: int, fines: int, chase := false) -> Array:
 	var a := [["وصلت", 150]]

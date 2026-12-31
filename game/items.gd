@@ -90,12 +90,12 @@ func target(r: Racer, dir: float, far: float) -> Racer:
 	var best: Racer = null; var bd := far
 	for o: Racer in race.racers:
 		var d = (o.s - r.s) * dir
-		if o != r and not o.gone and d > 2.0 and d < bd: bd = d; best = o
+		if o != r and not o.gone and not race.mates(r, o) and d > 2.0 and d < bd: bd = d; best = o
 	return best
 func near_ray(r: Racer, aim: Vector3) -> Racer:   # the car a passenger points at, or nearly
 	var best: Racer = null; var bc := cos(deg_to_rad(7.0)); var o := r.car.global_position + Vector3.UP * 0.9
 	for q: Racer in race.racers:
-		if q == r or q.gone: continue
+		if q == r or q.gone or race.mates(r, q): continue
 		var to := q.car.global_position + Vector3.UP * 0.7 - o; var l := to.length()
 		if l < 2.0 or l > 45.0: continue
 		var k := aim.dot(to / l) + minf(0.02, 0.05 / l)
@@ -180,7 +180,7 @@ func _update_box(i: int, d: float) -> void:
 	if b.n.visible != (on and b.wait <= 0): b.n.visible = on and b.wait <= 0
 	if b.wait > 0 or not on: return
 	for r: Racer in race.racers:
-		if absf(r.s - b.s) < 14 and r.local and not r.cop and r.car.global_position.distance_to(b.n.position) < 2.1:
+		if absf(r.s - b.s) < 14 and r.local and (not r.cop or race.hunt != null) and r.car.global_position.distance_to(b.n.position) < 2.1:
 			collected(i); race.net_box(i)
 			if r.room(): give(r)
 			else: r.car.nitro = minf(1, r.car.nitro + 0.2)
@@ -233,7 +233,7 @@ func raise_shield(r: Racer) -> void:
 	r.fx["shield"] = SHIELD; r.car.shell(1.0); race.snd("shield", null, r.car.global_position)
 	if race.net: race.net.stain(race.racers.find(r), "shield", 1.0)
 func hurt(r: Racer, kind: String, by: Racer) -> void:
-	if r == by: return   # what you throw never comes back to you
+	if r == by or race.mates(r, by): return   # what you throw never comes back to you
 	var e: Array = EFFECT[kind]
 	if r.immune > 0 or r.time > 0: return
 	if r.fx.has("shield"):   # one hit is stopped, then it is gone
