@@ -35,6 +35,20 @@ async function body(req) {
   if (+(req.headers.get("content-length") || 0) > 20000) return null;
   try { const s = await req.text(); const j = s.length > 20000 ? null : JSON.parse(s); return j && typeof j === "object" && !Array.isArray(j) ? j : null; } catch { return null; }
 }
+// the leaderboards: [least, most, whether less is better]. race:N = one for each road
+const BOARDS = { react: [0, 5, 1], drag201: [4, 60, 1], drag402: [7, 60, 1], speed: [20, 600, 0], combo: [1, 999, 0], catch: [1, 30, 0] };
+const board = b => /^race:[0-9]$/.test(b) ? [30, 7200, 1] : Object.hasOwn(BOARDS, b) ? BOARDS[b] : null;
+async function boards(env) {
+  const o = {}, put = (b, r) => (o[b] ||= []).push([r.name, r.val, r.car || ""]);
+  const [a, p] = await env.DB.batch([
+    env.DB.prepare("SELECT r.board, COALESCE(p.name, r.name) name, r.val, r.car FROM records r LEFT JOIN players p ON p.id=r.player"),
+    env.DB.prepare("SELECT name, CAST(json_extract(save,'$.races') AS INTEGER) races, CAST(json_extract(save,'$.wins') AS INTEGER) wins FROM players WHERE key NOT LIKE 'test %'")]);
+  const by = {}; for (const r of a.results) (by[r.board] ||= []).push(r);
+  for (const b in by) { const d = board(b); if (d) by[b].sort((x, y) => d[2] ? x.val - y.val : y.val - x.val).slice(0, 10).forEach(r => put(b, r)); }
+  const top = (b, f, ok) => p.results.filter(ok).map(r => ({ name: r.name, val: f(r), n: r.races })).sort((x, y) => y.val - x.val || y.n - x.n).slice(0, 10).forEach(r => put(b, r));
+  top("wins", r => r.wins, r => r.wins > 0); top("rate", r => Math.round(100 * r.wins / r.races), r => r.races >= 10 && r.wins > 0); top("races", r => r.races, r => r.races > 0);
+  return o;
+}
 const plain = o => o && typeof o === "object" && !Array.isArray(o);
 export default {
   async fetch(req, env) {
@@ -64,6 +78,24 @@ export default {
         env.DB.prepare("INSERT INTO reports (code,made,ver,os,device,at,data,log) VALUES (?,?,?,?,?,?,?,?)").bind(code, now(), s(j.ver, 20), s(j.os), s(j.device), s(j.died?.at), JSON.stringify(j), log),
         env.DB.prepare("DELETE FROM reports WHERE made < ?").bind(now() - 90 * 86400)]);
       return say({ code });
+    }
+    if (at === "GET /boards") return say({ boards: await boards(env) });
+    if (at === "POST /record") {
+      const p = await who(req, env); if (!p) return no("login", 401);
+      const j = await body(req); if (!j || !Array.isArray(j.list) || j.list.length > 20) return no("bad");
+      if (!await allowed(env, "rec:" + p.id, 500, 86400)) return no("slow", 429);
+      const todo = [];
+      for (const q of j.list) {   // one that cannot be true is passed over, the others count
+        const d = plain(q) && typeof q.board === "string" && board(q.board);
+        if (!d || typeof q.val !== "number" || !(q.val >= d[0] && q.val <= d[1]) || !/^[0-9a-f]{16}$/.test(q.rid)) continue;
+        const car = /^[a-z0-9_]{1,20}$/.test(q.car) ? q.car : "", less = d[2] ? "<" : ">";
+        todo.push(env.DB.prepare("INSERT OR IGNORE INTO records (rid,board,player,name,val,car,made) VALUES (?,?,?,?,?,?,?)").bind(q.rid, q.board, p.id, p.name, q.val, car, now()));
+        todo.push(q.board === "react"   // every reaction by itself, the best fifty; elsewhere each player's best
+          ? env.DB.prepare("DELETE FROM records WHERE board='react' AND id NOT IN (SELECT id FROM records WHERE board='react' ORDER BY val, id LIMIT 50)")
+          : env.DB.prepare(`DELETE FROM records AS r WHERE r.board=?1 AND r.player=?2 AND EXISTS (SELECT 1 FROM records o WHERE o.board=?1 AND o.player=?2 AND (o.val ${less} r.val OR (o.val = r.val AND o.id < r.id)))`).bind(q.board, p.id));
+      }
+      if (todo.length) await env.DB.batch(todo);
+      return say({ boards: await boards(env) });
     }
     if (u.pathname === "/save" || at === "POST /logout") {
       const p = await who(req, env); if (!p) return no("login", 401);

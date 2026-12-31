@@ -53,6 +53,9 @@ var bar: ProgressBar
 
 var lobby := false
 var acc := Account.new()
+const Boards := preload("res://ui/boards.gd")
+var recs := preload("res://net/records.gd").new(acc)   # the leaderboards
+var board: Control
 var news := Updates.new()
 const Notice := preload("res://ui/notice.gd")
 var notice := Notice.new(self)
@@ -75,7 +78,7 @@ func _ready() -> void:
 	Prefs.read(); get_tree().auto_accept_quit = false; get_tree().paused = false; process_mode = PROCESS_MODE_ALWAYS
 	for b in ["Cars", "Music"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
 	font = FontVariation.new(); font.base_font = load("res://assets/fonts/Cairo.ttf"); font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}; heavy = FontVariation.new(); heavy.base_font = font.base_font; heavy.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 900}
-	net.name = "Net"; add_child(net); net.changed.connect(func(): if lobby and not race and page_name == "lobby": _lobby()); net.launch.connect(_launch); net.race_time.connect(func(): _go("net")); net.lost.connect(func(w): _lost(w)); net.talk.said.connect(_talk_said); add_child(acc); acc.swapped.connect(func(): if page_name == "main": _menu()); add_child(ui); ui.layer = 5; Prefs.sound(); await _died()
+	net.name = "Net"; add_child(net); net.changed.connect(func(): if lobby and not race and page_name == "lobby": _lobby()); net.launch.connect(_launch); net.race_time.connect(func(): _go("net")); net.lost.connect(func(w): _lost(w)); net.talk.said.connect(_talk_said); add_child(acc); add_child(recs); acc.swapped.connect(func(): if page_name == "main": _menu()); add_child(ui); ui.layer = 5; Prefs.sound(); await _died()
 	var opening: bool = get_parent() == get_tree().root and (OS.get_cmdline_user_args().has("--film") or (not net.testing() and OS.get_cmdline_user_args().is_empty()))   # at every start, not only the first
 	var known: bool = Prefs.d.film; _loading(opening)   # known: played before, so what is new is news to them
 	await get_tree().process_frame; await get_tree().process_frame
@@ -190,6 +193,7 @@ func _pads() -> void:   # make sure a pad can walk the menus: A, B, the cross an
 func _input(e: InputEvent) -> void:   # before the page takes Tab as "next item"
 	menu_idle = 0.0
 	if page_name == "set" and page and (e.is_action_pressed("ui_focus_next") or (e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER])): _click(); _next_tab(-1 if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_LEFT_SHOULDER else 1); get_viewport().set_input_as_handled()
+	if page_name == "main" and page and is_instance_valid(board) and (e.is_action_pressed("ui_focus_next") or (e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER])): _click(); board.turn(-1 if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_LEFT_SHOULDER else 1); get_viewport().set_input_as_handled()
 	if page_name == "garage" and page and (e.is_action_pressed("ui_focus_next") or (e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER])): other_model.call(-1 if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_LEFT_SHOULDER else 1); get_viewport().set_input_as_handled()
 func _back() -> void:   # Esc, Start, the phone's own back key, the pause button on the glass
 	if is_instance_valid(fuel) and fuel.active: fuel.leave(); return
@@ -533,13 +537,14 @@ func _menu() -> void:
 	var card := PanelContainer.new(); var cs := StyleBoxFlat.new(); cs.bg_color = Color(0.043, 0.055, 0.082, 0.74); cs.set_corner_radius_all(int(10 * _k())); cs.content_margin_left = 18 * _k(); cs.content_margin_right = 22 * _k(); cs.content_margin_top = 8 * _k(); cs.content_margin_bottom = 10 * _k()
 	card.add_theme_stylebox_override("panel", cs); card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; card.mouse_filter = Control.MOUSE_FILTER_IGNORE; w.add_child(card); var who_ := VBoxContainer.new(); who_.layout_direction = Control.LAYOUT_DIRECTION_LTR; who_.mouse_filter = Control.MOUSE_FILTER_IGNORE; card.add_child(who_)   # the sign of the mall shines behind these words
 	for q in [[Prefs.d.name, 32], [Garage.SPECS[Prefs.d.car].title, 25], [_n(Wallet.coins) + " كوينز", 28]]: var l := _text(who_, q[0], q[1], PALE); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5)); l.add_theme_constant_override("outline_size", int(6 * _k()))
-	_hints([["الأسهم", "اختار"], ["Enter", "تمام"], ["F11", "ملء الشاشة"]]); _news()
+	_hints([["الأسهم", "اختار"], ["Enter", "تمام"], ["Tab", "الترتيب الجاي"], ["F11", "ملء الشاشة"]]); _news()
 	var pres := _go_btn(w, "", _gift); pres.add_theme_font_size_override("font_size", int(25 * _k()))
 	var here := func(): pres.visible = Account.title == "" or Account.gift_ready(); pres.text = "اعمل حساب وخد 7 هدايا ترحيب" if Account.title == "" else "هدية الترحيب: %s كوينز" % _n(Account.gift_size())
 	acc.changed.connect(here); pres.tree_exiting.connect(func(): acc.changed.disconnect(here)); here.call()
 	news.good(); news.ask()   # a small update is offered under the name and the coins
 	var up := _go_btn(w, "", news.press); up.add_theme_font_size_override("font_size", int(25 * _k())); var show_ := func(): up.text = news.words(); up.visible = up.text != ""
 	news.changed.connect(show_); up.tree_exiting.connect(func(): news.changed.disconnect(show_)); show_.call()
+	board = Boards.new(); _put(board, -64, 280, 560, 600); board.setup(self, recs, w)
 func _n(x: int) -> String:   # 12500 -> 12,500
 	var s := str(absi(x)); var o := ""
 	while s.length() > 3: o = "," + s.right(3) + o; s = s.left(-3)
@@ -1183,7 +1188,7 @@ func _long(inside: Control, high: float) -> ScrollContainer:   # a list longer t
 		if sc.scroll_vertical != was: sc.accept_event())
 	return sc
 func _hunt_results() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; _page(0.4); var v := _mid(980); var a := race.racers.duplicate(); a.sort_custom(func(x, y): return x.place < y.place); var me: Racer; var free := a.filter(func(r): return not r.cop and r.time < 9000 and not r.gone).size(); var none := free == 0
+	_note(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; _page(0.4); var v := _mid(980); var a := race.racers.duplicate(); a.sort_custom(func(x, y): return x.place < y.place); var me: Racer; var free := a.filter(func(r): return not r.cop and r.time < 9000 and not r.gone).size(); var none := free == 0
 	for r: Racer in a: if r.human and r.local: me = r
 	var said := "الصيد خلص"
 	if me: said = ("مسكتوهم كلهم!" if none else "%s منك" % ("واحد هرب" if free == 1 else "اتنين هربوا" if free == 2 else "%d هربوا" % free)) if me.first else ("آخر واحد اتمسك!" if me.place == 1 else "اتمسكت بعد %s" % _clock(me.caught_at)) if me.cop else "هربت، وإنت الأول!" if me.place == 1 else "هربت!"
@@ -1209,9 +1214,20 @@ func _hunt_results() -> void:
 	print("HUNT ", a.map(func(r): return "%d %s %s c%d" % [r.place, r.name, "first" if r.first else "caught %.1f by %s" % [r.caught_at, r.caught_by] if r.cop else "fled %.1f" % r.time, r.catches]))
 func _clock(t: float) -> String: return "%d:%02d" % [int(t) / 60, int(t) % 60]
 const CUP := [10, 7, 5, 3, 2, 1, 0]
+func _note() -> void:   # what of this race may go on the leaderboards. Two on one screen share one account, so theirs do not count
+	if not last.cfg.mode in ["solo", "net"] or last.cfg.get("auto", false) or last.cfg.get("career", false): return
+	for r: Racer in race.racers:
+		if not r.human or not r.local or r.gone: continue
+		var id: String = r.info.car
+		if r.best > 0: recs.add("combo", r.best, id)
+		if race.hunt:
+			if r.catches > 0: recs.add("catch", r.catches, id)
+		elif r.time > 0.0 and r.time < 9000.0 and r.s >= race.FINISH and not last.cfg.get("chase", false) and last.cfg.get("from", 135.0) == 135.0: recs.add("race:%d" % int(last.cfg.get("stage", 0)), r.time, id)   # over the line, not estimated
+		return
 func _results() -> void:
 	if race.fare: _fare_results(); return
 	if race.hunt: _hunt_results(); return
+	_note()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; _page(0.4); var v := _mid(980); var a := race.racers.filter(func(x): return not x.cop); a.sort_custom(func(x, y): return x.place < y.place); var me: Racer
 	for r: Racer in a:
 		if r.human and r.local and (me == null or r.place < me.place): me = r

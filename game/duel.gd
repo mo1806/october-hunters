@@ -99,7 +99,11 @@ func drive(r: Racer, d: float) -> void:   # instead of the rules of the yard, fo
 	c.steer = clampf(-angle_difference(c.global_rotation.y, strip().yaw()) * 3.0 + clampf((lane - off) * 0.04, -0.1, 0.1), -1.0, 1.0) if c.speed > 4.0 else 0.0
 	if c.speed > 2.0: var v: Vector3 = c.linear_velocity; c.linear_velocity -= Vector3(v.x, 0, v.z).normalized() * minf(d * 16.0, c.speed)
 func give_up() -> void: if mine() and st() == "run" and not told: _tell([0.0 if is_nan(react) else react, 9999.0, 0.0, not is_nan(react) and react < 0.0])
-func _tell(a: Array) -> void: told = true; meet.net.duel_done(a)
+func _tell(a: Array) -> void:
+	told = true; meet.net.duel_done(a)
+	if a[1] < 9000.0 and not a[3] and meet.main:   # over the line and not too early: for the leaderboards
+		var id: String = meet.me.car.id
+		for q in [["react", a[0]], ["drag%d" % int(now().len), a[1]], ["speed", a[2]]]: meet.main.recs.add(q[0], q[1], id)
 # ---------- lamps and pictures ----------
 func _process(d: float) -> void:
 	if watching: _look(d)
