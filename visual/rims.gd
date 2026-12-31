@@ -2,7 +2,7 @@ extends RefCounted
 # Our own rims, modelled here. The edge of the rim is radius 1, x = 0 is the outer face of the lip, inwards is negative; one scale for all three axes, so nothing is squeezed.
 # Each part goes to a slot: face (the spokes), lip, polish (bolts), dark, mark (writing). make() keeps every mesh once.
 const SLOTS := ["face", "lip", "polish", "dark", "mark"]
-const STOCK := {"carens": 101}                       # new rims for the cars whose own were melted in the scan (tools/wheel_fix.gd)
+const STOCK := {"carens": 101, "cerato": 102, "logan": 103, "lanosh": 104, "hiace": 105}                       # new rims for the cars whose own were melted in the scan (tools/wheel_fix.gd)
 const TINT := {5: Color("a87d35"), 6: Color("a98441"), 7: Color("6d5034"), 8: Color("45484d"), 9: Color("a5803d"), 10: Color("6d5034"), 11: Color("5f4a35"), 12: Color("3d4045"), 14: Color("a98441"), 16: Color("d9dadc"), 18: Color("4a4038"), 19: Color("25272a"), 20: Color("5b5e64"),
 	21: Color("e6e7e8"), 22: Color("e6e7e8"), 23: Color("26282b"), 26: Color("8f949b"), 27: Color("55585e")}   # what these rims are famous in; the rest silver
 const LIP := [5, 6, 9, 14, 15, 16, 17, 19, 23, 26]     # these have a polished lip of their own, the others one colour all over
@@ -86,6 +86,10 @@ func _build(style: int) -> void:
 		6: _lm(n)
 		7: _te37(n)
 		101: _carens(n)
+		102: _cerato(n)
+		103: _logan(n)
+		104: _lanos(n)
+		105: _steel(n)
 		_: call(["_chr", "_srs", "_ce28", "_ze40", "_g25", "_rpf1", "_e92", "_meister", "_equip", "_sp1", "_advan", "_watanabe", "_ultra", "_rally", "_stourismo", "_fuchs", "_mono", "_cvt", "_blq", "_p101", "_ronal"][style - 8], n)
 # the four rims the workshop had before: same shapes, better made
 func _old(style: int, n: int) -> void:
@@ -153,6 +157,31 @@ func _carens(n: int) -> void:
 		for k in 36:
 			var e := func(j: int, m: float) -> Vector3: var a := TAU * j / 36.0; return Vector3(-0.031, sin(a) * 0.062 * m, cos(a) * 0.115 * m)
 			_quad("dark", e.call(k, 1.0), e.call(k + 1, 1.0), e.call(k + 1, 0.90), e.call(k, 0.90), Vector3.RIGHT, Vector3.RIGHT, Vector3.RIGHT, Vector3.RIGHT)
+# Cerato: ten rounded arms that widen into the edge
+func _cerato(n: int) -> void:
+	barrel("face", 0.935, -0.075); foot(0.900, -0.045, n); fan(10, [[0.24, 0, -0.105, 0.058], [0.42, 0, -0.082, 0.066], [0.68, 0, -0.058, 0.090], [0.925, 0, -0.042, 0.135]], 0.14, 0.42)
+	hub(-0.100, 0.335, 0.13, n); nuts(-0.097, 0.235, 0.040); lathe("face", [[-0.100, 0.165], [-0.066, 0.158], [-0.056, 0.138], [-0.052, 0.0]], n / 2); write("KIA", -0.049, 0.070, Vector2.ZERO, 0.0, "dark")
+# Logan: a wheel cover with fine ribs, a ring of slots near the edge and a deep middle
+func _logan(n: int) -> void:
+	barrel("face", 0.935, -0.060); lathe("face", [[-0.022, 0.955], [-0.012, 0.935], [-0.014, 0.885], [-0.040, 0.875]], n); lathe("dark", [[-0.075, 0.900], [-0.075, 0.700]], n)
+	fan(16, [[0.720, 0, -0.030, 0.052], [0.900, 0, -0.016, 0.062]], 0.06, 0.18)
+	lathe("face", [[-0.060, 0.752], [-0.034, 0.748], [-0.026, 0.735], [-0.010, 0.520], [-0.004, 0.370], [-0.012, 0.345], [-0.085, 0.320], [-0.090, 0.13]], n)
+	fan(16, [[0.375, 0, 0.004, 0.010], [0.735, 0, -0.020, 0.016]], 0.025, 0.45); nuts(-0.088, 0.225, 0.036, 4); lathe("face", [[-0.090, 0.135], [-0.050, 0.126], [-0.042, 0.105], [-0.040, 0.0]], n / 2)
+	for k in 4: var a := TAU * k / 4.0; _tri("dark", pol(-0.037, 0.072 if k % 2 == 0 else 0.046, a), pol(-0.037, 0.072 if k % 2 else 0.046, a + TAU / 4.0), Vector3(-0.037, 0, 0), Vector3.RIGHT, Vector3.RIGHT, Vector3.RIGHT)
+# Lanos: a cover of seven double arms round a wide middle
+func _lanos(n: int) -> void:
+	barrel("face", 0.935, -0.070); foot(0.860, -0.040, n); fan(7, [[0.34, 0.128, -0.045, 0.056], [0.62, 0.115, -0.038, 0.060], [0.885, 0.108, -0.034, 0.074]], 0.10, 0.26, true)
+	lathe("face", [[-0.16, 0.420], [-0.052, 0.412], [-0.032, 0.392], [-0.022, 0.330], [-0.018, 0.215], [-0.030, 0.200], [-0.026, 0.180], [-0.012, 0.165], [-0.006, 0.0]], n)
+# a van's steel wheel: a dish with twelve round holes, five nuts and the end of the axle
+func _steel(n: int) -> void:
+	barrel("face", 0.900, -0.150); lathe("face", [[-0.150, 0.905], [-0.190, 0.880], [-0.205, 0.840], [-0.190, 0.780], [-0.150, 0.690], [-0.095, 0.585], [-0.080, 0.540], [-0.090, 0.500], [-0.165, 0.440], [-0.180, 0.400], [-0.180, 0.0]], n)
+	for i in 12:
+		var a := TAU * (i + 0.5) / 12.0; var c := pol(-0.166, 0.735, a); var out := pol(0.0, 1.0, a); var up := (out * 0.09 + Vector3(-0.040, 0, 0)).normalized(); var side := out.cross(Vector3.RIGHT).normalized(); var no := side.cross(up).normalized(); no = no if no.x > 0.0 else -no; var m := 16 if fine else 8
+		for j in m:
+			var e := func(k: int, r: float) -> Vector3: var t := TAU * k / m; return c + (up * cos(t) + side * sin(t)) * r + no * 0.006
+			_tri("dark", c + no * 0.006, e.call(j, 0.058), e.call(j + 1, 0.058), no, no, no); _quad("face", e.call(j, 0.058), e.call(j + 1, 0.058), e.call(j + 1, 0.068) - no * 0.004, e.call(j, 0.068) - no * 0.004, no, no, no, no)
+	for i in 5: bolt(-0.180, 0.285, TAU * i / 5.0, 0.036)
+	lathe("face", [[-0.180, 0.170], [-0.090, 0.160], [-0.075, 0.140], [-0.070, 0.0]], n / 2)
 # ---- the pieces most rims are made of
 # count arms alike; keys [radius, turn, x, half width]… from the hub outwards, a smooth line goes through them; twin: each has its mirror image beside it
 func fan(count: int, keys: Array, depth: float, bevel: float, twin := false, start := 0.0, s := "face", top := "face") -> void:

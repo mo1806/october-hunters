@@ -169,8 +169,9 @@ static func model(id_: String, colour: Color, dirt := 0.2, own := true) -> Dicti
 			if k == "brake" and not br.has(a):
 				br.append(a); a.set_shader_parameter("coat", 1.0)
 				if own and a.get_shader_parameter("alb"): a.set_shader_parameter("col", Color(0.5, 0.42, 0.42))   # a deep lens, not pink plastic
-	if id_ in ["cerato", "sportage"] and ResourceLoader.exists("res://assets/cabin/%s_roof.res" % id_):   # holes in the roofs of these two models (dev/roof_patch.gd)
-		var pm := MeshInstance3D.new(); pm.mesh = load("res://assets/cabin/%s_roof.res" % id_); pm.name = "Roof"; var of: Array = pm.mesh.get_meta("of"); pm.material_override = (n.get_node(NodePath(of[0])) as MeshInstance3D).get_active_material(of[1]); pm.visibility_range_end = 60.0; pm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(pm)
+	for part: Array in [["Roof", "roof", ["cerato", "sportage"]], ["Arches", "arch", ["cerato"]]]:   # holes in the roofs of these two models (dev/roof_patch.gd) and torn wheel arches (tools/arch_lip.gd)
+		if not id_ in part[2] or not ResourceLoader.exists("res://assets/cabin/%s_%s.res" % [id_, part[1]]): continue
+		var pm := MeshInstance3D.new(); pm.mesh = load("res://assets/cabin/%s_%s.res" % [id_, part[1]]); pm.name = part[0]; var of: Array = pm.mesh.get_meta("of"); pm.material_override = (n.get_node(NodePath(of[0])) as MeshInstance3D).get_active_material(of[1]); pm.visibility_range_end = 60.0; pm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(pm)
 	if own: preload("res://visual/brakes.gd").fit(n, id_); preload("res://visual/exhaust.gd").stock(n, id_)
 	if own: _house(n)
 	elif id_ in ["corolla80", "lada2107b", "vaz2104", "swift", "duster", "punto", "mazda3", "logan"]: _wells(n)
@@ -178,6 +179,7 @@ static func model(id_: String, colour: Color, dirt := 0.2, own := true) -> Dicti
 	_plates(n, id_,own); return {"node": n, "mats": ms, "brake": br}
 # a whole black inner wing over all four wheels: the models have torn ones or none, and one looked past the wheel into the car
 static var sills: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/fit.json"))
+static var skins: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/wells.json"))   # how far out the body stands round every wheel (tools/wells_fit.gd): the wing stays under it
 static func _house(n: Node3D) -> void:
 	var W: Array = n.get_meta("wheels"); var b = preload("res://visual/rims.gd").new(); var N := 22 if Prefs.d.quality > 0 else 10
 	for w in 4:
@@ -185,10 +187,19 @@ static func _house(n: Node3D) -> void:
 		var r: float = W[w][1] * 1.14; var wide: float = W[w][1] * 1.42; var x0 := q.z - 0.055; var x1 := q.w - 0.075; var low := maxf(c.y - W[w][1] * 0.42, 0.17)
 		if sills.has(n.scene_file_path.get_file().get_basename()): low = maxf(low, float(sills[n.scene_file_path.get_file().get_basename()].sill[0 if w < 2 else 10][1]) - 0.045)   # not lower than the body beside it
 		var at := func(a: float, x: float, k: float) -> Vector3: return Vector3(c.x + s * x, maxf(c.y + sin(a) * k, low), c.z + cos(a) * k)
+		var skin: Array = skins.get(n.scene_file_path.get_file().get_basename(), [])
+		var edge := func(j: int, ring: int) -> float:   # how far out the wing may stand at this angle
+			if skin.is_empty(): return x1
+			var t := float(j) / N * 22.0; var l: Array = skin[(0 if w < 2 else 2) + ring]; var v := 9.0; var here := false
+			for k in range(maxi(floori(t) - 1, 0), mini(ceili(t) + 1, 22) + 1):
+				if l[k] > 0.0: v = minf(v, l[k]); here = here or absf(k - t) < 1.0
+			if not here: return x1 if ring == 1 and sin(lerpf(-0.42, PI + 0.42, float(j) / N)) > 0.25 else x0
+			return clampf(v - absf(c.x) - (0.014 if ring == 1 else 0.035), x0, x1)
 		for i in N:
+			var e0: float = edge.call(i, 1); var e1: float = edge.call(i + 1, 1); var f0 := minf(e0, edge.call(i, 0)); var f1 := minf(e1, edge.call(i + 1, 0))
 			var a := lerpf(-0.42, PI + 0.42, float(i) / N); var d := lerpf(-0.42, PI + 0.42, float(i + 1) / N); var na := Vector3(0, -sin(a), -cos(a)); var nd := Vector3(0, -sin(d), -cos(d)); var o := Vector3(s, 0, 0)
-			b._quad("dark", at.call(a, x0, r), at.call(d, x0, r), at.call(d, x1, r), at.call(a, x1, r), na, nd, nd, na)
-			b._quad("dark", at.call(a, x1, r), at.call(d, x1, r), at.call(d, x1, wide), at.call(a, x1, wide), o, o, o, o)
+			b._quad("dark", at.call(a, x0, r), at.call(d, x0, r), at.call(d, e1, r), at.call(a, e0, r), na, nd, nd, na)
+			b._quad("dark", at.call(a, e0, r), at.call(d, e1, r), at.call(d, f1, wide), at.call(a, f0, wide), o, o, o, o)
 			b._tri("dark", Vector3(c.x + s * x0, low, c.z), at.call(a, x0, r), at.call(d, x0, r), o, o, o)
 	var m := MeshInstance3D.new(); m.mesh = b._mesh(); m.name = "Wells"; var k := Build.flat(Color(0.012, 0.012, 0.013), 0.95); k.cull_mode = BaseMaterial3D.CULL_DISABLED; m.material_override = k; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.visibility_range_end = 30.0; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; n.add_child(m)
 # the files without an inner wing: from outside one looked past the wheel at the legs of the driver

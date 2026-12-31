@@ -2,13 +2,13 @@ extends Node
 # Makes the wheels of the finished cars again, nothing else in the file is touched: the rim of the model stays, everything outside its edge goes (old tyre, bits of the arch that
 # turned with it), a round tyre of ours comes round it, and calipers, springs and arms move into "Carrier", which does not turn (vehicles/car.gd). Also the light wheels of the lowest level.
 # headless: SRC=<folder with the cars as they were> dev/gd.sh 300 LOG --headless res://tools/wheel_fix.tscn -- ids…
-# id: [edge of the rim as a share of the tyre, {}]; "teeth": torn edges of the inner wing behind are cut off too; "plate": the flat sheet behind the spokes stays; "keep": nothing is taken for standing still
+# id: [edge of the rim as a share of the tyre, {}]; "teeth": torn edges of the inner wing behind are cut off too; "plate": the flat sheet behind the spokes stays; "keep": nothing is taken for standing still; "twin": the right rear rim is broken in the model, the left one goes there too; "tub": the wheel tub in the colour of the car goes, a circle [higher than the axle, radius] in wheels; "silver": the rim is black in the model and silver in life
 const CARS := {
-	"evo9": [0.735], "lancermid": [0.80], "e36": [0.79], "w124": [0.72], "x5m": [0.79], "gclass": [0.74], "corolla22": [0.765], "carens": [0.715], "cerato": [0.70], "mazda3": [0.80], "p3008": [0.765],
-	"sentra": [0.725], "tucson": [0.76], "sportage": [0.728], "fortuner": [0.738], "duster": [0.70], "swift": [0.73], "aveo": [0.80, {"teeth": 1}], "logan": [0.695], "corolla80": [0.72], "lada2107b": [0.66], "vaz2104": [0.684],
-	"punto": [0.745], "golf4": [0.80], "astra": [0.79], "p930": [0.72], "w212": [0.79], "lc200": [0.732], "trackhawk": [0.76], "amggt": [0.80], "sunny16": [0.71], "sunny13": [0.69], "elantra10": [0.725], "fiesta": [0.74],
-	"corolla20": [0.72], "sunny17": [0.722], "lanosh": [0.70], "lacetti": [0.738], "accent": [0.676], "k4": [0.767], "tiggo8": [0.695], "id6": [0.80], "p508gt": [0.78], "p508": [0.80], "octrs": [0.79], "octpro": [0.71],
-	"oct24": [0.79], "formentor": [0.765], "leon": [0.79], "w204": [0.755], "f30": [0.782], "f80": [0.785], "elantra": [0.83], "jact5": [0.703], "jacs3": [0.72], "xlv": [0.79], "hiace": [0.66]}
+	"evo9": [0.735], "lancermid": [0.80], "e36": [0.79], "w124": [0.72], "x5m": [0.79], "gclass": [0.74, {"silver": 0.6}], "corolla22": [0.765], "carens": [0.715], "cerato": [0.70], "mazda3": [0.80], "p3008": [0.765],
+	"sentra": [0.725], "tucson": [0.76], "sportage": [0.728], "fortuner": [0.738], "duster": [0.70], "swift": [0.73], "aveo": [0.80, {"teeth": 1}], "logan": [0.695], "corolla80": [0.72, {"silver": 0.7}], "lada2107b": [0.66], "vaz2104": [0.684],
+	"punto": [0.745], "golf4": [0.80], "astra": [0.79, {"twin": 1}], "p930": [0.72], "w212": [0.79], "lc200": [0.732], "trackhawk": [0.76], "amggt": [0.80], "sunny16": [0.71], "sunny13": [0.69, {"silver": 1.0}], "elantra10": [0.725, {"silver": 1.0}], "fiesta": [0.74, {"silver": 1.0}],
+	"corolla20": [0.72], "sunny17": [0.722], "lanosh": [0.70], "lacetti": [0.738], "accent": [0.676], "k4": [0.767, {"silver": 0.45}], "tiggo8": [0.695], "id6": [0.80], "p508gt": [0.78], "p508": [0.80], "octrs": [0.79], "octpro": [0.71],
+	"oct24": [0.79], "formentor": [0.765], "leon": [0.79], "w204": [0.755], "f30": [0.782], "f80": [0.785], "elantra": [0.83], "jact5": [0.703], "jacs3": [0.72, {"silver": 0.8}], "xlv": [0.79], "hiace": [0.66, {"tub": [0.29, 1.235]}]}
 const C := preload("res://dev/wheel_check.gd")
 const T := preload("res://visual/tyres.gd")
 const Rims := preload("res://visual/rims.gd")
@@ -21,31 +21,47 @@ func _ready() -> void:
 	rubber = T.rubber()
 	for id: String in ids:
 		var n: Node3D = (ResourceLoader.load("%s/%s.scn" % [src, id], "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene).instantiate(); var W: Array = n.get_meta("wheels"); var made := {}
+		if CARS[id].size() > 1 and CARS[id][1].has("twin"): (n.get_node("RR") as MeshInstance3D).mesh = turned((n.get_node("RL") as MeshInstance3D).mesh, absf(W[2][0].x) - absf(W[3][0].x))
 		for i in 4:
 			var k: String = ["FL", "FR", "RL", "RR"][i]; var m := n.get_node_or_null(k) as MeshInstance3D
 			if not m: continue
-			wheel(id, n, m, W[i][1], signf(W[i][0].x), float(CARS[id][0]), CARS[id][1] if CARS[id].size() > 1 else {}, made)
+			silver = float(CARS[id][1].get("silver", 0.0)) if CARS[id].size() > 1 else 0.0; wheel(id, n, m, W[i][1], signf(W[i][0].x), float(CARS[id][0]), CARS[id][1] if CARS[id].size() > 1 else {}, made)
 		var body := n.get_node("Body") as MeshInstance3D; body.mesh = clean(id, body.mesh, W, n); var lb := src + "/../light/%s_body.res" % id
 		if FileAccess.file_exists(lb): ResourceSaver.save(clean(id, ResourceLoader.load(lb, "", ResourceLoader.CACHE_MODE_IGNORE), W, n), "res://assets/light/%s_body.res" % id, ResourceSaver.FLAG_COMPRESS)
 		var ps := PackedScene.new(); ps.pack(n); print("SAVED ", id, " ", ResourceSaver.save(ps, "res://assets/cars/%s.scn" % id, ResourceSaver.FLAG_COMPRESS)); n.free()
 	get_tree().quit()
+func turned(m: Mesh, out: float) -> ArrayMesh:   # half a turn round the upright, `out` further out
+	var o := ArrayMesh.new(); var k := Vector3(-1, 1, -1)
+	for s in m.get_surface_count():
+		var a := m.surface_get_arrays(s); var v: PackedVector3Array = a[0]; var n: PackedVector3Array = a[1]
+		for i in v.size(): v[i] = v[i] * k + Vector3(out, 0, 0); n[i] *= k
+		a[0] = v; a[1] = n
+		if a[Mesh.ARRAY_TANGENT]:
+			var t: PackedFloat32Array = a[Mesh.ARRAY_TANGENT]
+			for i in range(0, t.size(), 4): t[i] = -t[i]; t[i + 2] = -t[i + 2]
+			a[Mesh.ARRAY_TANGENT] = t
+		o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); o.surface_set_material(s, m.surface_get_material(s))
+	return o
+var silver := 0.0
 func metal(m: Material, made: Dictionary) -> Material:
 	if not m is ShaderMaterial or not (m as ShaderMaterial).shader.resource_path.ends_with("car_wheel.gdshader"): return m
 	if not made.has(m):
 		var s := ShaderMaterial.new(); s.shader = RIM; s.resource_name = m.resource_name; made[m] = s
 		for p in RIM.get_shader_uniform_list(): var v: Variant = m.get_shader_parameter(p.name); if v != null: s.set_shader_parameter(p.name, v)
 		for q in m.get_meta_list(): s.set_meta(q, m.get_meta(q))
+		s.set_shader_parameter("silver", silver)
 	return made[m]
 # what is left of the old tyres in the body, inside the place where the wheel turns. The triangles stay in the list, folded to nothing: other files count them (visual/kia.gd)
 func clean(id: String, mesh: ArrayMesh, W: Array, n: Node3D) -> ArrayMesh:
 	var all: Array = mesh.get("_surfaces"); var gone := 0; var box := []
-	for i in 4: var q: Vector4 = n.get_node(["FL", "FR", "RL", "RR"][i]).get_meta("rim") if n.has_node(["FL", "FR", "RL", "RR"][i]) else Vector4(0.72, 0.1, -0.1, 0.1); box.append([W[i][0], W[i][1], signf(W[i][0].x), q.z - 0.05, q.w + 0.03])
+	for i in 4: var q: Vector4 = n.get_node(["FL", "FR", "RL", "RR"][i]).get_meta("rim") if n.has_node(["FL", "FR", "RL", "RR"][i]) else Vector4(0.72, 0.1, -0.1, 0.1); box.append([W[i][0], W[i][1], signf(W[i][0].x), q.z - 0.05, q.w + (0.09 if i == 3 and CARS[id].size() > 1 and CARS[id][1].has("twin") else 0.03)])
 	for s in all.size():
-		var v: PackedVector3Array = mesh.surface_get_arrays(s)[0]; var inside := PackedByteArray(); inside.resize(v.size()); torn = CARS[id].size() > 1 and CARS[id][1].has("teeth")
+		var v: PackedVector3Array = mesh.surface_get_arrays(s)[0]; var inside := PackedByteArray(); inside.resize(v.size()); torn = CARS[id].size() > 1 and CARS[id][1].has("teeth"); var tub: Array = CARS[id][1].get("tub", []) if CARS[id].size() > 1 else []
 		for k in v.size():
 			for b in box:
 				var x: float = (v[k].x - b[0].x) * b[2]; var y: float = v[k].y - b[0].y; var rho: float = Vector2(y, v[k].z - b[0].z).length() / b[1]
-				if x > b[3] and x < b[4] and (rho < 1.035 or (rho < 1.13 and y < -0.30 * b[1])): inside[k] = 1; break
+				if x > b[3] and x < b[4] and (rho < (1.09 if b[4] - b[3] > 0.38 else 1.035) or (rho < 1.13 and y < -0.30 * b[1])): inside[k] = 1; break
+				if tub.size() and x > b[3] and x < b[4] + 0.06 and Vector2(y - tub[0] * b[1], v[k].z - b[0].z).length() < tub[1] * b[1]: inside[k] = 1; break
 				if torn and b[0].z > 0.0 and y > -0.2 * b[1] and rho < 1.40 and x > b[3] - 0.1 and x < b[4] - 0.03: inside[k] = 2 if x < b[4] - 0.06 else 3; break
 		var sets := [all[s]] if all[s].has("index_data") else []
 		for z in sets: z.index_data = fold(z.index_data, inside, v.size()); gone += folded
