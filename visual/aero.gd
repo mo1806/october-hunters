@@ -26,8 +26,8 @@ func build(n,id,a,colors):
 	if a.lip:splitter(a.lip,wh[0])
 	if a.sill:skirts(a.sill,wh)
 	if a.diff:diffuser(a.diff,a.tips)
-	if a.tips:pipes(n,a.tips,a.diff)
-	elif n.has_meta("exhaust_tip"):n.remove_meta("exhaust_tip")
+	if a.tips:preload("res://visual/exhaust.gd").tuned(n,id,a.tips,a.diff>0)
+	else:preload("res://visual/exhaust.gd").stock(n,id)
 	kit.install(root,"BodyKit",Car.NEAR)
 	preload("res://visual/alloys.gd").new().fit(n,a,colors,w)
 	if a.neon:
@@ -181,28 +181,6 @@ func diffuser(style,tips):
 		var z=p[0]+.024
 		var y=maxf(.133,p[1]-.016)
 		kit.plate(carbon,x,.014,[[y,z-.211],[y+.025,z-.024],[y+.009,z+.011],[maxf(.074,y-.084),z-.021],[maxf(.075,y-.081),z-.151]])
-
-func pipes(n,tips,diff):
-	var xs=[[],[-w*.65],[-w*.65,w*.65],[-w*.73,-w*.595,w*.595,w*.73],[-.059,.059]][tips]
-	var r=minf(.049,w*.061) if tips==3 else (.05 if tips==4 else .055)
-	for x in xs:
-		var t=absf(x)*16./(.84*w)
-		var p=fit.rear[int(t)]
-		var q=fit.rear[int(t)+1]
-		var z=lerpf(p[0],q[0],t-int(t))+.066
-		var y=maxf(.078+r,lerpf(p[1],q[1],t-int(t))-(.037 if diff else .026))
-		var mouth=Vector3(x,y,z)
-		n.set_meta("exhaust_tip",mouth)
-		var rings=[]
-		# Bent inlet, recessed bore, polished rolled lip and a slash-cut outlet.
-		for step in [[.69,-.292,.084],[.78,-.127,.013],[.95,-.083,0],[1.,-.009,0],[.99,-.003,0],[.94,0,0],[.87,-.002,0],[.85,-.017,0],[.74,-.123,.013],[0.,-.127,.013]]:
-			var ring=[]
-			for i in 33:
-				var ang=TAU*i/32.
-				var tilt=.012*sin(ang) if step[1]>-.08 else 0.
-				ring.append(mouth+Vector3(cos(ang)*r*step[0],sin(ang)*r*step[0]+step[2],step[1]+tilt))
-			rings.append(ring)
-		for i in 9:kit.sweep(alloy if i>=3 and i<=6 else (carbon if i<3 else shadow),[rings[i],rings[i+1]],false,false)
 
 # Return the scanned Kia arches to a continuous rolled edge. Keep the liner
 # fixed to the body as the steering and suspension move inside it.

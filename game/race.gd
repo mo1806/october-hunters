@@ -143,7 +143,7 @@ func _dress(r: Racer) -> void:   # smoke and flames
 	for i in [2, 3]:
 		for k in ["smoke", "dust", "mist"]:
 			var p: GPUParticles3D = Fx.tyre_smoke() if k == "smoke" else Fx.mist() if k == "mist" else Fx.dust(); c.add_child(p); p.position = c.wheels[i].at - Vector3(0, c.wheels[i].r * 0.8, 0); out[k + str(i)] = p
-	var f := Fx.flame(); c.add_child(f); f.position = c.body.get_meta("exhaust_tip", Vector3(c.size.x * 0.28, 0.32, c.size.z * 0.5)); out.fire = f; var e := Fx.engine_smoke(); c.add_child(e); e.position = Vector3(0, 0.95, -c.size.z * 0.34); out.hot = e; c.set_meta("fx", out)
+	var f := Fx.flames(c); out.fire = f; var e := Fx.engine_smoke(); c.add_child(e); e.position = Vector3(0, 0.95, -c.size.z * 0.34); out.hot = e; c.set_meta("fx", out)
 	if net and r.human: add_child(preload("res://game/mic_tag.gd").make(self, net, r))
 	if not (r.human and r.local):
 		var l := Label3D.new(); l.text = r.name; l.font = world.font; l.font_size = 48; l.pixel_size = 0.006; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.position = Vector3(0, c.size.y + 0.55, 0); l.modulate = Color(1, 0.9, 0.6) if r.human else Color(1, 1, 1, 0.8); l.outline_size = 10; l.visibility_range_begin = 9.0; l.visibility_range_end = 130; c.add_child(l)

@@ -133,6 +133,12 @@ void fragment() {
 		float flake = fract(sin(dot(floor((cp.xy+cp.z*vec2(.47,.85))*710.),vec2(38.1,74.4)))*412.42);
 		c *= 1.+.052*(flake-.5)*pm*(1.-smoothstep(1.5,6.,-VERTEX.z));
 		c *= mix(1.,.68+.38*smoothstep(.12,.87,cp.y),pm);
+#ifndef PLAIN
+#ifndef LEAN
+		float beside = pm * (1.0 - matt) * (1.0 - du) * (1.0 - smoothstep(0.8, 2.6, -VERTEX.z));   // from close by: single grains of the metallic paint light up as one walks past
+		if (beside > 0.01) { vec3 cell = floor(cp * 1500.0); float h = fract(sin(dot(cell, vec3(12.99, 78.23, 37.72))) * 43758.55); float grain = smoothstep(0.90, 1.0, fract(h * 17.0 + dot(home * VIEW, vec3(3.1, 2.3, 2.7)))) * step(0.72, h); c += (c * 0.35 + 0.004) * grain * beside * nv; }
+#endif
+#endif
 		shine = w.rgb * w.a * f * cc; c *= 1.0 - 0.45 * f * cc; RADIANCE = vec4(w.rgb, w.a * 0.36 * cc); cc *= 1.0 - w.a;
 	}
 #ifdef PLAIN
@@ -194,6 +200,9 @@ void fragment() {
 		}
 		kia_light(cp,pm,ALBEDO,METALLIC,ROUGHNESS,CLEARCOAT,EMISSION);
 	}
+#ifndef PLAIN
+	if (kia_part == 0 && pm > 0.5 && matt < 0.5) { float uneven = clamp(length(fwidth(NORMAL)) * 0.45, 0.0, 0.22); ROUGHNESS += uneven; CLEARCOAT_ROUGHNESS += uneven; }   // no white splinters of light where the metal of a model is uneven
+#endif
 	if (ribs > 0.5 && FRONT_FACING) { float g = cp.x * 330.0; float fine = 1.0 - smoothstep(0.4, 1.6, fwidth(g)); NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(cos(g) * 0.42 * fine, 0.0, 0.0, 0.0)).xyz); ALBEDO *= 0.62 + 0.38 * mix(0.5, 0.5 + 0.5 * sin(g), fine); }
 	if (nor_on > 0.5) NORMAL_MAP = texture(nor, UV).rgb;
 }
