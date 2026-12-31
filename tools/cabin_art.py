@@ -2,6 +2,8 @@
 import sys,math,os; sys.path.insert(0,os.path.dirname(__file__))
 from PIL import Image,ImageDraw,ImageFont,ImageFilter
 from cabin_conf import C
+from dash_conf import D
+import dash_draw,json
 F='/System/Library/Fonts/Supplemental/'; SS=2
 def f(n,b=0): return ImageFont.truetype(F+('Arial Bold.ttf' if b else 'Arial.ttf'),int(n*SS))
 def cairo(n): return ImageFont.truetype('assets/fonts/Cairo.ttf',int(n*SS))
@@ -171,6 +173,8 @@ def badge(b):
     elif b=='jacword': p.d.ellipse(p._([4,66,252,190]),fill=(10,10,12),outline=m,width=13*SS); p.t(x,y,'JAC',78,(238,240,244),1)
     elif b=='jac':
         q=[(128+(92 if k%2==0 else 37)*math.sin(k*math.pi/5),128-(92 if k%2==0 else 37)*math.cos(k*math.pi/5)) for k in range(10)]; p.p(q,m)
+    elif b=='cupra':
+        for e in(-1,1): q=[(0,18),(30,-14),(98,-66),(112,-20),(64,40),(40,46),(58,8),(30,26),(26,84),(0,62)]; p.p([(128+e*x*.98,128+y) for x,y in q],(196,128,92))
     elif b=='ssangyong': p.a(x,y,112,100,440-20,m,13); p.a(88,128,42,60,300,m,13); p.a(168,128,42,240,480,m,13); p.l([(108,92),(148,164)],m,13); p.l([(148,92),(108,164)],m,13)
     elif b=='jeep': p.t(x,y,'Jeep',104,m,1)
     return p.done()
@@ -206,10 +210,24 @@ def keys(v,left):
     p=P(128,256,(24,24,26)); p.r(4,4,120,248,(34,34,37),26,(96,98,102),3); t=('+','–','SRC','MODE') if left else ('RES','SET','CNL','TEL')
     for i,s in enumerate(t): p.r(18,20+i*56,92,46,(46,46,50),12,(82,82,86),2); p.t(64,43+i*56,s,24 if len(s)<3 else 19,WH,1)
     return p.done()
+AT=dict(badge=[640,384,256,256],left=[640,640,128,256],right=[768,640,128,256]); real={}
+def panels(k,a):                                             # the drawn panels of a real dashboard, and where they are
+    d=D[k]; s,at=dash_draw.layout([(q[1],q[2]) for q in d.art]); o=json.loads(json.dumps(d.d)); n={}; seen={}
+    for i,(name,w,h,ops,bg,rad) in enumerate(d.art): x,y,W,H=at[i]; a and a.paste(dash_draw.draw(sys.modules[__name__],ops,w,h,W,H,bg,rad,C[k]['lit']),(x,y)); n.setdefault(name,[]).append([x,y,W,H])
+    for q in o['parts']:
+        if q['t'] in('art','screen'): j=seen.get(q['name'],0); seen[q['name']]=j+1; q['uv']=n[q['name']][j]; del q['name']
+    for q in o['wheel']['arts']: q[0]=AT[q[0]]
+    return o
 for k,v in C.items():
-    if len(sys.argv)>2 and k not in sys.argv[2:]: continue
-    a=Image.new('RGB',(1024,1024)); a.paste(radio(k,v),(0,0)); a.paste(clim(v),(0,360)); a.paste(row(v),(0,600)); a.paste(door(v),(0,720)); a.paste(gate(v),(640,0)); a.paste(badge(v['brand']),(640,384)); a.paste(keys(v,1),(640,640)); a.paste(keys(v,0),(768,640))
+    if k=='elantrahd': continue                              # not a car of the game any more
+    if len(sys.argv)>2 and k not in sys.argv[2:]:
+        if k in D: real[k]=panels(k,None)
+        continue
+    a=Image.new('RGB',(1024,1024)); a.paste(door(v),(0,720)); a.paste(gate(v),(640,0)); a.paste(badge(v['brand']),(640,384)); a.paste(keys(v,1),(640,640)); a.paste(keys(v,0),(768,640))
+    if k in D: real[k]=panels(k,a)
+    else: a.paste(radio(k,v),(0,0)); a.paste(clim(v),(0,360)); a.paste(row(v),(0,600))
     p=P(256,64,(20,20,22)); p.t(128,32,'AIRBAG' if v['btn'] or v['metal'] else v['brand'].upper(),30,(90,90,94),1); a.paste(p.done(),(384,720))
     if v.get('s3'): a.paste(air_s3(),(384,800)); a.paste(sign_s3(),(896,0))
     a.save(f'assets/cabin/{k}.webp',quality=90,method=4)
-s=Image.new('RGB',(2048,2048)); [s.paste(Image.open(f'assets/cabin/{k}.webp').resize((512,512)),((i%4)*512,(i//4)*512)) for i,k in enumerate(['e36','x5m','cerato','p3008','w124','mazda3','lada2107b','corolla22','evo9','carens','sentra','logan','aveo','sunny16','swift','tucson'])]; s.save(sys.argv[1])
+json.dump(real,open('data/dash.json','w'),separators=(',',':')); print(len(real),'real dashboards')
+q=[k for k in (sys.argv[2:] or D) if k in C]; n=math.ceil(math.sqrt(len(q))); s=Image.new('RGB',(n*512,n*512)); [s.paste(Image.open(f'assets/cabin/{k}.webp').resize((512,512)),((i%n)*512,(i//n)*512)) for i,k in enumerate(q)]; s.save(sys.argv[1])
