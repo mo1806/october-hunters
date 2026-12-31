@@ -8,7 +8,7 @@ static var rubbers := {}
 func fit(n: Node3D, a: Dictionary, colors: Array, width: float) -> void:
 	var style: int = a.spokes; var best: bool = Prefs.d.quality > 0
 	var face := Build.flat(Rims.TINT.get(style, Color("afb6bf")) if a.rim == 0 else Color(colors[a.rim]).lightened(0.06) if a.rim == 1 else Color(colors[a.rim]), 0.27, 0.62)
-	var polish := Build.flat(Color("c9ccd2"), 0.20, 0.90); var edge := Build.flat(Color(colors[a.ring]), 0.25, 0.47) if a.ring else (polish if style > 4 and style != 7 else face)
+	var polish := Build.flat(Color("c9ccd2"), 0.20, 0.90); var edge := Build.flat(Color(colors[a.ring]), 0.25, 0.47) if a.ring else (polish if Rims.LIP.has(style) else face)
 	var mats := {"face": face, "lip": edge, "polish": polish, "dark": Build.flat(Color(0.020, 0.020, 0.023), 0.42, 0.3), "mark": Build.flat(Color(0.86, 0.87, 0.89), 0.35, 0.2)}
 	for i in 4:
 		var w := n.get_node_or_null(["FL", "FR", "RL", "RR"][i]) as MeshInstance3D
@@ -21,8 +21,8 @@ func fit(n: Node3D, a: Dictionary, colors: Array, width: float) -> void:
 		if style:
 			w.layers = 0   # the wheel of the model stays as the pivot for steering and springs
 			var e := clampf(s[4], 0.735, 0.80); var x1 := minf(s[3], width - absf(w.position.x) + 0.012); var x0 := maxf(s[2], x1 - r * 0.80); var lip := x1 - 0.005
-			_node(w, "WheelKit", Rims.make(style, best), mats, Transform3D(turn.scaled(Vector3.ONE * r * e), Vector3(side * lip, 0, 0)), 0.0, FINE if best else Car.NEAR)
-			if best: _node(w, "WheelFar", Rims.make(style, false), mats, Transform3D(turn.scaled(Vector3.ONE * r * e), Vector3(side * lip, 0, 0)), FINE, Car.NEAR)
+			_node(w, "WheelKit", Rims.make(style, best, side < 0), mats, Transform3D(turn.scaled(Vector3.ONE * r * e), Vector3(side * lip, 0, 0)), 0.0, FINE if best else Car.NEAR)
+			if best: _node(w, "WheelFar", Rims.make(style, false, side < 0), mats, Transform3D(turn.scaled(Vector3.ONE * r * e), Vector3(side * lip, 0, 0)), FINE, Car.NEAR)
 			var key := "%.3f %.3f %.3f %.3f %d %s" % [r, e, x0, x1, side, best]
 			if not rubbers.has(key): var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Tyres.tyre(r, r * e, x0, x1, lip, side, 64 if best else 28)); m.surface_set_material(0, Tyres.rubber()); rubbers[key] = m
 			_node(w, "WheelTyre", rubbers[key], {}, Transform3D.IDENTITY, 0.0, Car.NEAR)
