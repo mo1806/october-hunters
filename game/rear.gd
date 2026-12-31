@@ -24,16 +24,16 @@ func _exit_tree() -> void:
 	if bare: bare.queue_free(); bare = null
 	if is_instance_valid(sun): sun.layers = 1
 func _process(d: float) -> void:   # about 15, 20 or 30 pictures a second by the graphics level, never two frames in a row
-	if wanted and is_instance_valid(bare) and is_instance_valid(sun):
-		bare.transform=sun.transform
-		bare.light_color=sun.light_color
-		bare.light_energy=sun.light_energy
-		var env:=find_world_3d().environment
-		if env and eye.environment:
-			eye.environment.fog_light_color=env.fog_light_color
-			eye.environment.fog_density=env.fog_density
-			eye.environment.sky_rotation=env.sky_rotation
 	beat += 1; since += d
 	if not wanted or beat < 2 or since < ([0.062, 0.046, 0.030][Prefs.d.quality] if not Prefs.least() else 0.09): return
+	if is_instance_valid(bare) and is_instance_valid(sun):
+		if bare.transform != sun.transform: bare.transform = sun.transform
+		if bare.light_color != sun.light_color: bare.light_color = sun.light_color
+		if bare.light_energy != sun.light_energy: bare.light_energy = sun.light_energy
+		var env:=find_world_3d().environment
+		if env and eye.environment:
+			if eye.environment.fog_light_color != env.fog_light_color: eye.environment.fog_light_color = env.fog_light_color
+			if eye.environment.fog_density != env.fog_density: eye.environment.fog_density = env.fog_density
+			if eye.environment.sky_rotation != env.sky_rotation: eye.environment.sky_rotation = env.sky_rotation
 	beat = 0; since = 0.0
 	var x := car.get_global_transform_interpolated(); eye.global_transform = Transform3D(x.basis.orthonormalized() * Basis(Vector3.UP, PI), x * Vector3(0, car.size.y * 0.86, car.size.z * 0.5 + 0.05)); render_target_update_mode = SubViewport.UPDATE_ONCE

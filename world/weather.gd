@@ -79,6 +79,49 @@ static func _letters(w: Node3D) -> void:   # by night the signs shine
 	for l in w.find_children("*", "Label3D", true, false):
 		if not l.has_meta("day"): l.set_meta("day", l.shaded)
 		if l.get_meta("day"): l.shaded = night == 0.0
+# Prepare the exact mesh/material combinations while the first road loads.
+# A one-frame private viewport also exercises the draw path without affecting the race.
+static var lamp_mesh: QuadMesh
+static var rain_mesh: ArrayMesh
+static var rain_shader := preload("res://shaders/rain.gdshader")
+static func _lamp_mesh() -> QuadMesh:
+	if not lamp_mesh: lamp_mesh = glow_quad(Color(1.0, 0.66, 0.32), 1.5)
+	return lamp_mesh
+
+static func _rain_instance() -> MeshInstance3D:
+	if not rain_mesh: rain_mesh = _cones()
+	var n := MeshInstance3D.new()
+	n.mesh = rain_mesh
+	var material := ShaderMaterial.new()
+	material.shader = rain_shader
+	n.material_override = material
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	n.custom_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40))
+	return n
+
+static func warm(parent: Node3D) -> SubViewport:
+	var group := SubViewport.new()
+	group.size = Vector2i(32, 32)
+	group.own_world_3d = true
+	group.render_target_update_mode = SubViewport.UPDATE_ONCE
+	group.msaa_3d = parent.get_viewport().msaa_3d
+	group.add_child(Camera3D.new())
+	group.add_child(_rain_instance())
+	var halos := MultiMeshInstance3D.new()
+	halos.position = Vector3(0, 0, -4)
+	halos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	halos.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _lamp_mesh()
+	mm.instance_count = 1
+	mm.set_instance_transform(0, Transform3D.IDENTITY)
+	halos.multimesh = mm
+	group.add_child(halos)
+	parent.add_child(group)
+	return group
+
 var of := 0
 var pour: MeshInstance3D
 var veil: ShaderMaterial
@@ -89,21 +132,103 @@ func _ready() -> void:
 	if night > 0:
 		for p: Node3D in get_parent().pieces.values(): _lamps(p)
 	if wet > 0:
-		pour = MeshInstance3D.new(); pour.mesh = _cones(); veil = Build.shader("res://shaders/rain.gdshader", {}); pour.material_override = veil; pour.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; pour.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; pour.custom_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40)); add_child(pour)
+		pour = _rain_instance()
+		veil = pour.material_override
+		add_child(pour)
 		sound = AudioStreamPlayer.new()
 		sound.stream = Voice.sound("rain"); sound.volume_db = -9.0; add_child(sound)
 		if sound.stream: sound.play()
 func _exit_tree() -> void:
 	if now == self: now = null
-	for n in lit: if is_instance_valid(n): n.queue_free()
+	for n in lit: if is_instance_valid(n): n.hide()
 var lit: Array[Node3D] = []     # the street lamps, one group in each piece of the road
 static func greet(p: Node3D, signs: Array[Label3D]) -> void:   # a piece of the road has just come
 	if now and night > 0.0: now._lamps(p)
 	for l in signs:
 		l.set_meta("day", true)
 		l.shaded = night == 0.0
-func _lamps(p: Node3D) -> void:   # every pole: two warm lights that fade out with distance, and a glow that is seen from far
-	var W: Dictionary = p.W; var home := Node3D.new(); p.add_child(home); lit.append(home); var glow := glow_quad(Color(1.0, 0.66, 0.32), 1.5); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = glow; var at: Array[Vector3] = []
+# Keep the halo mesh visible at all distances. Each 128 m cell fits in
+# a 91 m radius. The original lights finish fading at 135 m.
+class LampBank extends Node3D:
+	const CELL := 128.0
+	var cells := {}
+	var last := PackedVector3Array()
+	var previous_origin := Vector3.INF
+
+	func add_pole(pos: Vector3) -> void:
+		var cell := Vector2i(floori(pos.x / CELL), floori(pos.z / CELL))
+		cells.get_or_add(cell, []).append(pos)
+
+	func sync(views: PackedVector3Array) -> void:
+		var moved := last.size() != views.size() or previous_origin != global_position
+		if not moved:
+			for i in views.size():
+				if last[i].distance_squared_to(views[i]) > 24.0 * 24.0:
+					moved = true
+					break
+		if not moved: return
+		last = views
+		previous_origin = global_position
+		for cell: Vector2i in cells:
+			var center := global_position + Vector3(cell.x + 0.5, 0, cell.y + 0.5) * CELL
+			var near := false
+			for eye in views:
+				var dx := eye.x - center.x
+				var dz := eye.z - center.z
+				if dx * dx + dz * dz < 290.0 * 290.0:
+					near = true
+					break
+			var data: Variant = cells[cell]
+			if data is Node3D:
+				if data.visible != near: data.visible = near
+			elif near:
+				var group := Node3D.new()
+				for o: Vector3 in data:
+					var l := SpotLight3D.new()
+					l.light_cull_mask = OUT
+					l.light_color = Color(1.0, 0.70, 0.40)
+					l.light_energy = 110.0
+					l.spot_range = 27.0
+					l.spot_angle = 66.0
+					l.spot_attenuation = 1.1
+					l.spot_angle_attenuation = 0.7
+					l.light_specular = 0.6
+					l.position = o + Vector3.UP * 12.4
+					l.rotation.x = -PI / 2
+					l.distance_fade_enabled = true
+					l.distance_fade_begin = 95.0
+					l.distance_fade_length = 40.0
+					l.light_bake_mode = Light3D.BAKE_DISABLED
+					group.add_child(l)
+				add_child(group)
+				cells[cell] = group
+
+func _views() -> PackedVector3Array:
+	var views := Npc.eyes.duplicate()
+	var cam := get_viewport().get_camera_3d()
+	if cam: views.append(cam.global_position)
+	var w := get_parent()
+	for eye: Vector3 in w.eyes: views.append(eye)
+	if w.probe and w.probe.is_inside_tree(): views.append(w.probe.global_position)
+	if is_instance_valid(Rear.now) and Rear.now.wanted: views.append(Rear.now.eye.global_position)
+	return views
+
+func _lamps(p: Node3D) -> void:
+	var home := p.get_node_or_null("StreetLamps") as LampBank
+	if home:
+		lit.append(home)
+		home.sync(_views())
+		home.show()
+		return
+	home = LampBank.new()
+	home.name = "StreetLamps"
+	p.add_child(home)
+	lit.append(home)
+	var W: Dictionary = p.W
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _lamp_mesh()
+	var at: Array[Vector3] = []
 	for pos:Vector3 in W.get("isle_lights",[]):
 		var warm:=OmniLight3D.new()
 		warm.position=pos
@@ -119,9 +244,10 @@ func _lamps(p: Node3D) -> void:   # every pole: two warm lights that fade out wi
 	for q: Array in W.lamps:
 		var b := Basis(Vector3.UP, q[2]); var o := Vector3(q[0], q[4] if q.size() > 4 else 0.0, q[1])
 		for s in [-1.0, 1.0]: at.append(o + b * Vector3(s * 2.15, 12.45, 0))
-		var l := SpotLight3D.new(); l.light_cull_mask = OUT; l.light_color = Color(1.0, 0.70, 0.40); l.light_energy = 110.0; l.spot_range = 27.0; l.spot_angle = 66.0; l.spot_attenuation = 1.1; l.spot_angle_attenuation = 0.7; l.light_specular = 0.6; l.position = o + Vector3.UP * 12.4; l.rotation.x = -PI / 2; l.distance_fade_enabled = true; l.distance_fade_begin = 95.0; l.distance_fade_length = 40.0; l.light_bake_mode = Light3D.BAKE_DISABLED; home.add_child(l)
+		home.add_pole(o)
 	for pos: Vector3 in W.get("avenue_lights", []):   # the silver lamps of visual/avenue.gd
 		var l := SpotLight3D.new(); l.light_cull_mask = OUT; l.light_color = Color(1.0, 0.82, 0.60); l.light_energy = 70.0; l.spot_range = 26.0; l.spot_angle = 68.0; l.spot_attenuation = 1.1; l.spot_angle_attenuation = 0.7; l.light_specular = 0.6; l.position = pos; l.rotation.x = -PI / 2; l.distance_fade_enabled = true; l.distance_fade_begin = 95.0; l.distance_fade_length = 40.0; home.add_child(l)
+	home.sync(_views())
 	mm.instance_count = at.size()
 	for i in at.size(): mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, at[i]))
 	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; home.add_child(n)
@@ -138,6 +264,10 @@ static func _cones() -> ArrayMesh:   # three open tubes, one inside the other; u
 var was := Vector3.INF
 var drift := Vector3.ZERO
 func _process(d: float) -> void:
+	if not lit.is_empty():
+		var views := _views()
+		for bank in lit:
+			if is_instance_valid(bank): bank.sync(views)
 	if not pour: return
 	var c := get_viewport().get_camera_3d()
 	if not c: pour.visible = false; return

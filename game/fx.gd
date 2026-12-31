@@ -85,5 +85,32 @@ static func crash(par: Node, at: Vector3, strength: float) -> void:
 	if strength > 3.0:
 		_use(par, "glass", at + Vector3.UP * 0.4, clampf(strength * 7, 10, 90) / 90.0, 3 + strength * 0.5); _use(par, "plastic", at + Vector3.UP * 0.3, 1.0, 3 + strength * 0.4); _use(par, "dirt", at, 1.0, 0.0)
 static func _burst(c: Color, n: int, l: float, a: float, b: float, al: float) -> GPUParticles3D: return cloud(c, n, l, a, b, al)
+# A race owns its idle one-shots. Never restart a burst that is still on screen.
+# A busy pool falls back to the original transient path.
+static func burst(par: Node, at: Vector3, key: String, make: Callable, keep: float) -> void:
+	if not par.has_meta("burst_pool"): par.set_meta("burst_pool", {})
+	var pool: Dictionary = par.get_meta("burst_pool")
+	var slots: Array = pool.get_or_add(key, [])
+	var effect: GPUParticles3D
+	for candidate: GPUParticles3D in slots:
+		if not candidate.visible:
+			effect = candidate
+			break
+	if not effect:
+		if slots.size() >= 3:
+			once(par, at, make.call(), keep)
+			return
+		effect = make.call()
+		effect.emitting = false
+		effect.one_shot = true
+		effect.explosiveness = 0.95
+		effect.finished.connect(effect.hide)
+		par.add_child(effect)
+		slots.append(effect)
+	effect.global_position = at
+	effect.reset_physics_interpolation()
+	effect.show()
+	effect.restart()
+
 static func splash(par: Node, at: Vector3, col: Color, size := 0.05) -> void:
-	once(par, at, bits(col, 40, 0.8, Vector3(size, size, size), 5.0), 1.2)
+	burst(par, at, "splash_%s_%s" % [col, size], func(): return bits(col, 40, 0.8, Vector3(size, size, size), 5.0), 1.2)

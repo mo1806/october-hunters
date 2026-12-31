@@ -44,7 +44,11 @@ func _ready() -> void:
 	floor_ = StaticBody3D.new(); floor_.collision_layer = 1; floor_.collision_mask = 0; floor_.set_meta("grip", 0.62); floor_.set_meta("kind", "sand"); var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = Vector3(32000, 20, 16000); c.shape = b; c.position.y = -10.03; floor_.add_child(c); add_child(floor_)
 	probe = ReflectionProbe.new(); probe.size = Vector3(16000, 60, 16000); probe.max_distance = 400; probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.enable_shadows = true
 	await get_tree().process_frame; Walkers.warm()
-	await show_stage(0); add_child(probe); built.emit(1.0)
+	var warmup := Weather.warm(self)
+	await show_stage(0)
+	warmup.free()
+	add_child(probe)
+	built.emit(1.0)
 # ---------- places along the road ----------
 func at(s: float, off := 0.0, y := 0.0) -> Vector3:
 	var i := clampi(rs.bsearch(s) - 1, 0, rs.size() - 2); var p := rt[i].lerp(rt[i + 1], (s - rs[i]) / (rs[i + 1] - rs[i])); var t := (rt[mini(i + 2, rs.size() - 1)] - rt[maxi(i - 1, 0)]).normalized()
@@ -150,6 +154,7 @@ func _step(quick: bool) -> void:
 				n.remove_meta("by")
 			if linking.is_empty():
 				pieces[making.number] = making
+				making.activate_skyline()
 				Weather.greet(making, signs)
 				signs.clear()
 				making = null
@@ -176,7 +181,10 @@ func _process(_d: float) -> void:
 	if see.is_empty(): return
 	for p: Vector3 in see: _plan(_s_of(p))
 	for k in pieces.keys():
-		if not wanted.has(k): going.append(pieces[k]); pieces.erase(k)
+		if not wanted.has(k):
+			pieces[k].deactivate_skyline()
+			going.append(pieces[k])
+			pieces.erase(k)
 	_start()
 	if c: sand.position = Vector3(snappedf(c.global_position.x, 500.0), -0.03, snappedf(c.global_position.z, 500.0))
 var guide: Lane

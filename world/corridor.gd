@@ -114,29 +114,39 @@ func text(s: String, size: float, t: Transform3D, p: Vector3, col: Color, far :=
 	l.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS; l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	l.transform = t * Transform3D(Basis.IDENTITY, p); l.visibility_range_end = minf(far, maxf(120.0, size * 420.0)); add_child(l); return l   # letters under two pixels are not drawn
 # instances split into cells so what is behind the camera or far away costs nothing
-func spread(mesh: Mesh, mat: Material, xf: Array[Transform3D], from := 0.0, far := 0.0, cell := 130.0, shadow := true, distant: Mesh = null) -> Dictionary:
+func spread(mesh: Mesh, mat: Material, xf: Array[Transform3D], from := 0.0, far := 0.0, cell := 130.0, shadow := true, distant: Mesh = null, colors := PackedColorArray()) -> Dictionary:
 	var g := {}; var kids := []
-	for x in xf:
+	var tints := {}
+	for i in xf.size():
+		var x := xf[i]
 		var k := Vector2i(floori(x.origin.x / cell), floori(x.origin.z / cell))
 		if not g.has(k): g[k] = [] as Array[Transform3D]
 		g[k].append(x)
+		if not colors.is_empty():
+			if not tints.has(k): tints[k] = PackedColorArray()
+			tints[k].append(colors[i])
 	for k: Vector2i in g:
 		var o := Vector3((k.x + 0.5) * cell, 0, (k.y + 0.5) * cell); var q: Array[Transform3D] = []
 		for x: Transform3D in g[k]: q.append(Transform3D(x.basis, x.origin - o))
-		var n := Build.many(self, mesh, mat, q, far); n.position = o; n.visibility_range_begin = from; g[k] = n
+		var n := Build.many(self, mesh, mat, q, far, tints.get(k, PackedColorArray())); n.position = o; n.visibility_range_begin = from; g[k] = n
 		if not shadow: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if far >= 800.0 and cell < 200.0: kids.append([k, n])
 	if kids.is_empty(): return g
 	# beyond 480 m nine cells become one: the big cell takes over from its small ones
+	tints.clear()
 	var big := cell * 3.0; var h := {}
-	for x in xf:
+	for i in xf.size():
+		var x := xf[i]
 		var k := Vector2i(floori(floorf(x.origin.x / cell) / 3.0), floori(floorf(x.origin.z / cell) / 3.0))
 		if not h.has(k): h[k] = [] as Array[Transform3D]
 		h[k].append(x)
+		if not colors.is_empty():
+			if not tints.has(k): tints[k] = PackedColorArray()
+			tints[k].append(colors[i])
 	for k: Vector2i in h:
 		var o := Vector3((k.x + 0.5) * big, 0, (k.y + 0.5) * big); var q: Array[Transform3D] = []
 		for x: Transform3D in h[k]: q.append(Transform3D(x.basis, x.origin - o))
-		var n := Build.many(self, distant if distant else mesh, mat, q, far + cell); n.position = o; n.visibility_range_begin = 480.0; n.set_meta("big", 480.0); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; h[k] = n
+		var n := Build.many(self, distant if distant else mesh, mat, q, far + cell, tints.get(k, PackedColorArray())); n.position = o; n.visibility_range_begin = 480.0; n.set_meta("big", 480.0); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; h[k] = n
 	for c in kids: hold_on(c[1], h[Vector2i(floori(c[0].x / 3.0), floori(c[0].y / 3.0))])
 	return g
 # the light cell decides when its four detailed ones show, so a plant is never drawn twice or not at all
@@ -184,14 +194,28 @@ func _parked() -> void:
 			var h=hyper*v3(q)
 			return not ((absf(f.x)<22 and absf(f.z)<18) or (h.x>-54 and h.x<62 and h.z>-100 and h.z<13)))
 	var paints := [Color(0.62, 0.63, 0.64), Color(0.30, 0.31, 0.33), Color(0.018, 0.018, 0.020), Color(0.70, 0.70, 0.68), Color(0.24, 0.015, 0.018), Color(0.03, 0.06, 0.15)]; var lines: Array[Transform3D] = []
+	if W.slots.is_empty(): return
+	var slots := {}
+	for q: Array in W.slots:
+		if q[3] < 0 or q[3] >= 6: continue  # an empty bay still has a stripe
+		var key := int(q[4]) * 6 + int(q[3])
+		if not slots.has(key): slots[key] = []
+		slots[key].append(q)
 	for kind in 2:
 		var m := Build.filler_car(kind); var all: Array[Transform3D] = []; var g := StandardMaterial3D.new(); g.albedo_color = Color(0.015, 0.02, 0.024); g.roughness = 0.05; g.metallic_specular = 0.8; g.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var colors := PackedColorArray()
+		# Keep the original kind/paint order so that every car gets the same scale.
 		for c in 6:
-			var xf: Array[Transform3D] = []
-			for q: Array in W.slots:
-				if q[4] == kind and q[3] == c: xf.append(Transform3D(Basis(Vector3.UP, q[2]).scaled(Vector3(1, 1, 1) * rng.randf_range(0.96, 1.04)), v3(q, 0.04)))
-			var pm := Build.flat(paints[c] if kind == 0 else Color(0.70, 0.70, 0.68), 0.32, 0.25); pm.clearcoat_enabled = true; pm.clearcoat_roughness = 0.05; pm.cull_mode = BaseMaterial3D.CULL_DISABLED
-			spread(m[0], pm, xf, 0, 900); all.append_array(xf)
+			var paint: Color = paints[c] if kind == 0 else paints[3]
+			for q: Array in slots.get(kind * 6 + c, []):
+				all.append(Transform3D(Basis(Vector3.UP, q[2]).scaled(Vector3.ONE * rng.randf_range(0.96, 1.04)), v3(q, 0.04)))
+				colors.append(paint.srgb_to_linear())
+		var pm := Build.flat(Color.WHITE, 0.32, 0.25)
+		pm.clearcoat_enabled = true
+		pm.clearcoat_roughness = 0.05
+		pm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		pm.vertex_color_use_as_albedo = true
+		spread(m[0], pm, all, 0, 900, 130, true, null, colors)
 		spread(m[1], g, all, 0, 900); spread(m[2], Build.flat(Color(0.02, 0.02, 0.02), 0.85), all, 0, 500); spread(m[3], Build.flat(Color(0.6, 0.6, 0.6), 0.25, 0.6), all, 0, 400)
 	for q: Array in W.slots: lines.append(Transform3D(Basis(Vector3.UP, q[2]), v3(q, 0.045) + Basis(Vector3.UP, q[2]) * Vector3(1.375, 0, 0)))
 	var lm := BoxMesh.new(); lm.size = Vector3(0.1, 0.01, 5.0); spread(lm, Build.flat(Color(0.55, 0.54, 0.50), 0.7), lines, 0, 350, 130, false)
@@ -199,14 +223,30 @@ func _parked() -> void:
 func _sand(c: Color) -> ShaderMaterial:
 	return Build.shader("res://shaders/ground.gdshader", {"alb": Build.tex("dense_sand_diff"), "nor": Build.tex("dense_sand_nor"), "arm": Build.tex("dense_sand_arm"), "noise": noise, "tint": c})
 
-func _streets() -> void:
+func _street_materials() -> Dictionary:
 	var joint := Build.flat(Color(0.075, 0.075, 0.08), 0.6); joint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var mats := {}
 	for r: Dictionary in W.roads:
-		var half: float = r.half; var e: float = half + r.sh; var y: float = r.y; var key := "%s%s" % [r.half, r.k == "service"]
+		var half: float = r.half; var key := "%s%s" % [r.half, r.k == "service"]
 		if not mats.has(key):
 			mats[key] = Build.shader("res://shaders/road.gdshader", {"alb": Build.tex("asphalt_pit_lane_diff"), "nor": Build.tex("asphalt_pit_lane_nor"), "arm": Build.tex("asphalt_pit_lane_arm"),
 				"macro": Build.tex("aerial_asphalt_01_diff"), "noise": noise, "half_width": half, "lanes": int(r.lanes), "painted": 1.0 if r.lanes > 1 else 0.0})
+	var kerb := Build.shader("res://shaders/kerb.gdshader", {"alb": Build.tex("concrete_wall_009_diff"), "nor": Build.tex("concrete_wall_009_nor"), "noise": noise})
+	var pave := Build.pbr("concrete_pavement", 1.6, Color(0.84, 0.79, 0.71)); var sand := _sand(Color(1.22, 0.98, 0.74))
+	mats.merge({"joint":joint, "cast":cast, "kerb":kerb, "pave":pave, "sand":sand})
+	return mats
+
+# Increment the revision when the sweep profiles or quad format change.
+func street_key() -> int:
+	return hash([1, W.roads, W.kerbs, W.strips])
+
+func _street_geometry(mats: Dictionary) -> void:
+	var joint: Material = mats.joint
+	var kerb: Material = mats.kerb
+	var pave: Material = mats.pave
+	var sand: Material = mats.sand
+	for r: Dictionary in W.roads:
+		var half: float = r.half; var e: float = half + r.sh; var y: float = r.y; var key := "%s%s" % [r.half, r.k == "service"]
 		var path := line(r.p, y)
 		if r.bridge:
 			for i in path.size(): path[i].y = y + r.h[i]
@@ -240,21 +280,24 @@ func _streets() -> void:
 					st = start(); var low := func(i: int) -> PackedVector2Array: var foot := -path[i].y - 0.1 if path[i].y < 3.6 else -1.05; return PackedVector2Array([Vector2(e + 0.24, -0.9), Vector2(e + 0.24, minf(foot, -0.95)), Vector2(-e - 0.24, minf(foot, -0.95)), Vector2(-e - 0.24, -0.9)])
 					sweep(st, path, PackedVector2Array(), a, b, low); done(st, cast)
 			a = b
-	var kerb := Build.shader("res://shaders/kerb.gdshader", {"alb": Build.tex("concrete_wall_009_diff"), "nor": Build.tex("concrete_wall_009_nor"), "noise": noise})
 	for k: Array in W.kerbs:
 		var p := line(k, 0.03); var a := 0
 		while a < p.size() - 1:
 			var b := mini(a + 120, p.size() - 1); var st := start()
 			sweep(st, p, PackedVector2Array([Vector2(-0.16, -0.1), Vector2(-0.16, 0.21), Vector2(-0.12, 0.25), Vector2(0.12, 0.25), Vector2(0.16, 0.21), Vector2(0.16, -0.1)]), a, b); done(st, kerb, 700.0); a = b
 	# raised strips: tan paving between the main and service roads, orange sand under the monorail
-	var pave := Build.pbr("concrete_pavement", 1.6, Color(0.84, 0.79, 0.71)); var sand := _sand(Color(1.22, 0.98, 0.74))
+	# The sand height needs continuous CPU samples even with a baked GPU texture.
+	var heights := FastNoiseLite.new()
+	heights.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	heights.frequency = 0.012
+	heights.fractal_octaves = 5
 	for q: Dictionary in W.strips:
 		var st := start(); var n: int = q.a.size(); var wide: bool = q.w > 9; var prev := []
 		for i in n:
 			var a := v3(q.a[i], 0.20); var b := v3(q.b[i], 0.20); var row := []
 			for k in 7:
 				var f := k / 6.0; var p := a.lerp(b, f)
-				if wide: p.y += 0.16 * sin(f * PI) + (noise.noise as FastNoiseLite).get_noise_2d(p.x * 9.0, p.z * 9.0) * 0.16 * sin(f * PI)
+				if wide: p.y += 0.16 * sin(f * PI) + heights.get_noise_2d(p.x * 9.0, p.z * 9.0) * 0.16 * sin(f * PI)
 				row.append(p)
 			if i > 0:
 				for k in 6:
@@ -263,6 +306,23 @@ func _streets() -> void:
 					else: Build.quad(st, prev[k + 1], row[k + 1], row[k], prev[k], u, u, u, u)
 			prev = row
 		done(st, sand if wide else pave, 0.0, false)
+
+func _streets() -> void:
+	var mats := _street_materials()
+	var file := "res://world/baked/p%d.res" % number
+	var cache: Resource
+	if ResourceLoader.exists(file):
+		cache = ResourceLoader.load(file, "", ResourceLoader.CACHE_MODE_IGNORE)
+	if cache and cache.get_meta("key", -1) == street_key() and cache.has_meta("chunks"):
+		# Decode in small blocks to keep transient memory bounded on phones.
+		for chunk: Array in cache.get_meta("chunks"):
+			var bytes: PackedByteArray = chunk[1].decompress(chunk[0], FileAccess.COMPRESSION_ZSTD)
+			for entry: Array in bytes_to_var(bytes):
+				var m := Build.add(self, null, mats[entry[0]])
+				m.visibility_range_end = entry[1]
+				m.set_meta("arrays", entry[2])
+	else:
+		_street_geometry(mats)
 	var fp: Array[Transform3D] = []
 	for f: Array in W.fly: fp.append(Transform3D(Basis(Vector3.UP, f[2]).scaled(Vector3(1, f[3] - 1.2, 1)), Vector3(f[0], (f[3] - 1.2) * 0.5, f[1])))
 	spread(cyl(0.9, 0.9, 1.0), cast, fp, 0, 0, 400)
@@ -348,18 +408,24 @@ func _catwalk(steel: Material) -> void:   # the walkway for the workers between 
 
 # ---------- poles, small ads, gantries ----------
 func _furniture() -> void:
-	var pole: Array[Transform3D] = []; var arm: Array[Transform3D] = []; var head: Array[Transform3D] = []; var foot: Array[Transform3D] = []; var ad: Array[Transform3D] = []
+	var pole: Array[Transform3D] = []; var fixtures: Array[Transform3D] = []; var foot: Array[Transform3D] = []; var ad: Array[Transform3D] = []
 	var i := 0
 	for q: Array in W.lamps:
 		var b := Basis(Vector3.UP, q[2]); var o := v3(q, q[4] if q.size() > 4 else 0.0); i += 1
 		pole.append(Transform3D(Basis.IDENTITY, o + Vector3.UP * 6.1)); foot.append(Transform3D(b, o + Vector3.UP * 0.35))
-		for s in [-1.0, 1.0]:
-			arm.append(Transform3D(b * Basis(Vector3.BACK, -s * deg_to_rad(74)), o + b * Vector3(s * 0.95, 12.25, 0)))
-			head.append(Transform3D(b * Basis(Vector3.BACK, s * deg_to_rad(10)), o + b * Vector3(s * 2.15, 12.56, 0)))
+		fixtures.append(Transform3D(b, o))
 		if (i / 12) % 2 == 0 and q.size() < 5: ad.append(Transform3D(b, o + Vector3.UP * 4.4))
 	var grey := Build.flat(Color(0.30, 0.34, 0.39), 0.45, 0.6)
-	spread(cyl(0.13, 0.055, 12.0, 14), grey, pole, 0, 1400, 260); spread(cyl(0.045, 0.035, 2.0, 10), grey, arm, 0, 900, 260)
-	var hb := BoxMesh.new(); hb.size = Vector3(0.62, 0.07, 0.26); spread(hb, grey, head, 0, 900, 260)
+	spread(cyl(0.13, 0.055, 12.0, 14), grey, pole, 0, 1400, 260)
+	# Both arms and both lights share material and distance. Instance the assembly once.
+	var fixture := start()
+	var arm := cyl(0.045, 0.035, 2.0, 10)
+	var hb := BoxMesh.new()
+	hb.size = Vector3(0.62, 0.07, 0.26)
+	for side: float in [-1.0, 1.0]:
+		fixture.append_from(arm, 0, Transform3D(Basis(Vector3.BACK, -side * deg_to_rad(74)), Vector3(side * 0.95, 12.25, 0)))
+		fixture.append_from(hb, 0, Transform3D(Basis(Vector3.BACK, side * deg_to_rad(10)), Vector3(side * 2.15, 12.56, 0)))
+	spread(fixture.commit(), grey, fixtures, 0, 900, 260)
 	var fb := BoxMesh.new(); fb.size = Vector3(0.55, 0.5, 0.55); spread(fb, cast, foot, 0, 500, 260)
 	# portrait light boxes: on lamp posts in rows, and on short stands
 	var box := BoxMesh.new(); box.size = Vector3(1.25, 2.1, 0.2); var stand: Array[Transform3D] = []
@@ -515,6 +581,105 @@ func _houses() -> void:
 		else: _shell(p, 0, mini(int(b.get("floors", 4)), 12) if b.name != "The ISLE" else 3, 4.2, 6.0, {"stone": [stone, white, cast][int(b.id) % 3], "pier": 0.7, "band": 1.1})
 		if b.name != "" and not small: _name(b.name if b.en == "" or b.name.contains("Isle") else b.name + "\n" + b.en, p, 17.0 if b.name != "The ISLE" else 11.5)
 		elif b.name != "": _name(b.name, p, 4.4, 0.8)
+# One static occluder per piece. Crossed panels lie strictly inside solid
+# skyline blocks. No shopfronts, bridges, balconies or transparent surfaces.
+var skyline: ArrayOccluder3D
+var near_panels := {}
+var active_panels := {}
+const BLOCK_SIZE := 96.0
+
+# Only convex, closed, opaque buildings. An inset panel is wholly inside
+# the solid footprint, even when approaching the wall at a grazing angle.
+func _plain_panels(p: Array, height: float) -> void:
+	if height < 9.0 or p.size() < 3: return
+	var polygon := PackedVector2Array()
+	for point in p: polygon.append(Vector2(point[0], point[1]))
+	for i in polygon.size():
+		if (polygon[i] - polygon[i-1]).cross(polygon[(i+1) % polygon.size()] - polygon[i]) < 0.0: return
+	for i in polygon.size():
+		var a := polygon[i-1]
+		var b := polygon[i]
+		if a.distance_squared_to(b) < 900.0: continue
+		var d := a.direction_to(b)
+		var inside := Vector2(-d.y, d.x) * 1.5
+		a += inside + 2.0 * d
+		b += inside - 2.0 * d
+		if not Geometry2D.is_point_in_polygon(a, polygon) or not Geometry2D.is_point_in_polygon(b, polygon): continue
+		var cell := Vector2i(((a + b) * 0.5 / BLOCK_SIZE).floor())
+		var pair: Array = near_panels.get_or_add(cell, [PackedVector3Array(), PackedInt32Array()])
+		var u := Vector3(a.x, 1.0, a.y)
+		var v := Vector3(b.x, 1.0, b.y)
+		var up_ := Vector3.UP * (height - 2.5)
+		var j: int = pair[0].size()
+		pair[0].append_array([u, u + up_, v + up_, v])
+		pair[1].append_array([j,j+1,j+2,j,j+2,j+3])
+
+func update_panels(eye: Vector3) -> bool:
+	var local := eye - global_position
+	var cell := Vector2i(floori(local.x / BLOCK_SIZE), floori(local.z / BLOCK_SIZE))
+	for key: Vector2i in active_panels.keys():
+		if (key - cell).length_squared() > 5:
+			active_panels[key].free()
+			active_panels.erase(key)
+	for x in range(cell.x-1, cell.x+2):
+		for z in range(cell.y-1, cell.y+2):
+			var key := Vector2i(x, z)
+			if active_panels.has(key) or not near_panels.has(key): continue
+			var pair: Array = near_panels[key]
+			var mesh := ArrayOccluder3D.new()
+			mesh.set_arrays(pair[0], pair[1])
+			var instance := OccluderInstance3D.new()
+			instance.occluder = mesh
+			add_child(instance)
+			active_panels[key] = instance
+	return not active_panels.is_empty()
+
+var blocker: OccluderInstance3D
+func _skyline_occluder(blocks: Array) -> void:
+	var v := PackedVector3Array()
+	var ids := PackedInt32Array()
+	for block: Array in blocks:
+		# Merge limits visibility for groups spanning 40 m or less. Require
+		# widely separated centers so the occluder cannot outlive its wall.
+		var center := v3(block[0])
+		var wide := false
+		for item: Array in block:
+			var delta := v3(item) - center
+			if maxf(absf(delta.x), absf(delta.z)) > 45.0:
+				wide = true
+				break
+		if not wide: continue
+		for b: Array in block:
+			var height: float = b[5] * 3.2
+			if minf(b[3], b[4]) < 8.0 or height < 9.0 or height * maxf(b[3], b[4]) < 600.0: continue
+			var t := Transform3D(Basis(Vector3.UP, b[2]), v3(b))
+			for edge in [Vector3.RIGHT * (b[3] * 0.5 - 1.5), Vector3.BACK * (b[4] * 0.5 - 1.5)]:
+				var a: Vector3 = t * edge
+				var z: Vector3 = t * (-edge)
+				var top := Vector3.UP * (height - 1.5)
+				var j := v.size()
+				v.append_array([a + Vector3.UP, a + top, z + top, z + Vector3.UP])
+				ids.append_array([j, j+1, j+2, j, j+2, j+3])
+	if not ids.is_empty():
+		skyline = ArrayOccluder3D.new()
+		skyline.set_arrays(v, ids)
+
+func activate_skyline() -> void:
+	if skyline and not blocker:
+		blocker = OccluderInstance3D.new()
+		blocker.occluder = skyline
+		add_child(blocker)
+
+func clear_panels() -> void:
+	for instance in active_panels.values(): instance.free()
+	active_panels.clear()
+
+func deactivate_skyline() -> void:
+	clear_panels()
+	if blocker:
+		blocker.free()
+		blocker = null
+
 func _town() -> void:
 	# the town beyond the front rows: plain blocks, only ever seen from far away
 	var g := {}; var m := plaster(Vector2(0.44, 0.48)); var tints := [Color(0.90, 0.78, 0.62), Color(0.84, 0.70, 0.54), Color(0.93, 0.88, 0.78), Color(0.78, 0.66, 0.54)] if not W.get("brick", false) else [Color(0.58, 0.31, 0.21), Color(0.64, 0.38, 0.27), Color(0.80, 0.70, 0.58), Color(0.54, 0.30, 0.22)]
@@ -522,17 +687,53 @@ func _town() -> void:
 		var k := Vector2i(floori(b[0] / 1100), floori(b[1] / 1100))
 		if not g.has(k): g[k] = []
 		g[k].append(b)
-	for k in g:
-		var st := start(); var rf := start()
-		for b: Array in g[k]:
-			var t := Transform3D(Basis(Vector3.UP, b[2]), v3(b)); var p := ccw(rect(t, -b[3] / 2, b[3] / 2, -b[4] / 2, b[4] / 2)); var h: float = b[5] * 3.2
-			wall(st, p, h + 0.8, tints[rng.randi() % 4]); cap(rf, p, h); bx(rf, t, Vector3(b[3] * 0.2, h + 1.3, 0), Vector3(3.6, 2.7, 4.2))
-		for n: MeshInstance3D in [done(st, m), done(rf, concrete2, 0, false)]: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	# Keep the original random sequence and draw order independent of scheduling.
+	var blocks := g.values()
+	_skyline_occluder(blocks)
+	var colors := []
+	for block: Array in blocks:
+		var palette := PackedColorArray()
+		palette.resize(block.size())
+		for i in block.size(): palette[i] = tints[rng.randi() % 4]
+		colors.append(palette)
+	var surfaces := []
+	surfaces.resize(blocks.size())
+	var bake := _bake_block.bind(blocks, colors, surfaces)
+	if world and world.hold and OS.get_processor_count() >= 6 and blocks.size() > 1:
+		var job := WorkerThreadPool.add_group_task(bake, blocks.size(), 2, false, "Distant buildings")
+		WorkerThreadPool.wait_for_group_task_completion(job)
+	else:
+		for i in blocks.size(): bake.call(i)
+	for pair: Array in surfaces:
+		for i in 2:
+			var n := Build.add(self, null, m if i == 0 else concrete2)
+			n.set_meta("arrays", pair[i])
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+
+# Only local geometry here. Materials and scene nodes stay on the piece thread.
+func _bake_block(index: int, blocks: Array, colors: Array, surfaces: Array) -> void:
+	var st := start()
+	var rf := start()
+	var block: Array = blocks[index]
+	var palette: PackedColorArray = colors[index]
+	for i in block.size():
+		var b: Array = block[i]
+		var t := Transform3D(Basis(Vector3.UP, b[2]), v3(b))
+		var p := ccw(rect(t, -b[3] / 2, b[3] / 2, -b[4] / 2, b[4] / 2))
+		var h: float = b[5] * 3.2
+		wall(st, p, h + 0.8, palette[i])
+		cap(rf, p, h)
+		bx(rf, t, Vector3(b[3] * 0.2, h + 1.3, 0), Vector3(3.6, 2.7, 4.2))
+	st.generate_tangents()
+	surfaces[index] = [st.commit_to_arrays(), rf.commit_to_arrays()]
+
 func _area(p: Array) -> float:
 	var a := 0.0
 	for i in p.size(): a += p[i][0] * p[(i + 1) % p.size()][1] - p[(i + 1) % p.size()][0] * p[i][1]
 	return absf(a) * 0.5
 func _plain(p: Array, h: float, col := Color(0.9, 0.84, 0.74)) -> void:
+	_plain_panels(p, h)
 	var st := start(); wall(st, p, h, col); done(st, plaster(Vector2(0.6, 0.5))); st = start(); cap(st, p, h - 0.5); done(st, cast, 0, false)
 # sign on the long wall that faces the corridor
 func _name(s: String, p: Array, y: float, size := 2.6) -> void:

@@ -189,8 +189,8 @@ func _land(q: Dictionary, h: Dictionary) -> void:
 	var o: Object = h.collider; var at: Vector3 = h.position; var kind: String = q.kind
 	if kind in THROWN:
 		Fx.splash(race, at, COLS[kind], 0.04 if kind != "melon" else 0.09); race.snd("splat", null, at)
-		if kind == "flour": Fx.once(race, at, Fx.cloud(Color(0.95, 0.94, 0.91), 70, 1.5, 0.7, 4.2, 0.95), 1.7)
-		if kind == "melon": Fx.once(race, at, Fx.bits(Color(0.05, 0.22, 0.04), 16, 1.1, Vector3(0.12, 0.02, 0.09), 6.0), 1.4)
+		if kind == "flour": Fx.burst(race, at, "flour", func(): return Fx.cloud(Color(0.95, 0.94, 0.91), 70, 1.5, 0.7, 4.2, 0.95), 1.7)
+		if kind == "melon": Fx.burst(race, at, "melon", func(): return Fx.bits(Color(0.05, 0.22, 0.04), 16, 1.1, Vector3(0.12, 0.02, 0.09), 6.0), 1.4)
 		if not (o is Car and race.of(o) and race.of(o).fx.has("shield")): stain(o, at, h.normal, kind)
 		if o is Car:
 			var r: Racer = race.of(o)

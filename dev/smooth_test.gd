@@ -2,8 +2,8 @@ extends Node
 # Compare identical settings in the mobile renderer. Run with -- --phone --sample before|after.
 # With --fixed-fps 60 and --phone --drive, simulate a fixed number of physics ticks
 # uncapped. Wall time measures throughput, not the phone's displayed frame rate.
-func sample(label: String, count := 300) -> void:
-	for i in 60: await get_tree().process_frame
+func sample(label: String, count := 300, warm_frames := 60) -> void:
+	for i in warm_frames: await get_tree().process_frame
 	var times := PackedFloat64Array()
 	var physics := PackedFloat64Array()
 	var start := Time.get_ticks_usec()
@@ -18,6 +18,14 @@ func sample(label: String, count := 300) -> void:
 			var w: Node = get_child(0).world
 			print("STALL %s frame %d %.0f ms, physics %.1f ms, road piece in the making %s, nodes waiting %d, pieces %s, going %d, nodes %d, pipelines %s" % [label, i, (now - prev) / 1000.0, physics[-1], w.making != null, w.adding.size(), w.pieces.keys(), w.going.size(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), [Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION].map(func(q): return int(Performance.get_monitor(q)))])
 		prev = now
+	if label in ["race", "night"]:
+		var traffic: Traffic = get_child(0).race.traffic
+		var current := [0,0,0]
+		var simplified := 0
+		for car in traffic.cars:
+			if car.lane_only: simplified += 1
+			if car.live: current[mini(car.stream, 2)] += 1
+		print("LANES ", label, " race/opposite/service=", current, " reserved=", traffic.reserved.size(), " simplified=", simplified)
 	times.sort()
 	physics.sort()
 	var middle := count / 2 - 1
@@ -69,10 +77,39 @@ func _ready() -> void:
 	while not m.race or m.race.clock < 7: await get_tree().process_frame
 	print("TRAFFIC ", m.race.traffic.cars.size(), " pieces ", m.world.pieces.keys(), " going ", m.world.going.size())
 	if drive: Engine.max_fps = 0
+	if a.has("--visibility-check"):
+		# Same paused scene and camera, alternating the viewport feature.
+		get_tree().paused = true
+		var previous := get_viewport().use_occlusion_culling
+		for on in [false, true, true, false]:
+			get_viewport().use_occlusion_culling = on
+			# A paused or obscured window can skip redraws. Force identical GPU work.
+			for frame in 10:
+				RenderingServer.force_draw(false)
+				RenderingServer.force_sync()
+			var t := Time.get_ticks_usec()
+			for frame in 60:
+				RenderingServer.force_draw(false)
+				RenderingServer.force_sync()
+			print("CULL ", on, " ms=", (Time.get_ticks_usec() - t) / 60000.0, " draws=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+		get_viewport().use_occlusion_culling = previous
+		get_tree().paused = false
+		m._end_race()
+		for i in 3: await get_tree().process_frame
+		get_tree().quit()
+		return
 	var count := 900 if drive else 300
 	await sample("race", count)
 	Weather.apply(m.world, 1)
 	await sample("night", count)
+	if a.has("--weather-check"):
+		for sky in [3, 4, 0, 1]:
+			var before := Time.get_ticks_usec()
+			var draws := Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)
+			Weather.apply(m.world, sky)
+			var setup := Time.get_ticks_usec() - before
+			await sample("weather%d" % sky, 180, 0)
+			print("WEATHER ", sky, " setup_us=", setup, " draw_compiles=", Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW) - draws)
 	m._end_race()
 	for i in 3: await get_tree().process_frame
 	get_tree().quit()

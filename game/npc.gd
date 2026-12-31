@@ -121,9 +121,46 @@ func weigh() -> void: mass = info.mass * (40.0 if mild else 1.0)
 func shine() -> void:   # the weather has been changed to night, or back to day
 	if Weather.night > 0 and not glow: glow = LAMPS.beam(kind, size); add_child(glow)
 	if glow: glow.visible = Weather.night > 0
+# Outside the interaction area, follow the same lane targets without a dynamic body.
+var lane_only := false
+var lane_start: Transform3D
+var lane_target: Transform3D
+var lane_step := 0
+const LANE_TICKS := 4  # Traffic drives an away car every fourth physics step.
+
+func set_lane_only(on: bool) -> void:
+	if lane_only == on: return
+	lane_only = on
+	set_physics_process(on)
+	if on:
+		freeze = true
+		collision_layer = 0
+		collision_mask = 0
+		# A moving frozen body would still update the static collision tree every tick.
+		PhysicsServer3D.body_set_space(get_rid(), RID())
+		lane_start = global_transform
+		lane_target = lane_start
+		lane_step = 0
+	else:
+		PhysicsServer3D.body_set_space(get_rid(), get_world_3d().space)
+		collision_layer = 4
+		_rail(true)
+		freeze = false
+		linear_velocity = -global_basis.z * v
+		angular_velocity = Vector3.ZERO
+
+func _physics_process(_delta: float) -> void:
+	if not lane_only or lane_step >= LANE_TICKS: return
+	lane_step += 1
+	global_transform = lane_start.interpolate_with(lane_target, float(lane_step) / LANE_TICKS)
+
 func rest() -> void:   # waiting to be used again
+	set_physics_process(false)
+	lane_only = false
+	collision_layer = 4
 	live = false; loose = false; visible = false; freeze = true; process_mode = PROCESS_MODE_DISABLED; position = Vector3(0, -40 - index * 4, 0)
 func enter(p: Lane, st: int, l: int, s_: float) -> void:
+	if lane_only: set_lane_only(false)
 	path = p; stream = st; lane = l; s = s_; off = p.lane_off(l); from_off = off; move_t = 1.0; blink = 0; blink_t = 0.0; live = true; visible = true; freeze = false; process_mode = PROCESS_MODE_INHERIT; was.clear(); loose = false; slow_t = 0.0; loose_t = 0.0; stop_for = 0.0; unloading=false; horn_wait = 0.0
 	want = info.v * randf_range(0.82, 1.22) * (1.0 + 0.06 * l); v = want; stop_in = randf_range(8.0, 40.0) if info.get("stops", false) and l == 0 else 1e9
 	if dents.size(): dents.clear(); _send()
@@ -141,7 +178,12 @@ func drive(d: float) -> void:   # called by Traffic about 30 times a second
 	if move_t < 1.0: move_t = minf(1.0, move_t + d / MOVE); off = lerpf(from_off, path.lane_off(lane), smoothstep(0, 1, move_t))
 	var t := path.frame(s + v * d, off); var side := (path.lane_off(lane) - from_off) / MOVE * 6.0 * move_t * (1.0 - move_t) if move_t < 1.0 else 0.0
 	if side != 0.0: t = t.rotated_local(Vector3.UP, clampf(side / maxf(v, 6.0), -0.2, 0.2))
-	_chase(t, d)
+	if lane_only:
+		lane_start = global_transform
+		lane_target = t
+		lane_step = 0
+	else:
+		_chase(t, d)
 func _chase(t: Transform3D, d: float) -> void:
 	var high := t.origin.y > path.y + 0.004 or global_position.y > path.y + 0.004
 	if high != hilly: _hill(high)
@@ -181,6 +223,7 @@ func _process(d: float) -> void:
 		for w in wheels: w.rotation.x = turn
 func knock(dv: Vector3, at: Vector3) -> void:   # dv = change of this car's speed, m/s
 	if not live: return
+	if lane_only: set_lane_only(false)
 	if mild:
 		if mild == 1:
 			if slow_t <= 0.0: slow_t = SLOW   # a second push meanwhile does not make it longer

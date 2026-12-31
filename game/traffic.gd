@@ -12,6 +12,7 @@ var tick := 0
 var wrecks: Array[Npc] = []
 var moves := 0                   # lane changes so far
 var remote := false
+var simplify_distant := false
 var fill := 1.0                 # density setting
 var rng := RandomNumberGenerator.new()
 var boxes: Array[Rect2] = []    # where each stream lies, to pass over those far away
@@ -69,7 +70,7 @@ func _kinds() -> Array:
 	if not few: return a
 	var o := a.filter(func(k): return Garage.TRAFFIC[k].w >= 4); o.sort_custom(func(p, q): return Garage.TRAFFIC[p].w > Garage.TRAFFIC[q].w); return o.slice(0, 11) + ["dump"]
 func amount(count: int) -> void:   # also in the middle of a race, when the player asks for more or fewer
-	while cars.size() > count: var n: Npc = cars.pop_back(); n.rest(); wrecks.erase(n); n.queue_free()
+	while cars.size() > count: var n: Npc = cars.pop_back(); n.rest(); reserved.erase(n); wrecks.erase(n); n.queue_free()
 	by.clear(); var step := 7
 	while bag.size() % step == 0: step += 4 if step == 7 else 2   # a step that divides the bag would only ever reach a few kinds
 	for i in range(cars.size(), count):
@@ -78,9 +79,29 @@ func amount(count: int) -> void:   # also in the middle of a race, when the play
 	Npc.looks.clear() # Live cars retain their own overrides.
 	Npc.opened.clear()
 	Npc.hulls.clear()
+# Single-player only. Keep one real vehicle per ten accepted oncoming
+# placements. Reserve the other slots so they cannot crowd the race lanes.
+var sparse_opposite := false
+var opposite_count := 0
+var reserved := {} # parked NPC -> last simulated tick
+
+func _still_passing(n: Npc) -> bool:
+	if not reserved.has(n): return false
+	var elapsed: int = tick - reserved[n]
+	n.s += n.v * elapsed / float(Engine.physics_ticks_per_second)
+	reserved[n] = tick
+	if n.s < n.path.length - 12 and not humans.is_empty():
+		var h := humans[0]
+		var along := (n.path.at(n.s, n.off) - h.global_position).dot(_heading(h))
+		if along > -110.0 and along < 780.0: return true
+	reserved.erase(n)
+	return false
+
 var begun := false
 func begin() -> void:
 	begun = true
+	reserved.clear()
+	opposite_count = 0
 	for n in cars: n.rest()
 	_count()
 	spawn_at.clear()
@@ -99,7 +120,7 @@ var spawn_rows := {}
 func _spawn_row(stream: int, lane: int) -> Array:
 	if spawn_rows.is_empty():
 		for o in cars:
-			if o.live: spawn_rows.get_or_add(Vector2i(o.stream, o.lane), []).append(o)
+			if o.live or reserved.has(o): spawn_rows.get_or_add(Vector2i(o.stream, o.lane), []).append(o)
 	return spawn_rows.get_or_add(Vector2i(stream, lane), [])
 
 func _roads(h: Car) -> Dictionary:
@@ -149,14 +170,20 @@ func _enter(n: Npc, first := false) -> void:
 		var ok := true
 		var row := _spawn_row(k, l)
 		for o: Npc in row:
-			if o.live and absf(o.s - s) < 16.0 + o.size.z: ok = false; break
+			if (o.live or reserved.has(o)) and absf(o.s - s) < 16.0 + o.size.z: ok = false; break
 		if ok:
 			n.enter(L, k, l, s)
+			if sparse_opposite and k == 1 and humans.size() == 1 and not remote:
+				if opposite_count % 10 != 0:
+					n.rest()
+					reserved[n] = tick
+				opposite_count += 1
 			row.append(n)
 			if each > 0: for q in humans: if _by(n.global_position, q): round_[q] = round_.get(q, 0) + 1
 			return
 
 func _by_distance(a: Npc, b: Npc) -> bool: return a.s < b.s
+var racer_positions := PackedVector3Array()
 var by := []                    # per stream, sorted by place
 func _physics_process(_d: float) -> void:
 	tick += 1; var d := 2.0 / Engine.physics_ticks_per_second
@@ -164,6 +191,10 @@ func _physics_process(_d: float) -> void:
 		for r in racers:
 			if not is_instance_valid(r): continue
 			var f := streams[0].find(r.global_position, place[r][0] if place.has(r) else -1.0); place[r] = [f.x, f.y]
+	# All distance checks in a physics tick see the same racer transforms.
+	racer_positions.clear()
+	for r in racers:
+		if is_instance_valid(r): racer_positions.append(r.global_position)
 	if remote:
 		_follow(d, tick % 2)
 		return
@@ -183,9 +214,12 @@ func _physics_process(_d: float) -> void:
 		for i in row.size():
 			var n: Npc = row[i]
 			if n.index % 2 != half or not n.live or n.loose: continue
-			if tick / 2 % 2 == n.index / 2 % 2: n.away = _away(n)
-			if not n.away: _think(n, row, i, d)
-			elif tick / 2 % 2 == n.index / 2 % 2: _think(n, row, i, d * 2.0)
+			if tick / 2 % 2 == n.index / 2 % 2:
+				n.away = _away(n)
+				if simplify_distant or n.lane_only:
+					n.set_lane_only(simplify_distant and n.away and _clear_of_action(n))
+			elif n.away: continue
+			_think(n, row, i, d * 2.0 if n.away else d)
 	for i in range(half, cars.size(), 2):
 		var n: Npc = cars[i]
 		if n.away and n.live and not n.loose:   # nobody is near: half as often
@@ -195,7 +229,7 @@ func _physics_process(_d: float) -> void:
 			elif tick / 4 % 4 == n.index / 4 % 4 and _gone(n): n.rest()
 			continue
 		if not n.live:
-			if tick / 2 % 6 == n.index / 2 % 6: _enter(n)
+			if tick / 2 % 6 == n.index / 2 % 6 and not _still_passing(n): _enter(n)
 			continue
 		if n.loose:
 			n.loose_t += d
@@ -216,9 +250,23 @@ func _gone(n: Npc) -> bool:
 		var to := n.global_position - h.global_position; var a := to.dot(_heading(h))
 		if a > -110 and a < 780: return false
 	return true
+func _clear_of_action(n: Npc) -> bool:
+	# Hysteresis keeps a car from switching back and forth near the boundary.
+	var limit := 240.0 * 240.0 if n.lane_only else 300.0 * 300.0
+	var here := n.global_position
+	for pos in racer_positions:
+		if pos.distance_squared_to(here) < limit: return false
+	for pos in Npc.eyes:
+		if pos.distance_squared_to(here) < limit: return false
+	for wreck in wrecks:
+		if wreck.live and wreck.global_position.distance_squared_to(here) < 10000.0: return false
+	return not racer_positions.is_empty()
+
 func _away(n: Npc) -> bool:
-	for r in racers:
-		if is_instance_valid(r) and r.global_position.distance_squared_to(n.global_position) < 48000.0 * reach: return false
+	var here := n.global_position
+	var limit := 48000.0 * reach
+	for pos in racer_positions:
+		if pos.distance_squared_to(here) < limit: return false
 	return true
 const UNKNOWN := [0, 99]
 func _think(n: Npc, row: Array, i: int, d: float) -> void:

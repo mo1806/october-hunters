@@ -3,14 +3,10 @@ class_name Build
 static func tex(n: String) -> Texture2D:   # as large as the graphics level needs (tools/small_tex.py)
 	var d := Prefs.tex_dir(); var p := "res://assets/tex/%s%s.jpg" % [d, n]
 	return load(p if d == "" or ResourceLoader.exists(p) else "res://assets/tex/%s.jpg" % n)
-static func noise() -> NoiseTexture2D:
-	var f := FastNoiseLite.new()
-	f.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	f.frequency = 0.012
-	f.fractal_octaves = 5
-	var t := NoiseTexture2D.new()
-	t.noise = f; t.seamless = true; t.width = 1024; t.height = 1024; t.generate_mipmaps = true
-	return t
+# dev/bake_noise.gd preserves the original L8 texels and all ten mip levels.
+# Share one immutable texture across the world, its streamed pieces and cabins.
+static func noise() -> Texture2D:
+	return preload("res://world/surface_noise.res")
 static func shader(path: String, params: Dictionary) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load(path)
@@ -32,8 +28,14 @@ static func flat(c: Color, rough: float, metal := 0.0) -> StandardMaterial3D:
 static func quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, ua: Vector2, ub: Vector2, uc: Vector2, ud: Vector2) -> void:
 	# a b c d clockwise as seen from the front (Godot front faces are clockwise)
 	var n := (c - a).cross(b - a).normalized()
-	for v in [[a, ua], [b, ub], [c, uc], [a, ua], [c, uc], [d, ud]]:
-		st.set_normal(n); st.set_uv(v[1]); st.add_vertex(v[0])
+	# SurfaceTool retains the normal. Avoid seven temporary arrays per face.
+	st.set_normal(n)
+	st.set_uv(ua); st.add_vertex(a)
+	st.set_uv(ub); st.add_vertex(b)
+	st.set_uv(uc); st.add_vertex(c)
+	st.set_uv(ua); st.add_vertex(a)
+	st.set_uv(uc); st.add_vertex(c)
+	st.set_uv(ud); st.add_vertex(d)
 # Sweeps a profile (x, y points, left to right as seen looking down -Z) from z0 to z1.
 static func extrude(profile: PackedVector2Array, z0: float, z1: float, step := 40.0) -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -58,10 +60,11 @@ static func add(parent: Node3D, mesh: Mesh, mat: Material, pos := Vector3.ZERO) 
 static func box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
 	var b := BoxMesh.new(); b.size = size
 	return add(parent, b, mat, pos)
-static func many(parent: Node3D, mesh: Mesh, mat: Material, xf: Array[Transform3D], far := 0.0) -> MultiMeshInstance3D:
+static func many(parent: Node3D, mesh: Mesh, mat: Material, xf: Array[Transform3D], far := 0.0, colors := PackedColorArray()) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = xf.size()
+	mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.use_colors = not colors.is_empty(); mm.instance_count = xf.size()
 	for i in xf.size(): mm.set_instance_transform(i, xf[i])
+	for i in colors.size(): mm.set_instance_color(i, colors[i])
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
 	if mat: n.material_override = mat

@@ -37,6 +37,8 @@ func from() -> float: return START - 135.0 + cfg.get("from", 135.0)   # the chec
 func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	world = w; cfg = cfg_; net = net_; rng.seed = cfg.get("seed", 1); Ads.pick(cfg.get("seed", 1)); stretch = world.STAGES[clampi(cfg.get("stage", 0), 0, world.STAGES.size() - 1)]
 	if cfg.has("route"): stretch=cfg.route
+	traffic.sparse_opposite = net == null and cfg.get("mode") == "solo" and not cfg.get("roam", false) and not cfg.has("route")
+	traffic.simplify_distant = net == null and cfg.get("mode") == "solo" and not cfg.get("fare", false)
 	START = stretch.a; FINISH = stretch.b; lane = world.lane(); Npc.mild = clampi(int(cfg.get("bump", 0)), 0, 2); add_child(traffic); traffic.remote = net != null and not net.host; traffic.few = cfg.get("few", false); traffic.setup(world, cfg.get("traffic", 70), rng.randi(), list.filter(func(q): return q.human).size())
 	tough = not cfg.get("damage", true); Npc.tough = tough; add_child(items); items.race = self; Items.on = cfg.get("throws", true); items.setup(rng.randi(), Items.on and not cfg.get("fare", false)); var me := 0; var cops := 0
 	for i in list.size():
@@ -145,8 +147,20 @@ func _dress(r: Racer) -> void:   # smoke and flames
 	if net and r.human: add_child(preload("res://game/mic_tag.gd").make(self, net, r))
 	if not (r.human and r.local):
 		var l := Label3D.new(); l.text = r.name; l.font = world.font; l.font_size = 48; l.pixel_size = 0.006; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.position = Vector3(0, c.size.y + 0.55, 0); l.modulate = Color(1, 0.9, 0.6) if r.human else Color(1, 1, 1, 0.8); l.outline_size = 10; l.visibility_range_begin = 9.0; l.visibility_range_end = 130; c.add_child(l)
+var manage_occlusion := false
+var cull_tick := 0
+func _update_occlusion() -> void:
+	var root := get_viewport()
+	var camera := root.get_camera_3d()
+	if not camera: return
+	var close := false
+	for piece in world.pieces.values():
+		if piece.update_panels(camera.global_position): close = true
+	if root.use_occlusion_culling != close: root.use_occlusion_culling = close
+
 func _views(shown: Array) -> void:
 	views = Control.new(); views.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); views.mouse_filter = Control.MOUSE_FILTER_IGNORE; var layer := CanvasLayer.new(); add_child(layer); layer.add_child(views); var root := get_viewport()
+	manage_occlusion = shown.size() == 1 and not root.use_occlusion_culling and world.get("pieces") != null
 	for i in shown.size():
 		var r: Racer = shown[i]; var cam := Chase.new(); cam.target = r.car; cam.driver = r.brain if r.brain is Driver else null; cams[r] = cam; cam.aboard = r.brain == null; var hud := Hud.new(); hud.race = self; hud.r = r; huds[r] = hud
 		if shown.size() == 1 and not Prefs.phone_like(): add_child(Rear.new(r.car)); Rear.now.no_shadows(world, [cam])
@@ -158,6 +172,10 @@ func _views(shown: Array) -> void:
 	if shown.size() > 1: root.disable_3d = true; halved = true; Prefs.halve(world)
 var halved := false             # two pictures: the settings of the world were cut down for this race
 func _exit_tree() -> void:
+	if manage_occlusion:
+		get_viewport().use_occlusion_culling = false
+		if is_instance_valid(world):
+			for piece in world.pieces.values(): piece.clear_panels()
 	if halved: get_viewport().disable_3d = false; Prefs.apply(world, get_viewport())
 func start() -> void: state = "count"; count = 4.0
 
@@ -302,6 +320,9 @@ func _guess() -> void:   # those still driving get the time they would need
 	_order()
 
 func _process(_d: float) -> void:
+	if manage_occlusion:
+		if cull_tick % 20 == 0: _update_occlusion()
+		cull_tick += 1
 	offer = maxf(0.0, offer - _d)
 	Npc.eyes.clear()
 	for k in cams: Npc.eyes.append(cams[k].global_position)

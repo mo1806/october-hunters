@@ -93,3 +93,60 @@ Old `join` (df4a09d) against this, same Mac, mobile renderer, 170 cars. 9 old an
 - Never measured on a real Android phone.
 
 `dev/smooth_test` now prints a STALL line with the place and the state of the road for each frame over 40 ms.
+
+## Distant city and weather, 31 December 2026
+
+Worktree OctoberHunters-smooth at b1b79d4 plus the local edits below. Older instructions about 8c2f6c7 refer to earlier passes. A self-contained patch against b1b79d4 is in /Volumes/New Volume/Projects/OctoberHunters/distant-city.patch. It already matches this working copy and passed git apply --check in OctoberHunters-join at 9ce11cd. The join tree was left untouched. Include world/surface_noise.res with the scripts. No game builds or exports.
+
+- Kept the actual 3D geometry, original cell sizes, visibility, random sequence and day/night shader. No flat skyline, lower detail or static lighting. world/build.gd avoids per-quad array allocation. world/corridor.gd generates independent far blocks on two workers during loading with at least six logical CPUs. Streaming and smaller machines stay serial. Scene attachment remains ordered.
+- Baked the seamless noise texture shared by walls, roads and cabin materials with all 10 mip levels. The texture adds 1,277,683 bytes on disk. Continuous sand height sampling still uses the same FastNoiseLite settings. dev/bake_noise.gd verifies the texture against the generator. Use -- --write only to regenerate after an intentional change.
+- Weather.warm renders the rain and street halo meshes in a private 32×32 viewport once during startup. The world releases that viewport after the first stage loads. Geometry is shared, animated rain uniforms remain local. The test option --weather-check adds rainy day, rainy night, day and night with no skipped frames between the switch and sampling.
+
+### Evidence and reproduction
+
+Run the desktop Vulkan wrapper from the smooth tree. The test renderer here is Forward Mobile on an RTX 3050. This is not a real phone.
+
+```zsh
+export ENGINE=~/Games/tools/src/godot-4.8-talk/bin/godot.macos.editor.x86_64
+dev/godot_nvk.sh --rendering-method mobile --windowed --audio-driver Dummy --script res://dev/bake_noise.gd
+dev/godot_nvk.sh --rendering-method mobile --resolution 1280x720 --windowed --audio-driver Dummy res://dev/city_checks.tscn -- --phone --tag city_recheck
+dev/godot_nvk.sh --fixed-fps 60 --rendering-method mobile --resolution 1600x720 --windowed --audio-driver Dummy res://dev/smooth_test.tscn -- --phone --drive --weather-check
+```
+
+Repeat the city command with --serial and a different tag to exercise the streaming path. In build/check compare city_legacy, city_single and city_prepared. The baseline waited for the original asynchronous texture to finish. All four PNG files matched byte for byte on both paths. Same 5,729 buildings, 126,038 triangles, geometry hash 66633111, same final RNG state. Generation plus merge in this isolated test took 528 + 194 ms before, 327 + 230 ms serial and 219 + 221 ms in the final parallel run. The timings are individual samples. Do not translate them to game FPS or full load-time percentages. Road, rendering and spawn checks passed.
+
+Final weather run GPU_weather_full.log completed with 170 traffic cars. In the extra switches to rain, rainy night, day and night, draw pipeline counts increased by 2, 0, 0 and 1 respectively. Setup took 8.5, 23.4, 6.3 and 26.3 ms. There were still stalls of 82 and 48 ms at night and 44 ms entering rain. Another engine process was running during part of this test. No claim of improved race FPS, elimination of stalls, or Android results. The existing custom renderer shutdown error and two leaked objects remain. Next isolate the cost of adding lamp nodes and updating signs versus driver compilation, then retest on Android. Preserve the existing game graphics and do not export.
+
+## Five further changes, 31 December 2026
+
+These changes are in the smooth working tree. To reconstruct from clean b1b79d4, apply distant-city.patch then five.patch from /Volumes/New Volume/Projects/OctoberHunters. Both include checks. Do not apply them again on this working copy. Leave other worktrees alone. No packaging.
+
+1. Weather.LampBank keeps halos, the special plaza lights and the original fades. Ordinary pole spotlights are activated in 128 m cells around the camera, other player views, rear view and reflection probe. The 290 m activation radius exceeds the 135 m fade cutoff plus the 91 m cell radius and 24 m update margin. Loaded pieces keep hidden groups for future weather changes. Unloading a piece releases those groups.
+2. Rear syncs the sky, haze and duplicate sun only on mirror frames and skips unchanged values. Same resolution and cadence. The existing single-view desktop path creates the mirror. Phone mode does not instantiate it.
+3. A piece supplies inset crossed occlusion panels for large solid skyline blocks. Attach only after all geometry arrives and remove before unloading. The city test counted 434 panels on piece 2. All four day and night PNGs from five_city matched city_prepared byte for byte.
+4. Fx.burst recycles finished flour, melon and splash effects within a race. Three retained per type. Overlapping bursts beyond that still use the original transient path.
+5. Traffic snapshots valid racer positions once per physics tick for host and guest distance tests. Original collision rules, distances, update cadence and traffic counts remain.
+
+Run res://dev/five_checks.tscn with the graphical wrapper at --fixed-fps 60. It passed with 23 of 100 synthetic spotlights initially created across two views, all lights within fade range present, and checks for reuse, mirror sync, pooled particle overlap and racer distances. Use --phone --drive --weather-check on smooth_test for rain/night, and --phone --drive --visibility-check for an off/on/on/off comparison in the same paused view. Use --headless --fixed-fps 60 res://dev/crowd_test.tscn -- 850 for multiplayer.
+
+Two-player test at 850 m passed. The guest missed 0 of 2,903 near-car samples. The largest packet was 1,254 bytes. The weather run completed without script errors. In GPU_five_before.log vs GPU_five_after.log the return to night took 22.9 vs 11.5 ms and rainy night 22.0 vs 9.3 ms in Weather.apply. Day rain was slower, 7.4 vs 26.9 ms. The drive was slower overall at 53 vs 79 FPS by day and 58 vs 76 at night with a one-second stall. Machine contention varied dramatically with multiple other Godot instances running. Retest in isolation before claiming speed changes. The custom engine shutdown error persists. No Android hardware measurement or build.
+
+The initial always-on occlusion test (GPU_five_sync.log) showed 1,242 draws in both modes, about 3.65 ms off vs 4.47 ms on. Ignore the earlier paused-window and unsynchronized timing logs. Final code gates occlusion on proximity to solid convex building walls, checked every 20 rendered frames in a single view. It skips open highway sections without these nearby walls and leaves split screen at the original setting. Panels are inserted inside opaque walls, and concave footprints are excluded. The final five_checks scene covers activation, deactivation and concave rejection. Measure the benefit near buildings on target devices before claiming a gain.
+
+Final GPU_five_gated.log completed all six samples with no script errors. Returning to night took 6.68 ms and rainy night 7.01 ms. Day/night throughput was 37.16/44.74 FPS, lower than the 79.02/75.78 baseline. The first road piece alone took 30.36 s and there were up to 13 simultaneous graphical processes observed on the host. The slowest measured frame was 361 ms. Treat the regression as unresolved and repeat on an idle machine and Android. Compare both off and on in a dense street. The isolated city captures cover distant buildings only.
+
+## Sparse oncoming traffic, 31 December 2026
+
+Apply opposite.patch after five.patch only when reconstructing from a clean base. The smooth worktree already contains these changes. Solo, offline, non-roaming races on the standard route keep one in ten accepted stream 1 placements. The others stay asleep and hidden with an inexpensive longitudinal reservation so they cannot immediately respawn in the player's lane. The pool stays allocated. Service roads, online, custom routes and split screen retain their selection rules.
+
+Run the editor headless with --fixed-fps 60 --script res://dev/opposite_checks.gd. In 12 alternating tests across three positions, active oncoming counts changed from 58/49/40 to 6/5/4. Non-opposing initial placements matched. Median headless traffic scene tick time fell from 9.302 to 7.736 ms (16.8%). Render-only timing under varying machine load was inconclusive. The full mobile-renderer source run GPU_opposite_real.log recorded 7 and 6 oncoming cars in day and night samples. No Android or overall FPS gain established. Existing renderer shutdown error remains. No build.
+
+## Static streets, distant traffic and repeated objects, 31 December 2026
+
+The smooth worktree already has this wave. On a clean reconstruction apply map-traffic.patch after opposite.patch. Both forward and reverse checks passed. No build or export was made.
+
+- world/baked/p0.res through p8.res store 45.27 MiB of compressed road, bridge, kerb and strip arrays. Materials and pillars still come from the live piece. Missing resources or a mismatched road data signature select procedural generation. Bump the revision in street_key when changing geometry or vertex format. Regenerate with the editor using --headless --script res://dev/bake_streets.gd. The resources are included by all_resources. Check installed size at the next authorized export.
+- Run --headless --fixed-fps 60 --script res://dev/section_checks.gd. All nine sweeps matched cached material keys, visibility and geometry. The old and new runtime paths also produced matching hashes and RNG states. Sum of street preparation times was 4.42 to 1.50 seconds in separate runs, 4.35 to 0.92 in a warm paired test. These exclude merge, rendering and other loading.
+- Parked car paint is per instance. Empty bays retain their stripes. Both lamp arms and heads now share one fixture mesh. Across isolated parking tests, 540 to 304 batches and 6316 instances both times. dev/fixtures_checks.tscn with the mobile renderer at 1280x720 and -- --phone --tag sample captures isolated fixtures without variable ads. Two parking views matched byte for byte. Lamp views changed 23 and 2 channel values. The fixture test uses unfiltered slots, excluding the actual first-piece cutouts from this comparison.
+- Offline solo excluding fare can disable distant on-rail physics past 300 m and restore inside 240 m of racers or cameras. Wrecks have a 100 m guard. Check dev/distance_checks.gd for body space, transitions, motion, impact and recycling. dev/opposite_checks.gd -- --distance compares both simulation modes with the same sparse traffic. Placement checks passed. Median CPU time varied from 5.83 to 5.76 ms and 6.92 to 7.03 ms across runs. No repeatable CPU win established. Next compare on Android and revisit the cost of per-tick interpolation if needed.
+- build/check/GPU_map_done.log records 68 and 69 simplified vehicles in the day and night drive with 1080 and 1062 draw calls. Desktop NVIDIA mobile renderer only. The preexisting render thread finalize error and two leaked objects appeared at shutdown. No overall FPS or device gain established.
