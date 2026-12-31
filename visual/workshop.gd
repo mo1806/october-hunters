@@ -200,7 +200,7 @@ func refresh():
 	pay.text=("تركيب  •  %s كوينز"%m._n(price) if price<=cash() else "ناقصك %s كوينز"%m._n(price-cash())) if price else "حفظ وتركيب"
 	pay.disabled=price>cash() or compare
 	message.text="بتشوف التجهيز المحفوظ  •  دوس قبل / بعد للرجوع" if compare else "معاك %s كوينز   •   اللي اشتريته قبل كده ببلاش"%m._n(cash())
-	if page==9 and draft.air and not compare:message.text="إير ساسبنشن: "+("زرار ارتفاع فوق الشاشة" if Prefs.phone_like() else "U ترفع و I تنزّل وإنت سايق")
+	if page==9 and draft.air and not compare:message.text="إير ساسبنشن: "+("ارفع ونزّل من فوق الشاشة" if Prefs.phone_like() else "دوس مطوّل على U ترفع و I تنزّل")
 	if page==0:
 		for i in pointers.size():
 			pointers[i].add_theme_stylebox_override("normal",m._flat(Color("304560") if last_preset==i else Color("272e3b"),9,2 if last_preset==i else 0,m.YELLOW))

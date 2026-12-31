@@ -86,7 +86,8 @@ var net_v := Vector3.ZERO
 var net_age := 0.0            # seconds since the last news
 var braking := false
 var air := 0.0                # air suspension: metres it can lie down, 0 = not fitted
-var air_at := 1               # 0 on the ground, 1 for driving, 2 lifted
+var air_set := 0.0            # where the driver wants it: metres down, below 0 lifted
+const AIR_UP := 0.09
 var air_y := 0.0              # how far down it stands now
 var low_y := 0.0              # and while driving
 var trip: Trip                # hit by oil, nails, water or smoke
@@ -128,7 +129,7 @@ static func plate_font() -> Font:
 func suit(t: Dictionary) -> void:
 	fit(body, mats, t); var d: float = Garage.LOWS[t.low]
 	if not t.get("kit", {}).is_empty(): set_meta("custom", preload("res://visual/custom.gd").normalize(t.kit))   # its sound, see Voice
-	low_y = d; air_y = d; air = preload("res://visual/custom.gd").air_drop(id) if t.get("kit", {}).get("air", 0) else 0.0; _stand()
+	low_y = d; air_y = d; air_set = d; air = preload("res://visual/custom.gd").air_drop(id) if t.get("kit", {}).get("air", 0) else 0.0; _stand()
 	for w in wheels:   # the workshop may have put other brakes in
 		if w.node: w.rotor=w.node.get_node_or_null("Rotor"); w.carrier=w.node.get_node_or_null("Carrier"); w.last_heat=-1.
 func _stand() -> void:   # the body over its wheels
@@ -152,10 +153,10 @@ static func settle(n: Node3D, i: int, down: float) -> Transform3D:   # [lean and
 		if q[a] != null: out = q[a]
 		if q[2 + a] != null: lean = q[2 + a]
 	return Transform3D(Basis(Vector3.BACK, lean * s), Vector3(s * out, sin(lean) * 0.055, 0))   # on its edge a tyre stands a little higher
-func _lift(d: float) -> void:   # the bags fill and empty slowly; nobody drives fast lying on the road
-	var to: float = [maxf(air, low_y), low_y, -0.055][air_at]
-	if air_at == 0 and absf(speed) > 11.0: to = low_y
-	if air_y != to: sleeping = false; air_y = move_toward(air_y, to, d * 0.07); _stand()
+func lift(way: float, d: float) -> bool:   # the driver holds the key: up (1) or down (-1), as far as he likes. False at the end of the way
+	var to := clampf(air_set - way * d * 0.065, -AIR_UP, maxf(air, low_y)); var more := absf(to - air_set) > 0.00001; air_set = to; return more
+func _lift(d: float) -> void:   # the bags fill and empty slowly
+	if air_y != air_set: sleeping = false; air_y = move_toward(air_y, air_set, d * 0.10); _stand()
 const NEAR := 46.0              # beyond this a car is one light piece
 static var light := {}           # car -> its lighter pieces for the distance (tools/far_fix.gd), for the models whose own were as heavy as the car
 static func lighten(n: Node3D, near: float = [30.0, 38.0, NEAR][Prefs.d.quality] * Prefs.reach(), done := false) -> void:   # done: it has its light pieces already
@@ -629,13 +630,13 @@ func blinkers(d: float) -> void:
 	var l := lit()
 	for i in 2: if sides[i].visible != (l == 2 - i): sides[i].visible = l == 2 - i
 # ---------- network ----------
-func pack() -> Array: return [global_position, global_basis.get_rotation_quaternion(), linear_velocity, angular_velocity, steer_now, rpm, skid, float(braking), nitro_on, health, nitro, blink, air_at]   # the lamps, not the pedal: in reverse that one is the gas
+func pack() -> Array: return [global_position, global_basis.get_rotation_quaternion(), linear_velocity, angular_velocity, steer_now, rpm, skid, float(braking), nitro_on, health, nitro, blink, air_set]   # the lamps, not the pedal: in reverse that one is the gas
 func unpack(a: Array, late := 0.05) -> void:   # late = age of the news in seconds
 	net_age = 0.0; net_v = a[2]; net_pos = Transform3D(Basis(a[1]), a[0] + net_v * late); angular_velocity = a[3]; steer_now = a[4]; rpm = a[5]; skid = a[6]; brake = a[7]; nitro_on = a[8]
 	if a[9] > health + 0.01 and dents.size(): repair()   # mended in a petrol station
 	health = a[9]; nitro = a[10]
 	if a.size() > 11: signal_to(clampi(int(a[11]), 0, 3))   # older versions do not send it
-	if a.size() > 12: air_at = clampi(int(a[12]), 0, 2)
+	if a.size() > 12: air_set = clampf(float(a[12]), -AIR_UP, 0.2) if is_finite(float(a[12])) else low_y
 func _follow(d: float) -> void:
 	net_age += d
 	if net_age > 0.5: net_v *= exp(-d * 3.0)   # the line went dead: it rolls to a stop instead of driving on through the walls

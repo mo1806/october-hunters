@@ -21,6 +21,9 @@ func shown() -> String:   # what reaches the screen, and what was really drawn w
 	if now - made[2] >= 1.0: var c: int = RenderingServer.call("get_frame_generation_presented_count"); made = [c, roundi(maxi(0, c - made[0]) / (now - made[2])) if made[2] > 0.0 else 0, now]
 	return "%d fps (%d)" % [f + made[1], f] if made[1] > 0 else "%d fps" % f
 func _ready() -> void: font = race.world.font; mouse_filter = MOUSE_FILTER_IGNORE; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+func now(word: String, t: String) -> void:   # a number that runs: one line that changes, not many
+	for q in lines: if str(q[0]).begins_with(word): q[0] = word + t; q[2] = q[3]; return
+	say(word + t, Color.WHITE, 0.9)
 func say(t: String, c: Color, long := 1.6) -> void:
 	lines.push_front([t, c, long, long])
 	if lines.size() > 4: lines.pop_back()
