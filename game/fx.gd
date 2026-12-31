@@ -2,6 +2,7 @@ class_name Fx
 # Small visual effects made from code: smoke, sparks, glass, dust, splashes, tyre marks.
 # Turns a running effect on or off; one that has died out, or is far from every camera, costs nothing.
 static func run(p: GPUParticles3D, on: bool) -> void:
+	for q in p.get_children(): if q is GPUParticles3D: run(q, on)
 	var now := Time.get_ticks_msec()
 	if on and not Npc.eyes.is_empty():
 		var near := 1e12
@@ -39,6 +40,14 @@ static func smoke_wall() -> GPUParticles3D:
 	var p := cloud(Color(0.70, 0.70, 0.72), 90, 6.5, 1.6, 8.5, 0.85); p.process_material.initial_velocity_max = 3.0; p.process_material.spread = 80; return p
 static func flame() -> GPUParticles3D:
 	var p := cloud(Color(0.7, 1.4, 5.0), 26, 0.11, 0.24, 0.06, 0.9, false); p.local_coords = true; p.process_material.direction = Vector3(0, 0, 1); p.process_material.spread = 5; p.process_material.initial_velocity_min = 5; p.process_material.initial_velocity_max = 8; p.process_material.gravity = Vector3.ZERO; (p.draw_pass_1 as QuadMesh).material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; return p
+static func flames(c: Car) -> GPUParticles3D:   # out of every tailpipe the car has; the others hang on the first
+	var first: GPUParticles3D = null
+	for at: Vector3 in preload("res://visual/exhaust.gd").mouths(c.body, c.size):
+		var f := flame()
+		if first: first.add_child(f); f.position = at - first.position
+		else: first = f; c.add_child(f); f.position = at
+	first.visible = not (c.body.has_meta("exhaust_tips") and c.body.get_meta("exhaust_tips").is_empty())   # an electric car has none
+	return first
 static func once(par: Node, at: Vector3, p: GPUParticles3D, keep: float) -> void:
 	p.one_shot = true; p.explosiveness = 0.95; par.add_child(p); p.global_position = at; p.emitting = true; var e := p.create_tween(); e.tween_interval(keep); e.tween_callback(p.queue_free)
 static func bits(col: Color, n: int, life: float, size: Vector3, fast: float, glow := 0.0) -> GPUParticles3D:

@@ -97,9 +97,10 @@ static func fit(n: Node3D, ms: Array, t: Dictionary) -> void:
 	for a: ShaderMaterial in ms:
 		var k: String = a.get_meta("kind", "")
 		if k == "paint": a.set_shader_parameter("art", float(t.art)); a.set_shader_parameter("matt", float(t.matt))
-		elif a.shader.resource_path.ends_with("car_wheel.gdshader"): var c: Color = Garage.RIMS[t.rim]; a.set_shader_parameter("rim", Vector4(c.r, c.g, c.b, c.a))
+		elif is_rim(a): var c: Color = Garage.RIMS[t.rim]; a.set_shader_parameter("rim", Vector4(c.r, c.g, c.b, c.a))
 	tag(n, t.plate)
 	if not t.get("kit", {}).is_empty(): preload("res://visual/custom.gd").dress(n, ms, n.scene_file_path.get_file().get_basename(), preload("res://visual/custom.gd").normalize(t.kit))
+static func is_rim(a: ShaderMaterial) -> bool: return a.shader.resource_path.get_file() in ["car_wheel.gdshader", "car_rim.gdshader"]
 static func tag(n: Node3D, text: String) -> void:   # the owner's number, or the one the car came with
 	for e in 2:
 		var p := n.get_node_or_null("Plate%d" % e) as MeshInstance3D
@@ -122,6 +123,8 @@ func suit(t: Dictionary) -> void:
 	var points:Array=body.get_meta("wheels")
 	for i in wheels.size(): wheels[i].at.y=points[i][0].y+d
 	body.get_node("Under").position.y=.028+d
+	for w in wheels:   # the workshop may have put other brakes in
+		if w.node: w.rotor=w.node.get_node_or_null("Rotor"); w.carrier=w.node.get_node_or_null("Carrier"); w.last_heat=-1.
 const NEAR := 46.0              # beyond this a car is one light piece
 static var light := {}           # car -> its lighter pieces for the distance (tools/far_fix.gd), for the models whose own were as heavy as the car
 static func lighten(n: Node3D, near: float = [30.0, 38.0, NEAR][Prefs.d.quality] * Prefs.reach(), done := false) -> void:   # done: it has its light pieces already
@@ -140,36 +143,11 @@ static func lighten(n: Node3D, near: float = [30.0, 38.0, NEAR][Prefs.d.quality]
 		elif m.name == "Shade": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.visibility_range_end = near; m.visibility_range_end_margin = 2.0
 		else: m.visibility_range_end = near; m.visibility_range_end_margin = 2.0; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.lod_bias = ([0.35, 0.4, 0.7] if m.name == "Far" else [0.35, 0.8, 1.0])[Prefs.d.quality] * (1.5 if Prefs.most() else 1.0)   # Far has simple steps made for it (tools/far_fix.gd --steps)
-# Some imported wheels are off-centre. Correct the geometry once for both the
-# garage and the spinning wheel, without changing the suspension hard points.
-static var aligned := {}
-static func _align(n:Node3D, id_:String) -> void:
-	if id_ not in ["astra","punto"]: return
-	var axles:Array=n.get_meta("wheels")
-	for i in 4:
-		var node:=n.get_node(["FL","FR","RL","RR"][i]) as MeshInstance3D
-		var key:=id_+str(i)+str(Prefs.d.quality==0)
-		if not aligned.has(key):
-			var m:=ArrayMesh.new()
-			var bounds:=node.get_aabb()
-			var center:=bounds.get_center()
-			var rad:float=axles[i][1]
-			for j in node.mesh.get_surface_count():
-				var a:=node.mesh.surface_get_arrays(j)
-				var vs:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
-				for k in vs.size():
-					vs[k]=Vector3(vs[k].x,(vs[k].y-center.y)*2.0*rad/bounds.size.y,(vs[k].z-center.z)*2.0*rad/bounds.size.z)
-				a[Mesh.ARRAY_VERTEX]=vs
-				m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
-				m.surface_set_material(j,node.mesh.surface_get_material(j))
-			aligned[key]=m
-		node.mesh=aligned[key]
-
 static func model(id_: String, colour: Color, dirt := 0.2, own := true) -> Dictionary:
 	# the picture part only, also used by traffic and the menu
 	var n: Node3D = (load("res://assets/cars/%s.scn" % id_) as PackedScene).instantiate(); var ms: Array[ShaderMaterial] = []; var br: Array[ShaderMaterial] = []; var seen := {}
 	if own and id_ in ["cerato", "carens"]: preload("res://visual/kia.gd").body(n, id_)
-	lighten(n); _align(n,id_)   # in this order: the lightest level brings wheels of its own
+	lighten(n)
 	for m: MeshInstance3D in n.get_children():
 		m.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 		for i in m.mesh.get_surface_count():
@@ -193,10 +171,26 @@ static func model(id_: String, colour: Color, dirt := 0.2, own := true) -> Dicti
 				if own and a.get_shader_parameter("alb"): a.set_shader_parameter("col", Color(0.5, 0.42, 0.42))   # a deep lens, not pink plastic
 	if id_ in ["cerato", "sportage"] and ResourceLoader.exists("res://assets/cabin/%s_roof.res" % id_):   # holes in the roofs of these two models (dev/roof_patch.gd)
 		var pm := MeshInstance3D.new(); pm.mesh = load("res://assets/cabin/%s_roof.res" % id_); pm.name = "Roof"; var of: Array = pm.mesh.get_meta("of"); pm.material_override = (n.get_node(NodePath(of[0])) as MeshInstance3D).get_active_material(of[1]); pm.visibility_range_end = 60.0; pm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(pm)
-	if own: preload("res://visual/brakes.gd").fit(n, id_)
-	if id_ in ["corolla80", "lada2107b", "vaz2104", "swift", "duster", "punto", "mazda3", "logan"]: _wells(n)
+	if own: preload("res://visual/brakes.gd").fit(n, id_); preload("res://visual/exhaust.gd").stock(n, id_)
+	if own: _house(n)
+	elif id_ in ["corolla80", "lada2107b", "vaz2104", "swift", "duster", "punto", "mazda3", "logan"]: _wells(n)
 	if id_ == "x5m": preload("res://visual/logo.gd").pane(n, id_)
 	_plates(n, id_,own); return {"node": n, "mats": ms, "brake": br}
+# a whole black inner wing over all four wheels: the models have torn ones or none, and one looked past the wheel into the car
+static var sills: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/fit.json"))
+static func _house(n: Node3D) -> void:
+	var W: Array = n.get_meta("wheels"); var b = preload("res://visual/rims.gd").new(); var N := 22 if Prefs.d.quality > 0 else 10
+	for w in 4:
+		var c: Vector3 = W[w][0]; var s := signf(c.x); var q: Vector4 = n.get_node(["FL", "FR", "RL", "RR"][w]).get_meta("rim", Vector4(0.72, 0.1, -0.1, 0.1)) if n.has_node(["FL", "FR", "RL", "RR"][w]) else Vector4(0.72, 0.1, -0.1, 0.1)
+		var r: float = W[w][1] * 1.14; var wide: float = W[w][1] * 1.42; var x0 := q.z - 0.055; var x1 := q.w - 0.075; var low := maxf(c.y - W[w][1] * 0.42, 0.17)
+		if sills.has(n.scene_file_path.get_file().get_basename()): low = maxf(low, float(sills[n.scene_file_path.get_file().get_basename()].sill[0 if w < 2 else 10][1]) - 0.045)   # not lower than the body beside it
+		var at := func(a: float, x: float, k: float) -> Vector3: return Vector3(c.x + s * x, maxf(c.y + sin(a) * k, low), c.z + cos(a) * k)
+		for i in N:
+			var a := lerpf(-0.42, PI + 0.42, float(i) / N); var d := lerpf(-0.42, PI + 0.42, float(i + 1) / N); var na := Vector3(0, -sin(a), -cos(a)); var nd := Vector3(0, -sin(d), -cos(d)); var o := Vector3(s, 0, 0)
+			b._quad("dark", at.call(a, x0, r), at.call(d, x0, r), at.call(d, x1, r), at.call(a, x1, r), na, nd, nd, na)
+			b._quad("dark", at.call(a, x1, r), at.call(d, x1, r), at.call(d, x1, wide), at.call(a, x1, wide), o, o, o, o)
+			b._tri("dark", Vector3(c.x + s * x0, low, c.z), at.call(a, x0, r), at.call(d, x0, r), o, o, o)
+	var m := MeshInstance3D.new(); m.mesh = b._mesh(); m.name = "Wells"; var k := Build.flat(Color(0.012, 0.012, 0.013), 0.95); k.cull_mode = BaseMaterial3D.CULL_DISABLED; m.material_override = k; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.visibility_range_end = 30.0; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; n.add_child(m)
 # the files without an inner wing: from outside one looked past the wheel at the legs of the driver
 static func _wells(n: Node3D) -> void:
 	var W: Array = n.get_meta("wheels"); var t := SurfaceTool.new(); t.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -300,7 +294,7 @@ func _build(colour: Color, dirt: float) -> void:
 		var x := Wheel.new(); x.at = Vector3(signf(w[0].x) * (absf(W[i][0].x) + absf(W[i ^ 1][0].x)) * 0.5, w[0].y, (W[i][0].z + W[i ^ 1][0].z) * 0.5); x.r = w[1]; x.front = front; x.k = k; x.c = 2.0 * sqrt(k * load_ / 9.81); x.rest = load_ / k; x.node = n; x.load = load_; wheels.append(x)
 		if n:
 			x.rotor = n.get_node_or_null("Rotor")
-			x.carrier = n.get_node_or_null("Carrier")
+			x.carrier = n.get_node_or_null("Carrier")   # caliper and arms: they do not turn
 	spec = spec.duplicate(); spec.final = Bench.final(spec, wheels[2].r)
 	Loss.fit(self); body_entered.connect(_touched); ray.exclude = [get_rid()]; ray.collision_mask = 1
 
@@ -496,7 +490,7 @@ func _show(d: float) -> void:
 			if w.last_heat != brake_heat:
 				w.last_heat = brake_heat
 				w.rotor.set_instance_shader_parameter("heat", brake_heat * (1.0 if w.front else 0.78))
-			w.carrier.rotation.x = -w.turn
+		if w.carrier: w.carrier.rotation.x = -w.turn
 		var basis_ := Basis(Vector3.RIGHT, w.turn)
 		if w.front or w.bent != 0.0:
 			basis_ = Basis(Vector3.UP, -steer_now if w.front else 0.0) * Basis(Vector3.BACK, w.bent) * basis_

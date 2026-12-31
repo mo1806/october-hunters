@@ -34,8 +34,8 @@ func start(kind_: String, way_: float) -> void:
 			if not car.remote: car.linear_velocity += Vector3(cos(base), 0, -sin(base)) * way * 5.5
 		"smoke":
 			var p := Fx.cloud(Color(0.13, 0.13, 0.14), 200, 1.3, 0.8, 3.4, 1.0); p.process_material.initial_velocity_min = 1.5; p.process_material.initial_velocity_max = 3.6; _jet("hood", p, Vector3(0, car.size.y * 0.62, -car.size.z * 0.36))
-			_jet("pipe", Fx.cloud(Color(0.05, 0.05, 0.055), 120, 1.2, 0.5, 3.2, 1.0), Vector3(car.size.x * 0.28, 0.32, car.size.z * 0.5))
-			var f := Fx.flame(); _jet("fire", f, Vector3(car.size.x * 0.28, 0.32, car.size.z * 0.5)); f.emitting = false
+			_jet("pipe", Fx.cloud(Color(0.05, 0.05, 0.055), 120, 1.2, 0.5, 3.2, 1.0), preload("res://visual/exhaust.gd").mouths(car.body, car.size)[0])
+			var f := Fx.flame(); _jet("fire", f, preload("res://visual/exhaust.gd").mouths(car.body, car.size)[0]); f.emitting = false
 func _corner() -> int: return 0 if way < 0 else 1
 # oil smoke stays behind on the road; the rest comes along with the car and is blown back by the wind
 const WIND := {"nails": 9.0, "water": 11.0, "smoke": 4.5}
