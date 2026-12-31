@@ -24,7 +24,7 @@ static func of(s: String) -> String:
 	for w: String in WORDS: if s.begins_with(w) and w.length() > best.length(): best = w
 	return WORDS.get(best, "")
 # choices that are clear as a picture: only the chosen one also shows its word
-const PICKS := {"نهار": "sun", "ليل": "moon", "شبورة": "cloud-fog", "مطر": "cloud-rain", "ليل ومطر": "cloud-storm", "شروق": "sunrise", "متغير": "refresh", "سباق": "flag", "بطولة 3": "trophy", "بطولة 5": "star", "مطاردة": "shield-star", "ميكروباص": "bus", "كاميرا بعيدة": "car-suv", "كاميرا قريبة": "car", "الكبوت": "road", "من جوه العربية": "steering-wheel", "عصاية": "hand-finger", "زراير": "arrows-exchange", "دركسيون": "steering-wheel", "ميل الموبايل": "device-mobile"}
+const PICKS := {"نهار": "sun", "ليل": "moon", "شبورة": "cloud-fog", "مطر": "cloud-rain", "ليل ومطر": "cloud-storm", "شروق": "sunrise", "متغير": "refresh", "سباق": "flag", "بطولة 3": "trophy", "بطولة 5": "star", "مطاردة": "shield-star", "الصيد": "hand-finger", "ميكروباص": "bus", "كاميرا بعيدة": "car-suv", "كاميرا قريبة": "car", "الكبوت": "road", "من جوه العربية": "steering-wheel", "عصاية": "hand-finger", "زراير": "arrows-exchange", "دركسيون": "steering-wheel", "ميل الموبايل": "device-mobile"}
 static func picks(opts: Array) -> bool: return opts.all(func(x): return PICKS.has(str(x)))
 static func is_switch(opts: Array) -> bool: return opts.size() == 2 and opts[0] in ["أيوه", "شغال", "شغالة", "مفتوح"] and opts[1] in ["لأ", "مقفول", "مقفولة"]
 static func is_road(opts: Array) -> bool: return opts.size() == 11 and str(opts[0]) == "0%"

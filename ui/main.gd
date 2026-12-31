@@ -106,14 +106,14 @@ func _ready() -> void:
 	if opening and not known: Prefs.d.told_v = Updates.label(); Prefs.save()   # somebody new: everything is new to them
 	elif Prefs.d.told_v != Updates.label() and not net.testing() and OS.get_cmdline_user_args().is_empty(): _fresh()
 	_args()
-const FRESH := [["تجمّع صحابك", "أوضة بكود في خمس أماكن. انزلوا من العربيات، اتصوّروا، وابدأوا سباق من هناك والعدّاد شغال"],
+const FRESH := [["الصيد: نوع جديد من السباق", "واحد فيكم الصياد والباقي يهرب. اللي يتمسك يبقى شرطة ويصيد معاه. من الأوضة أو العب لوحدك: النوع"],
+	["تجمّع صحابك", "أوضة بكود في خمس أماكن. انزلوا من العربيات، اتصوّروا، وابدأوا سباق من هناك والعدّاد شغال"],
 	["كلّم صحابك وإنت سايق", "المايك من زرار B، وY يخليك تسمع القريبين لحد 100 متر أو الكل. وعلى الموبايل زرارين فوق"],
 	["صني 2013، وادفع فرق السعر بس", "موديلات العربية الواحدة بقت في كارت واحد. عندك موديل؟ تاخد الأغلى بالفرق، والقديم يفضل معاك"],
 	["لوجو النادي، وفاميه مقفول", "من الورشة: لوجو على الإزاز الوراني بالمقاس اللي يعجبك، والفاميه الغامق ما بيبانش منه حاجة من برا"],
 	["قوايم زي يفط الطريق", "صورة جنب كل كلمة، والإعدادات بتفتح من جوه السباق"],
 	["زراير موبايل جديدة", "أصغر وفي الأركان عشان تشوف الطريق، ومعاها دركسيون"],
-	["المقدمة كل مرة", "الفيديو بيشتغل مع كل فتحة، وأي زرار يعدّيه. ووراه صورة بتتحرك في القايمة"],
-	["أخف على الموبايل الضعيف", "الصورة بتظبط نفسها أحسن، والعربيات ما بتتأخرش لو النت بطيء"]]
+	["المقدمة كل مرة", "الفيديو بيشتغل مع كل فتحة، وأي زرار يعدّيه. ووراه صورة بتتحرك في القايمة"]]
 func _died() -> void:   # the game closed by itself the last time. Before the road is built: a phone that dies while building it never gets any further
 	if not Reports.died(): return
 	if Prefs.d.reports == 0:
@@ -637,7 +637,7 @@ func _rules(v: Node, first := false, mate := true) -> void:
 	elif free:
 		_row(g, "عربيات بتجري معاك", range(8), Prefs.d.roam_with, func(i): Prefs.d.roam_with = i); _row(g, "مستواهم", LEVELS, Prefs.d.level, func(i): Prefs.d.level = i)
 	else:
-		_row(g, "النوع", KINDS.slice(0, 5 if rules_for == "solo" else 4), Prefs.d.kind if Prefs.d.kind < 4 or rules_for == "solo" else 0, func(i): Prefs.d.kind = i, false, room); _row(g, "المنافسين", range(8), Prefs.d.rivals, func(i): Prefs.d.rivals = i, false, room); _row(g, "مستواهم", LEVELS, Prefs.d.level, func(i): Prefs.d.level = i, false, room)
+		var ks := _kinds("net" if room else rules_for); _row(g, "النوع", ks.map(func(i): return KINDS[i]), maxi(0, ks.find(int(Prefs.d.kind))), func(i): Prefs.d.kind = ks[i], false, room); _row(g, "المنافسين", range(8), Prefs.d.rivals, func(i): Prefs.d.rivals = i, false, room); _row(g, "مستواهم", LEVELS, Prefs.d.level, func(i): Prefs.d.level = i, false, room)
 		_row(g, "شرطة المطاردة", POLICE, Prefs.d.police, func(i): Prefs.d.police = i, false, room)
 	_live_rules(g, room)
 	if room: _row(g, "الصوت", Talk.RULES, Prefs.d.talk_rule, func(i): Prefs.d.talk_rule = i; net.talk.tell(), false, true)
@@ -664,13 +664,14 @@ func _other_rules() -> void:
 	else: await _quit_race()
 	_ready_to(to)
 const POLICE := ["حسب المستوى", "1", "2", "3", "4"]
-const KINDS := ["سباق", "بطولة 3", "بطولة 5", "مطاردة", "ميكروباص"]
+const KINDS := ["سباق", "بطولة 3", "بطولة 5", "مطاردة", "ميكروباص", "الصيد"]
+func _kinds(mode: String) -> Array: return [0, 1, 2, 3, 4, 5] if mode == "solo" else [0, 1, 2, 3, 5] if mode == "net" else [0, 1, 2, 3]   # which of them each game has
 const SKIES: Array = Weather.NAMES + ["متغير"]
 const BUMPS := ["واقعي", "تهدّي 5 ثواني", "ولا كأن حاجة"]   # Npc.mild
 const LEVELS := ["سهل", "متوسط", "صعب"]
 const CROWDS := ["خفيفة", "عادية", "ساعة ذروة", "فاضي"]
 func _rules_said() -> Array:   # the host's rules in words, for the guests
-	var d := Prefs.d; return [["الطريق", world.STAGES[clampi(d.stage, 0, world.STAGES.size() - 1)].name], ["النوع", KINDS[d.kind] if d.kind < 4 else KINDS[0]], ["المنافسين", str(d.rivals)], ["مستواهم", LEVELS[d.level]], ["الزحمة", CROWDS[d.traffic]], ["الجو", SKIES[clampi(d.sky, 0, SKIES.size() - 1)]], ["التكسير", "شغال" if Prefs.breaks() else "مقفول"], ["الرادارات", "شغالة" if d.radar else "مقفولة"], ["رمي الحاجات", "شغال" if d.throws else "مقفول"], ["اللي تتخبط", BUMPS[clampi(d.bump, 0, 2)]], ["الصوت", Talk.RULES[clampi(d.talk_rule, 0, 2)]]] + ([["عدد الشرطة", POLICE[clampi(d.police, 0, 4)]]] if d.kind == 3 else [])
+	var d := Prefs.d; return [["الطريق", world.STAGES[clampi(d.stage, 0, world.STAGES.size() - 1)].name], ["النوع", KINDS[d.kind] if d.kind in _kinds("net") else KINDS[0]], ["المنافسين", str(d.rivals)], ["مستواهم", LEVELS[d.level]], ["الزحمة", CROWDS[d.traffic]], ["الجو", SKIES[clampi(d.sky, 0, SKIES.size() - 1)]], ["التكسير", "شغال" if Prefs.breaks() else "مقفول"], ["الرادارات", "شغالة" if d.radar else "مقفولة"], ["رمي الحاجات", "شغال" if d.throws else "مقفول"], ["اللي تتخبط", BUMPS[clampi(d.bump, 0, 2)]], ["الصوت", Talk.RULES[clampi(d.talk_rule, 0, 2)]]] + ([["عدد الشرطة", POLICE[clampi(d.police, 0, 4)]]] if d.kind == 3 else [])
 # ---------- garage ----------
 class Bar extends Control:
 	var a := 0.0:
@@ -1041,10 +1042,14 @@ func _lost(w: String) -> void:
 	last = {}   # a race whose road is still being built must not begin any more
 	lobby = true; _lobby(); var l := _text(page, w, 32, INK, true, true); page.remove_child(l); l.add_theme_stylebox_override("normal", _flat(YELLOW)); _put(l, -260, 46, _wide() - 260 - 64 - 480, 68)
 # ---------- race ----------
+const Hunt := preload("res://game/hunt.gd")
+func _drivers() -> int: return net.racing_.size() if net.racing_.size() else net.people.keys().filter(func(p): return net.people[p].ride == 0).size()
 func _go(mode: String, auto := false) -> void:
 	var da := OS.get_cmdline_user_args(); var cfg := {"mode": mode, "few": Prefs.tiny(), "seed": randi() % 100000, "traffic": Prefs.CROWD[Prefs.d.traffic], "level": Prefs.d.level, "damage": Prefs.breaks(), "radar": Prefs.d.radar, "throws": Prefs.d.throws, "bump": Prefs.d.bump, "stage": int(da[da.find("--stage") + 1]) if da.has("--stage") else Prefs.d.stage, "sky": Prefs.d.sky, "auto": auto, "from": float(da[da.find("--from") + 1]) if da.has("--from") else 135.0, "fps": Prefs.d.fps or auto}; var bots := []; var ids := Garage.SPECS.keys(); ids.shuffle(); var names := ["حودة", "كيمو", "الأسطى عبده", "بوجي", "زيزو", "شيكا", "تامر", "ميدو"]; names.shuffle(); var top: float = Wallet.lap(Prefs.d.car)
 	ids.sort_custom(func(a, b): return absf(Wallet.lap(a) - top) < absf(Wallet.lap(b) - top))   # opponents as strong as the player's car
-	for i in Prefs.d.rivals: bots.append({"name": names[i], "car": ids[i % 5], "paint": randi() % Garage.PAINTS.size(), "trim": {"rim": randi() % 7 if i % 2 else 0, "art": randi() % 6 if i % 3 == 0 else 0, "low": i % 2, "horn": i % 5}, "human": false, "mate": true})
+	var hunt: bool = Prefs.d.kind == 5 and mode in ["solo", "net"]; var few: int = maxi(Prefs.d.rivals, 2 if mode == "solo" else int(_drivers() < 2)) if hunt else Prefs.d.rivals   # a hunt needs somebody to hunt
+	if hunt: cfg["hunt"] = true
+	for i in few: bots.append({"name": names[i], "car": ids[i % 5], "paint": randi() % Garage.PAINTS.size(), "trim": {"rim": randi() % 7 if i % 2 else 0, "art": randi() % 6 if i % 3 == 0 else 0, "low": i % 2, "horn": i % 5}, "human": false, "mate": true})
 	if Prefs.d.kind in [1, 2]: cfg["cup"] = {"of": [3, 5][Prefs.d.kind - 1], "at": 1, "pts": {}}
 	if Prefs.d.kind == 3:
 		cfg["chase"] = true
@@ -1054,7 +1059,8 @@ func _go(mode: String, auto := false) -> void:
 	var list := [{"name": Prefs.d.name, "car": Prefs.d.car, "paint": Prefs.d.paint, "trim": Prefs.trim(Prefs.d.car), "human": true, "mate": Prefs.d.mate and mode == "solo", "look": Prefs.d.look}]
 	if list[0].mate or mode == "crew": list[0]["mate_look"] = Prefs.d.mate_look
 	if mode == "split": list[0].name = "لاعب 1"; list[0].mate = Prefs.d.mate; list.append({"name": "لاعب 2", "car": Prefs.d.car2, "paint": Prefs.d.paint2, "trim": Prefs.trim(Prefs.d.car2), "human": true, "mate": Prefs.d.mate})
-	list += bots; Net.unique(list); _launch(cfg, list)
+	list += bots; Net.unique(list); if hunt: Hunt.choose(list, true)
+	_launch(cfg, list)
 func _launch(cfg: Dictionary, list: Array) -> void:
 	if list.is_empty(): _end_race(); last = {}; lobby = true; _lobby(); return
 	_studio(false)
@@ -1064,7 +1070,7 @@ func _launch(cfg: Dictionary, list: Array) -> void:
 	if not world.at_start(cfg.get("stage", 0), on): await _travel(cfg.get("stage", 0), on)
 	if not is_same(last.get("cfg"), cfg): return   # something else was started or stopped meanwhile
 	if cfg.mode == "solo" and not cfg.get("fare", false) and not cfg.get("chase", false):
-		cfg.cinema = Prefs.d.cinema and Prefs.d.quality > 0 and RenderingServer.get_current_rendering_method() == "forward_plus" and not Prefs.phone_like()
+		cfg.cinema = Prefs.d.cinema and not cfg.get("hunt", false) and Prefs.d.quality > 0 and RenderingServer.get_current_rendering_method() == "forward_plus" and not Prefs.phone_like()
 		list[0].custom = club.config_for(cfg.get("career", false), list[0].car)
 		if cfg.get("career", false): list[0].condition = club.profile.cars[list[0].car]; list[0].trim.kit = club.Custom.small(list[0].custom)
 	Weather.apply(world, Weather.first(cfg.get("seed", 1)) if cfg.get("sky", 0) == Weather.TURNS else cfg.get("sky", 0)); race = preload("res://game/meet.gd").new() if cfg.has("meet") else Race.new(); if cfg.has("meet"): race.set("main", self)
@@ -1152,9 +1158,36 @@ func _long(inside: Control, high: float) -> ScrollContainer:   # a list longer t
 		if way: sc.scroll_vertical += int(way * 90 * _k())
 		if sc.scroll_vertical != was: sc.accept_event())
 	return sc
+func _hunt_results() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; _page(0.4); var v := _mid(980); var a := race.racers.duplicate(); a.sort_custom(func(x, y): return x.place < y.place); var me: Racer; var free := a.filter(func(r): return not r.cop and r.time < 9000 and not r.gone).size(); var none := free == 0
+	for r: Racer in a: if r.human and r.local: me = r
+	var said := "الصيد خلص"
+	if me: said = ("مسكتوهم كلهم!" if none else "%s منك" % ("واحد هرب" if free == 1 else "اتنين هربوا" if free == 2 else "%d هربوا" % free)) if me.first else ("آخر واحد اتمسك!" if me.place == 1 else "اتمسكت بعد %s" % _clock(me.caught_at)) if me.cop else "هربت، وإنت الأول!" if me.place == 1 else "هربت!"
+	_text(v, said, 58, YELLOW, true, true); var g := GridContainer.new(); g.columns = 5; g.layout_direction = Control.LAYOUT_DIRECTION_RTL; g.add_theme_constant_override("h_separation", int(34 * _k())); g.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var fs := 25 if a.size() < 7 else 22; var low := HBoxContainer.new()
+	if a.size() > 8: v.add_child(_long(g, 400))
+	else: v.add_child(g)
+	for t in ["", "السواق", "العربية", "حصل إيه", "مسك"]: _text(g, t, 22, Color(1, 1, 1, 0.5))
+	for r: Racer in a:
+		var how := "خرج" if r.gone else "الصياد" if r.first else "%s  %s" % ["اتمسك من " + r.caught_by if r.caught_by != "" else "بقى الصياد", _clock(r.caught_at)] if r.cop else "هرب  %s" % _clock(r.time) if r.time < 9000 else "خرج"
+		for t in ["-" if r.first or r.gone else str(r.place), r.name, Garage.spec(r.info.car).title, how, str(r.catches) if r.catches > 0 else "-"]: _text(g, t, fs, GOLD if r == me else Color.WHITE)
+	if me and not last.cfg.get("auto", false):
+		var pay := Wallet.hunt(me.caught_at if me.cop else me.time, not me.cop and me.time < 9000, me.place == 1 and not me.first, me.first, me.catches, none, me.score, me.fines); var sum := 0; var why := PackedStringArray()
+		for q in pay: sum += q[1]; why.append("%s %+d" % [q[0], q[1]])
+		_text(v, "كسبت %s كوينز. معاك %s" % [_n(sum), _n(Wallet.coins)], 34, YELLOW, true, true); _text(v, "، ".join(why), 23, SOFT, true)
+	if not net.on:
+		_go_btn(v, "جيم تاني", func(): last.cfg.seed = randi() % 100000; Hunt.choose(last.list, true); _launch(last.cfg, last.list), true); _btn(low, "الرئيسية", _quit_race)
+	elif net.host:
+		_go_btn(v, "جيم تاني بصياد جديد", func(): last.cfg.seed = randi() % 100000; net.begin(last.cfg, last.list.filter(func(q): return not q.human)), true)
+		if last.cfg.get("from_meet", false): _btn(low, "رجوع للتجمّع", func(): Gather.set_out(self))
+		else: _btn(low, "رجوع للأوضة", func(): net.back.rpc(); net.back())
+	else: _text(v, "مستنيين صاحب الأوضة", 25, Color(1, 1, 1, 0.6), true); _btn(low, "اخرج", _quit_race)
+	v.add_child(low); _film_btn(low)
+	print("HUNT ", a.map(func(r): return "%d %s %s c%d" % [r.place, r.name, "first" if r.first else "caught %.1f by %s" % [r.caught_at, r.caught_by] if r.cop else "fled %.1f" % r.time, r.catches]))
+func _clock(t: float) -> String: return "%d:%02d" % [int(t) / 60, int(t) % 60]
 const CUP := [10, 7, 5, 3, 2, 1, 0]
 func _results() -> void:
 	if race.fare: _fare_results(); return
+	if race.hunt: _hunt_results(); return
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; _page(0.4); var v := _mid(980); var a := race.racers.filter(func(x): return not x.cop); a.sort_custom(func(x, y): return x.place < y.place); var me: Racer
 	for r: Racer in a:
 		if r.human and r.local and (me == null or r.place < me.place): me = r

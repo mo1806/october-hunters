@@ -187,6 +187,7 @@ func gap(a: int, b: int) -> float:   # metres between two people; 0 where distan
 	if not is_instance_valid(net.race) or net.race.state != "go" or net.race.cfg.has("meet"): return 0.0   # where friends meet everybody hears everybody
 	var x := _seat(a); var y := _seat(b)
 	if x == null or y == null or x == y or x.time > 0 or y.time > 0: return 0.0
+	if net.race.hunt and x.cop and y.cop: return 0.0   # the hunters have a radio
 	return x.car.global_position.distance_to(y.car.global_position)
 static func share(m: float) -> float: return pow(clampf((FAR - m) / (FAR - FULL), 0.0, 1.0), 1.5)   # of the voice at this distance
 func loud(p: int) -> float: return 1.0 if mode() == ALL else share(gap(p, net.id))

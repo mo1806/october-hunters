@@ -26,11 +26,13 @@ func _ready() -> void:
 		m.net.lost.connect(func(why): print(me, " STATE sent away: ", why)); await get_tree().create_timer(4.0).timeout
 		if me == "JOIN": print("JOIN STATE on ", m.net.on, " people ", m.net.people.size()); m.net.hello.rpc_id(1, m.net._me(), 3)
 		await get_tree().create_timer(5.0).timeout; print(me, " STATE on ", m.net.on, " people ", m.net.people.size()); get_tree().quit(); return
+	if a.has("--quit"): preload("res://game/hunt.gd").had = {1: 99}   # not the host
 	while not m.race: await get_tree().process_frame
 	var r: Race = m.race; print(me, " in race, waiting"); print("%s STATE sky %d grip %.2f chase %s damage off %s cops %d | " % [me, Weather.kind, Weather.grip(), r.cfg.get("chase", false), r.tough, r.racers.filter(func(q): return q.cop).size()], r.racers.map(func(q): return "%s:%s:%s" % [q.name, q.info.get("car", "?"), JSON.stringify(q.info.get("trim", {}))]))
 	if a.has("--late") and me == "JOIN": m.net.hello.rpc_id(1, m.net._me(), Net.VERSION); get_tree().create_timer(3.0).timeout.connect(func(): print("JOIN LATE still in ", m.net.on, " people ", m.net.people.size()))   # a last choice that crossed the start on its way
 	for q in r.racers: print("%s PARTS %s %s %d Nm calm %.2f" % [me, q.name, q.info.get("car", "?"), q.car.spec.torque, q.car.calm])
 	if a.has("--cup"): await cup(m, me); return
+	if a.has("--hunt"): await hunt(m, me, r); return
 	if a.has("--bump"):   # the guest drives into the traffic: what does each side see of it
 		print(me, " BUMP rule ", Npc.mild); var seen := {"loose": 0, "slow": 0, "hits": 0}; r.traffic.knocked.connect(func(_n): seen.hits += 1)
 		get_tree().physics_frame.connect(func(): if is_instance_valid(r): for n in r.traffic.cars: seen.loose += int(n.loose); seen.slow = maxi(seen.slow, int(n.slow_t > 0.0)))
@@ -132,3 +134,32 @@ func words(n: Node) -> Array:
 	var o := [n.text] if n is Label else []
 	for c in n.get_children(): o += words(c)
 	return o
+
+func hunt(m: Node, me: String, r: Race) -> void:   # --kind 5 --hunt: every computer moves only its own cars. The hunter sticks to the nearest one, the last one flees over the line. All sides must print the same HUNT line
+	print(me, " HUNT begins with ", r.racers.filter(func(q): return q.first).map(func(q): return q.name), " push ", r.racers.size())
+	while r.state != "go": await get_tree().process_frame
+	var t0 := Time.get_ticks_msec()
+	while is_instance_valid(r) and r.state == "go" and Time.get_ticks_msec() - t0 < 55000:
+		await get_tree().physics_frame
+		if not is_instance_valid(r) or r.state != "go": break
+		var left: Array = r.hunt.running()
+		if OS.get_cmdline_user_args().has("--quit") and r.clock > 5.0 and r.racers.any(func(q): return q.first and q.human and q.local): print(me, " HUNT the hunter leaves"); get_tree().quit(); return
+		for q in r.racers:
+			if not q.local or q.gone: continue
+			if q.brain: q.brain.set_physics_process(false); q.car.throttle = 0.0
+			var i := r.racers.find(q)
+			if q.cop:
+				var p: Racer = r.hunt.nearest(q, left)
+				if p and q == r.hunt.hunters().front() and left.size() > 1 and r.clock > 4.0: q.s = p.s - 2.0; q.car.put(r.lane.frame(q.s, -1.7 if p.off > 0 else 1.7), 15.0)
+			elif q.time == 0:
+				if left.size() == 1 and r.clock > 6.0: q.s = maxf(q.s, r.FINISH - 40.0) + 0.25
+				elif r.clock > 2.0 and q.s < 7000.0: q.s = 7100.0 + 150.0 * i
+				else: q.s += 15.0 / 60.0
+				q.car.put(r.lane.frame(q.s, 1.7), 15.0)
+	await get_tree().create_timer(1.0).timeout
+	print(me, " HUNT ended ", r.state if is_instance_valid(r) else "gone"); await get_tree().create_timer(1.5).timeout
+	if OS.get_cmdline_user_args().has("--again") and me == "HOST":
+		var b: Button = m.page.find_children("*", "Button", true, false).filter(func(x): return x.has_method("get") and x.is_visible_in_tree())[0]; b.pressed.emit()
+	if OS.get_cmdline_user_args().has("--again"):
+		await get_tree().create_timer(14.0).timeout; print(me, " HUNT next begins with ", m.race.racers.filter(func(q): return q.first).map(func(q): return q.name) if m.race else "nothing", " state ", m.race.state if m.race else "-")
+	get_tree().quit()

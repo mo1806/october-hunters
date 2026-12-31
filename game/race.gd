@@ -28,6 +28,7 @@ var send_t := 0
 var tough := false               # the host chose that cars do not break
 var ending := false
 var film: Replay                # what happened, to show it again
+var hunt: Node                  # everybody against the hunter, game/hunt.gd
 var fare: Fare                  # the microbus job
 var rough                       # potholes and speed bumps, game/rough.gd
 var pit: Pit                    # the petrol stations to drive through, realistic races only
@@ -70,12 +71,13 @@ func setup(w: Node3D, cfg_: Dictionary, list: Array, net_: Node = null) -> void:
 	if cfg.get("auto", false):
 		for r in shown:
 			if not r.brain: continue
-			r.brain.queue_free(); var b := Rival.new(); b.race = self; b.r = r; r.brain = b; add_child(b)
+			r.brain.queue_free(); var b: Rival = Cop.new() if r.cop else Rival.new(); b.race = self; b.r = r; r.brain = b; add_child(b)
 	_stock(); _views(shown)
 	for r in racers:
 		var v := Voice.new(); v.car = r.car; v.mine = shown.has(r); r.car.add_child(v); voices[r] = v; _dress(r)
 	if shown.size() and not cfg.get("roam",false): film = Replay.new(); add_child(film); film.begin(self, racers.find(shown[0])); film.set_process(false)
 	if cfg.get("fare", false): fare = Fare.new(); add_child(fare); fare.begin(self, racers[0])
+	if cfg.get("hunt", false): hunt = preload("res://game/hunt.gd").new(); add_child(hunt); hunt.begin(self)
 	_radars(); _pits()
 	if cfg.get("rough", true) and not cfg.get("fare", false): rough = preload("res://game/rough.gd").new(); add_child(rough); rough.setup(self)
 	traffic.passed.connect(_near); traffic.begin()
@@ -209,7 +211,8 @@ func _physics_process(d: float) -> void:
 			r.combo_t -= d
 			if r.combo_t <= 0: r.combo = 0
 		if state == "go" and r.time == 0:
-			if r.s >= FINISH and r.cop: r.time = 9999.0
+			if r.s >= FINISH and r.cop and hunt: pass   # brought back by the hunt
+			elif r.s >= FINISH and r.cop: r.time = 9999.0
 			elif r.s >= FINISH and not cfg.get("roam",false): _finish(r, clock)
 			if over_ < -4 or over_ > 30 or absf(r.off) > 260: reset(r)
 			if c.global_basis.y.y < 0.3 and c.linear_velocity.length() < 2.5: r.stuck += d * 2
@@ -251,6 +254,10 @@ func _crowded(c: Car) -> bool:
 	return false
 func rank(r: Racer) -> float: return r.time - (1e6 if r.sure else 5e5) if r.time > 0 and r.time < 9000 else r.time * 10.0 - r.s if r.time > 0 else -r.s   # arrived, still driving, caught or gone
 func _order() -> void:
+	if hunt:
+		var h := racers.duplicate(); h.sort_custom(func(x, y): return hunt.rank(x) < hunt.rank(y))
+		for i in h.size(): h[i].place = i + 1
+		return
 	var a := racers.duplicate(); a.sort_custom(func(x, y): return rank(x) < rank(y))
 	a = a.filter(func(x): return not x.cop)
 	for i in a.size(): a[i].place = i + 1
@@ -276,9 +283,12 @@ func _placed(r: Racer, t: float) -> void:
 	r.time = t; r.sure = true; last_in = maxf(last_in, t); _order()
 	for p: Person in [r.car.pilot, r.car.mate]:
 		if p and (p.rides or r.place == 1): p.cheer = 3.5
-	if r.human and r.local: say(r, "وصلت آخر الخط!" if fare else "وصلت! المركز %d" % r.place, Color(1, 0.85, 0.3), 4.0)
+	if r.human and r.local: say(r, "وصلت آخر الخط!" if fare else "هربت! محدش مسكك" if hunt else "وصلت! المركز %d" % r.place, Color(1, 0.85, 0.3), 4.0)
 	_check_over()
 func _check_over() -> void:
+	if hunt:
+		if state == "go" and hunt.over(): _end_soon()
+		return
 	for r in racers:
 		if r.human and (r.time == 0 or r.time < 9000 and not r.sure): return
 	if state != "done": state = "go"; _end_soon()
@@ -421,6 +431,7 @@ func _near(car: Car, _n: Npc, gap: float, fast: float) -> void:
 		say(r, ("غرزة" if gap > 0.55 else "غرزة على الشعرة") + ("  ×%d" % r.combo if r.combo > 1 else "") + "   +%d" % p, Color(1, 0.8, 0.25))
 		if randf() < 0.45: snd("horn_bus" if _n.size.y > 2.3 else "horn" if randf() < 0.6 else "horn_small", null, _n.global_position)
 		if r.combo % 5 == 0 and r.room() and not fare: items.give(r)
+func mates(a: Racer, b: Racer) -> bool: return hunt != null and a != null and b != null and a.cop and b.cop   # hunters do not harm each other
 func runners() -> int: return racers.filter(func(x): return not x.cop).size()
 func reset(r: Racer) -> void:
 	if r.shadowed and r.human and r.held > 0.0: say(r, "مش وإنت محاصر", Color(1, 0.5, 0.3), 1.0); return
