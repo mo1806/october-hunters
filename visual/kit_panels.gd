@@ -44,3 +44,31 @@ static func swap(n,id,a):
 			copy.surface_update_vertex_region(i,0,v.to_byte_array())
 		variants[id]=copy
 	shell.mesh=variants[id]
+# ---- a new wing takes the place of the one the car came with, on the boot lid under it (tools/spoiler_find.gd)
+const LID={"evo9":[2.02,1.078,1.074,1.069],"lancermid":[2.02,1.042,1.039,1.036],"lacetti":[1.955,.967,.963,.959]}
+static var old:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/spoilers.json"))
+static var cut={}
+static func bare(n,id,off):
+	if not LID.has(id):return
+	var shell=n.get_node("Body")
+	if shell.has_meta("with_wing"):   # as it was before the last look
+		if shell.mesh==shell.get_meta("without_wing"):shell.mesh=shell.get_meta("with_wing")
+		shell.remove_meta("with_wing")
+	if not off:return
+	var from:ArrayMesh=shell.mesh
+	if not cut.has(from):
+		var copy=from.duplicate()
+		for form in old[id].values():
+			for s in form:
+				var i=int(s)
+				var list=form[s]
+				if i>=from.get_surface_count() or from.surface_get_format(i)&Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES:continue
+				var v:PackedVector3Array=from.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+				if v.size()!=int(list[0]):continue   # the other form of this body: near or light
+				for k in range(1,list.size(),2):
+					for j in range(int(list[k]),int(list[k+1])+1):v[j]=Vector3(0,.6,1.4)
+				copy.surface_update_vertex_region(i,0,v.to_byte_array())
+		cut[from]=copy
+	shell.set_meta("with_wing",from)
+	shell.set_meta("without_wing",cut[from])
+	shell.mesh=cut[from]

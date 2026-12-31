@@ -467,6 +467,8 @@ func reset(r: Racer) -> void:
 	if guard > 0: r.fx["shield"] = guard
 	if c.health < 0.7: c.repair(); c.health = 0.75
 func honk(r: Racer) -> void: snd("horn_bus" if fare else Garage.HORNS[Garage.trim(r.info.get("trim")).horn], null, r.car.global_position + r.car.global_basis.z * -2)
+func air(r: Racer) -> void:   # the next height
+	r.car.air_at = [1, 2, 0][r.car.air_at] if r.car.air_at else 1; snd("hiss", null, r.car.global_position + Vector3.UP * 0.3); say(r, ["نازلة على الأرض", "ارتفاع السواقة", "مرفوعة"][r.car.air_at], Color.WHITE, 1.4)
 func horn(r: Racer) -> void:
 	honk(r)
 	if net: net.stain(racers.find(r), "horn", 0.0)

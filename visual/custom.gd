@@ -6,7 +6,7 @@ const HEX=["ffffff","11141b","f1f2f5","1742d3","f86414","d71931","12d5af","6124c
 const SETS=[
 	[],
 	[["turbo","التيربو",["أصلي","شارع","سباق","ضغط عالي"],1100],["ecu","برمجة الموتور",["أصلية","مرحلة ١","مرحلة ٢","مرحلة ٣"],430],["intake","سحب الهوا",["عادي","فلتر سبور","سحب بارد"],260],["pipe","تدفق الشكمان",["أصلي","سبور","مفتوح"],350],["gear","الفتيس",["أصلي","سريع","قصير","سرعة قصوى"],750],["nitro","شحنة النيترو",["أصلية","نص تانك","ممتلئة"],300]],
-	[["spring","العفشة",["أصلية","رياضية","حلبة","مريحة"],550],["rubber","الكاوتش",["عادي","رياضي","شبه أملس","دريفت"],440],["brakes","الفرامل",["عادية","أداء عالي","سيراميك"],380],["assist","مانع الانزلاق",["المصنع","خفيف","قوي","مقفول"],140],["low","ارتفاع العربية",["الجراج","منخفض","عالي","أصلي"],0],["damper","المساعدين",["أصلي","ناعم","ناشف"],240]],
+	[["spring","العفشة",["أصلية","رياضية","حلبة","مريحة"],550],["rubber","الكاوتش",["عادي","رياضي","شبه أملس","دريفت"],440],["brakes","الفرامل",["عادية","أداء عالي","سيراميك"],380],["assist","مانع الانزلاق",["المصنع","خفيف","قوي","مقفول"],140],["low","ارتفاع العربية",["الجراج","منخفض","عالي","أصلي"],0],["damper","المساعدين",["أصلي","ناعم","ناشف"],240],["air","إير ساسبنشن",["من غير","مركّب"],0]],
 	[["wing","الجناح",["أصلي","صغير","سبور","GT","دورين"],0],["lip","الكسّاحة",["أصلية","شارع","حلبة","زعانف"],0],["sill","العتب",["أصلي","كاربون","خط لون","سباق"],0],["diff","الديفيوزر",["أصلي","٣ ريش","٥ ريش","٧ ريش"],0],["tips","مخارج الشكمان",["أصلية","مفرد","مزدوج","رباعي","وسطي"],0],["edge","لون التطعيم",COLORS,0]],
 	[["paint","لون البودي",COLORS,0],["finish","الخامة",["الجراج","لامع","مط","ساتان","معدني","متغيّر","كاربون"],0],["wrap","الرسمة",["الجراج","سادة","خطين","خط جانبي","لونين","مربعات","لهب","رالي","برق","شطرنج","تمويه","موجة","سباق","هندسي"],0],["ink","لون الرسمة",COLORS,0],["roof","السقف",["أصلي","أسود","كاربون","لون الرسمة"],0],["glass","الفاميه",["أصلي","خفيف","غامق","أزرق","برونزي"],0]],
 	[["rim","لون الجنط",COLORS,0],["spokes","تصميم الجنط",["أصلي","٥ أذرع","٧ أذرع","مزدوج","توربين","BBS RS","BBS LM","Volk TE37","BBS CH-R","BBS Super RS","Volk CE28","Volk ZE40","Volk G25","Enkei RPF1","Enkei 92","Work Meister S1","Work Equip 01","SSR Professor","Advan GT","Watanabe RS","OZ Ultraleggera","OZ Rally","OZ Superturismo","Fuchs","AMG Monoblock","Vossen CVT","Rotiform BLQ","HRE P101","Ronal Turbo"],0],["ring","حافة الجنط",COLORS,0],["caliper","الكاليبر",COLORS,0],["neon","نيون أرضي",COLORS,0],["power","قوة النيون",["متوسط","خافت","قوي"],0]],
@@ -38,7 +38,7 @@ static func small(raw):   # as kept and sent: the changed parts alone
 			if full[k]:a[k]=full[k]
 	return a
 # ---- money: nothing that changes a car is free. Coins for the first step of a part on a small car; dearer cars take dearer parts
-const COST={"turbo":6000,"ecu":2600,"intake":1300,"pipe":1900,"gear":3600,"nitro":1600,"spring":3000,"rubber":2400,"brakes":2800,"assist":900,"low":900,"damper":1600,
+const COST={"turbo":6000,"ecu":2600,"intake":1300,"pipe":1900,"gear":3600,"nitro":1600,"spring":3000,"rubber":2400,"brakes":2800,"assist":900,"low":900,"damper":1600,"air":18000,
 	"wing":1900,"lip":1300,"sill":1100,"diff":1200,"tips":800,"edge":600,"paint":1800,"finish":2000,"wrap":1500,"ink":600,"roof":1000,"glass":700,
 	"rim":900,"spokes":2400,"ring":500,"caliper":600,"neon":1600,"power":200,"engine":1700,"tone":700,"whistle":800,"valve":900,"burble":1000,"logo":650,   # the same for every car and both colours; its place and size are free
 	"m_front":3200,"m_rear":2800,"m_wing":3600,"m_hood":4200,"m_top":2600,"m_eyes":1300,"m_col":900,
@@ -47,6 +47,7 @@ const STEPS=["turbo","ecu","intake","pipe","gear","rubber","brakes","nitro","win
 static func cost(key,level,id,career):
 	if level<=0 or not COST.has(key):return 0
 	if key=="logo":return COST.logo
+	if key=="roof" and level==2 and id=="f80":return 0   # the M3 left the factory with it
 	var worth=maxf(4000.,Wallet.value(id))
 	var k=clampf(sqrt(worth/9000.),.8,3.)*(1.+.8*(level-1) if key in STEPS else 1.)
 	return int(snappedf(COST[key]*.65*k/(Wallet.RISE if career else 1.),50.))
@@ -62,9 +63,22 @@ static func price(a,owned,id,career):
 	return total
 # ---- an electric car has no exhaust, no turbo and no gearbox: those parts do not exist for it
 const PETROL=["turbo","intake","pipe","gear","tips","tone","whistle","valve","burble","engine"]
-static func suits(id,key):return not (key in PETROL and Garage.spec(id).get("kind","")=="e")
+static func suits(id,key):return not (key in PETROL and Garage.spec(id).get("kind","")=="e" or key=="tips" and own_pipe(id) or key=="wing" and id=="p930" or key=="diff" and id=="sunny13")   # the tail of the 911 is its engine lid, the Sunny has a diffuser of its own
+# Cars whose model has its own pipes keep them: ours would stand on top of them. The Evo's own can be taken off (visual/kit_panels.gd)
+static func own_pipe(id):
+	var d=preload("res://visual/exhaust.gd").table.get(id,{})
+	return id!="evo9" and (d.get("own",false) or d.get("bore",false))
+# Air suspension: how far this body may come down and still not lie on the road
+static func air_drop(id):
+	var p=preload("res://visual/aero.gd").profiles.get(id,{})
+	var low=.18
+	for k in ["sill","front","rear"]:
+		for q in p.get(k,[]):low=minf(low,q[1])
+	return clampf(low-.05,.05,.11)
 static func fitting(id,a):
 	var b=a.duplicate()
+	for k in ["tips","wing","diff"]:
+		if b.has(k) and not suits(id,k):b[k]=0
 	for k in PETROL:
 		if b.has(k) and not suits(id,k):b[k]=0
 	return b
@@ -77,7 +91,7 @@ static func trim(t,a):
 	if a.low:tr.low=a.low%3
 	return tr
 static func planted(a,low):   # how much steadier (or looser) the car gets at speed
-	return [0.,.13,.21,-.10][a.spring]+[0.,-.09,.10][a.damper]+[0.,.05,-.08][low]+[0.,.04,.07,-.06][a.rubber]+[0.,.02,.05,.10,.12][a.wing]+(.05+.01*a.m_wing if a.m_wing else 0.)+.012*(a.lip+a.diff)
+	return [0.,.13,.21,-.10][a.spring]+[0.,-.09,.10][a.damper]+[0.,.05,-.08][low]+[0.,.04,.07,-.06][a.rubber]+[0.,.02,.05,.10,.12][a.wing]+(.05+.01*a.m_wing if a.m_wing else 0.)+.012*(a.lip+a.diff)+.04*a.air
 static func tune(s,a,low,condition=100):   # the car's own numbers with the parts on; also what the workshop shows before anything is bought
 	var k=torque(a)*(.76+.0024*condition)
 	s.torque*=k
@@ -174,11 +188,13 @@ static func dress(n,ms,id,a):
 			var q=preload("res://visual/logo.gd").of(id)
 			if a.glass==2:mat.set_shader_parameter("pane_low",0. if q.is_empty() or id in ["carens","punto","gclass"] else q.at[0]+q.up[0]*q.from-.01)   # those three: the side or rear glass goes lower, and their lamps are no glass
 			if a.glass==2 and GAPS.has(id) and not n.has_node("Film"):_gaps(n,id,mat)
-			mat.set_shader_parameter("tint",Color(["151719","29333a","06070b","164264","603821"][a.glass]))
+			mat.set_shader_parameter("tint",Color(["151719","29333a","000000","164264","603821"][a.glass]))
 		if a.rim and Car.is_rim(mat):
 			var col=rgb(a.rim)
 			mat.set_shader_parameter("rim",Vector4(col.r,col.g,col.b,1.))
 	if RenderingServer.get_current_rendering_method()=="mobile":_plain(ms,a)
 	preload("res://visual/logo.gd").fit(n,ms,id,a)
 	a=Bmw.fit(n,ms,id,a)
-	preload("res://visual/aero.gd").new().build(n,id,a,HEX)
+	var aero=preload("res://visual/aero.gd").new()
+	if Bmw.has(id):aero.carbon=Bmw.coat(ms,a)   # one colour for all that is fitted
+	aero.build(n,id,a,HEX)

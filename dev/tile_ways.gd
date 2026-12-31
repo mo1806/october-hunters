@@ -14,8 +14,12 @@ func _ready() -> void:
 		for w in 2:
 			if q[2] == "friends": await press("العب مع صحابك")
 			await press(q[0]); ok(q[1] + " asks how to drive", m.page_name == "way" and m._tiles().size() == 2); await press(["أركيد", "واقعية"][w])
+			if q[1] in ["solo", "split", "crew"]:
+				ok(q[1] + " asks what to play", m.page_name == "kind" and m._tiles().size() == m._kinds(q[1]).size()); await press("مطاردة"); ok("the chase is taken", Prefs.d.kind == 3)
 			ok("%s takes way %d" % [q[1], w], Prefs.d.handling == w and (m.page_name == "lobby" if q[1] == "net" else m.page_name == "solo" and m.rules_for == q[1]))
-			if q[1] != "net": var rows: Array = m.page.find_children("*", "PanelContainer", true, false).filter(func(x): return x.has_method("to") and "تكسير" in x.name_l.text); ok("breaking is only offered in realistic", rows.size() == w); await back(); ok("back to the choice, on what was taken", m.page_name == "way" and m.get_viewport().gui_get_focus_owner() == m._tiles()[w])
+			if q[1] != "net": var rows: Array = m.page.find_children("*", "PanelContainer", true, false).filter(func(x): return x.has_method("to") and "تكسير" in x.name_l.text); ok("breaking is only offered in realistic", rows.size() == w); await back()
+			if q[1] in ["solo", "split", "crew"]: ok("back to what is played", m.page_name == "kind" and m.get_viewport().gui_get_focus_owner() == m._tiles()[3]); await back()
+			if q[1] != "net": ok("back to the choice, on what was taken", m.page_name == "way" and m.get_viewport().gui_get_focus_owner() == m._tiles()[w])
 			await back(); ok("and back to " + q[2], m.page_name == q[2]); m._menu()
 	m.club.start_event(); ok("champion asks too", m.page_name == "way"); await press("واقعية"); ok("champion rules", m.rules_for == "career" and m.page_name == "solo"); m._menu()
 	await press("جولة حرة"); await press("أركيد"); ok("roam opens its rules", m.page_name == "solo" and m.rules_for == "roam"); await back(); await back(); ok("roam back to the main menu", m.page_name == "main")

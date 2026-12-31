@@ -144,7 +144,7 @@ func _args() -> void:   # used by the automatic checks: --go solo|split|crew  --
 	if a.has("--go"): _go(a[a.find("--go") + 1], auto)
 # where the camera stands for each page: [from the car: right, up, forward], [looks at], angle of view
 const POSES := {"plate": [Vector3(-1.9, 0.95, 4.9), Vector3(-0.72, 0.50, 1.7), 30.0], "mods": [Vector3(-5.6, 1.15, 5.6), Vector3(-1.75, 0.70, -1.9), 41.0], "main": [Vector3(-3.7, 0.85, 6.3), Vector3(-1.45, 0.78, -0.75), 40.0], "solo": [Vector3(-5.2, 0.7, 4.6), Vector3(-1.3, 0.70, -1.5), 42.0], "garage": [Vector3(-4.7, 1.15, 4.6), Vector3(-0.9, 0.22, -0.9), 41.0],
-	"friends": [Vector3(-3.0, 1.5, 6.2), Vector3(-1.2, 0.8, -0.55), 42.0], "way": [Vector3(-3.0, 1.5, 6.2), Vector3(-1.2, 0.8, -0.55), 42.0], "lobby": [Vector3(3.0, 1.1, 6.4), Vector3(-0.8, 0.8, 0), 44.0], "set": [Vector3(-5.0, 1.0, -3.6), Vector3(1.1, 0.7, -1.5), 42.0]}
+	"friends": [Vector3(-3.0, 1.5, 6.2), Vector3(-1.2, 0.8, -0.55), 42.0], "way": [Vector3(-3.0, 1.5, 6.2), Vector3(-1.2, 0.8, -0.55), 42.0], "kind": [Vector3(-3.0, 1.5, 6.2), Vector3(-1.2, 0.8, -0.55), 42.0], "lobby": [Vector3(3.0, 1.1, 6.4), Vector3(-0.8, 0.8, 0), 44.0], "set": [Vector3(-5.0, 1.0, -3.6), Vector3(1.1, 0.7, -1.5), 42.0]}
 var pose := "main"
 var eye := [Vector3.ZERO, Vector3.ZERO, 0.0]
 var slow := Vector2.ZERO           # seconds and frames counted since the last look at the speed
@@ -232,7 +232,7 @@ const BOARD := Color("0c3b96f2")   # the big sign a page is written on
 var heavy: FontVariation
 var page_name := ""
 var rules_for := ""             # solo, split, crew, or nothing for the online room
-const STILL := ["main", "friends", "way", "fresh"]   # pages over a still picture, where the 3D road is not drawn at all: nearly free for the card
+const STILL := ["main", "friends", "way", "kind", "fresh"]   # pages over a still picture, where the 3D road is not drawn at all: nearly free for the card
 var still := false
 func _still(on: bool) -> void:
 	if still == on: return
@@ -262,7 +262,7 @@ func _resized() -> void:   # F11, or the window was pulled: the open page grows 
 	var f := _now_k() / kk; page.set_anchors_preset(Control.PRESET_TOP_LEFT); page.position = Vector2.ZERO; page.scale = Vector2.ONE * f; page.size = get_viewport().get_visible_rect().size / f
 	turn += 1; var mine := turn; await get_tree().create_timer(0.35).timeout
 	if mine != turn or not page or race or film or not show_car: return
-	var again: Callable = {"main": _menu, "friends": _friends, "solo": func(): _ready_to(rules_for), "way": func(): _choose(rules_for), "set": func(): _settings(tab_now), "fresh": _fresh}.get(page_name, _lobby if page_name == "lobby" and net.on else Callable())
+	var again: Callable = {"main": _menu, "friends": _friends, "solo": func(): _ready_to(rules_for), "way": func(): _choose(rules_for), "kind": func(): _pick_kind(rules_for), "set": func(): _settings(tab_now), "fresh": _fresh}.get(page_name, _lobby if page_name == "lobby" and net.on else Callable())
 	if not again.is_valid(): return
 	var at := _stops().find(get_viewport().gui_get_focus_owner()); again.call(); await get_tree().process_frame
 	if page and at >= 0 and at < _stops().size(): _stops()[at].grab_focus()
@@ -292,7 +292,7 @@ func _page(dim := 0.0, name_ := "") -> Control:
 	if name_ in STILL:
 		_still(true); var p := TextureRect.new(); p.texture = load("res://assets/ui/menu/back.webp"); p.material = _moving(); p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; p.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.add_child(p)
 	if POSES.has(name_): pose = name_
-	var g := TextureRect.new(); var gt := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0, Color(0.043, 0.055, 0.082, dim if name_ != "main" and name_ != "solo" and name_ != "garage" and name_ != "friends" and name_ != "way" else 0.0)); gr.set_color(1, Color(0.043, 0.055, 0.082, maxf(dim, 0.80))); gr.set_offset(0, 0.42)
+	var g := TextureRect.new(); var gt := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0, Color(0.043, 0.055, 0.082, dim if name_ != "main" and name_ != "solo" and name_ != "garage" and name_ != "friends" and name_ != "way" and name_ != "kind" else 0.0)); gr.set_color(1, Color(0.043, 0.055, 0.082, maxf(dim, 0.80))); gr.set_offset(0, 0.42)
 	if name_ in ["", "lobby", "set"]: gr.set_color(1, gr.get_color(0))
 	gt.gradient = gr; gt.width = 256; gt.height = 4; g.texture = gt; g.stretch_mode = TextureRect.STRETCH_SCALE; g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; g.mouse_filter = Control.MOUSE_FILTER_IGNORE; g.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); page.add_child(g); return page
 func _put(c: Control, x: float, y: float, w: float, h := 0.0) -> Control:   # x from the right edge when positive, from the left when negative
@@ -472,8 +472,9 @@ func _preview(id := "", force := false) -> void:
 	for m in mo.mats:
 		if m.get_meta("kind", "") in ["paint", "glass"]: m.set_shader_parameter("studio", inside)
 		if m.get_meta("kind", "") == "glass" and not int(trm.get("kit", {}).get("glass", 0)): m.set_shader_parameter("alpha", .51 if inside else .44)   # tinted glass shows its own darkness
-	show_car.global_transform = world.lane_frame(world.spot(), -1.8); show_car.position.y += 0.10 + (Bay.HEIGHT if inside else 0.0) - Garage.LOWS[trm.low]; for w in ["FL", "FR", "RL", "RR"]: if show_car.has_node(w): show_car.get_node(w).position.y += Garage.LOWS[trm.low]
-	show_car.get_node("Under").position.y = .028 + Garage.LOWS[trm.low]
+	var down: float = club.Custom.air_drop(id) if trm.get("kit", {}).get("air", 0) else Garage.LOWS[trm.low]   # with air suspension it lies down when it stands
+	show_car.global_transform = world.lane_frame(world.spot(), -1.8); show_car.position.y += 0.10 + (Bay.HEIGHT if inside else 0.0) - down; for w in ["FL", "FR", "RL", "RR"]: if show_car.has_node(w): show_car.get_node(w).position.y += down
+	show_car.get_node("Under").position.y = .028 + down
 	cam.make_current(); _shine()
 func _lens() -> void:   # in the menu the far side of the road goes soft, like through a real lens
 	var a: CameraAttributesPractical = null
@@ -607,13 +608,22 @@ func _choose(mode: String) -> void:   # a game was picked: first how the car dri
 	var take := func(i: int) -> void:
 		Prefs.d.handling = i; Prefs.save()
 		if mode == "net": gathering = false; lobby = true; _lobby()
-		else: _ready_to(mode)
+		elif mode in ["roam", "career"]: _ready_to(mode)
+		else: _pick_kind(mode)
 	_tile(64, 160, 860, 375, "arcade", WAYS[0], "سهلة: العربية بتظبط نفسها ومبتبوظش", take.bind(0), 0, 2, Prefs.d.handling == 0)
 	_tile(64, 549, 860, 375, "real", WAYS[1], "وزن وانزلاق بجد، والخبط بيبوّظ العربية", take.bind(1), 1, 2, Prefs.d.handling == 1)
 	var ti := _tiles(); _grid([[ti[0]], [ti[1]]]); _hints([["↑ ↓", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
+const KIND_PICS := ["solo", "career", "friends", "chase", "fare", "hunt"]
+const KIND_SAYS := ["أول واحد يوصل يكسب", "3 سباقات بالنقط", "5 سباقات بالنقط", "اهرب من الشرطة", "وصّل الركاب في ميعادهم", "اللي يتمسك يبقى شرطة"]
+func _pick_kind(mode: String) -> void:   # after how it drives: what is played
+	who = 0; rules_for = mode; _page(0.0, "kind"); _preview(); _head(GAMES[mode] + "  /  " + WAYS[Prefs.d.handling], _choose.bind(mode)); var ks := _kinds(mode); var three := ks.size() > 4; var now := maxi(0, ks.find(int(Prefs.d.kind))); var line := []
+	for i in ks.size():
+		var k: int = ks[i]; var col := i % (3 if three else 2); var row := i / (3 if three else 2)
+		line.append(_tile(64 + col * (291.5 if three else 437.0), 160 + row * 389, 277 if three else 423, 375, KIND_PICS[k], KINDS[k], KIND_SAYS[k], func(): Prefs.d.kind = k; Prefs.save(); _ready_to(mode), i, ks.size(), i == now))
+	var ti := _tiles(); _grid([ti.slice(0, 3), ti.slice(3)] if three else [ti.slice(0, 2), ti.slice(2)]); _hints([["الأسهم", "اختار"], ["Enter", "تمام"], ["Esc", "رجوع"]])
 func _ready_to(mode: String) -> void:   # the rules, then go
 	var job := mode == "career"; var free := mode == "roam"
-	who = 0; rules_for = mode; _page(0.0, "solo"); Prefs.kit_trying = club.Custom.small(club.config_for(true, club.profile.id)) if job else null; _preview(club.profile.id if job else ""); _head(GAMES[mode] + "  /  " + WAYS[Prefs.d.handling], _choose.bind(mode)); var w := _box(64, 134, 820, true); w.add_theme_constant_override("separation", int(12 * _k())); _rules(_panel(w), true, mode != "crew")
+	who = 0; rules_for = mode; _page(0.0, "solo"); Prefs.kit_trying = club.Custom.small(club.config_for(true, club.profile.id)) if job else null; _preview(club.profile.id if job else ""); _head(GAMES[mode] + "  /  " + WAYS[Prefs.d.handling] + ("" if job or free else "  /  " + KINDS[Prefs.d.kind if int(Prefs.d.kind) in _kinds(mode) else 0]), (_choose if job or free else _pick_kind).bind(mode)); var w := _box(64, 134, 820, true); w.add_theme_constant_override("separation", int(12 * _k())); _rules(_panel(w), true, mode != "crew")
 	if mode == "split":
 		var two := HBoxContainer.new(); two.layout_direction = Control.LAYOUT_DIRECTION_RTL; two.add_theme_constant_override("separation", int(12 * _k())); w.add_child(two)
 		for i in 2: _btn(two, "لاعب %d: %s" % [i + 1, Garage.SPECS[Prefs.d["car" if i == 0 else "car2"]].title], func(): who = i; _garage(func(): _ready_to(mode)))
@@ -637,8 +647,10 @@ func _rules(v: Node, first := false, mate := true) -> void:
 	elif free:
 		_row(g, "عربيات بتجري معاك", range(8), Prefs.d.roam_with, func(i): Prefs.d.roam_with = i); _row(g, "مستواهم", LEVELS, Prefs.d.level, func(i): Prefs.d.level = i)
 	else:
-		var ks := _kinds("net" if room else rules_for); _row(g, "النوع", ks.map(func(i): return KINDS[i]), maxi(0, ks.find(int(Prefs.d.kind))), func(i): Prefs.d.kind = ks[i], false, room); _row(g, "المنافسين", range(8), Prefs.d.rivals, func(i): Prefs.d.rivals = i, false, room); _row(g, "مستواهم", LEVELS, Prefs.d.level, func(i): Prefs.d.level = i, false, room)
-		_row(g, "شرطة المطاردة", POLICE, Prefs.d.police, func(i): Prefs.d.police = i, false, room)
+		var ks := _kinds("net" if room else rules_for)
+		if room: _row(g, "النوع", ks.map(func(i): return KINDS[i]), maxi(0, ks.find(int(Prefs.d.kind))), func(i): Prefs.d.kind = ks[i], false, room)
+		_row(g, "المنافسين", range(8), Prefs.d.rivals, func(i): Prefs.d.rivals = i, false, room); _row(g, "مستواهم", LEVELS, Prefs.d.level, func(i): Prefs.d.level = i, false, room)
+		if room or int(Prefs.d.kind) == 3: _row(g, "شرطة المطاردة", POLICE, Prefs.d.police, func(i): Prefs.d.police = i, false, room)
 	_live_rules(g, room)
 	if room: _row(g, "الصوت", Talk.RULES, Prefs.d.talk_rule, func(i): Prefs.d.talk_rule = i; net.talk.tell(), false, true)
 	if mate: _yes(g, "راكب كمبيوتر بيرمي معاك", "mate", ["أيوه", "لأ"], func(): _preview(club.profile.id if job else ""))

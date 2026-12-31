@@ -34,7 +34,7 @@ func setup(n: String, small: bool) -> void:
 	if kept.has(path): sheet = kept[path]
 	else: request(path)
 static func warm(small: bool) -> void:
-	for n in ["arcade", "real", "split", "crew", "career", "meet"]: request(file(n, small))
+	for n in ["arcade", "real", "split", "crew", "career", "meet", "chase", "fare", "hunt"]: request(file(n, small))
 func light(on: bool) -> void: lit = on; queue_redraw()
 func _process(d: float) -> void:
 	if glyph != "":   # the small signs only move while they are chosen

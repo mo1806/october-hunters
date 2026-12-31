@@ -50,6 +50,6 @@ void fragment() {
 	if(studio){EMISSION = min(a.rgb,vec3(2.))*f*.66*k; SPECULAR=.24;}
 	RADIANCE = vec4(a.rgb, a.a * k); ALPHA = clamp(ALPHA + f * 0.6 * k, 0.0, 1.0);
 #ifdef FILM
-	if (shut) ALPHA = 1.0;
+	if (shut) { ALPHA = 1.0; ALBEDO = mix(vec3(0.0008), vec3(0.30, 0.25, 0.18), du * 0.25) + vec3(0.7) * l; ROUGHNESS = mix(0.02, 0.4, max(l, du)); SPECULAR = 0.35; }   // piano black
 #endif
 }

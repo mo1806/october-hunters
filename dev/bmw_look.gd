@@ -10,6 +10,12 @@ func _ready() -> void:
 	while not m.show_car: await get_tree().process_frame
 	Prefs.d.full = false; Prefs.apply(m.world, get_viewport()); DisplayServer.window_set_size(Vector2i(1280, 720)); for i in 60: await get_tree().process_frame
 	Wallet.owned = Garage.SPECS.keys()
+	if OS.get_cmdline_user_args().has("air"):   # the page with the air suspension: without, with
+		m.club.open_workshop("f80", false, func(): m._menu()); var p: Node
+		for q in m.page.get_children(): if q.get_script() == preload("res://visual/workshop.gd"): p = q
+		p.switch(2); Wallet.coins = 90000
+		for on in 2: p.draft = C.normalize({"air": on}); p.switch(2); p.refresh(); p.view(1.57); p.angle = 1.57; await shot("air%d" % on)
+		p.draft = C.normalize({"m_front": 2, "m_wing": 2, "m_rear": 3, "m_hood": 1, "m_col": 2, "paint": 3, "glass": 2, "rim": 1}); p.switch(7); p.refresh(); p.view(0.58); p.angle = 0.58; await shot("kit"); print("DONE bad=0"); get_tree().quit(); return
 	for id in ["f80", "f30"]:
 		Prefs.d.car = id; Prefs.d.trims = {}; m.club.open_workshop(id, false, func(): m._mods(id, m._menu)); var w: Node
 		for q in m.page.get_children(): if q.get_script() == preload("res://visual/workshop.gd"): w = q

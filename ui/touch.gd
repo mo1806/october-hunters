@@ -50,6 +50,7 @@ func spots() -> Dictionary:   # name -> middle, half size, words
 	if not Items.on: d.erase("fwd"); d.erase("back")   # a race without throwing
 	for k in d: d[k][0].y += size.y - h   # from the bottom edge
 	var top := [["cam", "كاميرا"], ["reset", "للطريق"], ["radio", "راديو"], ["sigl", "◄"], ["flip", "إشارات"], ["sigr", "►"]]; if crew: top.append(["swap", "بدّل"])
+	if Driver.lift: top.append(["air", "ارتفاع"])
 	if talk and talk.net.on: top.append_array([["mic", "مايك"], ["ears", "الكل" if talk.mode() == 2 else "قريب"]])
 	for i in top.size(): d[top[i][0]] = [Vector2(w * 0.5 + (i - (top.size() - 1) * 0.5) * h * 0.108, h * 0.145), h * (0.050 if top[i][0] in WORDED else 0.042), top[i][1]]
 	d["stop"] = _corner()
@@ -103,12 +104,13 @@ func tilt() -> float:   # like turning a wheel: how far the phone's side edge po
 var was_rider := false
 var seen := 0
 const Signs := preload("res://ui/signs.gd")
-const PICS := {"up": "gas-station", "down": "brake", "nitro": "flame", "hand": "hand-stop", "fwd": "arrow-up", "back": "arrow-down", "horn": "speakerphone", "stop": "pause", "cam": "camera", "reset": "road-back", "radio": "radio", "flip": "alert-triangle", "swap": "users", "next": "arrows-exchange", "win": "window", "left": "arrow-left", "right": "arrow-right", "ears": "volume"}
-const WORDED := ["reset", "ears"]   # small, but a picture alone does not say it
+const PICS := {"up": "gas-station", "down": "brake", "nitro": "flame", "hand": "hand-stop", "fwd": "arrow-up", "back": "arrow-down", "horn": "speakerphone", "stop": "pause", "cam": "camera", "reset": "road-back", "radio": "radio", "flip": "alert-triangle", "swap": "users", "next": "arrows-exchange", "win": "window", "left": "arrow-left", "right": "arrow-right", "ears": "volume", "air": "car-suv"}
+const WORDED := ["reset", "ears", "air"]   # small, but a picture alone does not say it
 const GOLD := Color("ffc414"); const HOT := Color("ff8a4f"); const VOICE := Color("d9a6ff"); const DARK := Color("0b0d11"); const GREEN := Color("73ff80")
 const TINT := {"nitro": GOLD, "fwd": HOT, "back": HOT, "next": HOT, "radio": VOICE, "ears": VOICE, "mic": VOICE}
 var skin := StyleBoxFlat.new()
 var was_talk := 0
+var was_lift := false
 func _process(d: float) -> void:
 	if show_only:
 		var now := hash([Prefs.d.touch_way, Prefs.d.touch_gas, Prefs.d.touch_size, Prefs.d.touch_flip, size])
@@ -116,6 +118,7 @@ func _process(d: float) -> void:
 		return
 	if get_tree().paused: return
 	if rider != was_rider: was_rider = rider; clear(); queue_redraw()   # other buttons now, and a finger still down belongs to the old ones
+	if Driver.lift != was_lift: was_lift = Driver.lift; queue_redraw()
 	if talk: var now: int = int(talk.open) + 2 * talk.mode(); if now != was_talk: was_talk = now; queue_redraw()
 	if Prefs.d.touch_way == 3: blind = 0.0 if lean != Vector3.INF or Input.get_gravity().length() > 1.0 or Input.get_accelerometer().length() > 1.0 else blind + d
 	if way_() == 2 and gripped < 0 and angle != 0.0: angle = move_toward(angle, 0.0, d * (3.0 + absf(angle) * 6.0))

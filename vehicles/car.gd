@@ -85,6 +85,10 @@ var net_pos: Transform3D
 var net_v := Vector3.ZERO
 var net_age := 0.0            # seconds since the last news
 var braking := false
+var air := 0.0                # air suspension: metres it can lie down, 0 = not fitted
+var air_at := 1               # 0 on the ground, 1 for driving, 2 lifted
+var air_y := 0.0              # how far down it stands now
+var low_y := 0.0              # and while driving
 var trip: Trip                # hit by oil, nails, water or smoke
 var flat := -1                # the wheel without air
 
@@ -99,6 +103,7 @@ static func fit(n: Node3D, ms: Array, t: Dictionary) -> void:
 		if k == "paint": a.set_shader_parameter("art", float(t.art)); a.set_shader_parameter("matt", float(t.matt))
 		elif is_rim(a): var c: Color = Garage.RIMS[t.rim]; a.set_shader_parameter("rim", Vector4(c.r, c.g, c.b, c.a))
 	tag(n, t.plate)
+	if n.scene_file_path.ends_with("/f80.scn"): preload("res://visual/bmw_kit.gd").roof(n, ms, t.get("kit", {}))
 	if not t.get("kit", {}).is_empty(): preload("res://visual/custom.gd").dress(n, ms, n.scene_file_path.get_file().get_basename(), preload("res://visual/custom.gd").normalize(t.kit))
 static func is_rim(a: ShaderMaterial) -> bool: return a.shader.resource_path.get_file() in ["car_wheel.gdshader", "car_rim.gdshader"]
 static func tag(n: Node3D, text: String) -> void:   # the owner's number, or the one the car came with
@@ -120,11 +125,17 @@ static func plate_font() -> Font:
 func suit(t: Dictionary) -> void:
 	fit(body, mats, t); var d: float = Garage.LOWS[t.low]
 	if not t.get("kit", {}).is_empty(): set_meta("custom", preload("res://visual/custom.gd").normalize(t.kit))   # its sound, see Voice
-	var points:Array=body.get_meta("wheels")
-	for i in wheels.size(): wheels[i].at.y=points[i][0].y+d
-	body.get_node("Under").position.y=.028+d
+	low_y = d; air_y = d; air = preload("res://visual/custom.gd").air_drop(id) if t.get("kit", {}).get("air", 0) else 0.0; _stand()
 	for w in wheels:   # the workshop may have put other brakes in
 		if w.node: w.rotor=w.node.get_node_or_null("Rotor"); w.carrier=w.node.get_node_or_null("Carrier"); w.last_heat=-1.
+func _stand() -> void:   # the body over its wheels
+	var points: Array = body.get_meta("wheels")
+	for i in wheels.size(): wheels[i].at.y = points[i][0].y + air_y
+	body.get_node("Under").position.y = 0.028 + air_y
+func _lift(d: float) -> void:   # the bags fill and empty slowly; nobody drives fast lying on the road
+	var to: float = [maxf(air, low_y), low_y, -0.055][air_at]
+	if air_at == 0 and absf(speed) > 11.0: to = low_y
+	if air_y != to: sleeping = false; air_y = move_toward(air_y, to, d * 0.07); _stand()
 const NEAR := 46.0              # beyond this a car is one light piece
 static var light := {}           # car -> its lighter pieces for the distance (tools/far_fix.gd), for the models whose own were as heavy as the car
 static func lighten(n: Node3D, near: float = [30.0, 38.0, NEAR][Prefs.d.quality] * Prefs.reach(), done := false) -> void:   # done: it has its light pieces already
@@ -148,6 +159,9 @@ static func model(id_: String, colour: Color, dirt := 0.2, own := true) -> Dicti
 	var n: Node3D = (load("res://assets/cars/%s.scn" % id_) as PackedScene).instantiate(); var ms: Array[ShaderMaterial] = []; var br: Array[ShaderMaterial] = []; var seen := {}
 	if own and id_ in ["cerato", "carens"]: preload("res://visual/kia.gd").body(n, id_)
 	lighten(n)
+	for w in ["FL", "FR", "RL", "RR"]:   # the paint of the rims stops before the drum behind them
+		var q := n.get_node_or_null(w) as MeshInstance3D
+		if q and q.has_meta("rim"): q.set_instance_shader_parameter("hub", Vector2(signf(q.position.x), (q.get_meta("rim") as Vector4).y))
 	for m: MeshInstance3D in n.get_children():
 		m.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 		for i in m.mesh.get_surface_count():
@@ -310,6 +324,7 @@ func _build(colour: Color, dirt: float) -> void:
 	Loss.fit(self); body_entered.connect(_touched); ray.exclude = [get_rid()]; ray.collision_mask = 1
 
 func _physics_process(d: float) -> void:
+	if air > 0.0: _lift(d)
 	if remote: _follow(d); return
 	hit_wait = maxf(0.0, hit_wait - d); shift_wait = maxf(0.0, shift_wait - d)
 	var b := global_basis; var v := linear_velocity; speed = -v.dot(b.z)
@@ -591,12 +606,13 @@ func blinkers(d: float) -> void:
 	var l := lit()
 	for i in 2: if sides[i].visible != (l == 2 - i): sides[i].visible = l == 2 - i
 # ---------- network ----------
-func pack() -> Array: return [global_position, global_basis.get_rotation_quaternion(), linear_velocity, angular_velocity, steer_now, rpm, skid, float(braking), nitro_on, health, nitro, blink]   # the lamps, not the pedal: in reverse that one is the gas
+func pack() -> Array: return [global_position, global_basis.get_rotation_quaternion(), linear_velocity, angular_velocity, steer_now, rpm, skid, float(braking), nitro_on, health, nitro, blink, air_at]   # the lamps, not the pedal: in reverse that one is the gas
 func unpack(a: Array, late := 0.05) -> void:   # late = age of the news in seconds
 	net_age = 0.0; net_v = a[2]; net_pos = Transform3D(Basis(a[1]), a[0] + net_v * late); angular_velocity = a[3]; steer_now = a[4]; rpm = a[5]; skid = a[6]; brake = a[7]; nitro_on = a[8]
 	if a[9] > health + 0.01 and dents.size(): repair()   # mended in a petrol station
 	health = a[9]; nitro = a[10]
 	if a.size() > 11: signal_to(clampi(int(a[11]), 0, 3))   # older versions do not send it
+	if a.size() > 12: air_at = clampi(int(a[12]), 0, 2)
 func _follow(d: float) -> void:
 	net_age += d
 	if net_age > 0.5: net_v *= exp(-d * 3.0)   # the line went dead: it rolls to a stop instead of driving on through the walls

@@ -8,6 +8,7 @@ static var rubbers := {}
 func fit(n: Node3D, a: Dictionary, colors: Array, width: float) -> void:
 	var style: int = a.spokes; var best: bool = Prefs.d.quality > 0
 	var face := Build.flat(Rims.TINT.get(style, Color("afb6bf")) if a.rim == 0 else Color(colors[a.rim]).lightened(0.06) if a.rim == 1 else Color(colors[a.rim]), 0.27, 0.62)
+	if a.rim == 1: face = Build.flat(Color(0.003, 0.003, 0.0035), 0.05, 0.0); face.clearcoat_enabled = true; face.clearcoat_roughness = 0.03   # piano black
 	var polish := Build.flat(Color("c9ccd2"), 0.20, 0.90); var edge := Build.flat(Color(colors[a.ring]), 0.25, 0.47) if a.ring else (polish if Rims.LIP.has(style) else face)
 	var mats := {"face": face, "lip": edge, "polish": polish, "dark": Build.flat(Color(0.020, 0.020, 0.023), 0.42, 0.3), "mark": Build.flat(Color(0.86, 0.87, 0.89), 0.35, 0.2)}
 	for i in 4:

@@ -167,6 +167,7 @@ func change(index,key):
 	last_preset=-1
 	compare=false
 	if key in ["tips","wing","diff","m_rear","m_wing","m_top"]:view(.58)
+	if key in ["air","low"]:view(1.57)
 	if key.begins_with("logo"):
 		view(0.)
 		height=.36
@@ -192,6 +193,7 @@ func refresh():
 	pay.text=("تركيب  •  %s كوينز"%m._n(price) if price<=cash() else "ناقصك %s كوينز"%m._n(price-cash())) if price else "حفظ وتركيب"
 	pay.disabled=price>cash() or compare
 	message.text="بتشوف التجهيز المحفوظ  •  دوس قبل / بعد للرجوع" if compare else "معاك %s كوينز   •   اللي اشتريته قبل كده ببلاش"%m._n(cash())
+	if page==2 and draft.air and not compare:message.text=("زرار ارتفاع فوق الشاشة" if Prefs.phone_like() else "زرار U وإنت سايق")+": سواقة، مرفوعة، على الأرض"
 	if page==0:
 		for i in pointers.size():
 			pointers[i].add_theme_stylebox_override("normal",m._flat(Color("304560") if last_preset==i else Color("272e3b"),9,2 if last_preset==i else 0,m.YELLOW))

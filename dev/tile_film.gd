@@ -64,6 +64,16 @@ func _ready() -> void:
 	if want.call("split"): await drive(m._go.bind("split", true), 12.0); await film("split"); await over()
 	if want.call("crew"): Prefs.d.traffic = 3; await drive(m._go.bind("crew", true), 10.0, [Vector3(3.7, 1.45, 2.3), Vector3(0.3, 0.95, 0.0), 46.0]); await film("crew", 6, func(i: int):
 		if i % 8 == 1: var r: Racer = m.race.racers[0]; r.item = "melon"; r.left = 3; r.wait = 0.0; m.race.items.throw(r, 1.0, m.race.racers[0].car.global_basis * Vector3(0.8, 0.1, -0.6))); Prefs.d.traffic = 1; await over()
+	if want.call("chase"):   # the police right behind
+		Prefs.d.kind = 3; Prefs.d.police = 3; Prefs.d.car = "e36"; await drive(m._go.bind("solo", true), 11.0, [Vector3(-1.4, 1.5, 7.8), Vector3(0.2, 0.7, -4.0), 46.0]); var see := hold; var cops: Array = m.race.racers.filter(func(r): return r.cop); print("COPS ", cops.size())
+		for r in cops: m.race.reset(r); r.car.visible = true
+		hold = func():
+			see.call(); if not m.race: return
+			var q: Racer = m.race.racers[0]; for n in cops.size(): cops[n].car.put(m.race.lane.frame(q.s - [6.5, 9.0, 14.0, 18.0][n % 4], q.off + [2.9, -2.9, 0.4, 3.2][n % 4]), q.car.speed)
+		await wait(20); await film("chase"); Prefs.d.kind = 0; Prefs.d.car = "carens"; await over()
+	if want.call("fare"): Prefs.d.kind = 4; await drive(m._go.bind("solo", true), 9.0, [Vector3(-4.4, 1.9, 6.2), Vector3(0.0, 1.0, 0.0), 46.0]); await film("fare"); Prefs.d.kind = 0; await over()
+	if want.call("hunt"):   # somebody has just been turned into police and goes after the next
+		Prefs.d.kind = 5; Prefs.d.rivals = 4; Prefs.d.sky = 1; Prefs.d.car = "corolla22"; Prefs.d.traffic = 3; await drive(m._go.bind("solo", true), 12.0, [Vector3(2.4, 2.2, -8.5), Vector3(0.0, 0.7, 6.0), 46.0]); await pack([[0, 0], [8, 2.6], [11, -2.8], [16, 0.4], [20, 3.0]]); await film("hunt"); Prefs.d.kind = 0; Prefs.d.sky = 5; Prefs.d.car = "carens"; Prefs.d.traffic = 1; Prefs.d.rivals = 5; await over()
 	if want.call("roam"):
 		Prefs.d.sky = 0; Prefs.d.roam_at = 2; await drive(m.club.launch.bind(false, true), 12.0, [Vector3(-3.6, 1.3, -5.6), Vector3(0.2, 0.8, 0.0), 48.0])
 		for l in m.find_children("*", "CanvasLayer", true, false): l.visible = false

@@ -59,7 +59,7 @@ static func _pipe(n: Node3D, kind: String, at: Vector3, r: float, c: Color) -> v
 		var b = Rims.new(); var N := 28 if fine else 9
 		match kind:
 			"plain": b.lathe("polish" if fine else "dark", [[-13.0, 0.94], [-0.05, 1.0], [0.0, 0.97], [0.0, 0.90], [-0.05, 0.88]], N); b.lathe("dark", [[-0.05, 0.88], [-4.0, 0.86], [-4.0, 0.0]], N)
-			"bore": b.lathe("polish", [[-0.6, 1.02], [0.22, 1.02], [0.30, 0.97], [0.30, 0.89], [0.22, 0.86]], N); b.lathe("dark", [[0.22, 0.86], [0.03, 0.84], [0.03, 0.0]], N)
+			"bore": b.lathe("dark", [[0.05, 0.90], [0.05, 0.0]], N)   # only the hole: the pipe is the model's own
 			"tip": b.lathe("polish", [[-6.5, 0.62], [-3.4, 0.62], [-2.7, 0.94], [-2.5, 1.0], [-0.12, 1.0], [-0.03, 0.985], [0.0, 0.95], [-0.02, 0.90], [-0.12, 0.875], [-0.8, 0.865]], N); b.lathe("dark", [[-0.8, 0.865], [-1.0, 0.80], [-1.0, 0.0]], N)
 		tubes[key] = b._mesh()
 	var m := Build.add(n, tubes[key], null); m.set_meta("tailpipe", true); m.name = "Pipe%d" % n.get_child_count(); m.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5).scaled(Vector3.ONE * r), at)

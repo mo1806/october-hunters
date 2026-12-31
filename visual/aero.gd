@@ -9,6 +9,10 @@ var shadow=Build.flat(Color("0b0d11"),.79,.08)
 var accent
 var fit
 var w:float
+var pipes=[]   # [middle, lower edge, half width] of the exhausts in the bumper
+func under(x,y,top):   # how high something may stand there
+	for p in pipes:y=minf(y,lerpf(maxf(.085,p[1]-top),y,smoothstep(p[2],p[2]+.09,absf(x-p[0]))))
+	return y
 
 func build(n,id,a,colors):
 	if not profiles.has(id):return
@@ -19,7 +23,16 @@ func build(n,id,a,colors):
 	w=fit.width
 	accent=Build.flat(Color("db2531") if a.edge==0 else Color(colors[a.edge]),.28,.36)
 	var wh=n.get_meta("wheels")
-	preload("res://visual/kit_panels.gd").swap(n,id,a)
+	var Panels=preload("res://visual/kit_panels.gd")
+	Panels.bare(n,id,0)
+	Panels.swap(n,id,a)
+	Panels.bare(n,id,a.wing)
+	if a.wing and Panels.LID.has(id):fit=fit.merged({"wing":Panels.LID[id],"mount":"deck"},true)
+	if a.diff and not a.tips:   # it passes under the pipes that are there
+		var Pipes=preload("res://visual/exhaust.gd")
+		var d=Pipes.data(n,id)
+		if Garage.spec(id).get("kind","")!="e" and (d.get("own",false) or d.get("bore",false) or d.get("new",false)):
+			for p in d.at:pipes.append([p[0],p[1]-maxf(d.r,.03),maxf(d.r,.03)+.03])
 	if id in ["cerato","carens"] and (a.sill or a.spokes):arches(id,wh)
 	if a.spokes:wheel_wells(wh)
 	if a.wing:wing(a.wing)
@@ -163,7 +176,7 @@ func diffuser(style,tips):
 		var p=fit.rear[absi(i)]
 		var z=p[0]+.017
 		var x=w*.84*i/16.
-		var y=maxf(.125,lerpf(fit.rear[7][1],p[1],.49)-.015)
+		var y=under(x,maxf(.125,lerpf(fit.rear[7][1],p[1],.49)-.015),.086)
 		shell.append([Vector3(x,y+.078,z-.074),Vector3(x,y+.051,z-.003),Vector3(x,y+.031,z+.003),
 			Vector3(x,y-.016,z-.009),Vector3(x,y-.04,z-.173),Vector3(x,y+.012,z-.233)])
 		line.append([Vector3(x,y+.051,z-.001),Vector3(x,y+.041,z+.002)])
@@ -179,7 +192,7 @@ func diffuser(style,tips):
 			x=signf(i)*(.095+absf(i)*.102)
 		var p=fit.rear[roundi(absf(x)*16./(.84*w))]
 		var z=p[0]+.024
-		var y=maxf(.133,p[1]-.016)
+		var y=under(x,maxf(.133,p[1]-.016),.035)
 		kit.plate(carbon,x,.014,[[y,z-.211],[y+.025,z-.024],[y+.009,z+.011],[maxf(.074,y-.084),z-.021],[maxf(.075,y-.081),z-.151]])
 
 # Return the scanned Kia arches to a continuous rolled edge. Keep the liner

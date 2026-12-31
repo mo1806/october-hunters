@@ -28,22 +28,43 @@ static func fit(n: Node3D, ms: Array, id: String, a: Dictionary) -> Dictionary: 
 			var none := StandardMaterial3D.new(); none.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; none.albedo_color = Color(0, 0, 0, 0); body.set_surface_override_material(s, none)
 		elif body.has_meta("hood"): body.set_surface_override_material(s, body.get_meta("hood")); body.remove_meta("hood")
 	if l.is_empty(): return a
-	var root := Node3D.new(); root.name = "BmwKit"; var k: float = PLACE[id][0]; root.transform = Transform3D(Basis.from_scale(Vector3.ONE * k), -PLACE[id][1] * k); n.add_child(root)
-	var paint := Color(0.5, 0.5, 0.5)
-	for m in ms:
-		if m.get_meta("kind", "") == "paint" and m.get_shader_parameter("paint") != null: paint = m.get_shader_parameter("paint")
-	var main := Build.flat(Color(0.012, 0.012, 0.014), 0.16, 0.1); main.clearcoat_enabled = true; main.clearcoat_roughness = 0.05
-	if a.m_col == 0: main.albedo_color = Color.WHITE; main.albedo_texture = preload("res://assets/cars/kit/forged.png"); main.uv1_triplanar = true; main.uv1_scale = Vector3.ONE * 2.6; main.roughness = 0.3
-	var coat := main
-	if a.m_col == 2: coat = Build.flat(paint, 0.3, 0.25); coat.clearcoat_enabled = true; coat.clearcoat_roughness = 0.05
-	var dark := Build.flat(Color(0.02, 0.02, 0.022), 0.6); var amber := Build.flat(Color(1.0, 0.62, 0.05, 0.42), 0.06); amber.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var root := Node3D.new(); root.name = "BmwKit"; n.add_child(root); var main := coat(ms, a)
+	var dark := Build.flat(Color(0.02, 0.02, 0.022), 0.6); var amber := Build.flat(Color(1.0, 0.62, 0.05, 0.42), 0.06); amber.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; dark.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for q in l:
-		var mesh: ArrayMesh = load("res://assets/cars/kit/bmw_%s.res" % q); var mi := MeshInstance3D.new(); mi.name = q; mi.mesh = mesh; mi.visibility_range_end = Car.NEAR; mi.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; root.add_child(mi)
-		for s in mesh.get_surface_count():
-			var w: String = mesh.surface_get_name(s); var m := dark if w == "dark" else amber if w == "amber" else dark if q == "louver" and a.m_col != 2 else coat
-			if m != amber: m.cull_mode = BaseMaterial3D.CULL_DISABLED
-			mi.set_surface_override_material(s, m)
+		var mesh := placed(id, q); var mi := MeshInstance3D.new(); mi.name = q; mi.mesh = mesh; mi.visibility_range_end = Car.NEAR; mi.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; root.add_child(mi)
+		for s in mesh.get_surface_count(): var w: String = mesh.surface_get_name(s); mi.set_surface_override_material(s, dark if w == "dark" or q == "louver" and a.m_col != 2 else amber if w == "amber" else main)
 	var b := a.duplicate()
 	for q in [["m_wing", "wing"], ["m_front", "lip"], ["m_rear", "diff"]]:
 		if a[q[0]] and not (q[0] == "m_rear" and id == "f30"): b[q[1]] = 0
 	return b
+
+# the colour of all that is fitted: forged carbon, piano black, or the very paint of the car, with its drawing, its dirt and its dents
+static func coat(ms: Array, a: Dictionary) -> Material:
+	if a.m_col == 2:
+		for m in ms: if m.get_meta("kind", "") == "paint": return m
+	var c := Build.flat(Color(0.003, 0.003, 0.0035), 0.06, 0.0); c.clearcoat_enabled = true; c.clearcoat_roughness = 0.03; c.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if a.m_col == 0: c.albedo_color = Color.WHITE; c.albedo_texture = preload("res://assets/cars/kit/forged.png"); c.uv1_triplanar = true; c.uv1_scale = Vector3.ONE * 3.2; c.roughness = 0.3; c.clearcoat_roughness = 0.05
+	return c
+static var ready := {}
+static func placed(id: String, q: String) -> ArrayMesh:   # a part in the measures of the car, so the paint of the body knows where on the car it is
+	var key := id + q
+	if ready.has(key): return ready[key]
+	var from: ArrayMesh = load("res://assets/cars/kit/bmw_%s.res" % q); var o := ArrayMesh.new(); var k: float = PLACE[id][0]
+	for s in from.get_surface_count():
+		var a := from.surface_get_arrays(s); var v: PackedVector3Array = a[0]
+		for i in v.size(): v[i] = (v[i] - PLACE[id][1]) * k
+		a[0] = v; o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); o.surface_set_name(s, from.surface_get_name(s))
+	ready[key] = o; return o
+# The M3 came with a carbon panel in the middle of its roof, torn at both ends: a whole roof stands there now (tools/m3_roof.gd). It follows the body, so that one choice covers the whole roof; carbon is a choice of the workshop
+static func roof(n: Node3D, ms: Array, a: Dictionary) -> void:
+	var body := n.get_node("Body") as MeshInstance3D; var paint: Material
+	for m in ms: if m.get_meta("kind", "") == "paint": paint = m; break
+	var style: int = a.get("roof", 0)
+	for s in body.mesh.get_surface_count():
+		if body.mesh.surface_get_name(s) != "carbon": continue
+		var to: Material = paint
+		if RenderingServer.get_current_rendering_method() == "mobile" and style: to = Build.flat(Color(0.004, 0.004, 0.005) if style == 1 else Color(preload("res://visual/custom.gd").HEX[a.ink]) if a.get("ink", 0) else Color(0.88, 0.88, 0.88), 0.12, 0.0)
+		var top := n.get_node_or_null("Roof") as MeshInstance3D
+		if not top: top = MeshInstance3D.new(); top.name = "Roof"; top.mesh = load("res://assets/cabin/f80_roof.res"); top.visibility_range_end = body.visibility_range_end; top.layers = body.layers; top.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; n.add_child(top)
+		if style == 2 and RenderingServer.get_current_rendering_method() == "mobile": to = Build.flat(Color(0.02, 0.02, 0.022), 0.16, 0.0)
+		var none := StandardMaterial3D.new(); none.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; none.albedo_color = Color(0, 0, 0, 0); body.set_surface_override_material(s, none); top.material_override = to   # the panel with the ragged ends is not drawn
