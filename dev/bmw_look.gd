@@ -8,7 +8,7 @@ func shot(n: String) -> void:
 func _ready() -> void:
 	Prefs.save_off = true; Wallet.loaded = true; m = load("res://ui/main.tscn").instantiate(); add_child(m)
 	while not m.show_car: await get_tree().process_frame
-	Prefs.d.full = false; Prefs.apply(m.world, get_viewport()); DisplayServer.window_set_size(Vector2i(1280, 720)); for i in 60: await get_tree().process_frame
+	Prefs.d.full = false; Prefs.apply(m.world, get_viewport()); DisplayServer.window_set_size(Vector2i(1280, 720)); get_window().mode = Window.MODE_WINDOWED; get_window().size = Vector2i(1280, 720); for i in 60: await get_tree().process_frame
 	Wallet.owned = Garage.SPECS.keys()
 	if OS.get_cmdline_user_args().has("air"):   # the page with the air suspension: without, with
 		m.club.open_workshop("f80", false, func(): m._menu()); var p: Node
