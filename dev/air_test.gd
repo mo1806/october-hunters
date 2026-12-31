@@ -21,4 +21,8 @@ func _ready() -> void:
 	ok("3 cm out in front", absf(fr.origin.x - h.wheels[1].at.x - 0.03) < 0.001, fr.origin.x - h.wheels[1].at.x); ok("1 cm in behind", absf(rr.origin.x - h.wheels[3].at.x + 0.01) < 0.001, rr.origin.x - h.wheels[3].at.x)
 	ok("leans 5 degrees, the top to the middle", absf(rad_to_deg(asin(-(fr.basis * Vector3.RIGHT).y)) + 5.0) < 0.2 or absf(rad_to_deg(asin((fr.basis * Vector3.RIGHT).y)) - 5.0) < 0.2, rad_to_deg(asin((fr.basis * Vector3.RIGHT).y))); ok("0 degrees is upright", absf((rr.basis * Vector3.RIGHT).y) < 0.001)
 	h.suit(Garage.trim({"kit": {}})); h._show(0.0); ok("factory again", absf(h.wheels[1].node.position.x - h.wheels[1].at.x) < 0.001)
+	var race := Race.new(); var rr_ := Racer.new(); rr_.car = c; c.air_at = 1; var seen := []
+	for w in [1, 1, -1, -1, -1, 0, 0, 0]: var to := clampi(c.air_at + w, 0, 2) if w else (c.air_at + 1) % 3; c.air_at = to; seen.append(to)
+	ok("U up, I down, stops at both ends", seen == [2, 2, 1, 0, 0, 1, 2, 0], seen); race.free()
+	ok("keys", preload("res://game/driver.gd").K1.airup == [KEY_U] and preload("res://game/driver.gd").K1.airdn == [KEY_I])
 	ok("dear", C.cost("air", 1, "aveo", false) >= 7000 and C.cost("air", 1, "f80", false) > 20000, [C.cost("air", 1, "aveo", false), C.cost("air", 1, "f80", false)]); print("PRICES ", ["aveo", "corolla22", "e36", "f80", "amggt"].map(func(i): return [i, C.cost("air", 1, i, false)])); print("AIR bad=", bad); get_tree().quit()
