@@ -6,13 +6,14 @@ const REACH := 8.0              # metres between the middles of the two cars
 const GRAB := 4.0               # seconds within reach until caught
 const BOXED := 2.0              # so much faster for somebody who hardly moves
 const SLIP := 1.3               # seconds given back in each second out of reach
-const EARLY := 5.0              # nobody is caught before this
+const EARLY := 10.0             # nobody is caught before this
 const FEAR := 60.0              # from here on the hunted one feels the hunter
 const LOST := 700.0             # a hunter this far from everybody...
 const LOST_T := 3.0             # ...for so long is brought back
 const BEHIND := 90.0            # and stands this far behind the nearest one
 const PUSH := 0.0016            # more engine for each metre the hunter is behind
-const PUSH_MOST := 1.6
+const PUSH_MOST := 0.6         # at most so much more, for a hunter alone. A pack shares it, or nobody would ever get away
+const BREATH := 0.035           # nitro a second for somebody with a hunter close behind
 var race: Race
 var far := {}                   # hunter -> seconds too far away
 static var had := {}            # player -> the last round this one began as the hunter
@@ -52,7 +53,11 @@ func rank(r: Racer) -> float:
 func _physics_process(d: float) -> void:
 	if race.state != "go" or race.ending: return
 	var prey := running(); var pack := hunters()
-	for r: Racer in prey: _grab(r, pack, d)
+	for r: Racer in prey:
+		_grab(r, pack, d)
+		if r.local:
+			var h := nearest(r, pack)
+			if h and absf(h.s - r.s) < FEAR: r.car.nitro = minf(1.0, r.car.nitro + d * BREATH)
 	for r: Racer in pack: if r.local: _drive(r, d)
 	if pack.is_empty() and prey.size() > 1 and judge(): _tell(prey.pick_random(), null)   # the only hunter left the room
 func _grab(r: Racer, pack: Array, d: float) -> void:
@@ -86,13 +91,14 @@ func tag(i: int, k: int, t: float) -> void:   # on every computer: this one is p
 	if race.film:
 		if by: race.film.mark(by, "hit", 9.0, "مسكة %s" % r.name)
 	race._order(); race._check_over()
+func push(gap: float) -> float: return 1.0 + clampf(gap * PUSH, 0.0, PUSH_MOST) / maxi(1, hunters().size())
 func _drive(r: Racer, d: float) -> void:   # what a hunter gets so that the hunt stays close
 	var q := nearest(r, running())
 	if q == null: race.set_boost(r, 1.0); return
 	var gap := q.s - r.s; far[r] = far.get(r, 0.0) + d if absf(gap) > LOST else 0.0
 	if r.s >= race.FINISH or far[r] > LOST_T: back(r, q); return
 	if r.brain is Rival: return   # the computer's own rule
-	race.set_boost(r, clampf(1.0 + gap * PUSH, 1.0, PUSH_MOST))
+	race.set_boost(r, push(gap))
 	if gap > 40.0: r.car.nitro = minf(1.0, r.car.nitro + d * 0.05)
 func back(r: Racer, q: Racer) -> void:   # behind the nearest one, not slower than the road there
 	far[r] = 0.0; r.s = maxf(q.s - BEHIND, 25.0); race.reset(r)

@@ -34,13 +34,13 @@ func one() -> void:
 	# ---- the computer hunts us
 	var r := await start(1); var me: Racer = r.racers[0]; var cop: Racer = r.hunt.hunters()[0]; var run: Array = r.racers.filter(func(q): return not q.cop)
 	ok("four cars, one hunter, behind", r.racers.size() == 4 and r.hunt.hunters().size() == 1 and cop.s < me.s - 40, [cop.s, me.s]); ok("we run", not me.cop)
-	while r.clock < 5.5: await wait(1)
+	while r.clock < 10.5: await wait(1)
 	for i in run.size(): at(r, run[i], 7500.0 + i * 120)
 	at(r, cop, 7300); await wait(5); ok("nobody near: nothing", me.held == 0.0)
 	await hold(r, me, cop, 3.0, 90, 20.0); ok("the count runs", me.held > 1.2 and me.held < 1.8 and not me.cop, me.held); r.reset(me); ok("no way out by reset", me.resets == 0)
 	at(r, cop, me.s - 100); await wait(60); ok("and falls again", me.held < 0.5, me.held)
 	me.add("egg", 3); await hold(r, me, cop, 3.0, 205, 20.0); ok("not yet", not me.cop, me.held)
-	await hold(r, me, cop, 3.0, 70, 20.0); ok("caught: police now", me.cop and me.caught and me.caught_at > 5 and me.item == "", [me.held]); ok("still driving", me.time == 0 and r.state == "go" and me.brain is Driver); ok("with a siren", me.car.has_node("Siren")); ok("counted", cop.catches == 1 and me.caught_by == cop.name)
+	await hold(r, me, cop, 3.0, 70, 20.0); ok("caught: police now", me.cop and me.caught and me.caught_at > 10 and me.item == "", [me.held]); ok("still driving", me.time == 0 and r.state == "go" and me.brain is Driver); ok("with a siren", me.car.has_node("Siren")); ok("counted", cop.catches == 1 and me.caught_by == cop.name)
 	ok("hunters do not harm each other", r.mates(me, cop) and r.items.target(me, 1.0, 5000.0) != cop); me.immune = 0; r.items.hurt(me, "oil", cop); ok("oil of a mate passes", not me.fx.has("oil"))
 	var b: Racer = r.hunt.running()[0]; b.immune = 0; r.items.hurt(b, "oil", me); ok("but not for a runner", b.fx.has("oil")); b.car.put(b.car.global_transform); b.fx.clear()
 	for n in r.traffic.cars: n.live = n.live
@@ -54,7 +54,7 @@ func one() -> void:
 	ok("paid", Wallet.coins > had and Wallet.coins - had <= Wallet.HUNT_MOST, Wallet.coins - had); m._quit_race(); await wait(5)
 func two() -> void:   # we hunt; the only hunter leaves; all caught
 	var r := await start(2); var me: Racer = r.racers[0]; ok("our turn", me.cop and me.first and me.brain is Driver); ok("our own siren is low", me.car.get_node("Siren").volume_db < -15)
-	while r.clock < 5.5: await wait(1)
+	while r.clock < 10.5: await wait(1)
 	var run: Array = r.hunt.running(); for i in 3: at(r, run[i], 7500.0 + i * 120)
 	at(r, me, 7200); await wait(3); ok("a push from behind", me.car.get_meta("boost", 1.0) > 1.3, me.car.get_meta("boost", 1.0))
 	r.leave(me); me.time = 9999.0; await wait(3); ok("somebody else hunts", r.hunt.hunters().size() == 1 and r.hunt.running().size() == 2); var h2: Racer = r.hunt.hunters()[0]; h2.brain.set_physics_process(false)

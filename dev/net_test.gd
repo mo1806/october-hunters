@@ -150,9 +150,9 @@ func hunt(m: Node, me: String, r: Race) -> void:   # --kind 5 --hunt: every comp
 			var i := r.racers.find(q)
 			if q.cop:
 				var p: Racer = r.hunt.nearest(q, left)
-				if p and q == r.hunt.hunters().front() and left.size() > 1 and r.clock > 4.0: q.s = p.s - 2.0; q.car.put(r.lane.frame(q.s, -1.7 if p.off > 0 else 1.7), 15.0)
+				if p and q == r.hunt.hunters().front() and left.size() > 1 and r.clock > 8.0: q.s = p.s - 2.0; q.car.put(r.lane.frame(q.s, -1.7 if p.off > 0 else 1.7), 15.0)
 			elif q.time == 0:
-				if left.size() == 1 and r.clock > 6.0: q.s = maxf(q.s, r.FINISH - 40.0) + 0.25
+				if left.size() == 1 and r.clock > 11.0: q.s = maxf(q.s, r.FINISH - 40.0) + 0.25
 				elif r.clock > 2.0 and q.s < 7000.0: q.s = 7100.0 + 150.0 * i
 				else: q.s += 15.0 / 60.0
 				q.car.put(r.lane.frame(q.s, 1.7), 15.0)

@@ -24,13 +24,13 @@ func _ready() -> void:
 func play() -> void:
 	m._ready_to("solo"); await get_tree().create_timer(0.8).timeout; await pic("rules")
 	var r := await start(1); await get_tree().create_timer(1.6).timeout; await pic("count_run")
-	while r.clock < 6.0: await get_tree().process_frame
+	while r.clock < 10.2: await get_tree().process_frame
 	var me: Racer = r.racers[0]; var cop: Racer = r.hunt.hunters()[0]
 	for i in 170: var c := me.car; cop.s = me.s - 5.0; cop.car.put(r.lane.frame(me.s - 5.0, me.off + (2.6 if me.off < 0 else -2.6)), 14.0); c.put(r.lane.frame(me.s, me.off), 14.0); await get_tree().physics_frame
 	await pic("almost"); while not me.cop: cop.car.put(r.lane.frame(me.s - 5.0, me.off + (2.6 if me.off < 0 else -2.6)), 14.0); await get_tree().physics_frame
 	await get_tree().create_timer(0.7).timeout; await pic("now_police")
 func end() -> void:
-	var r := await start(2); while r.clock < 5.5: await get_tree().process_frame
+	var r := await start(2); while r.clock < 10.2: await get_tree().process_frame
 	var me: Racer = r.racers[0]; var b: Racer = r.hunt.nearest(me, r.hunt.running())
 	for i in 100: me.car.put(r.lane.frame(b.s - 6.0, b.off + (2.9 if b.off < 0 else -2.9)), b.car.speed); await get_tree().physics_frame
 	await pic("catching"); var n := 0

@@ -24,7 +24,7 @@ func _look(v: float) -> void:
 func _physics_process(d: float) -> void:
 	super(d)
 	if race.state != "go" or not prey: return
-	var gap := prey.s - r.s; var c := r.car; c.health = maxf(c.health, 0.55); race.set_boost(r, clampf(1.02 + gap * 0.0035, 0.8, 1.45) * [0.93, 1.0, 1.06][race.cfg.get("level", 1)])
+	var gap := prey.s - r.s; var c := r.car; c.health = maxf(c.health, 0.55); race.set_boost(r, (clampf(1.02 + gap * 0.0035, 0.8, 1.45) if not race.hunt else race.hunt.push(gap) if gap > 0.0 else 0.85) * [0.93, 1.0, 1.06][race.cfg.get("level", 1)])
 	if gap > 40.0: c.nitro = minf(1.0, c.nitro + d * 0.05)
 	if gap < -5.0 and gap > -45.0 and c.speed > maxf(prey.car.speed * 0.7, 2.0): c.throttle = 0.0; c.brake = 0.55; c.nitro_on = false
 	if absf(gap) < 7.0 and prey.car.speed < 4.0 and c.speed > 3.0: c.throttle = 0.0; c.brake = 0.8
