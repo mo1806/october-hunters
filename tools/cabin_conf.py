@@ -3,6 +3,7 @@
 # hood: arch twin box low wide three | radio: din1 din2 tablet wide nav | clim: knob3 digital slider | vent: rect round square slim
 # dial: twin three e36 w124 lada box big tft wide | gear: man auto sport knob | seatk: 2 cloth, 1 leather, 10 pleated
 import json
+from dash_conf import D   # the dashboards after photographs, with the colours they need
 B=dict(up=(38,38,41),low=(46,46,50),ins=(120,122,126),insk=8,seat=(44,44,48),seat2=(60,60,66),seatk=2,roof=(150,147,140),hood='arch',radio='din2',lit=(120,190,255),clim='knob3',vent='rect',dial='twin',needle=(255,60,20),spokes=3,r=.185,hub='bag',thin=0,metal=1,btn=1,gear='man',stack='flat',hb='lever',crank=0,toy=[],bucket=0,arm=1)
 def c(**k): d=dict(B); d.update(k); return d
 C=dict(
@@ -53,4 +54,6 @@ w204=c(brand='mercedes',up=(34,33,33),low=(40,38,38),ins=(120,122,126),insk=8,se
 )
 for k in ('cerato','carens'): C[k]['pillar']=.055
 C['cerato']['glass']=[.74,.98,-.86,.57,1.35,-.28]; C['corolla22']['glass']=[.75,.94,-.86,.57,1.36,-.27]; C['tucson']['glass']=[.76,1.12,-.94,.62,1.50,-.33]; C['evo9']['glass']=[.74,.94,-.90,.58,1.36,-.33]; C['aveo']['glass']=[.75,.97,-.86,.62,1.31,-.28]; C['swift']['pillar']=.035
+LIFT=lambda q,m: tuple(v+max(0,m-max(q)) for v in q)   # the blackest plastics still show their shape
+for k,d in D.items(): C[k]=c(**{**C.get(k,{}),**d.conf}); C[k].update(up=LIFT(C[k]['up'],44),low=LIFT(C[k]['low'],48),seat=LIFT(C[k]['seat'],48))
 if __name__=='__main__': json.dump(C,open('data/cabins.json','w'),separators=(',',':')); print(len(C),'cabins')

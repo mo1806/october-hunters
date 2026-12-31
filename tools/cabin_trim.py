@@ -8,6 +8,7 @@ CARS = json.load(open(O + "cars.json"))
 # side glass in one piece in the model: where the real car has its pillars, [front edge, back edge] at the bottom and at the top, metres behind the hip point
 SPLIT = {"carens": [[.28, .36, .20, .28], [1.12, 1.18, 1.06, 1.12]], "cerato": [[.26, .35, .18, .27], [.98, 1.02, .90, .94]]}
 NO_BACK = {'x5m'}
+WING = {'lacetti'}   # its wing stands in front of the back window and cuts it in two
 lin = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
 def load(i, k): a = np.asarray(Image.open(O + f"{i}_{k}.png").convert("RGB")).astype(float) / 255; return a[..., 0] > .5, lin(a[..., 1]), a.max(2) > .1
 def parts(m):
@@ -63,7 +64,9 @@ def screen(i, k, S):     # windscreen or back window: for heights y the half wid
     g, d, seen = load(i, k)
     if k == 'back' and i in NO_BACK:   # the model has no glass there: the hole is the window, its depth is that of the frame
         m = (g | ~seen) & (np.arange(H)[:, None] > 60); m[:, : W//2 - 130] = m[:, W//2 + 130:] = False; g = max(parts(m), key=len); q = np.zeros((H, W), bool); q[g[:, 0], g[:, 1]] = True; g = q; ys, xs_ = np.nonzero(g); b = seen & ~g; fy, fx = np.nonzero(b & (np.abs(np.arange(W)[None] - W/2) < 150) & (np.arange(H)[:, None] > 88) & (np.arange(H)[:, None] < 152)); k_ = np.linalg.lstsq(np.stack([np.ones_like(fy), fy, (fx - W/2.) ** 2], -1), d[fy, fx], rcond=None)[0]; d = d.copy(); d[ys, xs_] = k_[0] + k_[1] * ys + k_[2] * (xs_ - W/2.) ** 2
-    c = max(parts(g & (np.arange(H)[:, None] < (150 if k == 'front' else 175))), key=lambda c: len(c) * (np.ptp(c[:, 0]) > 30)); X = (c[:, 1] - W/2 + .5) * PX * (-1 if k == "front" else 1); Y = S[1] + .6 - (c[:, 0] - H/2 + .5) * PX
+    ps = parts(g & (np.arange(H)[:, None] < (150 if k == 'front' else 175)))
+    if k == 'back' and i in WING: ps = [np.concatenate([q for q in ps if len(q) > 300 and np.abs(q[:, 1] - W/2).max() < 135])]
+    c = max(ps, key=lambda c: len(c) * (np.ptp(c[:, 0]) > 30)); X = (c[:, 1] - W/2 + .5) * PX * (-1 if k == "front" else 1); Y = S[1] + .6 - (c[:, 0] - H/2 + .5) * PX
     z = (S[2] - 4 + 2.4 + 2.0 * d[c[:, 0], c[:, 1]]) if k == "front" else (S[2] + 5 - 1.5 - 4 * d[c[:, 0], c[:, 1]])
     X = abs(X); ok = np.abs(z - np.median(z)) < .8; X, Y, z = X[ok], Y[ok], z[ok]; A = lambda x, y: np.stack([np.ones_like(x), x**2, x**4, y, y*y, y*x*x], -1); co = np.linalg.lstsq(A(X, Y), z, rcond=None)[0]
     h = hull(np.concatenate([np.stack([X, Y], -1), np.stack([-X, Y], -1)])); lo, hi = h[:, 1].min(), h[:, 1].max()
