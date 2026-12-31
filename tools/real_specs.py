@@ -57,22 +57,25 @@ f30       t 326 5500 450 1380 7000 250  5.1 1570 1.16 11.1 .89 1.75 1.10 1.04 1.
 f80       t 431 6300 550 1850 7500 250  4.3 1580 1.26 11.9 .95 2.00 1.25 1.08 1.18 1.0 250
 elantra   n 130 6300 157 4850 6700 195 10.7 1225 1.01  9.6 .36 1.50 0.72 0.80 0.94 .80 0
 jact5     n 120 6000 150 4000 6200 170 13.0 1330 0.98  9.3 .38 1.45 0.80 0.82 0.84 .80 0
+elantra10 n 122 6200 154 4200 6500 185 11.0 1245 1.00  9.5 .40 1.50 0.80 0.86 0.90 .35 0
+fiesta    n 120 6300 152 5000 6600 193 10.2 1090 1.04  9.8 .52 1.70 0.95 0.95 1.08 .80 0
+corolla20 n 121 6000 154 5200 6600 187 10.9 1300 1.07 10.2 .70 1.80 1.10 1.05 1.02 1.0 0
 jacs3     n 118 6000 146 4000 6300 175 12.4 1270 0.99  9.4 .42 1.50 0.82 0.85 0.88 .85 0
 xlv       n 128 6000 160 4600 6300 168 12.3 1395 0.99  9.4 .44 1.50 0.85 0.85 0.88 .90 0
 hiace     n 151 4800 241 3800 5400 155 15.5 2150 0.92  8.8 .20 1.50 0.90 0.80 0.66 .10 0
 """
 # measured seconds to 100 over the real ones (dev/sprint): the torque low down is multiplied by this
-GO = dict(q.split(":") for q in "evo9:.86 gclass:.91 p3008:.87 duster:.89 lada2107b:.90 p930:1.25 sunny16:.94 sunny13:.94 accent:.93 p508:.88 leon:1.06 swift:.93 vaz2104:.91 w212:.94 sunny17:.92 k4:.94 octrs:.97 w204:.97 e36:1.05 tucson:.85 aveo:.96 punto:1.05 tiggo8:.94 octpro:.97 f30:1.10 hiace:.91 w124:.84 sportage:.95 golf4:.93 trackhawk:1.2 id6:.82 jacs3:.92 f80:1.1 x5m:.91 mazda3:.92 fortuner:.79 corolla80:.92 astra:.92 amggt:1.15 p508gt:.92 formentor:1.10 elantra:.95 xlv:1.01".split())
+GO = dict(q.split(":") for q in "elantra10:1.03 fiesta:.98 corolla20:1.01 evo9:.86 gclass:.91 p3008:.87 duster:.89 lada2107b:.90 p930:1.25 sunny16:.94 sunny13:.94 accent:.93 p508:.88 leon:1.06 swift:.93 vaz2104:.91 w212:.94 sunny17:.92 k4:.94 octrs:.97 w204:.97 e36:1.05 tucson:.85 aveo:.96 punto:1.05 tiggo8:.94 octpro:.97 f30:1.10 hiace:.91 w124:.84 sportage:.95 golf4:.93 trackhawk:1.2 id6:.82 jacs3:.92 f80:1.1 x5m:.91 mazda3:.92 fortuner:.79 corolla80:.92 astra:.92 amggt:1.15 p508gt:.92 formentor:1.10 elantra:.95 xlv:1.01".split())
 # What the car costs in Egypt, thousands of pounds, end of 2026. The garage order and the coin prices follow this (ui/wallet.gd).
 # Seen in adverts or price lists found by search: sunny17, logan, corolla22, p508gt, p3008, id6, tiggo8, leon, formentor (plain versions), lc200, gclass, f80 (newer M3s).
 # The others are estimates placed between those: change a number here and run this file again.
-EGP = dict(q.split(":") for q in """vaz2104:100 lada2107b:110 corolla80:140 punto:190 lanosh:230 sunny16:290 sunny13:430 aveo:310 lacetti:340 logan:370 carens:450 duster:480
+EGP = dict(q.split(":") for q in """vaz2104:100 lada2107b:110 corolla80:140 punto:190 lanosh:230 sunny16:290 sunny13:430 elantra10:440 fiesta:470 aveo:310 lacetti:340 logan:370 carens:450 duster:480
 cerato:490 accent:510 swift:540 jacs3:560 astra:580 jact5:600 sunny17:620 w124:680 golf4:720 elantra:750 sentra:780 xlv:800 sportage:830 mazda3:880 w204:950 tucson:1000 p508gt:1050
-corolla22:1120 p3008:1200 w212:1250 tiggo8:1300 e36:1400 octrs:1500 k4:1550 octpro:1650 id6:1750 oct24:1950 f30:2000 evo9:2200 leon:2300 lancermid:2400 formentor:2500
+corolla22:1120 corolla20:1180 p3008:1200 w212:1250 tiggo8:1300 e36:1400 octrs:1500 k4:1550 octpro:1650 id6:1750 oct24:1950 f30:2000 evo9:2200 leon:2300 lancermid:2400 formentor:2500
 p508:2600 fortuner:2700 f80:4200 lc200:4800 trackhawk:5200 gclass:6000 p930:7500 x5m:9000 amggt:9500""".split())
 # seconds a gear change takes: old automatics and manuals are slow, double-clutch boxes quick
-SHIFT = {.10: "octrs octpro oct24 leon formentor f80 amggt lancermid", .14: "f30 x5m trackhawk p508 p508gt k4 tiggo8 tucson golf4", .20: "corolla22 sentra sunny17 w212 p3008 e36 evo9 astra mazda3 gclass",
-	.28: "jacs3 elantra accent w204 cerato swift xlv lc200 fortuner sportage carens p930", .38: "aveo logan lacetti lanosh sunny16 sunny13 duster jact5 punto w124", .50: "lada2107b vaz2104 corolla80 hiace"}
+SHIFT = {.10: "octrs octpro oct24 leon formentor f80 amggt lancermid", .14: "f30 x5m trackhawk p508 p508gt k4 tiggo8 tucson golf4", .20: "corolla20 fiesta corolla22 sentra sunny17 w212 p3008 e36 evo9 astra mazda3 gclass",
+	.28: "elantra10 jacs3 elantra accent w204 cerato swift xlv lc200 fortuner sportage carens p930", .38: "aveo logan lacetti lanosh sunny16 sunny13 duster jact5 punto w124", .50: "lada2107b vaz2104 corolla80 hiace"}
 SHIFT = {i: t for t, l in SHIFT.items() for i in l.split()}
 # limited cars: about what they reach once the limiter is gone (estimates), so that tuning does not make them fly
 FREE = {"e36": 275, "x5m": 290, "gclass": 225, "w212": 268, "p508": 268, "octrs": 254, "octpro": 254, "oct24": 260, "formentor": 268, "leon": 270, "f30": 280, "f80": 300}
