@@ -108,7 +108,7 @@ func _ready() -> void:
 	_args()
 const FRESH := [["الصيد: نوع جديد من السباق", "واحد فيكم الصياد والباقي يهرب. اللي يتمسك يبقى شرطة ويصيد معاه. لوحدك أو أونلاين"],
 	["دراج ريس في تجمّع صحابك", "دوس Z واختار صاحبك، 402 أو 201 متر، والباقي بيتفرج. اللي يطلع بدري يخسر"],
-	["3 عربيات جديدة", "إلنترا HD، وفورد فييستا، وكورولا 2020 معدلة"],
+	["3 عربيات جديدة، وتقدر تبيع", "إلنترا HD، وفورد فييستا، وكورولا 2020 معدلة. ومن الجراج بيع أي عربية، ويرجعلك خُمس تمنها"],
 	["إير ساسبنشن ووقفة على مزاجك", "من الورشة: بُعد العجل وميلانه، قدام وورا لوحدهم. وإنت سايق دوس مطوّل: U ترفع و I تنزّل"],
 	["24 جنط مشهور، وعجل جديد لكل العربيات", "BBS و Volk و Enkei وغيرهم، ولون الجنط بقى للجنط بس"],
 	["M3 و 340 من جديد", "فوانيس بتفاصيلها ولون النور على مزاجك، وشكمان كروم أو أسود أو تيتانيوم أو دهبي"],
@@ -817,6 +817,9 @@ func _garage(back: Callable) -> void:
 	var word := func() -> void:   # what the yellow button does with the car on show
 		var id: String = view[0]; var due := Wallet.due(id); var can: bool = Wallet.has(id) or Wallet.coins >= due; var pay := "ادفع الفرق %s" if Wallet.best(id) != "" else "اشتري بـ %s"
 		get_.text = "سوق دي" if id == Prefs.d[key] else "خدها" if Wallet.has(id) or due == 0 else ("متأكد؟ " if ask[0] == id else "") + pay % _n(due) if can else "ناقصك %s" % _n(due - Wallet.coins); get_.modulate.a = 1.0 if can else 0.6
+	var sell_ := Button.new(); sell_.focus_mode = Control.FOCUS_NONE; var sure := [""]
+	var worth := func() -> void:   # the small button beside the yellow one
+		var id: String = view[0]; sell_.visible = Wallet.sells(id); sell_.text = "متأكد؟\n+%s" % _n(Wallet.offer(id)) if sure[0] == id else "بيعها\n+%s" % _n(Wallet.offer(id))
 	var pick := [Callable()]   # shows a car; the models' buttons, made below, use it too
 	var models := func() -> void:   # the models of the kind on show, over the yellow button
 		for c in chips.get_children(): chips.remove_child(c); c.queue_free()
@@ -831,7 +834,7 @@ func _garage(back: Callable) -> void:
 			b.pressed.connect(func(): pick[0].call(id, true)); chips.add_child(b)
 	var show_it := func(id: String, slide: bool) -> void:
 		if not is_instance_valid(sc): return
-		var old: String = view[0]; var h: String = head.call(id); view[0] = id; shown[h] = id; ask[0] = ""; paint_card.call(head.call(old)); paint_card.call(h); tell.call(); word.call(); models.call()
+		var old: String = view[0]; var h: String = head.call(id); view[0] = id; shown[h] = id; ask[0] = ""; sure[0] = ""; paint_card.call(head.call(old)); paint_card.call(h); tell.call(); word.call(); worth.call(); models.call()
 		if old != id: _tick(); _preview(id)
 		var c: Control = cards[h]; var to := clampf(c.position.x + c.size.x * 0.5 - sc.size.x * 0.5, 0.0, maxf(0.0, row.size.x - sc.size.x))   # into the middle of the row
 		if slide: create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_property(sc, "scroll_horizontal", int(to), 0.25)
@@ -847,6 +850,10 @@ func _garage(back: Callable) -> void:
 			if due > 0 and ask[0] != id: ask[0] = id; sub.text = ("تدفع الفرق %s كوينز؟ دوس تاني عشان تأكد" if Wallet.best(id) != "" else "تشتريها بـ %s كوينز؟ دوس تاني عشان تأكد") % _n(due); word.call(); return
 			Wallet.buy(id)
 		Prefs.d[key] = id; Prefs.save(); net.update(); leave.call()
+	sell_.pressed.connect(func():
+		var id: String = view[0]; _click()
+		if sure[0] != id: sure[0] = id; ask[0] = ""; sub.text = "تبيعها بـ %s كوينز بس؟ هتخسر 80%% من تمنها. دوس تاني عشان تأكد" % _n(Wallet.offer(id)); word.call(); worth.call(); return
+		Wallet.sell(id); Prefs.save(); net.update(); _garage(back))
 	var step := func(n: int) -> void:
 		var h: String = kinds[clampi(kinds.map(func(q): return q[0]).find(head.call(view[0])) + n, 0, kinds.size() - 1)][0]
 		if glass: show_it.call(shown[h], true)
@@ -873,7 +880,10 @@ func _garage(back: Callable) -> void:
 	get_.add_theme_font_override("font", heavy); get_.add_theme_font_size_override("font_size", int(34 * _k())); for q in ["normal", "hover", "pressed"]: get_.add_theme_stylebox_override(q, _flat(YELLOW if q == "normal" else YELLOW.lightened(0.25), 10, 0, INK, 20, 6))
 	for q in ["font_color", "font_hover_color", "font_pressed_color"]: get_.add_theme_color_override(q, INK)
 	get_.pressed.connect(take); _put(get_, -64, 694, 460, 88)
-	_coins(); tell.call(); word.call(); models.call(); _hints([["← →", "عربية تانية"], ["Tab", "موديل تاني"], ["Enter", "خدها"], ["↑", "التعديل واللبس"], ["Esc", "رجوع"]])
+	sell_.add_theme_font_override("font", heavy); sell_.add_theme_font_size_override("font_size", int(23 * _k())); sell_.add_theme_constant_override("line_spacing", 0); sell_.text_direction = Control.TEXT_DIRECTION_RTL
+	for q in ["normal", "hover", "pressed"]: sell_.add_theme_stylebox_override(q, _flat(Color(0.063, 0.114, 0.176, 0.90 if q == "normal" else 1.0), 10, 3, Color(1, 1, 1, 0.30) if q == "normal" else YELLOW, 8, 2))
+	_put(sell_, -536, 694, 150, 88)
+	_coins(); tell.call(); word.call(); worth.call(); models.call(); _hints([["← →", "عربية تانية"], ["Tab", "موديل تاني"], ["Enter", "خدها"], ["↑", "التعديل واللبس"], ["Esc", "رجوع"]])
 	await get_tree().process_frame; await get_tree().process_frame   # the row knows its width now
 	if not is_instance_valid(sc) or not sc.is_inside_tree(): return
 	show_it.call(view[0], false)

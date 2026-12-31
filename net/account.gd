@@ -54,7 +54,10 @@ static func look() -> Dictionary:
 	var l := {}
 	for k in LOOK: l[k] = Prefs.d[k]
 	return l.duplicate(true)
-static func state() -> Dictionary: var s := nums(); s.owned = Wallet.owned.duplicate(); s.look = look(); return s
+static func state() -> Dictionary:
+	var s := nums(); s.owned = Wallet.owned.duplicate(); s.look = look()
+	if Wallet.sold.size(): s.sold = Wallet.sold.duplicate()
+	return s
 static func text() -> String: return JSON.stringify(state(), "", true)
 static func whole(v: Variant) -> Variant:   # JSON turns every number into a fraction
 	if v is float and v == floorf(v): return int(v)
@@ -123,19 +126,22 @@ func leave() -> void:
 # the server holds something newer than what we agreed on
 func _meet(s: Dictionary, r: int) -> void:
 	ids = s.ids if s.get("ids") is Array else []; var theirs := {"coins": num(s, "coins"), "races": num(s, "races"), "wins": num(s, "wins")}; var ts := num(s, "start"); var tm := num(s, "mask"); if ts > 0: theirs.start = ts; theirs.mask = tm
-	var l = s.get("look"); var own: Array = s.owned if s.get("owned") is Array else []
+	var l = s.get("look"); var own: Array = s.owned if s.get("owned") is Array else []; var gave: Array = (s.sold if s.get("sold") is Array else []).filter(func(x): return x is String and not own.has(x))
 	if not sent.is_empty() and ids.has(sent.id): base = sent; Wallet.settled(sent.get("bought"))
-	if base.is_empty() or text() == synced: Wallet.coins = theirs.coins; Wallet.races = theirs.races; Wallet.wins = theirs.wins; Wallet.own(own, true); Wallet.bought = []; wear(l); synced = text()
+	if base.is_empty() or text() == synced: Wallet.coins = theirs.coins; Wallet.races = theirs.races; Wallet.wins = theirs.wins; Wallet.own(own, true); Wallet.bought = []; Wallet.sold = gave; wear(l); synced = text()
 	else:   # both sides moved on: add what happened here to what happened there
 		var kept := []; var gone := []; var refused := PackedStringArray(); var spent := 0; var new_ := Wallet.bought.map(func(q): return q.what)
 		for q in Wallet.bought: spent += q.cost
-		var cars := Wallet.owned.filter(func(x): return not new_.has("car:" + x)); var plates: Array = Prefs.d.plates.filter(func(x): return not new_.has("plate:" + x)); Wallet.own(own, true); Wallet.own(cars, false)
+		var cars := Wallet.owned.filter(func(x): return not new_.has("car:" + x) and not gave.has(x)); var plates: Array = Prefs.d.plates.filter(func(x): return not new_.has("plate:" + x)); Wallet.own(own, true); Wallet.own(cars, false)
 		if l is Dictionary and l.get("plates") is Array: plates = l.plates + plates
 		if l is Dictionary and l.get("parts") is Dictionary: for k in l.parts: Wallet.add_parts(str(k), Array(str(l.parts[k]).split(" ", false)))
 		var there: Dictionary = l.parts if l is Dictionary and l.get("parts") is Dictionary else {}
 		Wallet.coins = maxi(0, theirs.coins + Wallet.coins + spent - num(base, "coins"))
 		for q in Wallet.bought:   # each purchase again, on what is really there: bought on both sides = paid once, no money left = not bought
 			var n: String = q.what.get_slice(":", 1)
+			if q.what.begins_with("sell:"):   # sold on both sides = paid once
+				if Wallet.sells(n): q.cost = -Wallet.offer(n); Wallet.owned.erase(n); Wallet.coins -= q.cost; kept.append(q)
+				continue
 			if q.what.begins_with("part:"):
 				var w: String = q.what.get_slice(":", 2)
 				if str(there.get(n, "")).split(" ").has(w): continue
@@ -149,6 +155,9 @@ func _meet(s: Dictionary, r: int) -> void:
 			if car: Wallet.own([n], false)
 			else: plates.append(n)
 		Wallet.bought = kept; Prefs.d.plates = plates
+		for x in gave: if not Wallet.sold.has(x): Wallet.sold.append(x)
+		Wallet.sold = Wallet.sold.filter(func(x): return not Wallet.owned.has(x))
+		for k in ["car", "car2"]: if not Wallet.owned.has(Prefs.d[k]): Prefs.d[k] = Wallet.FIRST[0]
 		if refused.size(): news = "رجع تمن %s: الكوينز اتصرفت من جهازك التاني" % " و".join(refused)
 		Wallet.races = maxi(0, theirs.races + Wallet.races - num(base, "races")); Wallet.wins = maxi(0, theirs.wins + Wallet.wins - num(base, "wins")); synced = ""
 		if l is Dictionary and l.get("trims") is Dictionary: var t: Dictionary = l.trims.duplicate(true); t.merge(Prefs.d.trims, true); Prefs.d.trims = t

@@ -7,8 +7,9 @@ static var races := 0
 static var wins := 0
 static var loaded := false
 static var bought: Array = []   # bought here and not yet known to the server: {id, what: "car:x" or "plate:x", cost}
+static var sold: Array = []     # cars given back: another computer of the same account must not bring them in again
 static var look := {}            # paint, rims and so on as they were with this wallet
-static func forget() -> void: coins = 0; races = 0; wins = 0; owned = FIRST.duplicate(); look = {}; bought = []; Account.rev = 0; Account.base = {}; Account.sent = {}; Account.synced = ""; Account.ids = []; Account.start = 0; Account.mask = 0
+static func forget() -> void: coins = 0; races = 0; wins = 0; owned = FIRST.duplicate(); look = {}; bought = []; sold = []; Account.rev = 0; Account.base = {}; Account.sent = {}; Account.synced = ""; Account.ids = []; Account.start = 0; Account.mask = 0
 static func read() -> void: loaded = true; Account.read(); read_file()
 # written beside the old file first: a game that dies in the middle of writing leaves one whole file behind
 static func keep(c: ConfigFile, f: String) -> int:
@@ -18,7 +19,7 @@ static func fetch(c: ConfigFile, f: String) -> int: return OK if c.load(f) == OK
 static func read_file() -> void:
 	forget(); var c := ConfigFile.new()
 	if fetch(c, Account.file()) != OK: return
-	coins = maxi(0, int(c.get_value("w", "coins", 0))); races = c.get_value("w", "races", 0); wins = c.get_value("w", "wins", 0); look = c.get_value("w", "look", {}); own(c.get_value("w", "owned", []), true); bought = c.get_value("w", "bought", [])
+	coins = maxi(0, int(c.get_value("w", "coins", 0))); races = c.get_value("w", "races", 0); wins = c.get_value("w", "wins", 0); look = c.get_value("w", "look", {}); own(c.get_value("w", "owned", []), true); bought = c.get_value("w", "bought", []); sold = c.get_value("w", "sold", [])
 	Account.rev = c.get_value("a", "rev", 0); Account.base = c.get_value("a", "base", {}); Account.sent = c.get_value("a", "sent", {}); Account.synced = c.get_value("a", "synced", ""); Account.ids = c.get_value("a", "ids", []); Account.start = c.get_value("a", "start", 0); Account.mask = c.get_value("a", "mask", 0)
 static func own(list: Array, only: bool) -> void:
 	if only: owned = FIRST.duplicate()
@@ -27,7 +28,7 @@ static func own(list: Array, only: bool) -> void:
 		if id is String and Garage.SPECS.has(id) and not owned.has(id): owned.append(id)
 static func save() -> void:
 	if Account.quiet(): return
-	var c := ConfigFile.new(); c.set_value("w", "coins", coins); c.set_value("w", "owned", owned); c.set_value("w", "races", races); c.set_value("w", "wins", wins); c.set_value("w", "look", Account.look()); c.set_value("w", "bought", bought)
+	var c := ConfigFile.new(); c.set_value("w", "coins", coins); c.set_value("w", "owned", owned); c.set_value("w", "races", races); c.set_value("w", "wins", wins); c.set_value("w", "look", Account.look()); c.set_value("w", "bought", bought); c.set_value("w", "sold", sold)
 	if Account.title != "": c.set_value("a", "rev", Account.rev); c.set_value("a", "base", Account.base); c.set_value("a", "sent", Account.sent); c.set_value("a", "synced", Account.synced); c.set_value("a", "ids", Account.ids); c.set_value("a", "start", Account.start); c.set_value("a", "mask", Account.mask)
 	keep(c, Account.file()); Account.touch()
 static func has(id: String) -> bool: return owned.has(id)
@@ -68,7 +69,19 @@ static func due(id: String) -> int:   # what it costs this player: only the diff
 static func buy(id: String) -> bool:
 	var cost := due(id)
 	if has(id) or coins < cost: return false
-	owned.append(id); spend("car:" + id, cost); return true
+	owned.append(id); sold.erase(id); spend("car:" + id, cost); return true
+# Selling: a fifth of what it would cost to have it again, so with a second model of the same kind only a fifth of the difference. Its parts stay the player's for the day it is bought back
+const BACK := 0.2
+static func offer(id: String) -> int:
+	if not has(id) or FIRST.has(id): return 0
+	owned.erase(id); var n := int(due(id) * BACK); owned.append(id); return n
+static func sells(id: String) -> bool: return has(id) and not FIRST.has(id)
+static func sell(id: String) -> int:
+	if not sells(id): return -1
+	var n := offer(id); owned.erase(id)
+	if not sold.has(id): sold.append(id)
+	for k in ["car", "car2"]: if Prefs.d[k] == id: Prefs.d[k] = FIRST[0]
+	spend("sell:" + id, -n); return n
 static func spend(what: String, cost: int) -> void:
 	coins -= cost
 	if Account.title != "": bought.append({"id": "%08x" % (randi() ^ Time.get_ticks_usec() & 0xFFFFFFFF), "what": what, "cost": cost})
