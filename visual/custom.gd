@@ -45,7 +45,7 @@ static func small(raw):   # as kept and sent: the changed parts alone
 const COST={"turbo":6000,"ecu":2600,"intake":1300,"pipe":1900,"gear":3600,"nitro":1600,"spring":3000,"rubber":2400,"brakes":2800,"assist":900,"low":900,"damper":1600,"air":18000,
 	"wing":1900,"lip":1300,"sill":1100,"diff":1200,"tips":800,"edge":600,"paint":1800,"finish":2000,"wrap":1500,"ink":600,"roof":1000,"glass":700,
 	"rim":900,"spokes":2400,"ring":500,"caliper":600,"neon":1600,"power":200,"engine":1700,"tone":700,"whistle":800,"valve":900,"burble":1000,"logo":650,   # the same for every car and both colours; its place and size are free
-	"m_front":3200,"m_rear":2800,"m_wing":3600,"m_hood":4200,"m_top":2600,"m_eyes":1300,"m_col":900,
+	"m_front":3200,"m_rear":2800,"m_wing":3600,"m_hood":4200,"m_top":2600,"m_eyes":1300,"m_col":900,"m_pipe":1500,
 	"s_paint":1800,"s_matt":2000,"s_rim":900,"s_low":900,"s_art":1500,"s_horn":500}
 const STEPS=["turbo","ecu","intake","pipe","gear","rubber","brakes","nitro","wing","lip"]   # a higher step is a better part; elsewhere the choices are equals
 static func cost(key,level,id,career):

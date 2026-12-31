@@ -139,7 +139,7 @@ func switch(index):
 			b=m._btn(slots,"فتح "+str(i),slot.bind(i,false))
 			b.add_theme_font_size_override("font_size",int(m._k()*21))
 	else:
-		for q in (C.Bmw.rows(id) if page==7 else C.SETS[page]):
+		for q in (C.Bmw.rows(id) if page==7 else C.SETS[page]+([C.Bmw.ROWS[-1]] if page==3 and C.Bmw.has(id) else [])):
 			if not C.suits(id,q[0]):continue
 			var row
 			if q[0].begins_with("off_"):   # shown from inside to outside, the car's own place in the middle
@@ -171,7 +171,7 @@ func change(index,key):
 	sure=false
 	last_preset=-1
 	compare=false
-	if key in ["tips","wing","diff","m_rear","m_wing","m_top"]:view(.58)
+	if key in ["m_pipe","tips","wing","diff","m_rear","m_wing","m_top"]:view(.58)
 	if key in ["air","low"]:view(1.57)
 	if key in ["off_f","lean_f"]:view(2.75)
 	if key in ["off_r","lean_r"]:view(.45)

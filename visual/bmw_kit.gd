@@ -1,11 +1,11 @@
 extends RefCounted
 # The parts that came with the F30 model itself, in its own places on the 340i and the M3. Meshes: assets/cars/kit/bmw_*.res (tools/bmw_kit.gd).
 const PLACE := {"f30": [0.81191, Vector3(-0.00062, -0.14200, 0.00039)], "f80": [0.80836, Vector3(-0.00062, -0.14200, 0.02110)]}   # scale and origin the car was built with, from tools/bmw_make.py
-const ROWS := [["m_front", "كسّاحة BMW", ["أصلية", "شفرة", "M بيرفورمانس", "CSL"], 0], ["m_rear", "ديفيوزر BMW", ["أصلي", "شفرات", "GTS", "زعانف"], 0], ["m_wing", "جناح BMW", ["من غير", "رفيع", "CSL", "M بيرفورمانس", "GT عالي", "حلبة"], 0], ["m_hood", "الكبوت", ["أصلي", "بفتحة CSL"], 0], ["m_top", "فوق", ["أصلي", "شيش خلفي", "شنطة سقف", "الاتنين"], 0], ["m_eyes", "لون الفوانيس", ["أبيض أصلي", "أصفر CSL", "أزرق", "أحمر", "أخضر", "بنفسجي"], 0], ["m_col", "لون القطع", ["كاربون", "أسود", "لون العربية"], 0]]
+const ROWS := [["m_front", "كسّاحة BMW", ["أصلية", "شفرة", "M بيرفورمانس", "CSL"], 0], ["m_rear", "ديفيوزر BMW", ["أصلي", "شفرات", "GTS", "زعانف"], 0], ["m_wing", "جناح BMW", ["من غير", "رفيع", "CSL", "M بيرفورمانس", "GT عالي", "حلبة"], 0], ["m_hood", "الكبوت", ["أصلي", "بفتحة CSL"], 0], ["m_top", "فوق", ["أصلي", "شيش خلفي", "شنطة سقف", "الاتنين"], 0], ["m_eyes", "لون الفوانيس", ["أبيض أصلي", "أصفر CSL", "أزرق", "أحمر", "أخضر", "بنفسجي"], 0], ["m_col", "لون القطع", ["كاربون", "أسود", "لون العربية"], 0], ["m_pipe", "الشكمان", ["كروم أصلي", "أسود لامع", "تيتانيوم أزرق", "دهبي"], 0]]
 static func has(id: String) -> bool: return PLACE.has(id)
 static func rows(id: String) -> Array:   # the 340i has the plain bumpers: one lip fits it, none of the diffusers
-	if id != "f30": return ROWS
-	return [["m_front", "كسّاحة BMW", ["أصلية", "M بيرفورمانس"], 0]] + ROWS.slice(2)
+	if id != "f30": return ROWS.slice(0, -1)   # the exhaust stands with the body, where other cars have theirs
+	return [["m_front", "كسّاحة BMW", ["أصلية", "M بيرفورمانس"], 0]] + ROWS.slice(2, -1)
 static func list(id: String, a: Dictionary) -> Array:
 	var out := []; var plain := id == "f30"
 	if a.m_front: out.append("front0" if plain else "front%d" % a.m_front)
@@ -20,7 +20,7 @@ static func fit(n: Node3D, ms: Array, id: String, a: Dictionary) -> Dictionary: 
 	if old: old.free()
 	if not has(id): return a
 	for i in range(ms.size() - 1, -1, -1): if ms[i].get_meta("kind", "") == "kit": ms.remove_at(i)   # from the last look
-	preload("res://visual/bmw_lamps.gd").tint(ms, a.m_eyes); var l := list(id, a); var body: MeshInstance3D = n.get_node("Body")
+	preload("res://visual/bmw_lamps.gd").tint(ms, a.m_eyes, a.m_pipe); var l := list(id, a); var body: MeshInstance3D = n.get_node("Body")
 	for s in body.mesh.get_surface_count():
 		if body.mesh.surface_get_name(s) != "paint_hood": continue
 		if a.m_hood:

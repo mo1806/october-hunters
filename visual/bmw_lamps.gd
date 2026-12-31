@@ -10,6 +10,6 @@ static func fit(n: Node3D, ms: Array, br: Array) -> void:
 		var old := body.get_surface_override_material(s); var m := Build.shader("res://shaders/bmw_lamp.gdshader" if k != "redlens" else "res://shaders/bmw_lens.gdshader", {}); ms.erase(old); br.erase(old)
 		m.set_meta("kind", "eyes" if k != "redlens" else "lens"); m.set_shader_parameter("housing", k == "chrome"); m.set_shader_parameter("rings", RINGS[n.scene_file_path.get_file().get_basename()]); m.set_shader_parameter("half_car", Vector2(n.get_meta("size").x, n.get_meta("size").z) * 0.5); body.set_surface_override_material(s, m); ms.append(m)
 		if k != "chrome": br.append(m)
-static func tint(ms: Array, eyes: int) -> void:
-	for m in ms: if m.get_meta("kind", "") == "eyes": m.set_shader_parameter("front", EYES[eyes])
+static func tint(ms: Array, eyes: int, pipe := 0) -> void:   # pipe: 0 chrome, 1 black, 2 titanium burnt blue, 3 gold
+	for m in ms: if m.get_meta("kind", "") == "eyes": m.set_shader_parameter("front", EYES[eyes]); m.set_shader_parameter("pipe", pipe)
 static func of(id: String, kit: Dictionary) -> Color: return EYES[clampi(int(kit.get("m_eyes", 0)), 0, EYES.size() - 1)] if id in ["f30", "f80"] and kit.get("m_eyes", 0) else Color.WHITE

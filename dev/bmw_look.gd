@@ -13,6 +13,7 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("air"):   # the page with the air suspension: without, with
 		m.club.open_workshop("f80", false, func(): m._menu()); var p: Node
 		for q in m.page.get_children(): if q.get_script() == preload("res://visual/workshop.gd"): p = q
+		for i in 2: Wallet.coins = 90000; p.draft = C.normalize({"m_pipe": i * 2, "paint": 1}); p.switch(3); p.refresh(); p.view(0.58); p.angle = 0.58; await shot("pipes%d" % i)
 		Wallet.coins = 90000; var j := 0
 		for q in [[{"air": 1, "paint": 1, "rim": 1}, 2.6], [{"air": 1, "paint": 1, "off_f": 15, "off_r": 14, "lean_f": 7, "lean_r": 9}, 2.6], [{"low": 1, "paint": 1, "off_f": 5, "off_r": 6, "lean_f": 1, "lean_r": 1}, 2.6], [{"air": 1, "paint": 1, "off_f": 15, "off_r": 15, "lean_f": 9, "lean_r": 13}, 0.1]]:
 			p.draft = C.normalize(q[0]); p.switch(9); p.refresh(); p.view(q[1]); p.angle = q[1]; p.zoom = 0.85; await shot("way%d" % j); j += 1

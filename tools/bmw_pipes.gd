@@ -10,7 +10,7 @@ func _init() -> void:
 func clean(id: String, m: ArrayMesh) -> ArrayMesh:
 	var all: Array = m.get("_surfaces"); var o := ArrayMesh.new()
 	for s in all.size():
-		var thick: bool = m.surface_get_name(s) == "chrome"   # of the M3: a third one, wide, across both
+		var thick: bool = m.surface_get_name(s) == "chrome"   # of the M3: a third one, wide, across both, and on the left once more, crooked
 		if m.surface_get_name(s) != "black" and not thick: continue
 		var a := m.surface_get_arrays(s); var v: PackedVector3Array = a[0]; var t: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var up := PackedInt32Array(); up.resize(v.size()); var seen := {}
 		for i in v.size(): var k := (v[i] * 2000.0).round(); up[i] = seen.get(k, i); if up[i] == i: seen[k] = i
@@ -23,7 +23,7 @@ func clean(id: String, m: ArrayMesh) -> ArrayMesh:
 		for i in v.size():
 			var b: AABB = box[root.call(i)]; var x := absf(b.get_center().x)
 			if thick:
-				if id == "f80" and x > 0.30 and x < 0.36 and b.size.x > 0.13 and b.size.x < 0.18 and b.position.y > 0.21 and b.end.y < 0.39 and b.end.z > 2.25 and b.end.z < 2.33: go[i] = 1; c += 1
+				if id == "f80" and x > 0.28 and x < 0.36 and b.size.x > 0.13 and b.size.x < 0.25 and b.position.y > 0.20 and b.end.y < 0.39 and b.end.z > 2.25 and b.end.z < 2.36: go[i] = 1; c += 1
 				continue
 			if x > 0.24 and x < 0.42 and b.size.x < 0.13 and b.size.x > 0.05 and b.position.y > 0.24 and b.end.y < 0.37 and b.position.z > 2.05 and b.end.z < 2.34: go[i] = 1; c += 1
 		print("  ", id, " vertices folded ", c)
