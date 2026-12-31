@@ -192,7 +192,7 @@ static func _house(n: Node3D) -> void:
 			if skin.is_empty(): return x1
 			var t := float(j) / N * 22.0; var l: Array = skin[(0 if w < 2 else 2) + ring]; var v := 9.0; var here := false
 			for k in range(maxi(floori(t) - 1, 0), mini(ceili(t) + 1, 22) + 1):
-				if l[k] > 0.0: v = minf(v, l[k]); here = here or absf(k - t) < 1.0
+				if l[k] > (absf(c.x) - 0.02 if ring == 1 else 0.0): v = minf(v, l[k]); here = here or absf(k - t) < 1.0
 			if not here: return x1 if ring == 1 and sin(lerpf(-0.42, PI + 0.42, float(j) / N)) > 0.25 else x0
 			return clampf(v - absf(c.x) - (0.014 if ring == 1 else 0.035), x0, x1)
 		for i in N:

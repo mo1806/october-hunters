@@ -1,5 +1,5 @@
 extends Node
-# A real race with the car in question: pictures from behind, beside the wheel, with nitro. Args: --auto. OUT= CAR= KIT= SKY=
+# A real race with the car in question: pictures from behind, beside the wheel, with nitro. Args: --go solo --auto. OUT= CAR= KIT= SKY=
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS; Prefs.read(); Prefs.save_off = true; Wallet.loaded = true; Prefs.d.full = false; Prefs.d.view = 0; Prefs.d.quality = 1; Prefs.d.rivals = 3; Prefs.d.kind = 0; Prefs.d.sky = int(OS.get_environment("SKY")); var id := OS.get_environment("CAR")
 	var m: Node = load("res://ui/main.tscn").instantiate(); add_child(m)   # it reads the settings again: ours come after
