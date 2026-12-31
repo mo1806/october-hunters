@@ -169,7 +169,7 @@ static func model(id_: String, colour: Color, dirt := 0.2, own := true) -> Dicti
 			if k == "brake" and not br.has(a):
 				br.append(a); a.set_shader_parameter("coat", 1.0)
 				if own and a.get_shader_parameter("alb"): a.set_shader_parameter("col", Color(0.5, 0.42, 0.42))   # a deep lens, not pink plastic
-	for part: Array in [["Roof", "roof", ["cerato", "sportage"]], ["Arches", "arch", ["cerato"]]]:   # holes in the roofs of these two models (dev/roof_patch.gd) and torn wheel arches (tools/arch_lip.gd)
+	for part: Array in [["Roof", "roof", ["cerato", "sportage"]], ["Arches", "arch", ["cerato", "lancermid"]]]:   # holes in the roofs of these two models (dev/roof_patch.gd) and torn wheel arches (tools/arch_lip.gd)
 		if not id_ in part[2] or not ResourceLoader.exists("res://assets/cabin/%s_%s.res" % [id_, part[1]]): continue
 		var pm := MeshInstance3D.new(); pm.mesh = load("res://assets/cabin/%s_%s.res" % [id_, part[1]]); pm.name = part[0]; var of: Array = pm.mesh.get_meta("of"); pm.material_override = (n.get_node(NodePath(of[0])) as MeshInstance3D).get_active_material(of[1]); pm.visibility_range_end = 60.0; pm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(pm)
 	if own: preload("res://visual/brakes.gd").fit(n, id_); preload("res://visual/exhaust.gd").stock(n, id_)

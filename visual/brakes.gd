@@ -2,7 +2,7 @@ extends RefCounted
 # Discs and calipers. A caliper sits in "Carrier", which does not turn with the wheel; what the model itself had there is "Stock" (tools/wheel_fix.gd), ours is "Pad".
 # Cars with nothing behind the spokes get ours: how far out the disc stands, as a share of the tyre's half width (0 the middle, 1 the outer wall)
 const DISC := {"aveo": 0.40, "carens": 0.40, "cerato": 0.40, "duster": 0.36, "elantra": 0.36, "evo9": 0.40, "fortuner": 0.40, "gclass": 0.40, "lc200": 0.44, "p3008": 0.10, "p930": 0.04, "punto": -0.04, "sentra": 0.40, "sportage": 0.44, "swift": 0.16, "sunny17": 0.32, "xlv": 0.36}
-const OWN_PAD := ["fortuner"]                      # no disc in the model, but a caliper
+const OWN_PAD := ["fortuner", "sunny17"]                      # no disc in the model, but a caliper
 const SPORT := {"evo9": Color("a01a12"), "p930": Color("a01a12"), "amggt": Color("b98a1c"), "octrs": Color("a01a12")}
 const REACH := 26.0
 static var discs := {}
