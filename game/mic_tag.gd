@@ -36,7 +36,7 @@ func _ready() -> void:
 	top_level = true; billboard = BaseMaterial3D.BILLBOARD_ENABLED; shaded = false; pixel_size = (0.62 if big else 0.42) / 96.0; visibility_range_end = 140.0; texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; visible = false
 func _process(d: float) -> void:
 	var s: int = state(net, r.peer) if not r.gone else 0; var on: bool = s > 0 and not (big and race.shooting) and (big or not r.local)
-	if on and r.local and not race.walkers.has(r) and race.cams[r].within(): on = false   # not in front of our own eyes
+	if on and r.local and not race.walkers.has(r) and (race.cams[r].within() or big and race.duel.mine()): on = false   # not in front of our own eyes
 	if visible != on: visible = on
 	if not on: return
 	if s != is_now: is_now = s; texture = sign_(s)

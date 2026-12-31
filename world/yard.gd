@@ -13,6 +13,8 @@ const ROW := 7.8                  # the middle of a bay from the edge: a camera 
 const DEEP := -60.0               # the garage, under the town
 const AWAY := 3600.0              # the desert, south of everything
 const WALL := 1 << 2              # stops cars and people, but not the eye of a camera
+const Strip := preload("res://world/strip.gd")
+var strip: Node3D                # two of them race beside the others
 var world: Node3D
 var k := 0
 var half := Vector2(40, 20)
@@ -35,7 +37,7 @@ func build(w: Node3D, i: int) -> void:
 		"garage": _garage()
 		"desert": _desert()
 		_: _open()
-	light()
+	strip = Strip.new(); add_child(strip); strip.build(self, LIST[k].id); light()
 func _exit_tree() -> void: _suns(true)
 func _suns(on: bool) -> void:
 	if on:
@@ -103,9 +105,9 @@ func _board(x: float, z: float, turn: float) -> void:   # the wall for the group
 	for q in [[Vector3(9.0, 3.3, 0.25), Vector3(0, 1.75, 0), dark], [Vector3(9.0, 0.07, 0.29), Vector3(0, 3.42, 0), rim], [Vector3(9.0, 0.07, 0.29), Vector3(0, 0.12, 0), rim]]: var m := box(q[0], o + b * q[1], q[2]); m.rotation.y = turn
 	var f := b * Vector3(0, 0, 0.16); _words("OCTOBER", 1.15, o + f + Vector3.UP * 2.45, turn, Color("f5f6f3")); _words("HUNTERS", 1.15, o + f + Vector3.UP * 1.15, turn, Color("ffc315")); solid(Vector3(9.0, 3.4, 0.4), o + Vector3.UP * 1.7, 1, turn)
 # ---------- in front of a landmark ----------
+func lot() -> Material: return Build.shader("res://shaders/road.gdshader", {"alb": Build.tex("asphalt_pit_lane_diff"), "nor": Build.tex("asphalt_pit_lane_nor"), "arm": Build.tex("asphalt_pit_lane_arm"), "macro": Build.tex("aerial_asphalt_01_diff"), "noise": world.noise, "half_width": 90000.0, "lanes": 90000, "painted": 0.0})
 func _open() -> void:
-	var lot := Build.shader("res://shaders/road.gdshader", {"alb": Build.tex("asphalt_pit_lane_diff"), "nor": Build.tex("asphalt_pit_lane_nor"), "arm": Build.tex("asphalt_pit_lane_arm"), "macro": Build.tex("aerial_asphalt_01_diff"), "noise": world.noise, "half_width": 90000.0, "lanes": 90000, "painted": 0.0})
-	_floor(lot); _fence(); _bays(Build.flat(Color(0.72, 0.72, 0.70), 0.7)); var kerb := Build.pbr("concrete_wall_009", 1.6, Color(0.86, 0.84, 0.80))
+	_floor(lot()); _fence(); _bays(Build.flat(Color(0.72, 0.72, 0.70), 0.7)); var kerb := Build.pbr("concrete_wall_009", 1.6, Color(0.86, 0.84, 0.80))
 	for s in [-1.0, 1.0]: box(Vector3(half.x * 2 + 1.0, 0.85, 0.5), Vector3(0, -0.12, s * (half.y + 0.25)), kerb); box(Vector3(0.5, 0.85, half.y * 2), Vector3(s * (half.x + 0.25), -0.12, 0), kerb)
 	var posts := []; var nx := roundi(half.x * 2 / 15.0); var nz := roundi(half.y * 2 / 13.0); var hx := half.x + 0.25; var hz := half.y + 0.25
 	for i in nx: posts.append(Vector3(-hx + i * 2 * hx / nx, 0, -hz))
@@ -121,13 +123,17 @@ func _garage() -> void:
 	var wall := Build.pbr("concrete_wall_008", 3.5, Color(0.56, 0.60, 0.66)); var dark := Build.flat(Color(0.13, 0.14, 0.16), 0.7); var tube := glow(Color(0.80, 0.93, 1.0), 5.0); var amber := glow(Color("ff980e"), 3.4); var yellow := Build.flat(Color(0.85, 0.55, 0.02), 0.45); var white := Build.flat(Color(0.8, 0.8, 0.8), 0.5)
 	_floor(slab); _bays(white); box(Vector3(half.x * 2 + 1, 0.4, half.y * 2 + 1), Vector3(0, H + 0.2, 0), dark)
 	for s in [-1.0, 1.0]:
-		box(Vector3(half.x * 2 + 1, H, 0.5), Vector3(0, H / 2, s * (half.y + 0.25)), wall); box(Vector3(0.5, H, half.y * 2), Vector3(s * (half.x + 0.25), H / 2, 0), wall); solid(Vector3(half.x * 2 + 2, 6, 1), Vector3(0, 3, s * (half.y + 0.5))); solid(Vector3(1, 6, half.y * 2 + 2), Vector3(s * (half.x + 0.5), 3, 0))
-		box(Vector3(half.x * 2, 0.09, 0.05), Vector3(0, 1.05, s * (half.y - 0.02)), amber); box(Vector3(0.05, 0.09, half.y * 2), Vector3(s * (half.x - 0.02), 1.05, 0), amber)
+		if s < 0: box(Vector3(half.x * 2 + 1, H, 0.5), Vector3(0, H / 2, s * (half.y + 0.25)), wall)
+		else:   # open to the strip: a beam on pillars
+			box(Vector3(half.x * 2 + 1, H - 3.5, 0.5), Vector3(0, (H + 3.5) / 2, half.y + 0.25), wall); for x in [-30.0, -18.0, -6.0, 6.0, 18.0, 30.0]: box(Vector3(0.5, 3.6, 0.5), Vector3(x, 1.8, half.y + 0.25), wall)
+		box(Vector3(0.5, H, half.y * 2), Vector3(s * (half.x + 0.25), H / 2, 0), wall); solid(Vector3(half.x * 2 + 2, 6, 1), Vector3(0, 3, s * (half.y + 0.5)), 1 if s < 0 else WALL); solid(Vector3(1, 6, half.y * 2 + 2), Vector3(s * (half.x + 0.5), 3, 0))
+		if s < 0: box(Vector3(half.x * 2, 0.09, 0.05), Vector3(0, 1.05, s * (half.y - 0.02)), amber)
+		box(Vector3(0.05, 0.09, half.y * 2), Vector3(s * (half.x - 0.02), 1.05, 0), amber)
 		for x in [-24.0, -12.0, 0.0, 12.0, 24.0]:
 			var p := Vector3(x, 0, s * 7.4); box(Vector3(0.7, H, 0.7), p + Vector3.UP * H / 2, wall); solid(Vector3(0.7, H, 0.7), p + Vector3.UP * H / 2); box(Vector3(0.74, 0.5, 0.74), p + Vector3.UP * 0.55, yellow); box(Vector3(0.75, 0.16, 0.75), p + Vector3.UP * 0.55, dark)
 			for q in [0.0, PI]: _words("B%d" % (int(x / 12.0) + 3), 0.42, p + Vector3(0, 2.1, 0.36 * (1 if q == 0.0 else -1)), q, Color(0.9, 0.92, 0.95))
 		for x in range(-4, 5): box(Vector3(0.14, 0.06, half.y * 0.8), Vector3(x * 6.6, H - 0.12, s * half.y * 0.5), tube)
-		_words("تجمّع أكتوبر", 1.1, Vector3(0, 2.6, s * (half.y - 0.03)), PI if s > 0 else 0.0, Color("f5f6f3"))
+		if s < 0: _words("تجمّع أكتوبر", 1.1, Vector3(0, 2.6, s * (half.y - 0.03)), PI if s > 0 else 0.0, Color("f5f6f3"))
 	for x in range(-4, 5): box(Vector3(0.3, 0.35, half.y * 2), Vector3(x * 6.6 + 3.3, H - 0.17, 0), dark)
 	_board(-half.x + 0.9, 0, PI / 2); solid(Vector3(half.x * 2, 1, half.y * 2), Vector3(0, H + 0.5, 0))
 	for x in ([-15.0, 15.0] if phone else [-20.0, 0.0, 20.0]): for z in [-1.0, 1.0]: _lamp(Vector3(x, 3.5, z * half.y * 0.5), Color(0.84, 0.93, 1.0), 7.5, 20.0, false)
@@ -138,7 +144,7 @@ func _garage() -> void:
 # ---------- the desert ----------
 var hills: FastNoiseLite
 func dune(x: float, z: float) -> float:   # level in the middle, then sand that rises too steeply for a car
-	var r := Vector2(x, z).length(); var a := smoothstep(30.0, 50.0, r) * (hills.get_noise_2d(x, z) * 1.3 + 0.9); var rim := smoothstep(46.0, 72.0, r) * (4.6 + 2.2 * hills.get_noise_2d(x * 0.6 + 90.0, z * 0.6)); return a + rim * (1.0 - smoothstep(84.0, 118.0, r)) - 0.6 * smoothstep(100.0, 118.0, r)
+	var r := Vector2(x, z).length(); var a := smoothstep(30.0, 50.0, r) * (hills.get_noise_2d(x, z) * 1.3 + 0.9); var rim := smoothstep(46.0, 72.0, r) * (4.6 + 2.2 * hills.get_noise_2d(x * 0.6 + 90.0, z * 0.6)); return (a + rim * (1.0 - smoothstep(84.0, 118.0, r)) - 0.6 * smoothstep(100.0, 118.0, r)) * maxf(smoothstep(8.0, 14.0, absf(z - 36.0)), smoothstep(-48.0, -66.0, x))   # a level way through for the strip
 func _desert() -> void:
 	hills = FastNoiseLite.new(); hills.seed = 9; hills.frequency = 0.028; var step := 3.0; var n := 80; var h := []
 	for i in n + 1:

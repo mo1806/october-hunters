@@ -59,6 +59,8 @@ static func pause(m: Node) -> void:
 	if m.net.host and m.net.code != "": code(m, v, 58)
 	m._sign(v, "كمّل", m._resume, true, 78); var g := GridContainer.new(); g.columns = 2; g.layout_direction = Control.LAYOUT_DIRECTION_RTL; g.add_theme_constant_override("h_separation", int(30 * m._k())); g.add_theme_constant_override("v_separation", int(8 * m._k())); v.add_child(g); var a := [["صوّر" + ("" if ph else "   •   P"), func(): m._resume(); m.race.photo()]]
 	if m.net.call_.is_empty(): a.append(["ابدأ سباق" + ("" if ph else "   •   G"), func(): m._resume(); m.race.call_race()])
+	if m.net.duel.is_empty() and m.net.call_.is_empty(): a.append(["دراج مع صاحبك" + ("" if ph else "   •   Z"), duel.bind(m)])
+	elif m.race.duel.asked(): a.append(["اقبل الدراج" + ("" if ph else "   •   Z"), func(): m._resume(); m.race.duel.key()])
 	if m.net.host: a.append_array([["غيّر المكان أو الوقت", places.bind(m)], ["قواعد السباق", rules.bind(m)]])
 	if m.has_method("_pause_talk"): a.append(["الصوت والمايك", Callable(m, "_pause_talk")])
 	if m.pads: a.append(["طريقة التحكم", m._pause_touch])
@@ -69,6 +71,15 @@ static func places(m: Node) -> void:   # host, while everybody is there
 	m._page(0.45); m.page_name = ""; var w := minf(1500.0, m._wide() - 160.0); var v: VBoxContainer = m._mid(w); m._text(v, "نروح فين؟", 42, m.PALE, true, true); var q: Dictionary = m.net.meet
 	var go := func(at: int, sky: int) -> void: choose(m, at, sky); m.net.meet_to(at, sky)
 	var cs := cards(m, v, int(q.at), w - 64, func(i: int): go.call(i, int(m.net.meet.sky)); m._resume()); cs[int(q.at)].grab_focus.call_deferred(); var row := hours(m, v, int(q.sky), func(i: int): go.call(int(m.net.meet.at), i)); var b: Button = m._sign(v, "كمّل", m._resume, false, 74); m._chain([cs[int(q.at)], row, b])
+static func duel(m: Node) -> void:   # who against us, and how far. Nobody leaves the place
+	if m.net.call_.size(): m.race.say(m.race.me, "فيه سباق بيتجمّع دلوقتي", Color(1, 0.8, 0.3), 2.0); return
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; if m.pads: m.pads.clear()
+	m._page(0.45); m.page_name = ""; var D: GDScript = m.race.Duel; var v: VBoxContainer = m._mid(1060); m._text(v, "دراج مع مين؟", 42, m.PALE, true, true); var line := [m._row(v, "المسافة", ["ربع ميل  402 متر", "تُمن ميل  201 متر"], D.long, func(i: int): D.long = i)]; var n := 0
+	for r in m.race.racers:
+		if r.gone or r == m.race.me: continue
+		var to: int = r.peer; line.append(m._sign(v, "\u2068%s\u2069   •   \u2068%s\u2069" % [r.name, Garage.SPECS[r.car.id].title], func(): m._resume(); m.net.duel_ask(to, m.race.yard.Strip.LONG[D.long]), n == 0, 74 if m.race.here() < 8 else 56)); n += 1
+	if n == 0: m._text(v, "لما حد من صحابك يدخل هتلاقي اسمه هنا", 28, m.SOFT, true)
+	line.append(m._sign(v, "رجوع", m._resume, n == 0, 64)); m._chain(line); line[1].grab_focus.call_deferred()
 static func rules(m: Node) -> void:   # of the race that starts from here
 	m._page(0.45); m.page_name = ""; m.rules_for = ""; var v: VBoxContainer = m._mid(1060); m._text(v, "قواعد السباق", 40, m.PALE, true, true); m._rules(v, true, false); m._sign(v, "تمام", func(): Prefs.save(); m._resume(), false, 74)
 # ---------- the picture booth ----------
