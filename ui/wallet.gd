@@ -70,8 +70,8 @@ static func buy(id: String) -> bool:
 	var cost := due(id)
 	if has(id) or coins < cost: return false
 	owned.append(id); sold.erase(id); spend("car:" + id, cost); return true
-# Selling: a fifth of what it would cost to have it again, so with a second model of the same kind only a fifth of the difference. Its parts stay the player's for the day it is bought back
-const BACK := 0.2
+# Selling: 80% of what it would cost to have it again (so said the user), with a second model of the same kind 80% of the difference. Its parts stay the player's for the day it is bought back
+const BACK := 0.8
 static func offer(id: String) -> int:
 	if not has(id) or FIRST.has(id): return 0
 	owned.erase(id); var n := int(due(id) * BACK); owned.append(id); return n
